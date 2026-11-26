@@ -42,17 +42,31 @@ For clean per-file splits:
 1. Check `git status --porcelain --untracked-files=all` and `git diff --stat`.
 2. Stage files by explicit path (`git add <path1> <path2>`) — avoid blind `git add -A` when
    unrelated untracked files exist.
-3. Run the relevant targeted checks (`gate` skill) for the staged concern when code changed.
+3. Run the relevant targeted checks ([../gate/SKILL.md](../gate/SKILL.md)) for the staged concern
+   when code changed.
 4. Commit with a clear subject and body explaining **why** (problem/requirement, key decision,
    consequence reviewers should notice), not restating the diff.
 
-## 4. Hooks
+## 4. Subagent delegation (`Model: "flash"`)
+
+When invoked inside an ongoing conversation with clean file-level boundaries (after any required
+Step 2 user confirmation on multi-commit splits), delegate inspection, staging, targeted checks,
+and `git commit` execution to a `self` subagent (`invoke_subagent` with `Model: "flash"`):
+
+- Pass a concise summary of the **why** and key decisions from the conversation in `Prompt` so the
+  fresh subagent writes a meaningful commit body rather than narrating the diff.
+- Keep `Model: "inherit"` (or run in the main session) whenever a single file mixes edits across
+  multiple commits.
+- Terminate the subagent via `manage_subagents` (`kill`) immediately after it returns the report
+  data.
+
+## 5. Hooks
 
 - Never use `--no-verify` and never disable git hooks.
 - If a pre-commit hook fails, fix the root cause and create a fresh commit (do not amend a commit
   that was never created).
 
-## 5. Report
+## 6. Report
 
 When finished, report in **pt-BR**:
 

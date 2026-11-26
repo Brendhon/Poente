@@ -71,9 +71,10 @@ Targeted iteration commands: `pnpm type-check`, `pnpm lint`, `pnpm format:check`
 ## Running long gates in a subagent
 
 When broad Maven/Vite output would clutter a long conversation, delegate the final broad run to a
-`self` subagent (`invoke_subagent`) with explicit instructions: **run the gate and report only the
-module table, literal test counts, and raw failing output — never edit files**. Fixing and
-re-running stay in the main session.
+`self` subagent (`invoke_subagent` with `Model: "flash"`) with explicit instructions: **run the
+gate and report only the module table, literal test counts, and raw failing output — never edit
+files**. Terminate the subagent via `manage_subagents` (`kill`) as soon as it reports back; fixing
+and re-running stay in the main session.
 
 ## Reporting format
 

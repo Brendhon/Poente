@@ -29,7 +29,8 @@ API shape or an **assumed** root cause. Verify both sides from source before wri
    verified contract without checking source.
 
 For broad read-only contract sweeps across many files, delegate source collection to the `research`
-subagent (`invoke_subagent`) and keep only its verified table and consumer list.
+subagent (`invoke_subagent` with `Model: "flash"`), keep only its verified `file:line` table and
+consumer list, and terminate it immediately via `manage_subagents` (`kill`).
 
 ## 1. Contract table (required before planning)
 
