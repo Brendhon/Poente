@@ -1,11 +1,11 @@
 # Shared external edge network (must match deploy/edge/.env).
-NETWORK_NAME=afora_network
+NETWORK_NAME=poente_network
 
-# Pinned container image (e.g. <namespace>/afora-api:0.1.0).
-DOCKER_IMAGE=brendhon/afora-api:0.1.0
+# Pinned container image (e.g. <namespace>/poente-api:0.1.0).
+DOCKER_IMAGE=brendhon/poente-api:0.1.0
 
 # Public API hostname routed by Traefik.
-APP_HOST=api.afora.example.com
+APP_HOST=api.poente.example.com
 APP_PORT=8080
 
 # JVM container resource limits (heap tracks -XX:MaxRAMPercentage=75).
@@ -14,12 +14,12 @@ APP_MEMORY=1G
 JAVA_OPTS=-XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxRAMPercentage=75
 
 # Dedicated PostgreSQL database (internal network only).
-DB_NAME=afora
-DB_USER=afora
+DB_NAME=poente
+DB_USER=poente
 DB_PASSWORD=CHANGE_ME_STRONG_DB_PASSWORD
 
 # Allowed frontend origins (must match deploy/apps/web/.env WEB_HOST with https://).
-CORS_ALLOWED_ORIGINS=https://afora.example.com
+CORS_ALLOWED_ORIGINS=https://poente.example.com
 
 # Session JWT signing secret (>= 256-bit random hex).
 SESSION_JWT_SECRET=CHANGE_ME_STRONG_JWT_SECRET
