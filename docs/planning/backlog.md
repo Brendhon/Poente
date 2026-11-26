@@ -61,7 +61,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-03` — Trips CRUD, Derived Status Filters & Ownership Isolation (`trips/`)
+### - [x] `AF-03` — Trips CRUD, Derived Status Filters & Ownership Isolation (`trips/`)
 - **Scope:** `api`
 - **Depends on:** `AF-01`
 - **Goal:** Implement the `trips/` bounded context (`V3`) with create, list/filter, get, update,
