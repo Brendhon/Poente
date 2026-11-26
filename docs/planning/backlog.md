@@ -78,7 +78,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-04` — Trip Dashboard, Creation Form & Settings
+### - [x] `AF-04` — Trip Dashboard, Creation Form & Settings
 - **Scope:** `web`
 - **Depends on:** `AF-02`, `AF-03`
 - **Goal:** Build the authenticated pt-BR trip dashboard with status filter tabs, trip creation
