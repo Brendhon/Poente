@@ -128,7 +128,7 @@ export function TripSettingsPage() {
       <div className="space-y-3">
         <Link
           to={ROUTES.home}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)] motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Voltar às viagens</span>
@@ -136,10 +136,10 @@ export function TripSettingsPage() {
 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
               {trip.name}
             </h1>
-            <p className="text-sm text-[var(--color-text-secondary)]">
+            <p className="text-sm text-text-secondary">
               {trip.country.name} · {formatTripDateRange(trip.startDate, trip.endDate)}
             </p>
           </div>
@@ -171,12 +171,9 @@ export function TripSettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-[var(--color-danger)]/35">
+      <Card className="border-danger/35">
         <CardHeader>
-          <CardTitle
-            as="h2"
-            className="font-display text-lg font-semibold text-[var(--color-danger)]"
-          >
+          <CardTitle as="h2" className="font-display text-lg font-semibold text-danger">
             Excluir viagem
           </CardTitle>
           <CardDescription>
@@ -187,7 +184,7 @@ export function TripSettingsPage() {
           {deleteError ? (
             <div
               role="alert"
-              className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]"
+              className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
             >
               {deleteError}
             </div>

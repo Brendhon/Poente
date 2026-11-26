@@ -55,13 +55,10 @@ export function DestinationsField({
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <label
-          htmlFor={inputId}
-          className="block text-sm font-medium text-[var(--color-text-primary)]"
-        >
+        <label htmlFor={inputId} className="block text-sm font-medium text-text-primary">
           Destinos (opcional)
         </label>
-        <span className="text-xs text-[var(--color-text-secondary)]">
+        <span className="text-xs text-text-secondary">
           {value.length}/{TRIP_DESTINATIONS_MAX}
         </span>
       </div>
@@ -89,12 +86,12 @@ export function DestinationsField({
         </Button>
       </div>
 
-      <p id={hintId} className="text-xs text-[var(--color-text-secondary)]">
+      <p id={hintId} className="text-xs text-text-secondary">
         Digite cidades ou regiões e pressione Enter, vírgula ou clique em Adicionar.
       </p>
 
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
           {error}
         </p>
       ) : null}
@@ -114,7 +111,7 @@ export function DestinationsField({
                   disabled={disabled}
                   onClick={() => handleRemove(index)}
                   aria-label={`Remover destino ${destination}`}
-                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-surface)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none sm:h-7 sm:w-7"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-bg-surface hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none sm:h-7 sm:w-7"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

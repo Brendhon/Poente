@@ -47,10 +47,10 @@ export function ConfirmDialog({
               event.preventDefault();
             }
           }}
-          className="fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6 shadow-2xl focus:outline-none"
+          className="fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border-strong bg-bg-surface p-6 shadow-2xl focus:outline-none"
         >
           <div className="flex items-start justify-between gap-4">
-            <Dialog.Title className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
+            <Dialog.Title className="font-display text-lg font-semibold text-text-primary">
               {title}
             </Dialog.Title>
             <Dialog.Close asChild>
@@ -59,14 +59,14 @@ export function ConfirmDialog({
                 size="icon"
                 aria-label="Fechar"
                 disabled={isConfirming}
-                className="-mr-2 -mt-2 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                className="-mr-2 -mt-2 text-text-secondary hover:text-text-primary"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </Button>
             </Dialog.Close>
           </div>
 
-          <Dialog.Description className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          <Dialog.Description className="mt-2 text-sm leading-relaxed text-text-secondary">
             {description}
           </Dialog.Description>
 

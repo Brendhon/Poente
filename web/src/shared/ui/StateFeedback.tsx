@@ -31,14 +31,14 @@ const VARIANT_DEFAULTS: Record<StateFeedbackVariant, VariantDefaults> = {
     description: 'Verifique sua conexão e tente novamente.',
     actionLabel: 'Tentar novamente',
     role: 'alert',
-    iconContainerClass: 'bg-[var(--color-danger-soft)] text-[var(--color-danger)]',
+    iconContainerClass: 'bg-danger-soft text-danger',
     defaultIcon: <AlertTriangle className="h-6 w-6" aria-hidden="true" />,
   },
   empty: {
     title: 'Nenhum item por aqui ainda',
     description: 'Comece adicionando o primeiro registro para organizar sua viagem.',
     role: 'status',
-    iconContainerClass: 'bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]',
+    iconContainerClass: 'bg-accent-soft text-accent-text',
     defaultIcon: <Compass className="h-6 w-6" aria-hidden="true" />,
   },
   'no-matches': {
@@ -46,7 +46,7 @@ const VARIANT_DEFAULTS: Record<StateFeedbackVariant, VariantDefaults> = {
     description: 'Nenhum item corresponde aos filtros ativos no momento.',
     actionLabel: 'Limpar filtros',
     role: 'status',
-    iconContainerClass: 'bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]',
+    iconContainerClass: 'bg-bg-elevated text-text-secondary',
     defaultIcon: <SearchX className="h-6 w-6" aria-hidden="true" />,
   },
 };
@@ -70,7 +70,7 @@ export function StateFeedback({
     <div
       role={defaults.role}
       className={cn(
-        'flex flex-col items-center justify-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/70 px-6 py-10 text-center',
+        'flex flex-col items-center justify-center rounded-xl border border-border-subtle bg-bg-surface/70 px-6 py-10 text-center',
         className,
       )}
     >
@@ -83,11 +83,9 @@ export function StateFeedback({
         {icon ?? defaults.defaultIcon}
       </div>
 
-      <h2 className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
-        {resolvedTitle}
-      </h2>
+      <h2 className="font-display text-lg font-semibold text-text-primary">{resolvedTitle}</h2>
 
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[var(--color-text-secondary)]">
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-text-secondary">
         {resolvedDescription}
       </p>
 

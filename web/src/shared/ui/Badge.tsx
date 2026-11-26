@@ -22,26 +22,19 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  neutral:
-    'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]',
-  accent:
-    'border-[var(--color-accent-text)]/30 bg-[var(--color-accent-soft)] text-[var(--color-accent-text)]',
-  success:
-    'border-[var(--color-success)]/30 bg-[var(--color-success-soft)] text-[var(--color-success)]',
-  warning:
-    'border-[var(--color-warning)]/30 bg-[var(--color-warning-soft)] text-[var(--color-warning)]',
-  danger:
-    'border-[var(--color-danger)]/30 bg-[var(--color-danger-soft)] text-[var(--color-danger)]',
-  info: 'border-[var(--color-info)]/30 bg-[var(--color-info-soft)] text-[var(--color-info)]',
+  neutral: 'border-border-subtle bg-bg-elevated text-text-secondary',
+  accent: 'border-accent-text/30 bg-accent-soft text-accent-text',
+  success: 'border-success/30 bg-success-soft text-success',
+  warning: 'border-warning/30 bg-warning-soft text-warning',
+  danger: 'border-danger/30 bg-danger-soft text-danger',
+  info: 'border-info/30 bg-info-soft text-info',
   accommodation:
-    'border-[var(--color-category-accommodation)]/30 bg-[var(--color-category-accommodation-soft)] text-[var(--color-category-accommodation)]',
+    'border-category-accommodation/30 bg-category-accommodation-soft text-category-accommodation',
   transportation:
-    'border-[var(--color-category-transportation)]/30 bg-[var(--color-category-transportation-soft)] text-[var(--color-category-transportation)]',
-  food: 'border-[var(--color-category-food)]/30 bg-[var(--color-category-food-soft)] text-[var(--color-category-food)]',
-  leisure:
-    'border-[var(--color-category-leisure)]/30 bg-[var(--color-category-leisure-soft)] text-[var(--color-category-leisure)]',
-  other:
-    'border-[var(--color-category-other)]/30 bg-[var(--color-category-other-soft)] text-[var(--color-category-other)]',
+    'border-category-transportation/30 bg-category-transportation-soft text-category-transportation',
+  food: 'border-category-food/30 bg-category-food-soft text-category-food',
+  leisure: 'border-category-leisure/30 bg-category-leisure-soft text-category-leisure',
+  other: 'border-category-other/30 bg-category-other-soft text-category-other',
 };
 
 const SIZE_CLASSES: Record<BadgeSize, string> = {

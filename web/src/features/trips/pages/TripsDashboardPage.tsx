@@ -56,10 +56,10 @@ export function TripsDashboardPage() {
     <section className="flex flex-1 flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Minhas viagens
           </h1>
-          <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          <p className="text-sm leading-relaxed text-text-secondary">
             Organize viagens ativas, futuras e passadas em um só lugar.
           </p>
         </div>
@@ -121,9 +121,9 @@ export function TripsDashboardPage() {
       {showPagination ? (
         <nav
           aria-label="Paginação de viagens"
-          className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-4"
+          className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"
         >
-          <p className="text-xs text-[var(--color-text-secondary)]">
+          <p className="text-xs text-text-secondary">
             Página {page + 1} de {totalPages}
           </p>
           <div className="flex items-center gap-2">

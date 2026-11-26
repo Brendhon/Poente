@@ -79,9 +79,9 @@ export function GoogleSignInButton({
     return (
       <div
         role="alert"
-        className="flex flex-col items-center gap-3 rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger-soft)] p-4 text-center"
+        className="flex flex-col items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft p-4 text-center"
       >
-        <p className="text-sm text-[var(--color-text-primary)]">
+        <p className="text-sm text-text-primary">
           Não foi possível carregar o botão de login do Google.
         </p>
         <Button variant="secondary" size="sm" onClick={() => setAttempt((current) => current + 1)}>

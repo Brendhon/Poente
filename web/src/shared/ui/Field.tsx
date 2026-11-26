@@ -39,10 +39,10 @@ export function Field({ label, htmlFor, hint, error, required, className, childr
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={id} className="block text-sm font-medium text-[var(--color-text-primary)]">
+      <label htmlFor={id} className="block text-sm font-medium text-text-primary">
         {label}
         {required ? (
-          <span className="ml-1 text-[var(--color-danger)]" aria-hidden="true">
+          <span className="ml-1 text-danger" aria-hidden="true">
             *
           </span>
         ) : null}
@@ -53,13 +53,13 @@ export function Field({ label, htmlFor, hint, error, required, className, childr
       </FieldContext.Provider>
 
       {hint ? (
-        <p id={hintId} className="text-xs text-[var(--color-text-secondary)]">
+        <p id={hintId} className="text-xs text-text-secondary">
           {hint}
         </p>
       ) : null}
 
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
           {error}
         </p>
       ) : null}
@@ -68,17 +68,15 @@ export function Field({ label, htmlFor, hint, error, required, className, childr
 }
 
 const CONTROL_BASE_CLASSES = cn(
-  'w-full min-h-11 rounded-lg border bg-[var(--color-bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--color-text-primary)]',
-  'placeholder:text-[var(--color-text-secondary)]',
+  'w-full min-h-11 rounded-lg border bg-bg-elevated px-3.5 py-2.5 text-sm text-text-primary',
+  'placeholder:text-text-secondary',
   'transition-colors duration-150 motion-reduce:transition-none',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)]',
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas',
   'disabled:cursor-not-allowed disabled:opacity-50',
 );
 
 function getControlBorderClass(hasError: boolean): string {
-  return hasError
-    ? 'border-[var(--color-danger)]'
-    : 'border-[var(--color-border-strong)] hover:border-[var(--color-text-secondary)]/45';
+  return hasError ? 'border-danger' : 'border-border-strong hover:border-text-secondary/45';
 }
 
 function mergeDescribedBy(contextValue?: string, propValue?: string): string | undefined {
@@ -193,7 +191,7 @@ export function Select({
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]"
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
         aria-hidden="true"
       />
     </div>

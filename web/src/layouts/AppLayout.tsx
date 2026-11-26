@@ -27,22 +27,22 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
   const showAvatarImage = Boolean(user?.pictureUrl) && failedPictureUrl !== user?.pictureUrl;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
+    <div className="flex min-h-screen flex-col bg-bg-canvas text-text-primary">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-accent-solid)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--color-accent-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-text)] focus:ring-offset-2 focus:ring-offset-[var(--color-bg-canvas)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent-solid focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-accent-text focus:ring-offset-2 focus:ring-offset-bg-canvas"
       >
         Pular para o conteúdo principal
       </a>
 
-      <header className="sticky top-0 z-10 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/85 backdrop-blur-sm">
+      <header className="sticky top-0 z-10 border-b border-border-subtle bg-bg-surface/85 backdrop-blur-sm">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
           <Link
             to={ROUTES.home}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-surface)]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
           >
             <img src="/logo.svg" alt="" className="h-9 w-9 rounded-lg object-contain" />
-            <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            <span className="font-display text-xl font-semibold tracking-tight text-text-primary">
               Poente
             </span>
           </Link>
@@ -62,25 +62,25 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                       alt=""
                       referrerPolicy="no-referrer"
                       onError={() => setFailedPictureUrl(user.pictureUrl)}
-                      className="h-8 w-8 shrink-0 rounded-full border border-[var(--color-border-strong)] object-cover"
+                      className="h-8 w-8 shrink-0 rounded-full border border-border-strong object-cover"
                     />
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-xs font-semibold text-[var(--color-accent-text)]"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-text"
                     >
                       {getUserInitials(user.name)}
                     </span>
                   )}
                   <div className="hidden min-w-0 flex-col sm:flex">
-                    <span className="max-w-[180px] truncate text-sm font-medium leading-tight text-[var(--color-text-primary)]">
+                    <span className="max-w-[180px] truncate text-sm font-medium leading-tight text-text-primary">
                       {user.name}
                     </span>
-                    <span className="max-w-[180px] truncate text-xs leading-tight text-[var(--color-text-secondary)]">
+                    <span className="max-w-[180px] truncate text-xs leading-tight text-text-secondary">
                       {user.email}
                     </span>
                   </div>
-                  <span className="max-w-[96px] truncate text-sm font-medium text-[var(--color-text-primary)] sm:hidden">
+                  <span className="max-w-[96px] truncate text-sm font-medium text-text-primary sm:hidden">
                     {user.name}
                   </span>
                 </div>

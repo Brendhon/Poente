@@ -32,17 +32,17 @@ export function CreateTripPage() {
       <div className="space-y-3">
         <Link
           to={ROUTES.home}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)] motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Voltar às viagens</span>
         </Link>
 
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Nova viagem
           </h1>
-          <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          <p className="text-sm leading-relaxed text-text-secondary">
             Defina o país, as datas e os destinos principais da sua próxima viagem.
           </p>
         </div>

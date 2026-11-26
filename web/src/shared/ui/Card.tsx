@@ -8,10 +8,10 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const VARIANT_CLASSES: Record<CardVariant, string> = {
-  default: 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]',
-  elevated: 'border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)]',
+  default: 'border-border-subtle bg-bg-surface',
+  elevated: 'border-border-strong bg-bg-elevated',
   interactive:
-    'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] transition-colors duration-150 motion-reduce:transition-none hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-elevated)]',
+    'border-border-subtle bg-bg-surface transition-colors duration-150 motion-reduce:transition-none hover:border-border-strong hover:bg-bg-elevated',
 };
 
 export function Card({ variant = 'default', className, ...props }: CardProps) {
@@ -30,20 +30,12 @@ export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 
 export function CardTitle({ as: Heading = 'h3', className, ...props }: CardTitleProps) {
   return (
-    <Heading
-      className={cn('text-base font-medium text-[var(--color-text-primary)]', className)}
-      {...props}
-    />
+    <Heading className={cn('text-base font-medium text-text-primary', className)} {...props} />
   );
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p
-      className={cn('text-sm leading-relaxed text-[var(--color-text-secondary)]', className)}
-      {...props}
-    />
-  );
+  return <p className={cn('text-sm leading-relaxed text-text-secondary', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -54,7 +46,7 @@ export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        'flex items-center justify-end gap-2 border-t border-[var(--color-border-subtle)] px-5 py-3.5',
+        'flex items-center justify-end gap-2 border-t border-border-subtle px-5 py-3.5',
         className,
       )}
       {...props}

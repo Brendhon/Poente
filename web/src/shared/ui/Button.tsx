@@ -13,13 +13,11 @@ export interface ButtonStyleOptions {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border-transparent bg-[var(--color-accent-solid)] font-semibold text-[var(--color-accent-foreground)] hover:bg-[var(--color-accent-hover)]',
+    'border-transparent bg-accent-solid font-semibold text-accent-foreground hover:bg-accent-hover',
   secondary:
-    'border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] hover:border-[var(--color-text-secondary)]/50 hover:bg-[var(--color-bg-elevated)]/80',
-  ghost:
-    'border-transparent bg-transparent text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]',
-  danger:
-    'border-transparent bg-[var(--color-danger-solid)] text-white hover:bg-[var(--color-danger-hover)]',
+    'border-border-strong bg-bg-elevated text-text-primary hover:border-text-secondary/50 hover:bg-bg-elevated/80',
+  ghost: 'border-transparent bg-transparent text-text-primary hover:bg-bg-elevated',
+  danger: 'border-transparent bg-danger-solid text-white hover:bg-danger-hover',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -37,7 +35,7 @@ export function buttonVariants({
   return cn(
     'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border font-medium',
     'transition-colors duration-150 motion-reduce:transition-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)]',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas',
     'disabled:pointer-events-none disabled:opacity-50',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],

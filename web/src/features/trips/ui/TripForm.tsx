@@ -94,7 +94,7 @@ export function TripForm({
         {submitError ? (
           <div
             role="alert"
-            className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]"
+            className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
           >
             {submitError}
           </div>
@@ -103,7 +103,7 @@ export function TripForm({
         {submitSuccessMessage ? (
           <div
             role="status"
-            className="rounded-lg border border-[var(--color-success)]/40 bg-[var(--color-success-soft)] px-4 py-3 text-sm text-[var(--color-success)]"
+            className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm text-success"
           >
             {submitSuccessMessage}
           </div>
@@ -167,7 +167,7 @@ export function TripForm({
           />
         </Field>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-[var(--color-border-subtle)] pt-5 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
             Cancelar
           </Button>

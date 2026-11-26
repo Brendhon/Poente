@@ -21,28 +21,25 @@ export function TripCard({ trip }: TripCardProps) {
   return (
     <Link
       to={ROUTES.tripEdit(trip.id)}
-      className="group block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)]"
+      className="group block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas"
     >
       <Card variant="interactive" className="flex h-full min-w-0 flex-col">
         <CardHeader className="min-w-0 gap-3">
           <div className="flex items-start justify-between gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--color-text-secondary)]">
-              <MapPin
-                className="h-3.5 w-3.5 shrink-0 text-[var(--color-accent-text)]"
-                aria-hidden="true"
-              />
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-secondary">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span className="truncate">{trip.country.name}</span>
             </span>
             <TripStatusBadge status={trip.status} />
           </div>
 
-          <h2 className="break-words font-display text-lg font-semibold leading-snug text-[var(--color-text-primary)] group-hover:text-[var(--color-accent-text)]">
+          <h2 className="break-words font-display text-lg font-semibold leading-snug text-text-primary group-hover:text-accent-text">
             {trip.name}
           </h2>
         </CardHeader>
 
         <CardContent className="flex flex-1 flex-col gap-3 pt-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--color-text-secondary)]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{dateRangeLabel}</span>
@@ -52,7 +49,7 @@ export function TripCard({ trip }: TripCardProps) {
           </div>
 
           {trip.description ? (
-            <p className="line-clamp-2 break-words text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            <p className="line-clamp-2 break-words text-sm leading-relaxed text-text-secondary">
               {trip.description}
             </p>
           ) : null}
@@ -73,7 +70,7 @@ export function TripCard({ trip }: TripCardProps) {
           ) : null}
         </CardContent>
 
-        <CardFooter className="justify-between text-xs font-medium text-[var(--color-text-secondary)] group-hover:text-[var(--color-text-primary)]">
+        <CardFooter className="justify-between text-xs font-medium text-text-secondary group-hover:text-text-primary">
           <span>Configurações da viagem</span>
           <ArrowRight
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"

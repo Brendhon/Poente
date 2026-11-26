@@ -128,8 +128,8 @@ Verify every UI change against these checks before running `browser-check`:
 
 - **Touch & keyboard:** interactive controls meet >= `44x44px` touch target on mobile (`390x844`),
   preserve logical Tab order, and render visible focus rings (`focus-visible:outline-none
-  focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2
-  focus-visible:ring-offset-[var(--color-bg-canvas)]`).
+  focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2
+  focus-visible:ring-offset-bg-canvas`).
 - **Icons & labels:** decorative icons beside text carry `aria-hidden="true"`; icon-only buttons
   declare an explicit pt-BR `aria-label` (and `aria-expanded` / `aria-pressed` when stateful).
 - **Forms & feedback:** every input has an associated `<label>`, validation errors announce via

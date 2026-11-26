@@ -37,6 +37,10 @@ Default to none. Code that requires a paragraph to explain usually needs clearer
 
 - Use Tailwind CSS semantic scale (`text-sm`, `gap-3`, `p-4`) and brand tokens defined in
   [branding.md](branding.md).
+- Every token in the `@theme` block of `src/index.css` is already a Tailwind utility
+  (`--color-info` -> `text-info`, `bg-info-soft`, `border-danger/30`; `--color-bg-canvas` ->
+  `bg-bg-canvas`, `ring-offset-bg-canvas`). Never write `[var(--color-*)]` in class names; use
+  arbitrary values only for what `@theme` does not define.
 - Prefer CSS flex/grid over JavaScript layout measurement.
 - Prefer `rem`/`em` over arbitrary pixel values unless an explicit design constraint requires `px`.
 - Respect `prefers-reduced-motion` and animate `opacity`/`transform` only.

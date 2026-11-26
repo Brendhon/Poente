@@ -9,7 +9,7 @@ export function RequireAuth() {
 
   if (bootstrapError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-canvas)] px-4 py-8">
+      <div className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 py-8">
         <StateFeedback
           variant="error"
           title="Não foi possível validar sua sessão"
@@ -35,9 +35,9 @@ export function RequireAuth() {
       <div
         role="status"
         aria-label="Verificando sessão"
-        className="flex min-h-screen flex-col bg-[var(--color-bg-canvas)]"
+        className="flex min-h-screen flex-col bg-bg-canvas"
       >
-        <div className="border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/85">
+        <div className="border-b border-border-subtle bg-bg-surface/85">
           <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 md:px-6 lg:px-8">
             <Skeleton className="h-9 w-28" />
             <Skeleton className="h-9 w-36" />
