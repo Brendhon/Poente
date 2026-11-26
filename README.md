@@ -45,7 +45,7 @@ docker compose -f api/docker/docker-compose.yml up -d postgres postgres-test
 
 # 3. Instalar e rodar o front-end (em web/)
 pnpm install
-pnpm dev      # http://localhost:5173
+pnpm dev      # http://localhost:3000
 ```
 
 ---

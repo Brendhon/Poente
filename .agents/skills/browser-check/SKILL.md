@@ -16,7 +16,7 @@ without touching the user's personal browser sessions.
 ## MUST
 
 - **Navigate by clicking.** Use `navigate_page` / `new_page` with a URL only for the origin root
-  (e.g. `http://localhost:5173/`) or when no click path exists — and state why in the report.
+  (e.g. `http://localhost:3000/`) or when no click path exists — and state why in the report.
   Deep URLs trigger a permission prompt via `.agents/hooks/guard-deep-navigation.mjs` because typed
   URLs skip the links, navigation state, and query strings the check is meant to prove.
 - **`wait_for` visible text of the destination screen after every navigation click.** A snapshot

@@ -28,7 +28,7 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | `SERVER_PORT` | `8080` | Não | Porta HTTP da API |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `afora` | Sim | Endereço e nome do banco PostgreSQL |
 | `DB_USER` / `DB_PASSWORD` | `afora` / `afora` | Sim | Credenciais do banco |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | **Sim** | Origens permitidas para o front-end |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `gemini-3.5-flash` | **Sim** | Chave e modelo do provedor Gemini (servidor) |

@@ -11,14 +11,14 @@ Interface do usuário para organização de viagens, roteiros agrupados por dia,
 ```bash
 cd web
 pnpm install
-pnpm dev          # http://localhost:5173
+pnpm dev          # http://localhost:3000
 ```
 
 ### Scripts
 
 | Script | O que faz |
 | :--- | :--- |
-| `pnpm dev` | Servidor de desenvolvimento na porta `5173` |
+| `pnpm dev` | Servidor de desenvolvimento na porta `3000` |
 | `pnpm build` | Checagem de tipos + build de produção em `dist/` |
 | `pnpm preview` | Serve o bundle gerado em `dist/` localmente |
 | `pnpm type-check` / `pnpm lint` / `pnpm format:check` / `pnpm test` | Etapas individuais de validação |
