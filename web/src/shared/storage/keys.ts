@@ -1,0 +1,10 @@
+export const APP_STORAGE_PREFIX = 'afora:';
+
+export const localStorageKeys = {
+  accessToken: `${APP_STORAGE_PREFIX}accessToken`,
+  user: `${APP_STORAGE_PREFIX}user`,
+} as const;
+
+export const sessionStorageKeys = {
+  postLoginRedirect: `${APP_STORAGE_PREFIX}postLoginRedirect`,
+} as const;

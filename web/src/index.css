@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-midnight-blue: #0d1b2a;
+  --color-slate-dark: #1b263b;
+  --color-parchment-white: #e0e1dd;
+  --color-mist-gray: #a9b4c2;
+  --color-royal-purple: #8443a4;
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-midnight-blue);
+    color: var(--color-parchment-white);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}

@@ -1,0 +1,18 @@
+# Local containerized preview of afora-web (Nginx serving dist/ with mounted environment.json).
+#
+#   docker compose -f docker/docker-compose.yml up -d --build
+
+name: afora-web-local
+
+services:
+  afora-web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: afora-web:dev
+    container_name: afora-local-web
+    restart: unless-stopped
+    volumes:
+      - ./environment.json.example:/usr/share/nginx/html/environment.json:ro
+    ports:
+      - '127.0.0.1:${WEB_PORT:-5173}:80'

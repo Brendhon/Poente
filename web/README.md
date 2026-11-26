@@ -1,18 +1,52 @@
 # Afora — Web (Front-end)
 
-Aplicação front-end do **Afora**, construída com **React**, **TypeScript**, **Vite** e **Tailwind CSS**.
+Aplicação front-end do **Afora** em **pt-BR**, construída com **React**, **TypeScript**, **Vite** e **Tailwind CSS**.
 
 ## Responsabilidade
 
-Interface do usuário para criação, organização e acompanhamento de viagens, roteiros e locais, consumindo a API em [`../api`](../api/README.md) via configuração de ambiente em tempo de execução (`/environment.json`).
+Interface do usuário para organização de viagens, roteiros agrupados por dia, busca de lugares, custos e chat com o assistente de IA, consumindo a API em [`../api`](../api/README.md) via configuração em runtime (`/environment.json`).
+
+## Como Executar
+
+```bash
+cd web
+pnpm install
+pnpm dev          # http://localhost:5173
+```
+
+### Scripts
+
+| Script | O que faz |
+| :--- | :--- |
+| `pnpm dev` | Servidor de desenvolvimento na porta `5173` |
+| `pnpm build` | Checagem de tipos + build de produção em `dist/` |
+| `pnpm preview` | Serve o bundle gerado em `dist/` localmente |
+| `pnpm type-check` / `pnpm lint` / `pnpm format:check` / `pnpm test` | Etapas individuais de validação |
+| `pnpm gate` | Validação completa (`type-check`, `lint`, `format:check`, `test`, `build`) |
+
+## Configuração em Runtime
+
+A aplicação lê `/environment.json` antes de renderizar o React, permitindo que uma única imagem Docker sirva qualquer ambiente:
+
+```json
+{
+  "apiBaseUrl": "http://localhost:8080"
+}
+```
+
+## Imagem Docker
+
+```bash
+web/docker/scripts/build.sh                                    # afora-web:<versão do package.json>
+DOCKER_USERNAME=u DOCKER_TOKEN=t web/docker/scripts/push.sh <org>
+
+# Preview local com Nginx montando environment.json.example
+docker compose -f web/docker/docker-compose.yml up -d --build
+```
 
 ## Documentação e Padrões
 
 - **Regras do módulo:** [AGENTS.md](./AGENTS.md)
-- **Guidelines de front-end (arquitetura, convenções, identidade visual, navegação, storage e gate):** [docs/guidelines/README.md](./docs/guidelines/README.md)
+- **Guidelines de front-end:** [docs/guidelines/README.md](./docs/guidelines/README.md)
 - **Notas de design:** [docs/design-notes/README.md](./docs/design-notes/README.md)
-- **Imagens Docker:** [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md)
-
-## Como Executar
-
-*Os comandos de instalação, desenvolvimento local e build serão adicionados após a inicialização do projeto em `web/`.*
+- **Padrão de imagens Docker:** [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md)
