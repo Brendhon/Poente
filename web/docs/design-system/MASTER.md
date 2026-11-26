@@ -1,6 +1,6 @@
-# Afora Design System — Master Specification (`web/`)
+# Poente Design System — Master Specification (`web/`)
 
-Global visual, UX, and shared-component source of truth for **Afora** (`web/`). Every UI task
+Global visual, UX, and shared-component source of truth for **Poente** (`web/`). Every UI task
 reads this file before building screens or components. If a screen requires deliberate deviations,
 add `web/docs/design-system/pages/<page-slug>.md` (page overrides take precedence over this file
 for that screen only).
@@ -10,43 +10,45 @@ Complements [branding.md](../guidelines/branding.md) (brand primitives and asset
 
 ## 1. Visual direction
 
-- **Aesthetic:** *Dark Travel Journal* — calm, modern editorial dark-first workspace with generous
-  breathing room, crisp `1px` surface borders, and disciplined visual hierarchy.
+- **Aesthetic:** *Warm Twilight Travel Journal* (*Crepúsculo Quente*) — calm, editorial dark-first
+  workspace with warm obsidian surfaces, generous breathing room, crisp `1px` surface borders, and
+  disciplined visual hierarchy.
 - **Theme scope:** dark-first exclusive across Phases 1–3. All surfaces, borders, and text use
   semantic CSS custom properties in `web/src/index.css` so future theme expansion never requires
   per-screen rewrites.
-- **Accent discipline:** reserve `royal-purple` (`#8443a4`) for primary CTAs, active navigation,
-  and focus emphasis so itinerary content remains easy to scan.
-- **Typography & icons:** `Poppins` (`@fontsource/poppins`) and `lucide-react` exclusively. Never
-  use emojis as structural UI icons.
+- **Accent discipline:** reserve `sunset-terracotta` (`#e07a4b`) for primary CTAs, active
+  navigation, and focus emphasis so itinerary content remains easy to scan.
+- **Typography & icons:** `Lora` (`@fontsource/lora`, display/headings/wordmark), `Plus Jakarta
+  Sans` (`@fontsource/plus-jakarta-sans`, UI/body), and `lucide-react` exclusively. Never use
+  emojis as structural UI icons.
 
 ## 2. Semantic color tokens (`web/src/index.css`)
 
 Define semantic tokens on top of the brand primitives from [branding.md](../guidelines/branding.md).
 Every foreground/background pair below meets WCAG AA (>= 4.5:1 normal text, >= 3:1 UI boundaries)
-against both `#0d1b2a` and `#1b263b`:
+against `#131210`, `#1c1a18`, and `#262320`:
 
 | Token | Value | Role |
 |---|---|---|
-| `--color-bg-canvas` | `#0d1b2a` (`midnight-blue`) | Primary page canvas |
-| `--color-bg-surface` | `#1b263b` (`slate-dark`) | Cards, panels, drawers, dialogs |
-| `--color-bg-elevated` | `#24344d` | Raised inputs, hover cards, popovers |
-| `--color-border-subtle` | `rgba(224, 225, 221, 0.10)` | Default `1px` card/section separators |
-| `--color-border-strong` | `rgba(224, 225, 221, 0.22)` | Inputs, interactive hover borders |
-| `--color-text-primary` | `#e0e1dd` (`parchment-white`) | Headings, primary copy, active labels |
-| `--color-text-secondary` | `#a9b4c2` (`mist-gray`) | Metadata, helper text, secondary icons |
-| `--color-accent-solid` | `#8443a4` (`royal-purple`) | Primary button/pill fill (pair with `#ffffff` / `#e0e1dd` text) |
-| `--color-accent-hover` | `#9652b8` | Primary button hover fill |
-| `--color-accent-text` | `#c89be0` | Accessible violet links, text accents, focus rings on dark surfaces |
-| `--color-accent-soft` | `rgba(132, 67, 164, 0.18)` | Active tab/chip tint |
-| `--color-success` | `#4ade80` | Confirmed actions, booked status (`rgba(74, 222, 128, 0.12)` tint) |
-| `--color-warning` | `#fbbf24` | Time-overlap warnings, quoted status (`rgba(251, 191, 36, 0.12)` tint) |
-| `--color-danger` | `#f87171` | Validation errors, destructive warnings (`#dc2626` solid destructive CTA with `#ffffff` text) |
-| `--color-info` | `#60a5fa` | Informational callouts, active trip badge (`rgba(96, 165, 250, 0.12)` tint) |
+| `--color-bg-canvas` | `#131210` (`twilight-obsidian`) | Primary page canvas |
+| `--color-bg-surface` | `#1c1a18` (`warm-slate`) | Cards, panels, drawers, dialogs |
+| `--color-bg-elevated` | `#262320` (`dusk-stone`) | Raised inputs, hover cards, popovers |
+| `--color-border-subtle` | `rgba(243, 239, 232, 0.09)` | Default `1px` card/section separators |
+| `--color-border-strong` | `rgba(243, 239, 232, 0.20)` | Inputs, interactive hover borders |
+| `--color-text-primary` | `#f3efe8` (`warm-ivory`) | Headings, primary copy, active labels |
+| `--color-text-secondary` | `#b4aca2` (`dusk-sand`) | Metadata, helper text, secondary icons |
+| `--color-accent-solid` | `#e07a4b` (`sunset-terracotta`) | Primary button/pill fill (pair with `--color-accent-foreground`) |
+| `--color-accent-hover` | `#eb8c5f` | Primary button hover fill |
+| `--color-accent-foreground` | `#131210` (`twilight-obsidian`) | High-contrast dark label/icon on filled accent surfaces (~6.3:1) |
+| `--color-accent-text` | `#eb9167` | Accessible terracotta links, text accents, focus rings on dark surfaces (~6.5:1–7.8:1) |
+| `--color-accent-soft` | `rgba(224, 122, 75, 0.16)` | Active tab/chip tint, AI callout tint |
+| `--color-success` | `#6ee7a0` | Confirmed actions, booked status (`rgba(110, 231, 160, 0.12)` tint) |
+| `--color-warning` | `#f5c451` | Time-overlap warnings, quoted status (`rgba(245, 196, 81, 0.12)` tint) |
+| `--color-danger` | `#f28482` | Validation errors, destructive warnings (`#c83e3b` solid destructive CTA with `#ffffff` text) |
+| `--color-info` | `#82b4e8` | Informational callouts, active trip badge (`rgba(130, 180, 232, 0.12)` tint) |
 
-> **Contrast trap:** never use `#8443a4` (`royal-purple`) as normal body/link text directly on
-> `#0d1b2a` or `#1b263b` (~2.2:1 contrast). Use `--color-accent-text` (`#c89be0`) for text/icons on
-> dark surfaces and `--color-accent-solid` (`#8443a4`) for filled buttons/pills with light text.
+> **Contrast rule:** always pair filled `--color-accent-solid` (`#e07a4b`) buttons and pills with
+> `--color-accent-foreground` (`#131210`), never `#ffffff` (~2.98:1 contrast fails WCAG AA).
 
 ### Activity category visual mapping
 
@@ -54,20 +56,24 @@ Always pair category color with a `lucide-react` icon and pt-BR label (never col
 
 | `ActivityType` | Label (pt-BR) | Foreground token | Soft tint | Default icon (`lucide-react`) |
 |---|---|---|---|---|
-| `accommodation` | Acomodação | `#c4b5fd` | `rgba(196, 181, 253, 0.12)` | `BedDouble` |
-| `transportation` | Transporte | `#7dd3fc` | `rgba(125, 211, 252, 0.12)` | `Plane` |
-| `food` | Alimentação | `#fcd34d` | `rgba(252, 211, 77, 0.12)` | `Utensils` |
-| `leisure` | Lazer | `#6ee7b7` | `rgba(110, 231, 183, 0.12)` | `Compass` |
-| `other` | Outro | `#cbd5e1` | `rgba(203, 213, 225, 0.12)` | `Tag` |
+| `accommodation` | Acomodação | `#e5a3b3` | `rgba(229, 163, 179, 0.11)` | `BedDouble` |
+| `transportation` | Transporte | `#8ecae6` | `rgba(142, 202, 230, 0.12)` | `Plane` |
+| `food` | Alimentação | `#f4c97a` | `rgba(244, 201, 122, 0.12)` | `Utensils` |
+| `leisure` | Lazer | `#7fd4b0` | `rgba(127, 212, 176, 0.12)` | `Compass` |
+| `other` | Outro | `#c9c1b6` | `rgba(201, 193, 182, 0.12)` | `Tag` |
 
 ## 3. Typography, layout & motion
 
-### Typography scale (`Poppins`)
-- **Page title (`h1`):** `text-2xl md:text-3xl font-semibold tracking-tight` (`24–30px`)
-- **Section / day header (`h2`):** `text-lg md:text-xl font-semibold` (`18–20px`)
-- **Card / activity title (`h3`):** `text-base font-medium` (`16px`)
-- **Body:** `text-sm leading-relaxed` (`14px`, comfortable scan density for itineraries)
-- **Caption / metadata / badge:** `text-xs font-medium` (`12px`)
+### Typography scale (`Lora` + `Plus Jakarta Sans`)
+- **Wordmark & page title (`h1`):** `font-display` (`Lora`), `text-2xl md:text-3xl font-semibold
+  tracking-tight` (`24–30px`; hero display up to `2.625rem` on `/login`)
+- **Section / dialog / trip header (`h2`):** `font-display` (`Lora`), `text-lg md:text-xl
+  font-semibold` (`18–20px`)
+- **Card / activity title (`h3`):** `font-sans` (`Plus Jakarta Sans`), `text-base font-medium`
+  (`16px`)
+- **Body:** `font-sans`, `text-sm leading-relaxed` (`14px`, comfortable scan density for
+  itineraries)
+- **Caption / metadata / badge:** `font-sans`, `text-xs font-medium` (`12px`)
 - Keep heading levels sequential (`h1 -> h2 -> h3`) per screen and limit long-form prose/forms to
   readable measure (`max-w-2xl` / `max-w-3xl`).
 
@@ -83,14 +89,14 @@ Always pair category color with a `lucide-react` icon and pt-BR label (never col
   and `transform` only — never animate layout bounds (`width`/`height`/`top`). Respect
   `prefers-reduced-motion` (`motion-reduce:transition-none motion-reduce:animate-none`).
 - **Reusable surface & motion utilities (`web/src/index.css`):**
-  - `.afora-glass-surface`: restrained frosted dark surface (`backdrop-filter: blur(14px)`, soft
-    ambient shadow, whisper-quiet `border-subtle`) for focused auth cards and overlays. Prefer tonal
-    layering over nested hard borders, glowing top hairlines, or decorative dot-grids so surfaces
-    feel calm and editorial rather than synthetic.
-  - `.afora-aurora-blob`: very subtle ambient radial depth (`<= 16%` opacity) using brand
-    `royal-purple` / `info` hues (pure CSS, GPU-composited, always `aria-hidden="true"`).
-  - `.afora-enter` + `.afora-enter-delay-{1,2,3}`: smooth `380ms` staggered entrance animating only
-    `opacity` and `translateY`, automatically disabled under `prefers-reduced-motion`.
+  - `.poente-glass-surface`: restrained frosted dark warm surface (`backdrop-filter: blur(14px)`,
+    soft ambient shadow, whisper-quiet `border-subtle`) for focused auth cards and overlays. Prefer
+    tonal layering over nested hard borders, glowing top hairlines, or decorative dot-grids so
+    surfaces feel calm and editorial rather than synthetic.
+  - `.poente-horizon-glow`: very subtle ambient radial depth (`<= 14%` opacity) using brand
+    `sunset-terracotta` / twilight `info` hues (pure CSS, GPU-composited, always `aria-hidden="true"`).
+  - `.poente-enter` + `.poente-enter-delay-{1,2,3}`: smooth `380ms` staggered entrance animating
+    only `opacity` and `translateY`, automatically disabled under `prefers-reduced-motion`.
 - **Cross-origin dark-mode iframe trap:** because `html` sets `color-scheme: dark`, Chromium paints
   an opaque white backdrop behind cross-origin light iframes (such as Google Identity Services
   `renderButton`). Wrap third-party light iframes in a tight container with

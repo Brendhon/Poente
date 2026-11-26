@@ -13,7 +13,7 @@ export interface ButtonStyleOptions {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border-transparent bg-[var(--color-accent-solid)] text-white hover:bg-[var(--color-accent-hover)]',
+    'border-transparent bg-[var(--color-accent-solid)] font-semibold text-[var(--color-accent-foreground)] hover:bg-[var(--color-accent-hover)]',
   secondary:
     'border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] hover:border-[var(--color-text-secondary)]/50 hover:bg-[var(--color-bg-elevated)]/80',
   ghost:

@@ -2,9 +2,10 @@
 
 Screen-specific visual rules extending [../MASTER.md](../MASTER.md) for `SignInPage`.
 
-- **Desktop (`lg` and up):** 12-column editorial split (`lg:col-span-7` brand headline + decorative
-  `TravelJournalPreview` showcasing Afora's real category tokens through tonal fills without nested
-  hard borders; `lg:col-span-5` calm `.afora-glass-surface` auth card with `border-subtle`).
+- **Desktop (`lg` and up):** 12-column editorial split (`lg:col-span-7` brand headline in `Lora` +
+  decorative `TravelJournalPreview` showcasing Poente's real category tokens through tonal fills
+  without nested hard borders; `lg:col-span-5` calm `.poente-glass-surface` auth card with
+  `border-subtle`).
 - **Mobile (`390x844`):** Hide the decorative `TravelJournalPreview` so the compact header, headline,
   and Google Sign-In CTA remain immediately reachable above the fold with zero horizontal overflow.
 - **Google Identity Services button:** Render with `theme: 'filled_black'`, `shape: 'pill'`,

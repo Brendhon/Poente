@@ -5,7 +5,7 @@ export function TravelJournalPreview() {
   return (
     <div
       aria-hidden="true"
-      className="afora-glass-surface afora-enter afora-enter-delay-2 rounded-2xl border border-[var(--color-border-subtle)] p-6 transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:animate-none motion-reduce:transition-none"
+      className="poente-glass-surface poente-enter poente-enter-delay-2 rounded-2xl border border-[var(--color-border-subtle)] p-6 transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:animate-none motion-reduce:transition-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-5">
         <div className="min-w-0">
@@ -13,7 +13,7 @@ export function TravelJournalPreview() {
             <MapPin className="h-3.5 w-3.5 text-[var(--color-accent-text)]" />
             <span>Lisboa, Portugal</span>
           </div>
-          <p className="mt-1 truncate text-base font-semibold text-[var(--color-text-primary)]">
+          <p className="font-display mt-1 truncate text-lg font-semibold text-[var(--color-text-primary)]">
             Outono na Costa Atlântica
           </p>
         </div>
@@ -28,7 +28,7 @@ export function TravelJournalPreview() {
       </div>
 
       <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-5">
-        <div className="flex items-center gap-3 rounded-xl bg-[var(--color-category-accommodation-soft)] px-3.5 py-3">
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--color-category-accommodation)]/20 bg-[var(--color-category-accommodation-soft)] px-3.5 py-3">
           <BedDouble className="h-4 w-4 shrink-0 text-[var(--color-category-accommodation)]" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-[var(--color-category-accommodation)]">
@@ -41,7 +41,7 @@ export function TravelJournalPreview() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-xl bg-[var(--color-bg-canvas)]/45 p-3.5">
+          <div className="flex items-start gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]/75 p-3.5">
             <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-category-leisure)]" />
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--color-category-leisure)]">
@@ -54,7 +54,7 @@ export function TravelJournalPreview() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl bg-[var(--color-bg-canvas)]/45 p-3.5">
+          <div className="flex items-start gap-3 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]/75 p-3.5">
             <Utensils className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-category-food)]" />
             <div className="min-w-0">
               <p className="text-xs font-medium text-[var(--color-category-food)]">
@@ -68,7 +68,7 @@ export function TravelJournalPreview() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--color-accent-soft)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--color-accent-text)]/20 bg-[var(--color-accent-soft)] px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <Sparkles className="h-4 w-4 shrink-0 text-[var(--color-accent-text)]" />
             <p className="truncate text-xs font-medium text-[var(--color-text-primary)]">

@@ -50,12 +50,12 @@ export function HomePage() {
           </Badge>
         )}
 
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
           Planeje suas viagens com clareza e apoio de IA.
         </h1>
 
         <p className="text-sm leading-relaxed text-[var(--color-text-secondary)] md:text-base">
-          O Afora reúne roteiros dia a dia, busca de lugares, custos e um assistente conversacional
+          O Poente reúne roteiros dia a dia, busca de lugares, custos e um assistente conversacional
           em um único espaço pensado para o seu ritmo de viagem.
         </p>
       </div>

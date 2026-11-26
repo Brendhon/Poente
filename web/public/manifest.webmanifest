@@ -1,12 +1,12 @@
 {
-  "name": "Afora — Planejador de Viagens",
-  "short_name": "Afora",
+  "name": "Poente — Planejador de Viagens",
+  "short_name": "Poente",
   "description": "Planejador de viagens pessoal com roteiros por dia e assistente de IA.",
   "lang": "pt-BR",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1b2a",
-  "theme_color": "#0d1b2a",
+  "background_color": "#131210",
+  "theme_color": "#131210",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -17,7 +17,7 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

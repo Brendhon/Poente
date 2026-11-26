@@ -83,7 +83,9 @@ export function StateFeedback({
         {icon ?? defaults.defaultIcon}
       </div>
 
-      <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">{resolvedTitle}</h2>
+      <h2 className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
+        {resolvedTitle}
+      </h2>
 
       <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[var(--color-text-secondary)]">
         {resolvedDescription}

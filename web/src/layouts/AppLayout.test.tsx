@@ -66,6 +66,8 @@ describe('AppLayout', () => {
       expect(screen.getByText('Painel Principal')).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('link', { name: 'Poente' })).toHaveAttribute('href', ROUTES.home);
+    expect(document.querySelector('img[src="/logo.svg"]')).not.toBeNull();
     expect(screen.getAllByText('Ana Silva').length).toBeGreaterThan(0);
     expect(screen.getByText('AS')).toBeInTheDocument();
 

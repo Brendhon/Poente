@@ -1,6 +1,6 @@
-# Afora — Web (Front-end)
+# Poente — Web (Front-end)
 
-Aplicação front-end do **Afora** em **pt-BR**, construída com **React**, **TypeScript**, **Vite** e **Tailwind CSS**.
+Aplicação front-end do **Poente** em **pt-BR**, construída com **React**, **TypeScript**, **Vite** e **Tailwind CSS**.
 
 ## Responsabilidade
 

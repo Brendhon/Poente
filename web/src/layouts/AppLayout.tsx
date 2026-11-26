@@ -30,7 +30,7 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
     <div className="flex min-h-screen flex-col bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-accent-solid)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-text)] focus:ring-offset-2 focus:ring-offset-[var(--color-bg-canvas)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-accent-solid)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--color-accent-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-text)] focus:ring-offset-2 focus:ring-offset-[var(--color-bg-canvas)]"
       >
         Pular para o conteúdo principal
       </a>
@@ -41,9 +41,9 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
             to={ROUTES.home}
             className="inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-surface)]"
           >
-            <img src="/logo.png" alt="" className="h-9 w-9 rounded-lg object-contain" />
-            <span className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
-              Afora
+            <img src="/logo.svg" alt="" className="h-9 w-9 rounded-lg object-contain" />
+            <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+              Poente
             </span>
           </Link>
 

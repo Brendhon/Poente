@@ -108,7 +108,7 @@ describe('SignInPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Entre no Afora' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Entre no Poente' })).toBeInTheDocument();
       expect(capturedCallback).not.toBeNull();
     });
 

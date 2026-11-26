@@ -50,7 +50,7 @@ export function ConfirmDialog({
           className="fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-bg-surface)] p-6 shadow-2xl focus:outline-none"
         >
           <div className="flex items-start justify-between gap-4">
-            <Dialog.Title className="text-lg font-semibold text-[var(--color-text-primary)]">
+            <Dialog.Title className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
               {title}
             </Dialog.Title>
             <Dialog.Close asChild>

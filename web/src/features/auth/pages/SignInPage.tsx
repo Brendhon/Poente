@@ -70,27 +70,27 @@ export function SignInPage() {
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="afora-aurora-blob absolute -left-32 -top-36 h-[30rem] w-[30rem] rounded-full blur-3xl motion-reduce:animate-none"
+          className="poente-horizon-glow absolute -left-32 -top-36 h-[30rem] w-[30rem] rounded-full blur-3xl motion-reduce:animate-none"
           style={{
             background:
-              'radial-gradient(circle, rgba(132, 67, 164, 0.16) 0%, rgba(132, 67, 164, 0) 70%)',
+              'radial-gradient(circle, rgba(224, 122, 75, 0.14) 0%, rgba(224, 122, 75, 0) 70%)',
           }}
         />
         <div
-          className="afora-aurora-blob absolute -bottom-40 -right-28 h-[28rem] w-[28rem] rounded-full blur-3xl motion-reduce:animate-none"
+          className="poente-horizon-glow absolute -bottom-40 -right-28 h-[28rem] w-[28rem] rounded-full blur-3xl motion-reduce:animate-none"
           style={{
             animationDelay: '-8s',
             background:
-              'radial-gradient(circle, rgba(96, 165, 250, 0.09) 0%, rgba(96, 165, 250, 0) 70%)',
+              'radial-gradient(circle, rgba(130, 180, 232, 0.08) 0%, rgba(130, 180, 232, 0) 70%)',
           }}
         />
       </div>
 
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-6 md:px-6 lg:px-8 lg:pt-8">
         <div className="inline-flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-9 w-9 rounded-xl object-contain" />
-          <span className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Afora
+          <img src="/logo.svg" alt="" className="h-9 w-9 rounded-lg object-contain" />
+          <span className="font-display text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            Poente
           </span>
         </div>
         <span className="text-xs font-medium text-[var(--color-text-secondary)]">
@@ -101,10 +101,12 @@ export function SignInPage() {
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-8 md:px-6 lg:px-8 lg:py-12">
         <div className="grid w-full items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <section className="space-y-7 lg:col-span-7">
-            <div className="afora-enter space-y-3 motion-reduce:animate-none">
-              <h1 className="max-w-xl text-2xl font-semibold leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-3xl lg:text-4xl">
+            <div className="poente-enter space-y-3 motion-reduce:animate-none">
+              <h1 className="font-display max-w-xl text-3xl font-semibold leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-4xl lg:text-[2.625rem]">
                 Cada dia da viagem, claro{' '}
-                <span className="text-[var(--color-accent-text)]">no seu ritmo.</span>
+                <span className="whitespace-nowrap italic font-medium text-[var(--color-accent-text)]">
+                  no seu ritmo.
+                </span>
               </h1>
               <p className="max-w-lg text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-base">
                 Reúna roteiros dia a dia, lugares, custos e um assistente de IA em um espaço calmo
@@ -118,10 +120,10 @@ export function SignInPage() {
           </section>
 
           <section className="lg:col-span-5">
-            <div className="afora-glass-surface afora-enter afora-enter-delay-1 rounded-2xl border border-[var(--color-border-subtle)] p-6 sm:p-8 motion-reduce:animate-none">
+            <div className="poente-glass-surface poente-enter poente-enter-delay-1 rounded-2xl border border-[var(--color-border-subtle)] p-6 sm:p-8 motion-reduce:animate-none">
               <div className="space-y-1.5">
-                <h2 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-                  Entre no Afora
+                <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+                  Entre no Poente
                 </h2>
                 <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
                   Continue com sua conta Google para acessar suas viagens.
