@@ -2,10 +2,12 @@
 
 ## The gate
 
-Run from `api/` with a test PostgreSQL instance reachable:
+Run natively on the local JDK 25 from `api/` with the test PostgreSQL instance reachable (use
+Docker only for `postgres-test`, not for running Maven):
 
 ```bash
-./mvnw -ntp spotless:apply verify
+docker compose -f docker/docker-compose.yml up -d postgres-test
+./mvnw -ntp spotless:apply verify      # Windows PowerShell: .\mvnw.cmd -ntp spotless:apply verify
 ```
 
 Runs compile + Spotless check + JUnit 5 tests + ArchUnit.

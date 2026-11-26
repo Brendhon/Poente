@@ -6,12 +6,18 @@ build.
 ## Modular monolith
 
 One Spring Boot deployable using the latest stable Java and Spring Boot release (exact versions
-live in `api/pom.xml`). Top-level packages under the application root package split the system
-into low-coupling **bounded contexts** plus a `shared` kernel (e.g., `auth`, `users`, `trips`,
-`itineraries`, `places`, `preferences`, `shared`).
+live in `api/pom.xml`). Top-level packages under `com.afora.api` split the system into low-coupling
+**bounded contexts** plus a `shared` kernel:
 
-Keep a bounded-context table here once contexts are created in source — an agent treats this list
-as the architecture map.
+| Package | Bounded context |
+|---|---|
+| `auth` | Google ID token sign-in, session JWT issuance/validation, security filter chain |
+| `trips` | Trips, activities, day-grouped itineraries, travelers, costs, options, conditions |
+| `places` | Server-side Google Places API v1 integration (autocomplete, details, text/nearby search) |
+| `assistant` | Embedded conversational AI planner (streaming chat, tool calling, `AiProvider` port, PostgreSQL chat history) |
+| `shared` | Shared kernel (`PublicPaths`, `ApiErrorResponse`, `OpenApiConfig`, `AuthPrincipal`) |
+
+Keep this table in sync with `api/src/main/java/com/afora/api/` as contexts are implemented.
 
 ## Layering per bounded context
 

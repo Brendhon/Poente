@@ -10,6 +10,7 @@ Operational entry point for AI sessions in **Afora** (personal travel planner mo
 | Backend architecture, persistence, security, OpenAPI, gate | [api/AGENTS.md](api/AGENTS.md) |
 | Production Docker Compose, Traefik edge, logging, env templates | [deploy/AGENTS.md](deploy/AGENTS.md) |
 | Docker image build & publish scripts (`web/` and `api/`) | [docs/guidelines/docker-images.md](docs/guidelines/docker-images.md) |
+| Product domain model, user flows, Google Places & AI assistant spec | [docs/product/README.md](docs/product/README.md) |
 | Monorepo editorial policy for docs and code comments | [docs/guidelines/README.md](docs/guidelines/README.md) |
 | Cross-cutting architecture rationale (why it is this way) | [docs/design-notes/README.md](docs/design-notes/README.md) |
 | Setup, overview, and running each module | [README.md](README.md) |

@@ -10,10 +10,11 @@ src/
   app/            bootstrap, provider composition, router (composition root)
   layouts/        route layouts (Outlet inside app shell chrome)
   features/<feature>/{pages,ui,hooks,model,api}
-  pages/          standalone screens belonging to no single feature (e.g. NotFoundPage)
-  shared/{ui,hooks,model,providers,routes,environment,i18n,api,session,storage,types}
-  locales/<language>/
+  pages/          standalone screens belonging to no single feature (e.g. HomePage, NotFoundPage)
+  shared/{ui,hooks,model,providers,routes,environment,api,session,storage,types}
 ```
+
+UI copy is **pt-BR only** (no i18n framework or locale-switching boilerplate).
 
 ## Layer contract (mandatory)
 

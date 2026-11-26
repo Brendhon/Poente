@@ -23,8 +23,9 @@ Feature React-free logic?     -> src/features/<feature>/model/
 Feature API calls?            -> src/features/<feature>/api/
 Cross-feature React-free?     -> src/shared/model/
 Shared types (no runtime)?    -> src/shared/types/
-Locale dictionaries?          -> src/locales/<language>/
 ```
+
+UI copy is written directly in **pt-BR** (no i18n layer).
 
 ## 2. Runtime boundary rule
 
