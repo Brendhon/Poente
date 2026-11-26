@@ -4,7 +4,7 @@ description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
   frontend layer boundaries, and acceptance criteria. Use when asked to review changes, run
-  /code-review, or during step 6 of ship-task.
+  /code-review, or during ship-task.
 ---
 
 # Poente — Code & Security Review (`code-review`)
