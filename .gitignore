@@ -8,10 +8,17 @@ Thumbs.db
 *.iml
 *.swp
 
-# Variáveis de ambiente
+# Variáveis de ambiente e segredos
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.local
+**/traefik/certs/*.pem
+**/traefik/certs/*.key
+**/certs/*.pem
+**/certs/*.key
+deploy/**/environment.json
 
 # Logs
 *.log

@@ -1,0 +1,25 @@
+{
+  "guard-deep-navigation": {
+    "PreToolUse": [
+      {
+        "matcher": ".*navigate_page|.*new_page",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard-deep-navigation.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "repo-status": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/repo-status.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

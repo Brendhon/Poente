@@ -1,18 +1,19 @@
 # Afora — API (Back-end)
 
-API back-end do **Afora**, construída com **Java**.
-
-> **Status:** Estrutura inicial. O projeto Java será inicializado neste diretório.
+API back-end do **Afora**, construída em **Java** e **Spring Boot** como monolito modular com bounded contexts hexagonais e persistência em **PostgreSQL**.
 
 ## Responsabilidade
 
-Fornecer os serviços, regras de negócio, autenticação e persistência de dados para a aplicação **Afora**, atendendo o front-end em [`../web`](../web/README.md) e futuras integrações.
+Fornecer regras de negócio, autenticação, autorização por propriedade de recurso e persistência de dados para o front-end em [`../web`](../web/README.md) e futuras integrações.
 
-## Stack Prevista
+## Documentação e Padrões
 
-- **Linguagem:** Java
-- **Framework, build tool e banco de dados:** *a definir*
+- **Regras do módulo:** [AGENTS.md](./AGENTS.md)
+- **Convenções e DoD de isolamento por usuário:** [docs/CONVENTIONS.md](./docs/CONVENTIONS.md)
+- **Guidelines de back-end (arquitetura, persistência, segurança, API e gate):** [docs/guidelines/README.md](./docs/guidelines/README.md)
+- **Notas de design:** [docs/design-notes/README.md](./docs/design-notes/README.md)
+- **Imagens Docker:** [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md)
 
 ## Como Executar
 
-*As instruções de configuração, variáveis de ambiente, banco de dados e execução serão adicionadas assim que o projeto for criado.*
+*Os comandos de subida do PostgreSQL local, testes e execução da API serão adicionados após a inicialização do projeto Maven em `api/`.*

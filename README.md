@@ -1,16 +1,14 @@
 <h1 align="center">Afora</h1>
 
 <p align="center">
-  <strong>Versão 2.0 do Desbrava — um planejador de viagens mais completo, estruturado em monorepo.</strong>
+  <strong>Planejador de viagens pessoal, estruturado em monorepo com front-end React, API em Java e pilha de implantação Docker.</strong>
 </p>
 
 ---
 
 ## Sobre o Projeto
 
-O **Afora** é a evolução do **Desbrava**, pensado para oferecer uma experiência mais completa e escalável de planejamento de viagens. Diferente da primeira versão, o projeto nasce como um **monorepo**, separando o front-end em **React** e uma **API em Java** no mesmo repositório.
-
-> **Status:** Estrutura inicial do monorepo. Os projetos de front-end e API serão adicionados nas próximas etapas.
+O **Afora** centraliza o planejamento de viagens, roteiros, pontos de interesse e organização de atividades em uma arquitetura modular dentro de um único repositório.
 
 ---
 
@@ -18,31 +16,29 @@ O **Afora** é a evolução do **Desbrava**, pensado para oferecer uma experiên
 
 ```text
 Afora/
-├── web/        # Aplicação front-end em React
-├── api/        # API back-end em Java
-├── .gitignore
+├── web/          # Aplicação front-end em React + TypeScript + Vite
+├── api/          # API back-end em Java + Spring Boot (monolito modular hexagonal)
+├── deploy/       # Pilha de produção (Docker Compose, Traefik e scripts)
+├── docs/         # Guidelines transversais, imagens Docker e notas de design
+├── .agents/      # Skills e hooks de automação para agentes
+├── AGENTS.md     # Regras operacionais do monorepo
 └── README.md
 ```
 
-| Pacote | Descrição | Documentação |
-| :--- | :--- | :--- |
-| `web/` | Interface web em React | [web/README.md](./web/README.md) |
-| `api/` | API REST em Java | [api/README.md](./api/README.md) |
+| Módulo | Descrição | Documentação | Regras do Agente |
+| :--- | :--- | :--- | :--- |
+| `web/` | Interface web em React | [web/README.md](./web/README.md) | [web/AGENTS.md](./web/AGENTS.md) |
+| `api/` | API REST em Java | [api/README.md](./api/README.md) | [api/AGENTS.md](./api/AGENTS.md) |
+| `deploy/` | Implantação em produção (Docker Compose + Traefik) | [deploy/README.md](./deploy/README.md) | [deploy/AGENTS.md](./deploy/AGENTS.md) |
+| `docs/` | Política editorial, imagens Docker e notas de design | [docs/guidelines/README.md](./docs/guidelines/README.md) | [AGENTS.md](./AGENTS.md) |
 
 ---
 
-## Stack Planejada
+## Diretrizes de Engenharia
 
-- **Front-end (`web/`):** React
-- **Back-end (`api/`):** Java
-
----
-
-## Próximos Passos
-
-- [ ] Definir ferramentas e inicialização do projeto React em `web/`
-- [ ] Definir framework, banco de dados e inicialização da API Java em `api/`
-- [ ] Documentar fluxo de execução local e variáveis de ambiente
+- **Política editorial e padrões transversais:** [docs/guidelines/README.md](./docs/guidelines/README.md)
+- **Geração e publicação de imagens Docker:** [docs/guidelines/docker-images.md](./docs/guidelines/docker-images.md)
+- **Notas de design:** [docs/design-notes/README.md](./docs/design-notes/README.md)
 
 ---
 
