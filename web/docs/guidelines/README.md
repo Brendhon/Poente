@@ -12,6 +12,7 @@
 - Where should this file live? -> [agent-checklist.md](agent-checklist.md)
 - Is this import direction valid? How do HTTP and auth session work? -> [architecture.md](architecture.md)
 - Naming, TypeScript style, or comment rules? -> [code-conventions.md](code-conventions.md)
+- Building a component, form, unsaved-changes guard, or list state? -> [ui-patterns.md](ui-patterns.md)
 - Brand colors, typography, icons, or logo assets? -> [branding.md](branding.md)
 - Adding a route, screen, navigation item, or error boundary? -> [navigation.md](navigation.md)
 - Reading or writing browser storage? -> [storage.md](storage.md)

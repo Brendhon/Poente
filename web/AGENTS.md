@@ -10,6 +10,7 @@ application consuming `api/` via runtime configuration (`/environment.json`).
 | Where does a file belong? Fast placement tree | [docs/guidelines/agent-checklist.md](docs/guidelines/agent-checklist.md) |
 | Folder boundaries, import direction, HTTP client & session | [docs/guidelines/architecture.md](docs/guidelines/architecture.md) |
 | TypeScript rules, naming, comments, file sizes, Tailwind scale | [docs/guidelines/code-conventions.md](docs/guidelines/code-conventions.md) |
+| Component hooks, forms (`useBlocker`/`isDirty`), list/empty states | [docs/guidelines/ui-patterns.md](docs/guidelines/ui-patterns.md) |
 | Palette, typography, icons, and brand assets in `web/public/` | [docs/guidelines/branding.md](docs/guidelines/branding.md) |
 | Route constants, lazy loading, guarded/public routes, error boundaries | [docs/guidelines/navigation.md](docs/guidelines/navigation.md) |
 | Browser storage wrappers, key naming, sign-out cleanup | [docs/guidelines/storage.md](docs/guidelines/storage.md) |
