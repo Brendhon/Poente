@@ -3,7 +3,7 @@ import { APP_STORAGE_PREFIX, localStorageKeys, sessionStorageKeys } from './keys
 import { appLocalStorage, appSessionStorage } from './storage';
 
 describe('storage keys and safe wrappers', () => {
-  it('namespaces every storage key under afora:', () => {
+  it('namespaces every storage key under poente:', () => {
     for (const key of [...Object.values(localStorageKeys), ...Object.values(sessionStorageKeys)]) {
       expect(key.startsWith(APP_STORAGE_PREFIX)).toBe(true);
     }

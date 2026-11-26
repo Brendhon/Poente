@@ -1,4 +1,4 @@
-# Agent Checklist — Afora Web (`web/`)
+# Agent Checklist — Poente Web (`web/`)
 
 ## 1. File placement decision
 

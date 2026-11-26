@@ -1,16 +1,16 @@
 #!/bin/bash
-# Pushes an already built afora-web image to a registry namespace.
+# Pushes an already built poente-web image to a registry namespace.
 #
 #   web/docker/scripts/push.sh <namespace> [tag]
 #
-# Publishes <namespace>/afora-web:<tag>; without a tag, reads "version" from web/package.json.
+# Publishes <namespace>/poente-web:<tag>; without a tag, reads "version" from web/package.json.
 # Authenticates with DOCKER_USERNAME and DOCKER_TOKEN when both are set, otherwise reuses the
 # active `docker login` session. Never prompts interactively.
 
 set -euo pipefail
 
 WEB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-REPOSITORY="afora-web"
+REPOSITORY="poente-web"
 
 NAMESPACE="${1:-}"
 TAG="${2:-}"

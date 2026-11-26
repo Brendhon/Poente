@@ -23,8 +23,8 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
   }
 
   try {
-    const parsed = new URL(candidate, 'https://afora.local');
-    if (parsed.origin !== 'https://afora.local' || isPublicRoute(parsed.pathname)) {
+    const parsed = new URL(candidate, 'https://poente.local');
+    if (parsed.origin !== 'https://poente.local' || isPublicRoute(parsed.pathname)) {
       return ROUTES.home;
     }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

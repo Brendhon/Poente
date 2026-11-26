@@ -1,4 +1,4 @@
-# Architecture — Afora Web (`web/`)
+# Architecture — Poente Web (`web/`)
 
 Single React + TypeScript + Vite + Tailwind CSS application. No module federation or microfrontend
 remotes.

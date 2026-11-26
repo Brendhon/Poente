@@ -31,7 +31,7 @@ describe('auth-session', () => {
   });
 
   it('clears only user-scoped session keys and preserves unrelated preferences', () => {
-    window.localStorage.setItem('afora:theme', 'dark');
+    window.localStorage.setItem('poente:theme', 'dark');
     saveAuthSession('session-jwt', {
       id: 'u-1',
       email: 'ana@example.com',
@@ -43,6 +43,6 @@ describe('auth-session', () => {
 
     expect(getAccessToken()).toBeNull();
     expect(getCachedUser()).toBeNull();
-    expect(window.localStorage.getItem('afora:theme')).toBe('dark');
+    expect(window.localStorage.getItem('poente:theme')).toBe('dark');
   });
 });

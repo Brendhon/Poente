@@ -72,7 +72,7 @@ describe('SignInPage', () => {
       if (config.url === '/auth/google') {
         return {
           data: {
-            accessToken: 'afora-jwt-token',
+            accessToken: 'poente-jwt-token',
             tokenType: 'Bearer',
             expiresAt: '2026-12-03T10:15:00Z',
             user: {
@@ -119,7 +119,7 @@ describe('SignInPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Detalhes da Viagem')).toBeInTheDocument();
     });
-    expect(getAccessToken()).toBe('afora-jwt-token');
+    expect(getAccessToken()).toBe('poente-jwt-token');
   });
 
   it('displays pt-BR error alert when backend rejects Google token with 401', async () => {

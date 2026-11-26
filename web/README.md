@@ -41,7 +41,7 @@ Para o login com Google em desenvolvimento local (Google Identity Services em mo
 ## Imagem Docker
 
 ```bash
-web/docker/scripts/build.sh                                    # afora-web:<versão do package.json>
+web/docker/scripts/build.sh                                    # poente-web:<versão do package.json>
 DOCKER_USERNAME=u DOCKER_TOKEN=t web/docker/scripts/push.sh <org>
 
 # Preview local com Nginx montando environment.json.example

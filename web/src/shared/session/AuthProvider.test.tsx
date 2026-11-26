@@ -38,7 +38,7 @@ describe('AuthProvider', () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['trips'], [{ id: 't-1' }]);
 
-    window.localStorage.setItem('afora:pref', 'kept');
+    window.localStorage.setItem('poente:pref', 'kept');
     saveAuthSession('valid-jwt', {
       id: 'u-1',
       email: 'old@example.com',
@@ -79,13 +79,13 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('user')).toHaveTextContent('none');
     expect(getAccessToken()).toBeNull();
     expect(getCachedUser()).toBeNull();
-    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+    expect(window.localStorage.getItem('poente:pref')).toBe('kept');
     expect(queryClient.getQueryData(['trips'])).toBeUndefined();
   });
 
   it('clears expired token when bootstrap GET /auth/me returns 401', async () => {
     const queryClient = new QueryClient();
-    window.localStorage.setItem('afora:pref', 'kept');
+    window.localStorage.setItem('poente:pref', 'kept');
     saveAuthSession('expired-jwt', {
       id: 'u-1',
       email: 'ana@example.com',
@@ -122,13 +122,13 @@ describe('AuthProvider', () => {
     });
     expect(getAccessToken()).toBeNull();
     expect(getCachedUser()).toBeNull();
-    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+    expect(window.localStorage.getItem('poente:pref')).toBe('kept');
   });
 
   it('ends session and clears cached queries when a protected request returns 401', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['trips'], [{ id: 't-1' }]);
-    window.localStorage.setItem('afora:pref', 'kept');
+    window.localStorage.setItem('poente:pref', 'kept');
 
     saveAuthSession('valid-jwt', {
       id: 'u-1',
@@ -189,7 +189,7 @@ describe('AuthProvider', () => {
     });
     expect(getAccessToken()).toBeNull();
     expect(getCachedUser()).toBeNull();
-    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+    expect(window.localStorage.getItem('poente:pref')).toBe('kept');
     expect(queryClient.getQueryData(['trips'])).toBeUndefined();
   });
 

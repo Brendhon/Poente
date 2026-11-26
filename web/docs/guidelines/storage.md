@@ -10,7 +10,7 @@ All browser storage reads and writes go through typed wrappers in `src/shared/st
 
 ## Key source of truth
 
-- Define every key once in `src/shared/storage/keys.ts`, namespaced with `afora:`:
+- Define every key once in `src/shared/storage/keys.ts`, namespaced with `poente:`:
   - `localStorageKeys` for persistent cross-tab preferences/state;
   - `sessionStorageKeys` for temporary per-tab flow state.
 - Wrap reads/writes safely so restricted-storage environments or corrupted JSON never crash

@@ -1,4 +1,4 @@
-# Guidelines — Afora Web (`web/`)
+# Guidelines — Poente Web (`web/`)
 
 ## Start here (execution order)
 

@@ -1,16 +1,16 @@
-# Local containerized preview of afora-web (Nginx serving dist/ with mounted environment.json).
+# Local containerized preview of poente-web (Nginx serving dist/ with mounted environment.json).
 #
 #   docker compose -f docker/docker-compose.yml up -d --build
 
-name: afora-web-local
+name: poente-web-local
 
 services:
-  afora-web:
+  poente-web:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: afora-web:dev
-    container_name: afora-local-web
+    image: poente-web:dev
+    container_name: poente-local-web
     restart: unless-stopped
     volumes:
       - ./environment.json.example:/usr/share/nginx/html/environment.json:ro

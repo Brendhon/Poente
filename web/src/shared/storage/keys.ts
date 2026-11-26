@@ -1,4 +1,4 @@
-export const APP_STORAGE_PREFIX = 'afora:';
+export const APP_STORAGE_PREFIX = 'poente:';
 
 export const localStorageKeys = {
   accessToken: `${APP_STORAGE_PREFIX}accessToken`,

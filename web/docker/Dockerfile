@@ -1,6 +1,6 @@
-# Multi-stage build for afora-web.
+# Multi-stage build for poente-web.
 # Build context = web/ directory:
-#   docker build -f docker/Dockerfile -t afora-web .
+#   docker build -f docker/Dockerfile -t poente-web .
 
 FROM node:24-alpine AS builder
 
