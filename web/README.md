@@ -11,6 +11,7 @@ Interface do usuário para organização de viagens, roteiros agrupados por dia,
 ```bash
 cd web
 pnpm install
+cp public/environment.json.example public/environment.json  # preencha googleClientId
 pnpm dev          # http://localhost:3000
 ```
 
@@ -30,9 +31,12 @@ A aplicação lê `/environment.json` antes de renderizar o React, permitindo qu
 
 ```json
 {
-  "apiBaseUrl": "http://localhost:8080"
+  "apiBaseUrl": "http://localhost:8080",
+  "googleClientId": "CHANGE_ME_GOOGLE_CLIENT_ID"
 }
 ```
+
+Para o login com Google em desenvolvimento local (Google Identity Services em modo popup), cadastre `http://localhost:3000` e `http://localhost` em **Origens JavaScript autorizadas** no Google Cloud Console (e `https://<WEB_HOST>` em produção).
 
 ## Imagem Docker
 

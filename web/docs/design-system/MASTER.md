@@ -82,6 +82,19 @@ Always pair category color with a `lucide-react` icon and pt-BR label (never col
 - **Motion:** `150–200ms` transitions on `color`, `background-color`, `border-color`, `opacity`,
   and `transform` only — never animate layout bounds (`width`/`height`/`top`). Respect
   `prefers-reduced-motion` (`motion-reduce:transition-none motion-reduce:animate-none`).
+- **Reusable surface & motion utilities (`web/src/index.css`):**
+  - `.afora-glass-surface`: restrained frosted dark surface (`backdrop-filter: blur(14px)`, soft
+    ambient shadow, whisper-quiet `border-subtle`) for focused auth cards and overlays. Prefer tonal
+    layering over nested hard borders, glowing top hairlines, or decorative dot-grids so surfaces
+    feel calm and editorial rather than synthetic.
+  - `.afora-aurora-blob`: very subtle ambient radial depth (`<= 16%` opacity) using brand
+    `royal-purple` / `info` hues (pure CSS, GPU-composited, always `aria-hidden="true"`).
+  - `.afora-enter` + `.afora-enter-delay-{1,2,3}`: smooth `380ms` staggered entrance animating only
+    `opacity` and `translateY`, automatically disabled under `prefers-reduced-motion`.
+- **Cross-origin dark-mode iframe trap:** because `html` sets `color-scheme: dark`, Chromium paints
+  an opaque white backdrop behind cross-origin light iframes (such as Google Identity Services
+  `renderButton`). Wrap third-party light iframes in a tight container with
+  `style={{ colorScheme: 'light' }}` so no white fringe bleeds around rounded button corners.
 
 ## 4. Shared UI component architecture (`web/src/shared/ui/`)
 

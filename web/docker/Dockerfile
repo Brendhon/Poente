@@ -19,8 +19,8 @@ FROM nginx:alpine AS production
 RUN rm /etc/nginx/conf.d/default.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
-# Remove development runtime config so deployments must mount their own /environment.json.
-RUN rm -f /usr/share/nginx/html/environment.json
+# Remove development runtime config templates so deployments must mount their own /environment.json.
+RUN rm -f /usr/share/nginx/html/environment.json /usr/share/nginx/html/environment.json.example
 
 EXPOSE 80
 

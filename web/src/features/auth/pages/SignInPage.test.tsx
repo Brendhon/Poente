@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
+import * as runtimeConfig from '@/shared/environment/runtime-config';
+import { ROUTES } from '@/shared/routes/routes';
+import { AuthProvider, getAccessToken, RequireAuth, saveAuthSession } from '@/shared/session';
+import type { GoogleCredentialResponse } from '../model/google-identity';
+import { SignInPage } from './SignInPage';
+
+const originalAdapter = apiClient.defaults.adapter;
+
+type GoogleWindow = Window & {
+  google?: {
+    accounts?: {
+      id?: {
+        initialize: (config: {
+          client_id: string;
+          callback: (response: GoogleCredentialResponse) => void;
+        }) => void;
+        renderButton: (parent: HTMLElement) => void;
+        disableAutoSelect: () => void;
+      };
+    };
+  };
+};
+
+let capturedCallback: ((response: GoogleCredentialResponse) => void) | null = null;
+
+beforeEach(() => {
+  capturedCallback = null;
+  vi.spyOn(runtimeConfig, 'getRuntimeConfig').mockReturnValue({
+    apiBaseUrl: 'http://localhost:8080',
+    googleClientId: 'test-client-id.apps.googleusercontent.com',
+  });
+
+  (window as GoogleWindow).google = {
+    accounts: {
+      id: {
+        initialize: vi.fn((config) => {
+          capturedCallback = config.callback;
+        }),
+        renderButton: vi.fn((parent) => {
+          const btn = document.createElement('button');
+          btn.textContent = 'Entrar com o Google';
+          parent.appendChild(btn);
+        }),
+        disableAutoSelect: vi.fn(),
+      },
+    },
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  apiClient.defaults.adapter = originalAdapter;
+  setUnauthorizedHandler(null);
+  delete (window as GoogleWindow).google;
+  window.localStorage.clear();
+});
+
+describe('SignInPage', () => {
+  it('completes Google Sign-In and returns the user to the preserved next path', async () => {
+    const queryClient = new QueryClient();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/google') {
+        return {
+          data: {
+            accessToken: 'afora-jwt-token',
+            tokenType: 'Bearer',
+            expiresAt: '2026-12-03T10:15:00Z',
+            user: {
+              id: '550e8400-e29b-41d4-a716-446655440000',
+              email: 'ana@example.com',
+              name: 'Ana Silva',
+              pictureUrl: null,
+            },
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+
+      throw new Error(`Unexpected request: ${config.url}`);
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/trips/details/99?tab=roteiro']}>
+            <Routes>
+              <Route path={ROUTES.login} element={<SignInPage />} />
+              <Route element={<RequireAuth />}>
+                <Route path="/trips/details/:id" element={<div>Detalhes da Viagem</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Entre no Afora' })).toBeInTheDocument();
+      expect(capturedCallback).not.toBeNull();
+    });
+
+    await act(async () => {
+      capturedCallback?.({ credential: 'google-id-token-xyz' });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Detalhes da Viagem')).toBeInTheDocument();
+    });
+    expect(getAccessToken()).toBe('afora-jwt-token');
+  });
+
+  it('displays pt-BR error alert when backend rejects Google token with 401', async () => {
+    const queryClient = new QueryClient();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError(
+        'Unauthorized',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: {
+            error: 'Unauthorized',
+            code: 'INVALID_GOOGLE_TOKEN',
+            message: 'Google ID token is invalid or expired',
+          },
+        },
+      );
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[ROUTES.login]}>
+            <Routes>
+              <Route path={ROUTES.login} element={<SignInPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(capturedCallback).not.toBeNull();
+    });
+
+    await act(async () => {
+      capturedCallback?.({ credential: 'expired-google-token' });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Não foi possível validar sua conta Google. Tente entrar novamente.',
+      );
+    });
+  });
+
+  it('redirects already-authenticated users from /login to sanitized next path', async () => {
+    const queryClient = new QueryClient();
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: {
+        id: 'u-1',
+        email: 'ana@example.com',
+        name: 'Ana Silva',
+        pictureUrl: null,
+      },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/login?next=%2Ftrips%2Fdetails%2F42']}>
+            <Routes>
+              <Route path={ROUTES.login} element={<SignInPage />} />
+              <Route path="/trips/details/:id" element={<div>Viagem Destino</div>} />
+              <Route path={ROUTES.home} element={<div>Início</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Viagem Destino')).toBeInTheDocument();
+    });
+  });
+
+  it('falls back to home when authenticated user visits /login with external next URL', async () => {
+    const queryClient = new QueryClient();
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: {
+        id: 'u-1',
+        email: 'ana@example.com',
+        name: 'Ana Silva',
+        pictureUrl: null,
+      },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/login?next=https%3A%2F%2Fevil.example.com']}>
+            <Routes>
+              <Route path={ROUTES.login} element={<SignInPage />} />
+              <Route path={ROUTES.home} element={<div>Início Seguro</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Início Seguro')).toBeInTheDocument();
+    });
+  });
+});

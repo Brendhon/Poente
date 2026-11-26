@@ -1,0 +1,316 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
+import { localStorageKeys } from '@/shared/storage/keys';
+import { AuthProvider, useAuth } from './AuthProvider';
+import { getAccessToken, getCachedUser, saveAuthSession } from './auth-session';
+
+const originalAdapter = apiClient.defaults.adapter;
+
+afterEach(() => {
+  cleanup();
+  apiClient.defaults.adapter = originalAdapter;
+  setUnauthorizedHandler(null);
+  window.localStorage.clear();
+});
+
+function AuthProbe() {
+  const { status, user, signOut } = useAuth();
+  return (
+    <div>
+      <span data-testid="status">{status}</span>
+      <span data-testid="user">{user?.name ?? 'none'}</span>
+      <button type="button" onClick={signOut}>
+        Sair
+      </button>
+    </div>
+  );
+}
+
+describe('AuthProvider', () => {
+  it('hydrates authenticated user from GET /auth/me and clears only session keys on signOut', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['trips'], [{ id: 't-1' }]);
+
+    window.localStorage.setItem('afora:pref', 'kept');
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'old@example.com',
+      name: 'Old Name',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: {
+        id: 'u-1',
+        email: 'ana@example.com',
+        name: 'Ana Silva',
+        pictureUrl: 'https://lh3.googleusercontent.com/a/ana',
+      },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
+    });
+    expect(screen.getByTestId('user')).toHaveTextContent('Ana Silva');
+    expect(getCachedUser()?.name).toBe('Ana Silva');
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    expect(screen.getByTestId('user')).toHaveTextContent('none');
+    expect(getAccessToken()).toBeNull();
+    expect(getCachedUser()).toBeNull();
+    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+  });
+
+  it('clears expired token when bootstrap GET /auth/me returns 401', async () => {
+    const queryClient = new QueryClient();
+    window.localStorage.setItem('afora:pref', 'kept');
+    saveAuthSession('expired-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError(
+        'Unauthorized',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: { error: 'Unauthorized', code: 'UNAUTHORIZED', message: 'Expired' },
+        },
+      );
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    });
+    expect(getAccessToken()).toBeNull();
+    expect(getCachedUser()).toBeNull();
+    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+  });
+
+  it('ends session and clears cached queries when a protected request returns 401', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['trips'], [{ id: 't-1' }]);
+    window.localStorage.setItem('afora:pref', 'kept');
+
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/auth/me') {
+        return {
+          data: {
+            id: 'u-1',
+            email: 'ana@example.com',
+            name: 'Ana Silva',
+            pictureUrl: null,
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+
+      throw new AxiosError(
+        'Unauthorized',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: { error: 'Unauthorized', code: 'UNAUTHORIZED', message: 'Expired' },
+        },
+      );
+    });
+
+    apiClient.defaults.adapter = adapter;
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
+    });
+
+    await expect(apiClient.get('/trips')).rejects.toThrow();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    });
+    expect(getAccessToken()).toBeNull();
+    expect(getCachedUser()).toBeNull();
+    expect(window.localStorage.getItem('afora:pref')).toBe('kept');
+    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+  });
+
+  it('syncs cross-tab sign-out, storage clear, and account switch via storage events', async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['trips'], [{ id: 't-1' }]);
+
+    saveAuthSession('token-a', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    let activeUser = {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    };
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: activeUser,
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user')).toHaveTextContent('Ana Silva');
+    });
+
+    // Another tab switches to a different account.
+    activeUser = {
+      id: 'u-2',
+      email: 'bruno@example.com',
+      name: 'Bruno Costa',
+      pictureUrl: null,
+    };
+    window.localStorage.setItem(localStorageKeys.accessToken, 'token-b');
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: localStorageKeys.accessToken,
+          oldValue: 'token-a',
+          newValue: 'token-b',
+        }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('user')).toHaveTextContent('Bruno Costa');
+    });
+    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+
+    // Another tab calls localStorage.clear() (key === null).
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    });
+  });
+
+  it('ignores stale /auth/me response that resolves after signOut', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+
+    saveAuthSession('slow-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    let resolveRequest: ((value: unknown) => void) | null = null;
+    apiClient.defaults.adapter = (config: InternalAxiosRequestConfig) =>
+      new Promise((resolve) => {
+        resolveRequest = () =>
+          resolve({
+            data: {
+              id: 'u-1',
+              email: 'ana@example.com',
+              name: 'Ana Silva',
+              pictureUrl: null,
+            },
+            status: 200,
+            statusText: 'OK',
+            headers: new AxiosHeaders(),
+            config,
+          });
+      });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId('status')).toHaveTextContent('loading');
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+
+    await act(async () => {
+      resolveRequest?.(undefined);
+    });
+
+    expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
+    expect(getAccessToken()).toBeNull();
+  });
+});
