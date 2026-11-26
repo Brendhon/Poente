@@ -34,6 +34,8 @@ app:
   name: @project.name@
   version: @project.version@
   description: @project.description@
+  # Fallback zone for "today" when a client omits its local date (derived trip status).
+  time-zone: ${APP_TIME_ZONE:America/Sao_Paulo}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   session:

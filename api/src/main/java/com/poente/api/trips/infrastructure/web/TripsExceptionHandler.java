@@ -1,0 +1,45 @@
+package com.poente.api.trips.infrastructure.web;
+
+import com.poente.api.shared.web.ApiErrorResponse;
+import com.poente.api.trips.domain.InvalidTripException;
+import com.poente.api.trips.domain.TripNotFoundException;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+@RestControllerAdvice(basePackages = "com.poente.api.trips.infrastructure.web")
+public class TripsExceptionHandler {
+
+    @ExceptionHandler(TripNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleTripNotFound(TripNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("Not Found", "TRIP_NOT_FOUND", "Trip not found"));
+    }
+
+    @ExceptionHandler(InvalidTripException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidTrip(InvalidTripException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleValidationError(MethodArgumentNotValidException ex) {
+        String details = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        String message = details.isBlank() ? "Invalid request payload" : details;
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", message));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiErrorResponse> handleInvalidRequest(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse("Bad Request", "INVALID_REQUEST", "Malformed request payload or parameter"));
+    }
+}
