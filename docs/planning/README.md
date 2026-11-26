@@ -8,13 +8,13 @@ completion status.
 
 | Phase | Goal | Tasks | Status |
 |---|---|---|---|
-| **Phase 1 — MVP** | Usable personal travel planner: Google Sign-In, trips, day-grouped itinerary, activities with Google Places (Autocomplete/Details), mobile layout, and installable PWA | `AF-01`–`AF-07` | Planned |
+| **Phase 1 — MVP** | Usable personal travel planner: UI foundation kit, Google Sign-In, trips, day-grouped itinerary, activities with Google Places (Autocomplete/Details), mobile layout, and installable PWA | `AF-01`–`AF-07`, `AF-16` | Planned |
 | **Phase 2 — AI Assistant & Advanced Places** | Google Places Text/Nearby Search and embedded pt-BR Gemini streaming assistant with persisted history and batch write-proposal confirmation cards | `AF-08`–`AF-11` | Planned |
 | **Phase 3 — Rich Planning** | Travelers, lifecycle status (`idea..booked`), FX-converted costs, `DecisionSlot`/comparable options/conditions, assistant rich-planning tools, and shareable pt-BR trip summary | `AF-12`–`AF-15` | Planned |
 
 ## Backlog
 
-- [backlog.md](./backlog.md) — ordered tasks (`AF-01`–`AF-15`) with scope, dependencies, and
+- [backlog.md](./backlog.md) — ordered tasks (`AF-01`–`AF-16`) with scope, dependencies, and
   verifiable acceptance criteria ready for the `ship-task` skill.
 
 ## `UNVERIFIED` items to resolve before coding

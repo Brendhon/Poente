@@ -11,6 +11,7 @@ application consuming `api/` via runtime configuration (`/environment.json`).
 | Folder boundaries, import direction, HTTP client & session | [docs/guidelines/architecture.md](docs/guidelines/architecture.md) |
 | TypeScript rules, naming, comments, file sizes, Tailwind scale | [docs/guidelines/code-conventions.md](docs/guidelines/code-conventions.md) |
 | Component hooks, forms (`useBlocker`/`isDirty`), list/empty states | [docs/guidelines/ui-patterns.md](docs/guidelines/ui-patterns.md) |
+| Design system tokens, shared UI kit (`shared/ui/`), UX & a11y rules | [docs/design-system/MASTER.md](docs/design-system/MASTER.md) |
 | Palette, typography, icons, and brand assets in `web/public/` | [docs/guidelines/branding.md](docs/guidelines/branding.md) |
 | Route constants, lazy loading, guarded/public routes, error boundaries | [docs/guidelines/navigation.md](docs/guidelines/navigation.md) |
 | Browser storage wrappers, key naming, sign-out cleanup | [docs/guidelines/storage.md](docs/guidelines/storage.md) |
@@ -34,8 +35,9 @@ application consuming `api/` via runtime configuration (`/environment.json`).
 - **Centralized routes and storage:** paths come from `shared/routes/routes.ts`; browser storage
   goes through `shared/storage/` wrappers, never raw `localStorage`/`sessionStorage` ->
   `navigation.md`, `storage.md`.
-- **Visual identity:** dark-first Afora palette (`#0d1b2a`, `#1b263b`, `#e0e1dd`, `#a9b4c2`,
-  `#8443a4`), `Poppins` typography, `lucide-react` icons -> `branding.md`.
+- **Visual identity & design system:** dark-first Afora palette (`#0d1b2a`, `#1b263b`, `#e0e1dd`,
+  `#a9b4c2`, `#8443a4`), `Poppins` typography, `lucide-react` icons, and shared UI kit rules ->
+  `branding.md`, `docs/design-system/MASTER.md`.
 
 ## Working here
 

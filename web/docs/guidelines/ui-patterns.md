@@ -6,7 +6,10 @@ High-signal UI conventions and React traps for **Afora**. Complements
 ## Component split & hooks
 
 - Keep helpers in the same file while readable; extract pure helpers to colocated `*.ts` when
-  tested or reused; promote UI to `shared/ui/` only across 3+ call sites or multiple features.
+  tested or reused. Foundational cross-app UI primitives live in `shared/ui/` per
+  [../design-system/MASTER.md](../design-system/MASTER.md) (using Radix UI for
+  accessibility-critical overlays/controls); promote feature-specific UI to `shared/ui/` only
+  across 3+ call sites or multiple features.
 - Use `useEffect` **only** for external side effects (subscriptions, timers, imperative browser
   sync). Never use `useEffect` to compute state that can be derived during render.
 - Always tear down listeners, timers, and pending requests (`AbortController`).

@@ -46,7 +46,9 @@ summaries) in **pt-BR**.
 - Implement strictly what the approved plan specifies. No dead aliases or legacy shims — rename or
   replace in place.
 - Follow module guidelines (`api/docs/guidelines/*`, `web/docs/guidelines/*`,
-  `deploy/docs/guidelines/*`). For UI work, consult `ui-ux-pro-max`, `branding.md`, and
+  `deploy/docs/guidelines/*`). For UI work, read `web/docs/design-system/MASTER.md` (and any
+  matching `web/docs/design-system/pages/<page>.md` override), reuse `web/src/shared/ui/`
+  primitives before adding custom markup, and consult `ui-ux-pro-max`, `branding.md`, and
   `ui-patterns.md`.
 
 ## 5. Self-check before review

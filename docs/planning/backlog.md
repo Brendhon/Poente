@@ -23,9 +23,30 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
+### - [ ] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
+- **Scope:** `web`
+- **Depends on:** None
+- **Goal:** Establish Afora's semantic design tokens in `index.css`, the `cn()` utility, the base
+  authenticated app shell layout, and the foundational reusable UI primitives in `shared/ui/`
+  following [web/docs/design-system/MASTER.md](../../web/docs/design-system/MASTER.md).
+- **Acceptance criteria:**
+  - `web/src/index.css` defines the semantic color, border, accent, feedback, and category tokens
+    verified for WCAG AA contrast on dark surfaces, respecting `prefers-reduced-motion`.
+  - `web/src/shared/ui/` provides `cn.ts`, `Button`, `Field` (`Input`, `Textarea`, `Select`),
+    `Card` compound components, `Badge`, `ConfirmDialog` (Radix UI Dialog with focus trap, Esc
+    handling, and accessible scrim), `Skeleton`, and `StateFeedback` (error+retry, empty, and
+    no-filter-matches views).
+  - Shared primitives enforce >= 44px mobile touch targets, visible focus rings, `lucide-react`
+    icons with proper `aria-hidden` / `aria-label`, and zero imports from `features/`, `pages/`,
+    `layouts/`, or `app/`.
+  - `web/` gate (`pnpm gate`) passes with Vitest unit tests covering `cn`, `ConfirmDialog`
+    accessibility/interaction, and `StateFeedback` states.
+
+---
+
 ### - [ ] `AF-02` — Google Sign-In Screen, Guarded Routes & Runtime `googleClientId`
 - **Scope:** `vertical` (`web`, `deploy`)
-- **Depends on:** `AF-01`
+- **Depends on:** `AF-01`, `AF-16`
 - **Goal:** Deliver `googleClientId` via `/environment.json` at runtime, build the pt-BR Google
   Sign-In screen, protect authenticated routes preserving `next`, and handle session lifecycle.
 - **Acceptance criteria:**
