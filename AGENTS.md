@@ -52,6 +52,7 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 ## Boundaries and stale state
 
 - **Do not commit, branch, push, or revert unless explicitly asked.** Leave changes in the working tree and list every new untracked file.
+- **Terminate finished subagents:** call `manage_subagents` (`kill`) as soon as a subagent returns its final result and no further follow-up is needed, so idle subagents are not left active.
 - Re-read any file immediately before editing if it may have changed outside the session. If its content differs from what you last saw, report the change and re-plan.
 
 ## Conflict resolution order

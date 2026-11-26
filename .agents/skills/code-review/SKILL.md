@@ -27,7 +27,8 @@ review to that target.
 
 When reviewing changes written in the same session, delegate the review to a read-only
 **`research` subagent** (`invoke_subagent`) with the diff/file list and the checklist below so the
-reviewer has fresh eyes and cannot alter files.
+reviewer has fresh eyes and cannot alter files. As soon as the reviewer returns its final report and
+no follow-up is needed, terminate it with `manage_subagents` (`kill`).
 
 Check every touched area against Afora's invariants:
 
