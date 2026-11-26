@@ -1,0 +1,153 @@
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
+import { Button, buttonVariants, StateFeedback } from '@/shared/ui';
+import type { TripFilter } from '../api/trips-api';
+import { TRIPS_PAGE_SIZE, useTripsListQuery } from '../hooks/useTripsQueries';
+import { getTripsLoadErrorMessage } from '../model/trip-errors';
+import { parseTripFilter } from '../model/trip-filters';
+import { TripCard } from '../ui/TripCard';
+import { TripFilterTabs } from '../ui/TripFilterTabs';
+import { TripListSkeleton } from '../ui/TripListSkeleton';
+
+function parsePageParam(raw: string | null): number {
+  if (!raw) {
+    return 0;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    return 0;
+  }
+  return parsed;
+}
+
+export function TripsDashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const activeFilter = parseTripFilter(searchParams.get('filter'));
+  const page = parsePageParam(searchParams.get('page'));
+  const tripsQuery = useTripsListQuery(activeFilter, page);
+
+  function updateQueryParams(nextFilter: TripFilter, nextPage: number) {
+    const nextParams: Record<string, string> = {};
+    if (nextFilter !== 'all') {
+      nextParams.filter = nextFilter;
+    }
+    if (nextPage > 0) {
+      nextParams.page = String(nextPage);
+    }
+    setSearchParams(nextParams);
+  }
+
+  function handleFilterChange(nextFilter: TripFilter) {
+    updateQueryParams(nextFilter, 0);
+  }
+
+  function handlePageChange(nextPage: number) {
+    updateQueryParams(activeFilter, Math.max(0, nextPage));
+  }
+
+  const items = tripsQuery.data?.items ?? [];
+  const total = tripsQuery.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / TRIPS_PAGE_SIZE));
+  const showPagination = !tripsQuery.isLoading && !tripsQuery.isError && total > TRIPS_PAGE_SIZE;
+
+  return (
+    <section className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+            Minhas viagens
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            Organize viagens ativas, futuras e passadas em um só lugar.
+          </p>
+        </div>
+
+        <Link
+          to={ROUTES.tripNew}
+          className={buttonVariants({
+            variant: 'primary',
+            className: 'w-full sm:w-auto',
+          })}
+        >
+          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Nova viagem</span>
+        </Link>
+      </div>
+
+      <TripFilterTabs activeFilter={activeFilter} onChange={handleFilterChange} />
+
+      {tripsQuery.isLoading ? (
+        <TripListSkeleton />
+      ) : tripsQuery.isError ? (
+        <StateFeedback
+          variant="error"
+          title="Não foi possível carregar suas viagens"
+          description={getTripsLoadErrorMessage(tripsQuery.error)}
+          actionLabel="Tentar novamente"
+          onAction={() => {
+            void tripsQuery.refetch();
+          }}
+        />
+      ) : items.length === 0 && activeFilter === 'all' ? (
+        <StateFeedback
+          variant="empty"
+          title="Você ainda não tem viagens"
+          description="Crie sua primeira viagem para definir destino, datas e começar seu planejamento."
+          action={
+            <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Criar primeira viagem</span>
+            </Link>
+          }
+        />
+      ) : items.length === 0 ? (
+        <StateFeedback
+          variant="no-matches"
+          title="Nenhuma viagem encontrada neste filtro"
+          description="Não há viagens correspondentes ao status selecionado no momento."
+          actionLabel="Limpar filtros"
+          onAction={() => handleFilterChange('all')}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {items.map((trip) => (
+            <TripCard key={trip.id} trip={trip} />
+          ))}
+        </div>
+      )}
+
+      {showPagination ? (
+        <nav
+          aria-label="Paginação de viagens"
+          className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-4"
+        >
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Página {page + 1} de {totalPages}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={page <= 0 || tripsQuery.isFetching}
+              onClick={() => handlePageChange(page - 1)}
+              leftIcon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={page + 1 >= totalPages || tripsQuery.isFetching}
+              onClick={() => handlePageChange(page + 1)}
+              rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
+            >
+              Próxima
+            </Button>
+          </div>
+        </nav>
+      ) : null}
+    </section>
+  );
+}

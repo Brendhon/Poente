@@ -1,0 +1,226 @@
+import { ArrowLeft, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
+import {
+  Button,
+  buttonVariants,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  Skeleton,
+  StateFeedback,
+} from '@/shared/ui';
+import type { TripMutationPayload } from '../api/trips-api';
+import {
+  useDeleteTripMutation,
+  useTripQuery,
+  useUpdateTripMutation,
+} from '../hooks/useTripsQueries';
+import { formatTripDateRange } from '../model/trip-dates';
+import {
+  getTripDeleteErrorMessage,
+  getTripSaveErrorMessage,
+  getTripsLoadErrorMessage,
+  isTripMissingOrInvalidIdError,
+} from '../model/trip-errors';
+import { toTripFormValues } from '../model/trip-form-schema';
+import { TripForm, type TripFormSubmitHelpers } from '../ui/TripForm';
+import { TripStatusBadge } from '../ui/TripStatusBadge';
+
+export function TripSettingsPage() {
+  const { tripId = '' } = useParams();
+  const navigate = useNavigate();
+
+  const deleteMutation = useDeleteTripMutation(tripId);
+  const tripQuery = useTripQuery(tripId, !deleteMutation.isSuccess);
+  const updateMutation = useUpdateTripMutation(tripId);
+
+  const deleteBypassRef = useRef(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+
+  async function handleUpdate(
+    payload: TripMutationPayload,
+    { resetWithValues }: TripFormSubmitHelpers,
+  ) {
+    setSubmitError(null);
+    setSubmitSuccessMessage(null);
+    try {
+      const updated = await updateMutation.mutateAsync(payload);
+      resetWithValues(toTripFormValues(updated));
+      setSubmitSuccessMessage('Alterações salvas com sucesso.');
+    } catch (error) {
+      setSubmitError(getTripSaveErrorMessage(error));
+    }
+  }
+
+  async function handleConfirmDelete() {
+    setDeleteError(null);
+    try {
+      await deleteMutation.mutateAsync();
+      deleteBypassRef.current = true;
+      setIsDeleteDialogOpen(false);
+      navigate(ROUTES.home, { replace: true });
+    } catch (error) {
+      setIsDeleteDialogOpen(false);
+      setDeleteError(getTripDeleteErrorMessage(error));
+    }
+  }
+
+  if (tripQuery.isLoading) {
+    return (
+      <section
+        role="status"
+        aria-label="Carregando configurações da viagem"
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6"
+      >
+        <Skeleton className="h-6 w-36" />
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </section>
+    );
+  }
+
+  if (tripQuery.isError || !tripQuery.data) {
+    const isNotFound = isTripMissingOrInvalidIdError(tripQuery.error);
+
+    return (
+      <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        {isNotFound ? (
+          <StateFeedback
+            variant="empty"
+            title="Viagem não encontrada"
+            description="Esta viagem não existe, foi removida ou não pertence à sua conta."
+            action={
+              <Link to={ROUTES.home} className={buttonVariants({ variant: 'primary' })}>
+                Voltar às viagens
+              </Link>
+            }
+          />
+        ) : (
+          <StateFeedback
+            variant="error"
+            title="Não foi possível carregar a viagem"
+            description={getTripsLoadErrorMessage(tripQuery.error)}
+            actionLabel="Tentar novamente"
+            onAction={() => {
+              void tripQuery.refetch();
+            }}
+          />
+        )}
+      </section>
+    );
+  }
+
+  const trip = tripQuery.data;
+
+  return (
+    <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
+      <div className="space-y-3">
+        <Link
+          to={ROUTES.home}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-canvas)] motion-reduce:transition-none"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Voltar às viagens</span>
+        </Link>
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] md:text-3xl">
+              {trip.name}
+            </h1>
+            <p className="text-sm text-[var(--color-text-secondary)]">
+              {trip.country.name} · {formatTripDateRange(trip.startDate, trip.endDate)}
+            </p>
+          </div>
+          <TripStatusBadge status={trip.status} size="md" />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2" className="font-display text-lg font-semibold">
+            Configurações da viagem
+          </CardTitle>
+          <CardDescription>
+            Atualize o nome, país, datas, destinos ou descrição desta viagem.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <TripForm
+            key={trip.id}
+            mode="edit"
+            initialTrip={trip}
+            isSubmitting={updateMutation.isPending}
+            submitError={submitError}
+            submitSuccessMessage={submitSuccessMessage}
+            onSubmit={handleUpdate}
+            onCancel={() => navigate(ROUTES.home)}
+            externalBypassRef={deleteBypassRef}
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="border-[var(--color-danger)]/35">
+        <CardHeader>
+          <CardTitle
+            as="h2"
+            className="font-display text-lg font-semibold text-[var(--color-danger)]"
+          >
+            Excluir viagem
+          </CardTitle>
+          <CardDescription>
+            Esta ação remove permanentemente a viagem e não pode ser desfeita.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {deleteError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]"
+            >
+              {deleteError}
+            </div>
+          ) : null}
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="danger"
+              disabled={updateMutation.isPending}
+              isLoading={deleteMutation.isPending}
+              leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setIsDeleteDialogOpen(true)}
+            >
+              Excluir viagem
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+        title="Excluir viagem?"
+        description={`Tem certeza de que deseja excluir "${trip.name}"? Esta ação é permanente e não poderá ser desfeita.`}
+        confirmLabel="Excluir viagem"
+        cancelLabel="Cancelar"
+        variant="danger"
+        isConfirming={deleteMutation.isPending}
+        onConfirm={() => {
+          void handleConfirmDelete();
+        }}
+      />
+    </section>
+  );
+}

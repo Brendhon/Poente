@@ -1,9 +1,9 @@
 import { LogOut } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { useAuth } from '@/shared/session';
-import { Button } from '@/shared/ui';
+import { Button, Skeleton } from '@/shared/ui';
 
 export interface AppLayoutProps {
   headerActions?: ReactNode;
@@ -105,7 +105,16 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
         tabIndex={-1}
         className="mx-auto flex w-full max-w-7xl flex-1 scroll-mt-16 flex-col px-4 py-6 focus:outline-none md:px-6 md:py-8 lg:px-8"
       >
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="space-y-4 py-2" aria-busy="true" aria-label="Carregando página">
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="h-40 w-full rounded-xl" />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

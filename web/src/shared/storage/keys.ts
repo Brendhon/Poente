@@ -7,4 +7,5 @@ export const localStorageKeys = {
 
 export const sessionStorageKeys = {
   postLoginRedirect: `${APP_STORAGE_PREFIX}postLoginRedirect`,
+  lazyRetry: `${APP_STORAGE_PREFIX}lazyRetry`,
 } as const;
