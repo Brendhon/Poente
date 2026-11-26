@@ -1,0 +1,18 @@
+# Production overrides: disable API docs and require secrets with no fallback defaults.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  session:
+    jwt-secret: ${SESSION_JWT_SECRET}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID}
+  gemini:
+    api-key: ${GEMINI_API_KEY}
+  places:
+    api-key: ${GOOGLE_PLACES_API_KEY}

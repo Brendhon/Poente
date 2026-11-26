@@ -1,19 +1,54 @@
 # Afora — API (Back-end)
 
-API back-end do **Afora**, construída em **Java** e **Spring Boot** como monolito modular com bounded contexts hexagonais e persistência em **PostgreSQL**.
+API back-end do **Afora**, construída em **Java** e **Spring Boot** como monolito modular com bounded contexts hexagonais (`auth`, `trips`, `places`, `assistant`, `shared`) e persistência em **PostgreSQL** gerenciada pelo **Flyway**.
 
-## Responsabilidade
+## Como Executar
 
-Fornecer regras de negócio, autenticação, autorização por propriedade de recurso e persistência de dados para o front-end em [`../web`](../web/README.md) e futuras integrações.
+Todos os comandos abaixo assumem o diretório `api/`:
+
+```bash
+# Subir PostgreSQL de desenvolvimento (5438) e de testes em memória (5439)
+docker compose -f docker/docker-compose.yml up -d postgres postgres-test
+
+# Formatar, compilar, rodar testes em Postgres real e ArchUnit (no JDK 25 local)
+./mvnw -ntp spotless:apply verify      # Windows PowerShell: .\mvnw.cmd -ntp spotless:apply verify
+
+# Subir a API localmente
+./mvnw spring-boot:run
+# Healthcheck: http://localhost:8080/actuator/health -> {"status":"UP"}
+# Swagger UI (apenas fora de prod): http://localhost:8080/swagger-ui.html
+```
+
+O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres-test`, mantendo o ciclo rápido e simples — veja [docs/guidelines/quality.md](./docs/guidelines/quality.md)).
+
+## Variáveis de Ambiente Principais
+
+| Variável | Padrão (dev) | Obrigatória em `prod` | Descrição |
+| :--- | :--- | :---: | :--- |
+| `SERVER_PORT` | `8080` | Não | Porta HTTP da API |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `afora` | Sim | Endereço e nome do banco PostgreSQL |
+| `DB_USER` / `DB_PASSWORD` | `afora` / `afora` | Sim | Credenciais do banco |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | **Sim** | Origens permitidas para o front-end |
+| `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
+| `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `gemini-2.5-flash` | **Sim** | Chave e modelo do provedor Gemini (servidor) |
+| `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
+| `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
+
+## Imagem Docker
+
+```bash
+api/docker/scripts/build.sh                                    # afora-api:<versão do pom.xml>
+DOCKER_USERNAME=u DOCKER_TOKEN=t api/docker/scripts/push.sh <org>
+
+# Stack local completa (PostgreSQL + API buildada do código-fonte)
+docker compose -f api/docker/docker-compose.yml up -d --build
+```
 
 ## Documentação e Padrões
 
 - **Regras do módulo:** [AGENTS.md](./AGENTS.md)
 - **Convenções e DoD de isolamento por usuário:** [docs/CONVENTIONS.md](./docs/CONVENTIONS.md)
-- **Guidelines de back-end (arquitetura, persistência, segurança, API e gate):** [docs/guidelines/README.md](./docs/guidelines/README.md)
+- **Guidelines de back-end:** [docs/guidelines/README.md](./docs/guidelines/README.md)
 - **Notas de design:** [docs/design-notes/README.md](./docs/design-notes/README.md)
-- **Imagens Docker:** [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md)
-
-## Como Executar
-
-*Os comandos de subida do PostgreSQL local, testes e execução da API serão adicionados após a inicialização do projeto Maven em `api/`.*
+- **Padrão de imagens Docker:** [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md)
