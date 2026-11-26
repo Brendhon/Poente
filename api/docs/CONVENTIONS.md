@@ -1,11 +1,11 @@
-# Conventions — Afora API (`api/`)
+# Conventions — Poente API (`api/`)
 
-Operational checklist and resource-ownership rules for the Afora backend. Detailed rules live in
+Operational checklist and resource-ownership rules for the Poente backend. Detailed rules live in
 [guidelines/README.md](guidelines/README.md).
 
 ## Resource ownership DoD (mandatory)
 
-Afora stores personal travel data (trips, itineraries, waypoints, activities, preferences). Every
+Poente stores personal travel data (trips, itineraries, waypoints, activities, preferences). Every
 endpoint and query touching user-owned data has no database-level RLS safety net unless explicitly
 added — **ownership isolation is enforced in application code and verified by tests**:
 

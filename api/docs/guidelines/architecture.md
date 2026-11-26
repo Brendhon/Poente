@@ -6,7 +6,7 @@ build.
 ## Modular monolith
 
 One Spring Boot deployable using the latest stable Java and Spring Boot release (exact versions
-live in `api/pom.xml`). Top-level packages under `com.afora.api` split the system into low-coupling
+live in `api/pom.xml`). Top-level packages under `com.poente.api` split the system into low-coupling
 **bounded contexts** plus a `shared` kernel:
 
 | Package | Bounded context |
@@ -17,7 +17,7 @@ live in `api/pom.xml`). Top-level packages under `com.afora.api` split the syste
 | `assistant` | Embedded conversational AI planner (streaming chat, tool calling, `AiProvider` port, PostgreSQL chat history) |
 | `shared` | Shared kernel (`PublicPaths`, `ApiErrorResponse`, `OpenApiConfig`, `AuthPrincipal`) |
 
-Keep this table in sync with `api/src/main/java/com/afora/api/` as contexts are implemented.
+Keep this table in sync with `api/src/main/java/com/poente/api/` as contexts are implemented.
 
 ## Layering per bounded context
 

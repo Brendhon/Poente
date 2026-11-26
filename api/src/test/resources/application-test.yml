@@ -1,9 +1,9 @@
 # Tests run against real PostgreSQL with Flyway enabled, isolated from the local dev database.
 spring:
   datasource:
-    url: jdbc:postgresql://${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5439}/${TEST_DB_NAME:afora}
-    username: ${TEST_DB_USER:afora}
-    password: ${TEST_DB_PASSWORD:afora}
+    url: jdbc:postgresql://${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5439}/${TEST_DB_NAME:poente}
+    username: ${TEST_DB_USER:poente}
+    password: ${TEST_DB_PASSWORD:poente}
 
 app:
   cors:

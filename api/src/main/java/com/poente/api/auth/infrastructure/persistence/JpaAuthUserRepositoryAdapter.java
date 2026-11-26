@@ -1,0 +1,43 @@
+package com.poente.api.auth.infrastructure.persistence;
+
+import com.poente.api.auth.domain.AuthUser;
+import com.poente.api.auth.domain.GoogleIdentity;
+import com.poente.api.auth.domain.port.AuthUserRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class JpaAuthUserRepositoryAdapter implements AuthUserRepository {
+
+    private final SpringDataAuthUserRepository jpaRepository;
+    private final Clock clock;
+
+    public JpaAuthUserRepositoryAdapter(SpringDataAuthUserRepository jpaRepository, Clock clock) {
+        this.jpaRepository = jpaRepository;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public AuthUser upsertByGoogleIdentity(GoogleIdentity identity) {
+        Instant now = Instant.now(clock);
+        AuthUserEntity saved = jpaRepository.upsert(
+                UUID.randomUUID(),
+                identity.googleSub(),
+                identity.email(),
+                identity.name(),
+                identity.pictureUrl(),
+                now);
+        return saved.toDomain();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AuthUser> findById(UUID userId) {
+        return jpaRepository.findById(userId).map(AuthUserEntity::toDomain);
+    }
+}

@@ -1,4 +1,4 @@
-# Design Notes — Afora API (`api/`)
+# Design Notes — Poente API (`api/`)
 
 Backend architecture rationale: **why** a constraint or design choice exists and what breaks if it
 is changed. Design notes never override [../guidelines/README.md](../guidelines/README.md).

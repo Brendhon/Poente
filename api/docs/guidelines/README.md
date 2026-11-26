@@ -1,4 +1,4 @@
-# Guidelines — Afora API (`api/`)
+# Guidelines — Poente API (`api/`)
 
 Canonical backend engineering rules. Entry point: [../CONVENTIONS.md](../CONVENTIONS.md).
 

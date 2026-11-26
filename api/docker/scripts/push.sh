@@ -1,16 +1,16 @@
 #!/bin/bash
-# Pushes an already built afora-api image to a registry namespace.
+# Pushes an already built poente-api image to a registry namespace.
 #
 #   api/docker/scripts/push.sh <namespace> [tag]
 #
-# Publishes <namespace>/afora-api:<tag>; without a tag, reads the version from api/pom.xml.
+# Publishes <namespace>/poente-api:<tag>; without a tag, reads the version from api/pom.xml.
 # Authenticates with DOCKER_USERNAME and DOCKER_TOKEN when both are set, otherwise reuses the
 # active `docker login` session. Never prompts interactively.
 
 set -euo pipefail
 
 API_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-REPOSITORY="afora-api"
+REPOSITORY="poente-api"
 
 NAMESPACE="${1:-}"
 TAG="${2:-}"
@@ -24,7 +24,7 @@ if [ -z "$NAMESPACE" ]; then
 fi
 
 if [ -z "$TAG" ]; then
-    TAG="$(awk '/<artifactId>afora-api<\/artifactId>/{found=1; next} found && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' "$API_ROOT/pom.xml")"
+    TAG="$(awk '/<artifactId>poente-api<\/artifactId>/{found=1; next} found && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' "$API_ROOT/pom.xml")"
 fi
 if [ -z "$TAG" ]; then
     echo "Could not read version from api/pom.xml; pass a tag explicitly." >&2

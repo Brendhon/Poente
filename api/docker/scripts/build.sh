@@ -1,14 +1,14 @@
 #!/bin/bash
-# Builds the afora-api Docker image.
+# Builds the poente-api Docker image.
 #
 #   api/docker/scripts/build.sh [tag] [--no-cache]
 #
-# Without a tag, reads the project version from api/pom.xml anchored on <artifactId>afora-api</artifactId>.
+# Without a tag, reads the project version from api/pom.xml anchored on <artifactId>poente-api</artifactId>.
 
 set -euo pipefail
 
 API_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-REPOSITORY="afora-api"
+REPOSITORY="poente-api"
 
 TAG=""
 NO_CACHE=""
@@ -21,7 +21,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$TAG" ]; then
-    TAG="$(awk '/<artifactId>afora-api<\/artifactId>/{found=1; next} found && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' "$API_ROOT/pom.xml")"
+    TAG="$(awk '/<artifactId>poente-api<\/artifactId>/{found=1; next} found && /<version>/{gsub(/.*<version>|<\/version>.*/, ""); print; exit}' "$API_ROOT/pom.xml")"
 fi
 if [ -z "$TAG" ]; then
     echo "Could not read version from api/pom.xml; pass a tag explicitly." >&2

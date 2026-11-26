@@ -11,15 +11,15 @@
         <relativePath />
     </parent>
 
-    <groupId>com.afora</groupId>
-    <artifactId>afora-api</artifactId>
+    <groupId>com.poente</groupId>
+    <artifactId>poente-api</artifactId>
     <version>0.1.0</version>
-    <name>afora-api</name>
-    <description>Afora personal travel planner backend API</description>
+    <name>poente-api</name>
+    <description>Poente personal travel planner backend API</description>
 
     <properties>
         <java.version>25</java.version>
-        <start-class>com.afora.api.AforaApiApplication</start-class>
+        <start-class>com.poente.api.PoenteApiApplication</start-class>
         <!-- ArchUnit 1.5+ supports Java 25 bytecode; older versions silently skip classes. -->
         <archunit.version>1.5.1</archunit.version>
         <spotless.version>2.46.1</spotless.version>
