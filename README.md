@@ -21,6 +21,9 @@ Poente/
 ├── deploy/       # Pilha de produção (Docker Compose + Traefik + scripts)
 ├── docs/         # Especificação de produto, guidelines transversais e notas de design
 ├── .agents/      # Skills e hooks de automação para agentes
+├── .lefthook/    # Scripts dos Git hooks locais
+├── lefthook.yml  # Configuração do Lefthook (pre-commit, commit-msg, pre-push)
+├── package.json  # Pacote raiz dedicado ao Lefthook
 ├── AGENTS.md     # Regras operacionais do monorepo
 └── README.md
 ```
@@ -37,13 +40,16 @@ Poente/
 ## Início Rápido (Local)
 
 ```bash
-# 1. Subir PostgreSQL local (dev + banco de teste)
+# 1. Instalar Git hooks locais na raiz (Lefthook)
+pnpm install
+
+# 2. Subir PostgreSQL local (dev + banco de teste)
 docker compose -f api/docker/docker-compose.yml up -d postgres postgres-test
 
-# 2. Rodar o gate da API (em api/)
+# 3. Rodar o gate da API (em api/)
 ./mvnw -ntp spotless:apply verify
 
-# 3. Instalar e rodar o front-end (em web/)
+# 4. Instalar e rodar o front-end (em web/)
 pnpm install
 pnpm dev      # http://localhost:3000
 ```

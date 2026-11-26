@@ -33,6 +33,10 @@ web/.next/
 # Configuração local de agentes (IDs externos pessoais)
 .agents/*.local.md
 
+# Git hooks locais (sobrescritas pessoais do Lefthook)
+lefthook-local.yml
+.lefthook-local.yml
+
 # Back-end (Java / Maven / Gradle)
 api/target/
 api/build/

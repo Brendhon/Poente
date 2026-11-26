@@ -1,0 +1,57 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: repo-guards
+      run: node .lefthook/pre-commit-guards.mjs {staged_files}
+
+    - name: web-format
+      root: web/
+      glob: "**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css,yml,yaml}"
+      stage_fixed: true
+      run: pnpm exec prettier --ignore-path .prettierignore --ignore-unknown --write {staged_files}
+
+    - name: web-lint
+      root: web/
+      glob: "**/*.{ts,tsx,js,jsx,mjs,cjs}"
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+
+    - name: api-spotless
+      glob: "api/src/**/*.java"
+      stage_fixed: true
+      run: node .lefthook/run-api.mjs spotless {staged_files}
+
+    - name: compose-config
+      glob: "{deploy/**/docker-compose.yml,deploy/**/environment.example,api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
+      run: node .lefthook/check-deploy.mjs compose {staged_files}
+
+    - name: shellcheck
+      glob: "**/*.sh"
+      run: node .lefthook/check-deploy.mjs shellcheck {staged_files}
+
+commit-msg:
+  jobs:
+    - name: conventional-commit
+      run: node .lefthook/validate-commit-msg.mjs {1}
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: web-gate
+      files: node .lefthook/list-push-files.mjs
+      glob: "web/**"
+      run: pnpm --dir web gate
+
+    - name: api-verify-light
+      files: node .lefthook/list-push-files.mjs
+      glob: "api/**"
+      run: node .lefthook/run-api.mjs pre-push
+
+    - name: compose-config
+      files: node .lefthook/list-push-files.mjs
+      glob: "{deploy/**/docker-compose.yml,deploy/**/environment.example,api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
+      run: node .lefthook/check-deploy.mjs compose {files}
+
+    - name: shellcheck
+      files: node .lefthook/list-push-files.mjs
+      glob: "**/*.sh"
+      run: node .lefthook/check-deploy.mjs shellcheck {files}

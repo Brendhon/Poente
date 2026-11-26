@@ -34,6 +34,7 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 
 - One concern per commit; pick the type the change actually is.
 - Imperative subject that stands on its own; body explains *why*, not what the diff shows.
+- Local Git hooks (`lefthook.yml`, installed via root `pnpm install`) enforce staged lint/formatting, secret and Flyway immutability guards, Conventional Commits in `commit-msg`, and Docker-free module checks in `pre-push` — never bypass with `--no-verify`.
 - Full protocol -> skill `commit`.
 
 ## Simplicity budget
