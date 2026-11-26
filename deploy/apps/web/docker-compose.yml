@@ -1,0 +1,35 @@
+# Production stack for afora-web (Nginx serving built React bundle + mounted environment.json).
+# Start deploy/edge first so afora_network exists.
+#
+#   cd deploy/apps/web && docker compose up -d
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  afora-web:
+    image: ${DOCKER_IMAGE:?Set DOCKER_IMAGE in .env (pinned version tag)}
+    container_name: afora-web
+    restart: unless-stopped
+    logging: *default-logging
+    expose:
+      - "80"
+    volumes:
+      - ./environment.json:/usr/share/nginx/html/environment.json:ro
+    networks:
+      - afora-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${NETWORK_NAME:-afora_network}"
+      - "traefik.http.routers.afora-web.rule=Host(`${WEB_HOST:?Set WEB_HOST in .env}`)"
+      - "traefik.http.routers.afora-web.entrypoints=websecure"
+      - "traefik.http.routers.afora-web.tls=true"
+      - "traefik.http.services.afora-web.loadbalancer.server.port=80"
+
+networks:
+  afora-network:
+    external: true
+    name: ${NETWORK_NAME:-afora_network}

@@ -1,0 +1,5 @@
+# Shared Docker network created by edge/ and consumed as external by apps/*.
+NETWORK_NAME=afora_network
+
+# Traefik log level (DEBUG, INFO, WARN, ERROR).
+TRAEFIK_LOG_LEVEL=INFO

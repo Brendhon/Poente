@@ -1,14 +1,14 @@
 <h1 align="center">Afora</h1>
 
 <p align="center">
-  <strong>Planejador de viagens pessoal, estruturado em monorepo com front-end React, API em Java e pilha de implantação Docker.</strong>
+  <strong>Planejador de viagens pessoal com assistente de IA embutido, estruturado em monorepo com front-end React, API em Java e pilha de produção Docker.</strong>
 </p>
 
 ---
 
 ## Sobre o Projeto
 
-O **Afora** centraliza o planejamento de viagens, roteiros, pontos de interesse e organização de atividades em uma arquitetura modular dentro de um único repositório.
+O **Afora** centraliza o planejamento de viagens, roteiros dia a dia, busca de lugares, custos e um assistente conversacional de IA dentro de um único repositório modular.
 
 ---
 
@@ -16,10 +16,10 @@ O **Afora** centraliza o planejamento de viagens, roteiros, pontos de interesse 
 
 ```text
 Afora/
-├── web/          # Aplicação front-end em React + TypeScript + Vite
+├── web/          # Aplicação front-end em React + TypeScript + Vite + Tailwind
 ├── api/          # API back-end em Java + Spring Boot (monolito modular hexagonal)
-├── deploy/       # Pilha de produção (Docker Compose, Traefik e scripts)
-├── docs/         # Guidelines transversais, imagens Docker e notas de design
+├── deploy/       # Pilha de produção (Docker Compose + Traefik + scripts)
+├── docs/         # Especificação de produto, guidelines transversais e notas de design
 ├── .agents/      # Skills e hooks de automação para agentes
 ├── AGENTS.md     # Regras operacionais do monorepo
 └── README.md
@@ -27,15 +27,32 @@ Afora/
 
 | Módulo | Descrição | Documentação | Regras do Agente |
 | :--- | :--- | :--- | :--- |
-| `web/` | Interface web em React | [web/README.md](./web/README.md) | [web/AGENTS.md](./web/AGENTS.md) |
-| `api/` | API REST em Java | [api/README.md](./api/README.md) | [api/AGENTS.md](./api/AGENTS.md) |
+| `web/` | Interface web em React (pt-BR) | [web/README.md](./web/README.md) | [web/AGENTS.md](./web/AGENTS.md) |
+| `api/` | API REST em Java + PostgreSQL | [api/README.md](./api/README.md) | [api/AGENTS.md](./api/AGENTS.md) |
 | `deploy/` | Implantação em produção (Docker Compose + Traefik) | [deploy/README.md](./deploy/README.md) | [deploy/AGENTS.md](./deploy/AGENTS.md) |
-| `docs/` | Política editorial, imagens Docker e notas de design | [docs/guidelines/README.md](./docs/guidelines/README.md) | [AGENTS.md](./AGENTS.md) |
+| `docs/` | Produto, política editorial, imagens Docker e design notes | [docs/product/README.md](./docs/product/README.md) | [AGENTS.md](./AGENTS.md) |
 
 ---
 
-## Diretrizes de Engenharia
+## Início Rápido (Local)
 
+```bash
+# 1. Subir PostgreSQL local (dev + banco de teste)
+docker compose -f api/docker/docker-compose.yml up -d postgres postgres-test
+
+# 2. Rodar o gate da API (em api/)
+./mvnw -ntp spotless:apply verify
+
+# 3. Instalar e rodar o front-end (em web/)
+pnpm install
+pnpm dev      # http://localhost:5173
+```
+
+---
+
+## Diretrizes e Produto
+
+- **Especificação de produto, domínio e assistente de IA:** [docs/product/README.md](./docs/product/README.md)
 - **Política editorial e padrões transversais:** [docs/guidelines/README.md](./docs/guidelines/README.md)
 - **Geração e publicação de imagens Docker:** [docs/guidelines/docker-images.md](./docs/guidelines/docker-images.md)
 - **Notas de design:** [docs/design-notes/README.md](./docs/design-notes/README.md)

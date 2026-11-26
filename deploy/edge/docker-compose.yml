@@ -1,0 +1,42 @@
+# Edge reverse proxy (Traefik) for Afora production deployment.
+# Creates the shared external network consumed by deploy/apps/*.
+#
+#   cd deploy/edge && docker compose up -d
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  traefik:
+    image: traefik:v3.7
+    container_name: afora-traefik
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - "--api.dashboard=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      - "--log.level=${TRAEFIK_LOG_LEVEL:-INFO}"
+      - "--accesslog=true"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/certs:/etc/traefik/certs:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+    networks:
+      - afora-network
+
+networks:
+  afora-network:
+    driver: bridge
+    name: ${NETWORK_NAME:-afora_network}

@@ -1,0 +1,8 @@
+# Shared external edge network (must match deploy/edge/.env).
+NETWORK_NAME=afora_network
+
+# Pinned container image (e.g. <namespace>/afora-web:0.1.0).
+DOCKER_IMAGE=brendhon/afora-web:0.1.0
+
+# Public frontend hostname routed by Traefik.
+WEB_HOST=afora.example.com

@@ -1,0 +1,6 @@
+# Dynamic TLS configuration for Traefik.
+# Place cert.pem and key.pem inside deploy/edge/traefik/certs/ (gitignored).
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/cert.pem
+      keyFile: /etc/traefik/certs/key.pem
