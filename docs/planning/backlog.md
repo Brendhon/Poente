@@ -44,7 +44,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-02` — Google Sign-In Screen, Guarded Routes & Runtime `googleClientId`
+### - [x] `AF-02` — Google Sign-In Screen, Guarded Routes & Runtime `googleClientId`
 - **Scope:** `vertical` (`web`, `deploy`)
 - **Depends on:** `AF-01`, `AF-16`
 - **Goal:** Deliver `googleClientId` via `/environment.json` at runtime, build the pt-BR Google
