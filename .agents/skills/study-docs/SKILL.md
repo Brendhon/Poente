@@ -1,29 +1,31 @@
 ---
 name: study-docs
 description: >-
-  Lightweight product planning, local task tracker/backlog (docs/planning/), and focused
+  Lightweight product planning, Notion MCP task tracker/backlog management, and focused
   technical studies (docs/studies/<topic>/study.md) for Poente. Use when planning product scope,
-  MVP phases, user flows, breaking work into AF-## tasks with acceptance criteria, or comparing
-  concrete technical alternatives before implementing.
+  MVP phases, user flows, breaking work into AF-## tasks with acceptance criteria in Notion, or
+  comparing concrete technical alternatives before implementing.
 ---
 
 # Poente — Lean Product Planning & Technical Studies
 
 Keep planning clear, concise, and free of corporate ceremony. Always discuss with the user in
-**pt-BR**; write the resulting files under `docs/**` in **English** (per root `AGENTS.md`).
+**pt-BR**; write repository files under `docs/**` in **English** (per root `AGENTS.md`), and write
+Notion task cards in the language specified by `.agents/task-tracker.local.md`.
 
-Templates live in `./templates/`. Copy the matching template and strip HTML comments before
-finishing.
+Technical study templates live in `./templates/`. Copy `./templates/study.md` and strip HTML
+comments before finishing.
 
 ## Two lean modes
 
-### Mode 1: Product Planning & Local Backlog (`docs/planning/`)
+### Mode 1: Product Planning & Notion Backlog
 
 Use when defining product scope, MVP cuts, journeys, or breaking features into an executable
-development checklist and local task tracker.
+backlog in the external task tracker.
 
-1. **Ground in source:** read `AGENTS.md`, `docs/product/*`, and inspect `api/` and `web/` so
-   nothing contradicts the existing scaffold.
+1. **Ground in source:** read `AGENTS.md`, `docs/product/*`, `.agents/task-tracker.local.md` (or
+   `.agents/task-tracker.example.md` if absent), and inspect `api/` and `web/` so nothing
+   contradicts the existing scaffold.
 2. **Interview first (in pt-BR):** ask focused, short batches of questions to lock down:
    - MVP cut vs. later phases;
    - core screens, user flows, and edge cases;
@@ -33,15 +35,15 @@ development checklist and local task tracker.
 3. **Write lean outputs (only after user alignment):**
    - **Update `docs/product/*` in place** with finalized product decisions (rewrite affected
      sections; never append changelog notes).
-   - **Create/update `docs/planning/`** using `./templates/planning-readme.md` and
-     `./templates/backlog.md`:
-     - `docs/planning/README.md`: phase overview (MVP -> Phase 2 -> Phase 3), execution order,
-       and progress summary.
-     - `docs/planning/backlog.md` (split into `phase-01-<name>.md`, `phase-02-<name>.md` only if
-       it grows past ~150 lines): numbered tasks (`AF-01`, `AF-02`...) with checkbox (`[ ]`/`[x]`),
-       scope (`api`, `web`, `deploy`, or `vertical`), 1–2 line goal, dependencies, and 3–5
-       verifiable acceptance criteria.
-4. **Stable IDs:** once an `AF-##` task ID exists, never renumber it; append new tasks at the end.
+   - **Create/update tasks in Notion via MCP** in the data source configured in
+     `.agents/task-tracker.local.md` (using `notion-query-data-sources`, `notion-create-pages`,
+     `notion-update-page`):
+     - Use numbered codes (`AF-##` for planned phases, `ICE-##` for `Icebox`), `Ordem`, `Fase`,
+       `Escopo` (`api`, `web`, `deploy`), `Tipo`, 1–2 line `Descrição`, `Depende de` relations,
+       and `## Critérios de aceite` checkboxes inside the page body (plus a `<callout>` for any
+       `UNVERIFIED` decision).
+4. **Stable IDs:** once an `AF-##` or `ICE-##` code exists, never renumber it; append new tasks at
+   the end.
 
 ### Mode 2: Focused Technical Study (`docs/studies/<topic>/study.md`)
 
@@ -56,16 +58,15 @@ coding. One single file — no multi-document sprawl.
 
 ## Editorial rules
 
-1. **One fact, one place:** product truth lives in `docs/product/`, execution checklist in
-   `docs/planning/`, rationale in `docs/design-notes/` or `docs/studies/`. Link instead of
-   repeating.
+1. **One fact, one place:** product truth lives in `docs/product/`, execution backlog in Notion
+   (configured via `.agents/task-tracker.local.md`), rationale in `docs/design-notes/` or
+   `docs/studies/`. Link instead of repeating.
 2. **Rewrite in place:** when direction changes, edit the section directly — no "Update:" blocks.
 3. **No code or commits during planning** unless the user explicitly asks to switch to execution.
 
 ## Gate
 
-- [ ] Built from `./templates/`; HTML comments and `<placeholders>` removed
-- [ ] Every `AF-##` task has scope, goal, dependencies (in valid order), and verifiable acceptance criteria
-- [ ] Product decisions updated in `docs/product/` with zero duplication in `docs/planning/`
-- [ ] Any technical comparison lists only viable options with ✅ recommendation
-- [ ] All `UNVERIFIED` items listed explicitly
+- [ ] Notion task entries have `Código`, `Fase`, `Escopo`, `Tipo`, `Ordem`, `Descrição`, `Depende de`, and verifiable `## Critérios de aceite` checkboxes
+- [ ] Product decisions updated in `docs/product/` with zero duplication in Notion task bodies
+- [ ] Any technical study built from `./templates/study.md` with HTML comments removed and only viable options listed with ✅ recommendation
+- [ ] All `UNVERIFIED` items listed explicitly in the study or Notion task callout

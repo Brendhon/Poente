@@ -30,6 +30,9 @@ web/dist/
 web/build/
 web/.next/
 
+# Configuração local de agentes (IDs externos pessoais)
+.agents/*.local.md
+
 # Back-end (Java / Maven / Gradle)
 api/target/
 api/build/

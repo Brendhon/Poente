@@ -2,7 +2,8 @@
 
 Self-contained product blueprint for **Poente** (personal travel planner with an embedded AI
 assistant). Architectural and code rules live in each module's `docs/guidelines/`; phased execution
-and task tracking live in [../planning/README.md](../planning/README.md).
+and task tracking live in the external workspace tracker (see
+[.agents/task-tracker.example.md](../../.agents/task-tracker.example.md)).
 
 ## Documents
 
