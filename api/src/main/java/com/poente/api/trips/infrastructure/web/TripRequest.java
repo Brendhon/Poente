@@ -1,0 +1,52 @@
+package com.poente.api.trips.infrastructure.web;
+
+import com.poente.api.trips.application.TripDetails;
+import com.poente.api.trips.domain.TripCountry;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+import java.util.List;
+
+@Schema(description = "Trip fields for creation or full replacement")
+public record TripRequest(
+        @Schema(example = "Férias em Portugal", description = "Trip name (3-100 characters after trimming)")
+                @NotBlank(message = "name is required")
+                @Size(min = 3, max = 100, message = "name must be between 3 and 100 characters")
+                String name,
+        @Schema(
+                        example = "Roteiro de dez dias entre Lisboa e Porto",
+                        description = "Optional description (10-1000 characters when provided; blank means none)",
+                        nullable = true)
+                @Size(max = 1000, message = "description must not exceed 1000 characters")
+                String description,
+        @NotNull(message = "country is required") @Valid TripCountryRequest country,
+        @Schema(
+                        example = "[\"Lisboa\", \"Porto\"]",
+                        description = "Optional cities or regions (at most 20, each 1-100 characters); omitted means none",
+                        nullable = true)
+                @Size(max = 20, message = "destinations must contain at most 20 items")
+                List<
+                                @NotBlank(message = "each destination must not be blank")
+                                @Size(max = 100, message = "each destination must not exceed 100 characters")
+                                String>
+                        destinations,
+        @Schema(example = "2027-03-10", description = "First day of the trip (ISO local date)")
+                @NotNull(message = "startDate is required")
+                LocalDate startDate,
+        @Schema(example = "2027-03-20", description = "Last day of the trip (ISO local date, on or after startDate)")
+                @NotNull(message = "endDate is required")
+                LocalDate endDate) {
+
+    TripDetails toDetails() {
+        return new TripDetails(
+                name,
+                description,
+                country == null ? null : new TripCountry(country.code(), country.name()),
+                destinations,
+                startDate,
+                endDate);
+    }
+}

@@ -1,11 +1,11 @@
-# Backlog — Afora
+# Backlog — Poente
 
 Tasks are ordered by dependency. Keep each item small enough to implement and verify in a focused
 `ship-task` session. Product rules live in [../product/README.md](../product/README.md).
 
 ## Phase 1 — MVP
 
-### - [ ] `AF-01` — Google Sign-In & Session JWT (`auth/`)
+### - [x] `AF-01` — Google Sign-In & Session JWT (`auth/`)
 - **Scope:** `api`
 - **Depends on:** None
 - **Goal:** Implement Google ID token verification, user upsert persistence (`V2`), signed 7-day
@@ -23,10 +23,10 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
+### - [x] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
 - **Scope:** `web`
 - **Depends on:** None
-- **Goal:** Establish Afora's semantic design tokens in `index.css`, the `cn()` utility, the base
+- **Goal:** Establish Poente's semantic design tokens in `index.css`, the `cn()` utility, the base
   authenticated app shell layout, and the foundational reusable UI primitives in `shared/ui/`
   following [web/docs/design-system/MASTER.md](../../web/docs/design-system/MASTER.md).
 - **Acceptance criteria:**
@@ -44,7 +44,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-02` — Google Sign-In Screen, Guarded Routes & Runtime `googleClientId`
+### - [x] `AF-02` — Google Sign-In Screen, Guarded Routes & Runtime `googleClientId`
 - **Scope:** `vertical` (`web`, `deploy`)
 - **Depends on:** `AF-01`, `AF-16`
 - **Goal:** Deliver `googleClientId` via `/environment.json` at runtime, build the pt-BR Google
@@ -61,7 +61,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-03` — Trips CRUD, Derived Status Filters & Ownership Isolation (`trips/`)
+### - [x] `AF-03` — Trips CRUD, Derived Status Filters & Ownership Isolation (`trips/`)
 - **Scope:** `api`
 - **Depends on:** `AF-01`
 - **Goal:** Implement the `trips/` bounded context (`V3`) with create, list/filter, get, update,
@@ -78,7 +78,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-04` — Trip Dashboard, Creation Form & Settings
+### - [x] `AF-04` — Trip Dashboard, Creation Form & Settings
 - **Scope:** `web`
 - **Depends on:** `AF-02`, `AF-03`
 - **Goal:** Build the authenticated pt-BR trip dashboard with status filter tabs, trip creation
@@ -302,5 +302,5 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
   writes (`ownerUserId`); deferred until after Phase 3.
 - **Offline PWA read cache (Service Worker):** background caching of itineraries for offline travel
   access; deferred beyond MVP installability.
-- **Multi-user collaborative trip editing:** Afora remains strictly single-owner per trip.
+- **Multi-user collaborative trip editing:** Poente remains strictly single-owner per trip.
 - **Refresh token rotation / HttpOnly cookie auth:** deferred beyond the MVP 7-day JWT session.

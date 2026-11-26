@@ -16,7 +16,7 @@
 
 - Users sign in via Google Identity (`POST /auth/google` with a Google ID token).
 - `api/` verifies the Google ID token against `GOOGLE_CLIENT_ID`, resolves or creates the minimal
-  user record automatically (no manual user registration or user CRUD), and issues an Afora
+  user record automatically (no manual user registration or user CRUD), and issues a Poente
   session JWT signed with `SESSION_JWT_SECRET`.
 - Every protected endpoint derives the owner strictly from `AuthPrincipal`, never from request
   payloads.

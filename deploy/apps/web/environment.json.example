@@ -1,3 +1,4 @@
 {
-  "apiBaseUrl": "https://api.afora.example.com"
+  "apiBaseUrl": "https://api.poente.example.com",
+  "googleClientId": "CHANGE_ME_GOOGLE_CLIENT_ID"
 }

@@ -1,4 +1,4 @@
-# Edge reverse proxy (Traefik) for Afora production deployment.
+# Edge reverse proxy (Traefik) for Poente production deployment.
 # Creates the shared external network consumed by deploy/apps/*.
 #
 #   cd deploy/edge && docker compose up -d
@@ -12,7 +12,7 @@ x-logging: &default-logging
 services:
   traefik:
     image: traefik:v3.7
-    container_name: afora-traefik
+    container_name: poente-traefik
     restart: unless-stopped
     logging: *default-logging
     command:
@@ -34,9 +34,9 @@ services:
       - ./traefik/certs:/etc/traefik/certs:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
     networks:
-      - afora-network
+      - poente-network
 
 networks:
-  afora-network:
+  poente-network:
     driver: bridge
-    name: ${NETWORK_NAME:-afora_network}
+    name: ${NETWORK_NAME:-poente_network}

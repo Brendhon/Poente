@@ -1,4 +1,4 @@
-# Code Conventions — Afora Web (`web/`)
+# Code Conventions — Poente Web (`web/`)
 
 ## TypeScript
 

@@ -1,5 +1,5 @@
 <!-- Copy to docs/planning/backlog.md (or phase-NN-<slug>.md) and strip HTML comments. -->
-# Backlog — Afora
+# Backlog — Poente
 
 Tasks are ordered by dependency. Keep each item small enough to implement and verify in a focused
 session.

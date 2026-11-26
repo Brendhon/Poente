@@ -1,4 +1,4 @@
-# AGENTS.md — Afora Deploy (`deploy/`)
+# AGENTS.md — Poente Deploy (`deploy/`)
 
 Production deployment definitions (Docker Compose, Traefik edge, environment templates, and ops
 scripts). Contains no application source code.
@@ -20,8 +20,8 @@ scripts). Contains no application source code.
   `edge/` publishes `80/tcp` and `443/tcp`.
 - **PostgreSQL stays on an internal network** scoped to `apps/api/` — never attached to the public
   edge network.
-- **Fixed names:** prefix containers with `afora-` and name persistent volumes explicitly
-  (`afora_<role>`) so they do not depend on the host directory name.
+- **Fixed names:** prefix containers with `poente-` and name persistent volumes explicitly
+  (`poente_<role>`) so they do not depend on the host directory name.
 - **Never commit secrets or live env files** (`.env`, TLS certs/keys, live `environment.json`).
   Version `environment.example` templates and update any config generator script in the same
   commit whenever keys are added, renamed, or removed.

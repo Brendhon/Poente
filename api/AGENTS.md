@@ -1,6 +1,6 @@
-# AGENTS.md — Afora API (`api/`)
+# AGENTS.md — Poente API (`api/`)
 
-Backend of **Afora** (personal travel planner). Single Spring Boot deployable organized as a
+Backend of **Poente** (personal travel planner). Single Spring Boot deployable organized as a
 modular monolith of hexagonal bounded contexts backed by PostgreSQL.
 
 ## Router

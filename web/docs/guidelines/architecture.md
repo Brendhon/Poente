@@ -1,4 +1,4 @@
-# Architecture — Afora Web (`web/`)
+# Architecture — Poente Web (`web/`)
 
 Single React + TypeScript + Vite + Tailwind CSS application. No module federation or microfrontend
 remotes.
@@ -36,9 +36,9 @@ app | layouts -> features | pages -> shared
   `/environment.json` (`apiBaseUrl`). Features define requests in `features/<feature>/api/` over
   this client — never call raw `fetch` or `axios` directly. Use `import.meta.env` only for
   build-time flags (`DEV`, `PROD`), never for environment URLs. When adding a new field to
-  `/environment.json`, update `shared/environment/runtime-config.ts`, `web/public/environment.json`,
-  `web/docker/environment.json.example`, `deploy/apps/web/environment.json.example`, and
-  `web/README.md` together.
+  `/environment.json`, update `shared/environment/runtime-config.ts`,
+  `web/public/environment.json.example`, `web/docker/environment.json.example`,
+  `deploy/apps/web/environment.json.example`, and `web/README.md` together.
 - **Read credentials on every request**, never cached inside a stale client instance, so sign-in
   or sign-out in another tab takes effect immediately. Public auth routes omit the bearer header.
 - **A `401` on any protected path ends the session**: clear user-scoped storage keys and redirect

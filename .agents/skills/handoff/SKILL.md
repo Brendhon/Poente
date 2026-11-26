@@ -5,7 +5,7 @@ description: >-
   Use when the user asks for a handoff, summary prompt to open a new chat, or context transfer.
 ---
 
-# Afora — Fresh Chat Handoff
+# Poente — Fresh Chat Handoff
 
 Write a self-contained prompt that the user can paste directly into a new conversation to continue
 from this exact point.

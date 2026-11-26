@@ -1,19 +1,19 @@
 ---
 name: code-review
 description: >-
-  Perform an independent, read-only code and security review of Afora's working tree (git diff +
+  Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
   frontend layer boundaries, and acceptance criteria. Use when asked to review changes, run
   /code-review, or during step 6 of ship-task.
 ---
 
-# Afora — Code & Security Review (`code-review`)
+# Poente — Code & Security Review (`code-review`)
 
 Review the current changes objectively without editing any files. Present findings in **pt-BR**.
 
 ## 1. Scope the diff
 
-Inspect only the real change set in Afora:
+Inspect only the real change set in Poente:
 
 - `git status --short --untracked-files=all`
 - `git diff` (unstaged) and `git diff --cached` (staged)
@@ -27,9 +27,10 @@ review to that target.
 
 When reviewing changes written in the same session, delegate the review to a read-only
 **`research` subagent** (`invoke_subagent`) with the diff/file list and the checklist below so the
-reviewer has fresh eyes and cannot alter files.
+reviewer has fresh eyes and cannot alter files. As soon as the reviewer returns its final report and
+no follow-up is needed, terminate it with `manage_subagents` (`kill`).
 
-Check every touched area against Afora's invariants:
+Check every touched area against Poente's invariants:
 
 ### Correctness & edge cases
 - Logic bugs, null/empty handling, off-by-one pagination, race conditions, or unhandled promise

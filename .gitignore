@@ -19,6 +19,7 @@ Thumbs.db
 **/certs/*.pem
 **/certs/*.key
 deploy/**/environment.json
+web/public/environment.json
 
 # Logs
 *.log

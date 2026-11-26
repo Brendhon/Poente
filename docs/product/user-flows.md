@@ -1,4 +1,4 @@
-# User Flows — Afora
+# User Flows — Poente
 
 Core user journeys for the web application (all user-facing UI copy in **pt-BR**, no i18n
 overhead).
@@ -9,7 +9,7 @@ overhead).
 - `web/` reads `googleClientId` alongside `apiBaseUrl` from `/environment.json` at runtime (zero
   build-time secrets) and sends the Google ID token to `api/` (`POST /auth/google`).
 - `api/` validates the Google token against `GOOGLE_CLIENT_ID`, upserts/resolves the user record
-  (no manual registration or user CRUD screens), and issues a signed Afora session JWT (7-day
+  (no manual registration or user CRUD screens), and issues a signed Poente session JWT (7-day
   expiry; no refresh token in MVP).
 - `web/` stores the JWT and user summary through `shared/session/` (`localStorage`), redirects
   unauthenticated visitors on guarded routes to sign-in preserving the intended path as `next`, and

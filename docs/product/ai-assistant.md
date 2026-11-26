@@ -1,6 +1,6 @@
 # AI Assistant — Product & Architecture Specification
 
-An embedded conversational travel assistant inside **Afora** that helps plan a trip in natural
+An embedded conversational travel assistant inside **Poente** that helps plan a trip in natural
 language (`pt-BR`) like a real travel agent.
 
 ## Capabilities by phase

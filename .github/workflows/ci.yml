@@ -33,13 +33,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: afora
-          POSTGRES_USER: afora
-          POSTGRES_PASSWORD: afora
+          POSTGRES_DB: poente
+          POSTGRES_USER: poente
+          POSTGRES_PASSWORD: poente
         ports:
           - 5439:5432
         options: >-
-          --health-cmd="pg_isready -U afora -d afora"
+          --health-cmd="pg_isready -U poente -d poente"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -57,9 +57,9 @@ jobs:
         env:
           TEST_DB_HOST: localhost
           TEST_DB_PORT: 5439
-          TEST_DB_NAME: afora
-          TEST_DB_USER: afora
-          TEST_DB_PASSWORD: afora
+          TEST_DB_NAME: poente
+          TEST_DB_USER: poente
+          TEST_DB_PASSWORD: poente
         run: |
           set -o pipefail
           chmod +x mvnw

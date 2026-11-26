@@ -1,12 +1,12 @@
 ---
 name: gate
 description: >-
-  Run the validation gate for every Afora module touched by a change (web/, api/, deploy/) and
+  Run the validation gate for every Poente module touched by a change (web/, api/, deploy/) and
   report the real output and literal test counts before declaring work done. Use when finishing
   any code, config, schema, or compose change, or when asked to validate or verify the repo.
 ---
 
-# Afora — Validation Gate
+# Poente — Validation Gate
 
 Run this **before** telling the user a task is done. Scope it to every module touched (`web/`,
 `api/`, `deploy/`) — targeted runs while iterating, broad runs before finishing.

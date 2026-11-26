@@ -1,0 +1,263 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/shared/api/http-client';
+import { ROUTES } from '@/shared/routes/routes';
+import type { TripDto } from '../api/trips-api';
+import { TripSettingsPage } from './TripSettingsPage';
+
+const originalAdapter = apiClient.defaults.adapter;
+const OriginalRequest = globalThis.Request;
+
+const EXISTING_TRIP: TripDto = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Férias em Portugal',
+  description: 'Roteiro de dez dias entre Lisboa e Porto.',
+  country: { code: 'PT', name: 'Portugal' },
+  destinations: ['Lisboa', 'Porto'],
+  startDate: '2027-03-10',
+  endDate: '2027-03-20',
+  status: 'future',
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+function renderSettings(tripId = EXISTING_TRIP.id) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+  });
+  const router = createMemoryRouter(
+    [
+      { path: ROUTES.home, element: <div>Dashboard Viagens</div> },
+      { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
+    ],
+    { initialEntries: [ROUTES.tripEdit(tripId)] },
+  );
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  // React Router passes jsdom's AbortSignal into Node's undici Request during navigation.
+  vi.stubGlobal(
+    'Request',
+    class extends OriginalRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        if (init?.signal) {
+          const rest = { ...init };
+          delete rest.signal;
+          super(input, rest);
+          return;
+        }
+        super(input, init);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  apiClient.defaults.adapter = originalAdapter;
+});
+
+describe('TripSettingsPage', () => {
+  it('displays not-found feedback when backend returns 404 TRIP_NOT_FOUND', async () => {
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError(
+        'Not Found',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        {
+          status: 404,
+          statusText: 'Not Found',
+          headers: new AxiosHeaders(),
+          config,
+          data: { error: 'Not Found', code: 'TRIP_NOT_FOUND', message: 'Trip not found' },
+        },
+      );
+    };
+
+    renderSettings('missing-id');
+
+    await waitFor(() => {
+      expect(screen.getByText('Viagem não encontrada')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Voltar às viagens' })).toHaveAttribute(
+      'href',
+      ROUTES.home,
+    );
+  });
+
+  it('edits trip metadata via PUT and clears dirty state on success', async () => {
+    const user = userEvent.setup();
+    let updatedPayload: unknown = null;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: EXISTING_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        updatedPayload = JSON.parse(String(config.data));
+        return {
+          data: { ...EXISTING_TRIP, ...(updatedPayload as object) },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    const nameInput = screen.getByLabelText(/Nome da viagem/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Roteiro Ibérico');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Alterações salvas com sucesso.');
+    });
+    expect(updatedPayload).toMatchObject({ name: 'Roteiro Ibérico' });
+
+    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await waitFor(() => {
+      expect(screen.getByText('Dashboard Viagens')).toBeInTheDocument();
+    });
+  });
+
+  it('requires explicit confirmation to delete a trip and navigates back to dashboard without refetching deleted trip', async () => {
+    const user = userEvent.setup();
+    let deleteCalled = false;
+    let getCallsAfterDelete = 0;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        if (deleteCalled) {
+          getCallsAfterDelete += 1;
+        }
+        return {
+          data: EXISTING_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'delete') {
+        deleteCalled = true;
+        return {
+          data: '',
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    // Make form dirty to verify confirmed deletion still navigates cleanly without discard prompt.
+    await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
+
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    expect(screen.getByText('Excluir viagem?')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(deleteCalled).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    const dialogButtons = screen.getAllByRole('button', { name: 'Excluir viagem' });
+    await user.click(dialogButtons[dialogButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(deleteCalled).toBe(true);
+      expect(screen.getByText('Dashboard Viagens')).toBeInTheDocument();
+    });
+    expect(getCallsAfterDelete).toBe(0);
+  });
+
+  it('recovers from transient load error via retry, guards dirty exit, and shows save/delete errors', async () => {
+    const user = userEvent.setup();
+    let failGet = true;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        if (failGet) {
+          throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+        }
+        return {
+          data: EXISTING_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put' || config.method === 'delete') {
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar a viagem');
+    });
+
+    failGet = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor');
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    const dialogButtons = screen.getAllByRole('button', { name: 'Excluir viagem' });
+    await user.click(dialogButtons[dialogButtons.length - 1]);
+    await waitFor(() => {
+      expect(screen.getByText(/tente excluir novamente/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await waitFor(() => {
+      expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
+    });
+  });
+});

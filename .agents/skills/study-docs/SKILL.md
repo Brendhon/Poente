@@ -2,12 +2,12 @@
 name: study-docs
 description: >-
   Lightweight product planning, local task tracker/backlog (docs/planning/), and focused
-  technical studies (docs/studies/<topic>/study.md) for Afora. Use when planning product scope,
+  technical studies (docs/studies/<topic>/study.md) for Poente. Use when planning product scope,
   MVP phases, user flows, breaking work into AF-## tasks with acceptance criteria, or comparing
   concrete technical alternatives before implementing.
 ---
 
-# Afora — Lean Product Planning & Technical Studies
+# Poente — Lean Product Planning & Technical Studies
 
 Keep planning clear, concise, and free of corporate ceremony. Always discuss with the user in
 **pt-BR**; write the resulting files under `docs/**` in **English** (per root `AGENTS.md`).

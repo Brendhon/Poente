@@ -1,4 +1,4 @@
-export const APP_STORAGE_PREFIX = 'afora:';
+export const APP_STORAGE_PREFIX = 'poente:';
 
 export const localStorageKeys = {
   accessToken: `${APP_STORAGE_PREFIX}accessToken`,
@@ -7,4 +7,5 @@ export const localStorageKeys = {
 
 export const sessionStorageKeys = {
   postLoginRedirect: `${APP_STORAGE_PREFIX}postLoginRedirect`,
+  lazyRetry: `${APP_STORAGE_PREFIX}lazyRetry`,
 } as const;

@@ -1,4 +1,4 @@
-# Design Notes — Afora Monorepo
+# Design Notes — Poente Monorepo
 
 Cross-cutting architecture rationale: **why** a shared decision was made and what breaks if it is
 reverted. Design notes explain rationale; they never override a guideline in

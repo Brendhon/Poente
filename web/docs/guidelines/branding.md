@@ -1,38 +1,45 @@
-# Branding — Afora Visual Identity (`web/`)
+# Branding — Poente Visual Identity (`web/`)
 
-Canonical visual tokens and brand assets for **Afora**. Every screen uses these tokens rather than
+Canonical visual tokens and brand assets for **Poente**. Every screen uses these tokens rather than
 ad-hoc hex codes.
 
 ## Color palette
 
-Dark-first travel palette with high-contrast neutral text and a violet accent:
+Dark-first *Crepúsculo Quente* travel palette with warm obsidian surfaces, ivory text, and a
+sunset-terracotta accent:
 
 | Token | CSS Variable | Hex | Role |
 |---|---|---|---|
-| `midnight-blue` | `--color-midnight-blue` | `#0d1b2a` | Primary page background |
-| `slate-dark` | `--color-slate-dark` | `#1b263b` | Elevated surfaces, cards, panels |
-| `parchment-white` | `--color-parchment-white` | `#e0e1dd` | Primary text and high-emphasis foreground |
-| `mist-gray` | `--color-mist-gray` | `#a9b4c2` | Secondary text, placeholders, muted icons |
-| `royal-purple` | `--color-royal-purple` | `#8443a4` | Primary accent, focus rings, active highlights |
+| `twilight-obsidian` | `--color-twilight-obsidian` | `#131210` | Primary page background and foreground on filled accents |
+| `warm-slate` | `--color-warm-slate` | `#1c1a18` | Elevated surfaces, cards, panels |
+| `dusk-stone` | `--color-dusk-stone` | `#262320` | Raised inputs, hover cards, popovers |
+| `warm-ivory` | `--color-warm-ivory` | `#f3efe8` | Primary text and high-emphasis foreground |
+| `dusk-sand` | `--color-dusk-sand` | `#b4aca2` | Secondary text, placeholders, muted icons |
+| `sunset-terracotta` | `--color-sunset-terracotta` | `#e07a4b` | Primary accent, filled CTAs, active highlights |
 
-Semantic feedback colors (error, success, warning) must maintain WCAG AA contrast against both
-`#0d1b2a` and `#1b263b`.
+Semantic feedback colors (error, success, warning, info) must maintain WCAG AA contrast against
+`#131210`, `#1c1a18`, and `#262320`.
 
 ## Typography & icons
 
-- **Primary font:** `Poppins` (loaded cleanly with `antialiased` rendering and sans-serif fallback).
+- **Display font:** `Lora` (`@fontsource/lora`) for the **Poente** wordmark, page titles, and
+  editorial trip headers.
+- **UI/body font:** `Plus Jakarta Sans` (`@fontsource/plus-jakarta-sans`) loaded with `antialiased`
+  rendering and sans-serif fallback.
 - **Icon library:** `lucide-react` exclusively — do not mix multiple icon packs.
 
 ## Brand assets (`web/public/`)
 
-All brand assets live self-contained inside `web/public/`:
+All brand assets live self-contained inside `web/public/` and are generated from the canonical
+vector mark (`logo.svg` — setting sun resting over a quiet horizon and open-journal path lines):
 
 | File | Usage |
 |---|---|
-| `web/public/logo.png` | Application header / auth brand mark |
-| `web/public/favicon.ico` | Browser tab favicon |
+| `web/public/logo.svg` | Canonical vector brand mark (header, auth screen, SVG favicon) |
+| `web/public/logo.png` | Rasterized high-resolution brand mark (512x512) |
+| `web/public/favicon.ico` | Browser tab fallback favicon (multi-size) |
 | `web/public/icon-192.png` | Web manifest / installable icon (192x192) |
 | `web/public/icon-512.png` | Web manifest / splash icon (512x512) |
 
-When replacing the brand mark in the future, replace these files in place so HTML metadata,
-manifests, and components keep working without path churn.
+When updating the brand mark in the future, update `logo.svg` first and regenerate the raster files
+in place so HTML metadata, manifests, and components keep working without path churn.

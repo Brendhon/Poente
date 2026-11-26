@@ -1,6 +1,6 @@
-# Afora — API (Back-end)
+# Poente — API (Back-end)
 
-API back-end do **Afora**, construída em **Java** e **Spring Boot** como monolito modular com bounded contexts hexagonais (`auth`, `trips`, `places`, `assistant`, `shared`) e persistência em **PostgreSQL** gerenciada pelo **Flyway**.
+API back-end do **Poente**, construída em **Java** e **Spring Boot** como monolito modular com bounded contexts hexagonais (`auth`, `trips`, `places`, `assistant`, `shared`) e persistência em **PostgreSQL** gerenciada pelo **Flyway**.
 
 ## Como Executar
 
@@ -26,8 +26,8 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | Variável | Padrão (dev) | Obrigatória em `prod` | Descrição |
 | :--- | :--- | :---: | :--- |
 | `SERVER_PORT` | `8080` | Não | Porta HTTP da API |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `afora` | Sim | Endereço e nome do banco PostgreSQL |
-| `DB_USER` / `DB_PASSWORD` | `afora` / `afora` | Sim | Credenciais do banco |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `poente` | Sim | Endereço e nome do banco PostgreSQL |
+| `DB_USER` / `DB_PASSWORD` | `poente` / `poente` | Sim | Credenciais do banco |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
@@ -38,7 +38,7 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 ## Imagem Docker
 
 ```bash
-api/docker/scripts/build.sh                                    # afora-api:<versão do pom.xml>
+api/docker/scripts/build.sh                                    # poente-api:<versão do pom.xml>
 DOCKER_USERNAME=u DOCKER_TOKEN=t api/docker/scripts/push.sh <org>
 
 # Stack local completa (PostgreSQL + API buildada do código-fonte)

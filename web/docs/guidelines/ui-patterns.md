@@ -1,6 +1,6 @@
 # UI Patterns — Components, Forms & Lists (`web/`)
 
-High-signal UI conventions and React traps for **Afora**. Complements
+High-signal UI conventions and React traps for **Poente**. Complements
 [architecture.md](architecture.md) and [code-conventions.md](code-conventions.md).
 
 ## Component split & hooks

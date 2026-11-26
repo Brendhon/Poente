@@ -1,6 +1,6 @@
-# AGENTS.md — Afora Web (`web/`)
+# AGENTS.md — Poente Web (`web/`)
 
-Frontend of **Afora** (personal travel planner). Single React + TypeScript + Vite + Tailwind CSS
+Frontend of **Poente** (personal travel planner). Single React + TypeScript + Vite + Tailwind CSS
 application consuming `api/` via runtime configuration (`/environment.json`).
 
 ## Router (question -> file)
@@ -35,9 +35,9 @@ application consuming `api/` via runtime configuration (`/environment.json`).
 - **Centralized routes and storage:** paths come from `shared/routes/routes.ts`; browser storage
   goes through `shared/storage/` wrappers, never raw `localStorage`/`sessionStorage` ->
   `navigation.md`, `storage.md`.
-- **Visual identity & design system:** dark-first Afora palette (`#0d1b2a`, `#1b263b`, `#e0e1dd`,
-  `#a9b4c2`, `#8443a4`), `Poppins` typography, `lucide-react` icons, and shared UI kit rules ->
-  `branding.md`, `docs/design-system/MASTER.md`.
+- **Visual identity & design system:** dark-first Poente *Crepúsculo Quente* palette (`#131210`,
+  `#1c1a18`, `#262320`, `#f3efe8`, `#b4aca2`, `#e07a4b`), `Lora` + `Plus Jakarta Sans` typography,
+  `lucide-react` icons, and shared UI kit rules -> `branding.md`, `docs/design-system/MASTER.md`.
 
 ## Working here
 

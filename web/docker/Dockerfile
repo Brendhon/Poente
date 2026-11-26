@@ -1,6 +1,6 @@
-# Multi-stage build for afora-web.
+# Multi-stage build for poente-web.
 # Build context = web/ directory:
-#   docker build -f docker/Dockerfile -t afora-web .
+#   docker build -f docker/Dockerfile -t poente-web .
 
 FROM node:24-alpine AS builder
 
@@ -19,8 +19,8 @@ FROM nginx:alpine AS production
 RUN rm /etc/nginx/conf.d/default.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
-# Remove development runtime config so deployments must mount their own /environment.json.
-RUN rm -f /usr/share/nginx/html/environment.json
+# Remove development runtime config templates so deployments must mount their own /environment.json.
+RUN rm -f /usr/share/nginx/html/environment.json /usr/share/nginx/html/environment.json.example
 
 EXPOSE 80
 

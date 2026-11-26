@@ -1,6 +1,6 @@
-# Afora — Deploy (Produção)
+# Poente — Deploy (Produção)
 
-Configurações de implantação em produção do **Afora** com **Docker Compose** e borda **Traefik** — sem código de aplicação. As imagens são geradas pelos módulos [`../api`](../api/README.md) e [`../web`](../web/README.md) e consumidas aqui com tags versionadas.
+Configurações de implantação em produção do **Poente** com **Docker Compose** e borda **Traefik** — sem código de aplicação. As imagens são geradas pelos módulos [`../api`](../api/README.md) e [`../web`](../web/README.md) e consumidas aqui com tags versionadas.
 
 ## Estrutura
 
@@ -12,7 +12,7 @@ deploy/
 ├── scripts/
 │   └── configure.sh          # Gera .env e environment.json a partir dos *.example
 ├── edge/
-│   ├── docker-compose.yml    # Traefik v3 (80/443, TLS) criando a rede afora_network
+│   ├── docker-compose.yml    # Traefik v3 (80/443, TLS) criando a rede poente_network
 │   ├── environment.example
 │   └── traefik/              # certs/ (gitignored) + dynamic/tls.yml
 └── apps/
@@ -28,7 +28,7 @@ deploy/scripts/configure.sh
 
 # 2. Preencher os domínios, certificados (edge/traefik/certs/{cert,key}.pem) e chaves (Google/Gemini/Places)
 
-# 3. Subir na ordem (a borda cria a rede externa afora_network)
+# 3. Subir na ordem (a borda cria a rede externa poente_network)
 (cd deploy/edge && docker compose up -d)
 (cd deploy/apps/api && docker compose up -d)
 (cd deploy/apps/web && docker compose up -d)
@@ -39,7 +39,7 @@ deploy/scripts/configure.sh
 - **Segredos fora do Git:** nunca versionar `.env`, chaves privadas, certificados TLS ou `environment.json` de ambiente; manter sempre os modelos `*.example`.
 - **Portas internas por padrão:** usar `expose:` nos serviços de aplicação; apenas o Traefik publica `80/tcp` e `443/tcp`.
 - **Bloqueio de `/actuator` na borda:** router dedicado do Traefik restringe `/actuator` ao loopback, mantendo o healthcheck interno funcionando.
-- **Banco isolado:** o PostgreSQL fica restrito à rede interna `afora-api-internal` do compose da API.
+- **Banco isolado:** o PostgreSQL fica restrito à rede interna `poente-api-internal` do compose da API.
 - **Rotação de logs obrigatória:** todo serviço declara `x-logging` (`driver: local`, `max-size: 10m`, `max-file: "5"`).
 - **Tags fixas:** atualizar produção com versões explícitas (`docker compose pull && docker compose up -d`).
 

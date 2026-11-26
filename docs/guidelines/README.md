@@ -1,4 +1,4 @@
-# Guidelines — Afora Monorepo
+# Guidelines — Poente Monorepo
 
 Cross-cutting engineering rules that apply across `web/`, `api/`, and `deploy/`. Module-specific
 guidelines live inside each module's own `docs/guidelines/` folder.

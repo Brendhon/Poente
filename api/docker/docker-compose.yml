@@ -1,51 +1,51 @@
-# Local development stack for afora-api: PostgreSQL (dev + tmpfs test) and API built from source.
+# Local development stack for poente-api: PostgreSQL (dev + tmpfs test) and API built from source.
 #
 #   docker compose -f docker/docker-compose.yml up -d postgres postgres-test
 #   docker compose -f docker/docker-compose.yml up -d --build
 
-name: afora-api-local
+name: poente-api-local
 
 services:
   postgres:
     image: postgres:16
-    container_name: afora-local-postgres
+    container_name: poente-local-postgres
     environment:
-      POSTGRES_DB: ${DB_NAME:-afora}
-      POSTGRES_USER: ${DB_USER:-afora}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-afora}
+      POSTGRES_DB: ${DB_NAME:-poente}
+      POSTGRES_USER: ${DB_USER:-poente}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-poente}
     ports:
       - "127.0.0.1:${DB_PORT:-5438}:5432"
     volumes:
-      - afora_local_postgres_data:/var/lib/postgresql/data
+      - poente_local_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-afora} -d ${DB_NAME:-afora}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-poente} -d ${DB_NAME:-poente}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   postgres-test:
     image: postgres:16
-    container_name: afora-local-postgres-test
+    container_name: poente-local-postgres-test
     environment:
-      POSTGRES_DB: afora
-      POSTGRES_USER: afora
-      POSTGRES_PASSWORD: afora
+      POSTGRES_DB: poente
+      POSTGRES_USER: poente
+      POSTGRES_PASSWORD: poente
     ports:
       - "127.0.0.1:${TEST_DB_PORT:-5439}:5432"
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U afora -d afora"]
+      test: ["CMD-SHELL", "pg_isready -U poente -d poente"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  afora-api:
+  poente-api:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: afora-api:dev
-    container_name: afora-local-api
+    image: poente-api:dev
+    container_name: poente-local-api
     restart: unless-stopped
     depends_on:
       postgres:
@@ -53,9 +53,9 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_NAME: ${DB_NAME:-afora}
-      DB_USER: ${DB_USER:-afora}
-      DB_PASSWORD: ${DB_PASSWORD:-afora}
+      DB_NAME: ${DB_NAME:-poente}
+      DB_USER: ${DB_USER:-poente}
+      DB_PASSWORD: ${DB_PASSWORD:-poente}
       SERVER_PORT: "8080"
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       TZ: America/Sao_Paulo
@@ -63,5 +63,5 @@ services:
       - "127.0.0.1:${SERVER_PORT:-8080}:8080"
 
 volumes:
-  afora_local_postgres_data:
-    name: afora_local_postgres_data
+  poente_local_postgres_data:
+    name: poente_local_postgres_data

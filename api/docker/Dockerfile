@@ -1,6 +1,6 @@
-# Multi-stage build for afora-api.
+# Multi-stage build for poente-api.
 # Build context = api/ directory:
-#   docker build -f docker/Dockerfile -t afora-api .
+#   docker build -f docker/Dockerfile -t poente-api .
 
 FROM eclipse-temurin:25-jdk-ubi10-minimal AS build
 WORKDIR /workspace
@@ -15,7 +15,7 @@ FROM eclipse-temurin:25-jre-ubi10-minimal
 ENV TZ=America/Sao_Paulo
 
 WORKDIR /app
-COPY --from=build /workspace/target/*.jar /app/afora-api.jar
+COPY --from=build /workspace/target/*.jar /app/poente-api.jar
 COPY docker/app.sh /app/app.sh
 
 RUN chmod +x /app/app.sh \

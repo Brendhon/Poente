@@ -1,4 +1,4 @@
-# Guidelines — Afora Deploy (`deploy/`)
+# Guidelines — Poente Deploy (`deploy/`)
 
 Production infrastructure conventions for Docker Compose stacks, edge routing, secrets, and
 container operations.
@@ -23,9 +23,9 @@ services:
 
 ## Networking and exposure
 
-- `deploy/edge/docker-compose.yml` creates the shared external network (`afora_network`).
+- `deploy/edge/docker-compose.yml` creates the shared external network (`poente_network`).
 - App stacks (`deploy/apps/api/`, `deploy/apps/web/`) attach only their HTTP-facing container to
-  `afora_network` as `external: true`.
+  `poente_network` as `external: true`.
 - Stateful backends (PostgreSQL) live on an internal-only network defined inside `apps/api/`.
 - Application containers declare `expose:` rather than `ports:`; Traefik terminates TLS on 80/443.
 
@@ -41,8 +41,8 @@ services:
 
 ## Container naming and resources
 
-- Containers use explicit `container_name: afora-<role>`.
-- Persistent volumes use explicit fixed names (`afora_<role>`) so moving the clone directory never
+- Containers use explicit `container_name: poente-<role>`.
+- Persistent volumes use explicit fixed names (`poente_<role>`) so moving the clone directory never
   orphans data.
 - JVM services define `deploy.resources.limits` (`cpus`, `memory`) together with
   `-XX:MaxRAMPercentage=75` -> [../../../docs/guidelines/docker-images.md](../../../docs/guidelines/docker-images.md).

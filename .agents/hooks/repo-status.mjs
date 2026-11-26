@@ -1,4 +1,4 @@
-// SessionStart hook: surface Afora's active git branch and dirty working tree at session start
+// SessionStart hook: surface Poente's active git branch and dirty working tree at session start
 // so external edits are noticed before any file edit. Never blocks session startup on failure.
 
 import { execFileSync } from 'node:child_process';
@@ -24,14 +24,14 @@ try {
   const lines = statusRaw ? statusRaw.split(/\r?\n/) : [];
   let summary;
   if (lines.length === 0) {
-    summary = `Afora git state (SessionStart): branch \`${branch}\` — clean working tree.`;
+    summary = `Poente git state (SessionStart): branch \`${branch}\` — clean working tree.`;
   } else {
     const shown = lines.slice(0, MAX_LINES).map((line) => `  ${line}`);
     if (lines.length > MAX_LINES) {
       shown.push(`  ... ${lines.length - MAX_LINES} more`);
     }
     summary = [
-      `Afora git state (SessionStart): branch \`${branch}\` — ${lines.length} changed/untracked:`,
+      `Poente git state (SessionStart): branch \`${branch}\` — ${lines.length} changed/untracked:`,
       ...shown,
       'Re-read files before editing if modified outside this session.',
     ].join('\n');

@@ -1,6 +1,6 @@
-# Planning & Roadmap — Afora
+# Planning & Roadmap — Poente
 
-Local execution tracker for **Afora**. Product definitions live in
+Local execution tracker for **Poente**. Product definitions live in
 [../product/README.md](../product/README.md); this folder owns phases, task ordering, and
 completion status.
 

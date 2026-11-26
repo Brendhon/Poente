@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the afora-web Docker image.
+# Builds the poente-web Docker image.
 #
 #   web/docker/scripts/build.sh [tag] [--no-cache]
 #
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 WEB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-REPOSITORY="afora-web"
+REPOSITORY="poente-web"
 
 TAG=""
 NO_CACHE=""

@@ -1,4 +1,4 @@
-<h1 align="center">Afora</h1>
+<h1 align="center">Poente</h1>
 
 <p align="center">
   <strong>Planejador de viagens pessoal com assistente de IA embutido, estruturado em monorepo com front-end React, API em Java e pilha de produção Docker.</strong>
@@ -8,14 +8,14 @@
 
 ## Sobre o Projeto
 
-O **Afora** centraliza o planejamento de viagens, roteiros dia a dia, busca de lugares, custos e um assistente conversacional de IA dentro de um único repositório modular.
+O **Poente** centraliza o planejamento de viagens, roteiros dia a dia, busca de lugares, custos e um assistente conversacional de IA dentro de um único repositório modular.
 
 ---
 
 ## Estrutura do Monorepo
 
 ```text
-Afora/
+Poente/
 ├── web/          # Aplicação front-end em React + TypeScript + Vite + Tailwind
 ├── api/          # API back-end em Java + Spring Boot (monolito modular hexagonal)
 ├── deploy/       # Pilha de produção (Docker Compose + Traefik + scripts)
