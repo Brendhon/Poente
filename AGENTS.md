@@ -1,6 +1,6 @@
-# Afora — Monorepo Agent Guidelines
+# Poente — Monorepo Agent Guidelines
 
-Operational entry point for AI sessions in **Afora** (personal travel planner monorepo: React web app, Java API, and production deployment stack). Read this before making changes.
+Operational entry point for AI sessions in **Poente** (personal travel planner monorepo: React web app, Java API, and production deployment stack). Read this before making changes.
 
 ## Router (question -> file)
 

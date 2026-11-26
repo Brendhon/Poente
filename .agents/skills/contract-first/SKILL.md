@@ -7,7 +7,7 @@ description: >-
   a bug whose failure layer is not yet proven.
 ---
 
-# Afora — Contract-First Verification
+# Poente — Contract-First Verification
 
 The most expensive failure mode in a monorepo is planning or implementing against an **assumed**
 API shape or an **assumed** root cause. Verify both sides from source before writing code.

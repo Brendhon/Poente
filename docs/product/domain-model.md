@@ -1,4 +1,4 @@
-# Domain Model — Afora
+# Domain Model — Poente
 
 Personal travel planner domain concepts and phased extensions. Exact database schemas live in
 `api/src/main/resources/db/migration/` as contexts are implemented.

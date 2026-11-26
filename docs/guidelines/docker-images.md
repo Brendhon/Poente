@@ -17,8 +17,8 @@ Canonical container image standard shared by `api/`, `web/`, and `deploy/`.
 Each buildable module (`api/docker/scripts/` and `web/docker/scripts/`) provides shell scripts
 that resolve paths from their own location (runnable from any working directory):
 
-- **`build.sh [tag] [--no-cache]`** — builds the local image (`afora-api:<tag>` or
-  `afora-web:<tag>`). When no tag is passed, reads the project version automatically:
+- **`build.sh [tag] [--no-cache]`** — builds the local image (`poente-api:<tag>` or
+  `poente-web:<tag>`). When no tag is passed, reads the project version automatically:
   - `api/`: from `api/pom.xml`, anchored on the module's own `<artifactId>` so the parent Spring
     Boot version is never read by mistake.
   - `web/`: from `web/package.json` (`"version"`).

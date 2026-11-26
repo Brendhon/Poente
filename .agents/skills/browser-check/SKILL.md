@@ -1,14 +1,14 @@
 ---
 name: browser-check
 description: >-
-  Verify UI changes in the running local Afora app through the Chrome DevTools MCP
+  Verify UI changes in the running local Poente app through the Chrome DevTools MCP
   (chrome-devtools) — navigate by clicking, inspect console errors, and run performance,
   accessibility, and mobile responsiveness checks on every touched screen. Use whenever a change
   is visible in the UI or when asked to test in the browser, take screenshots, or check
   accessibility, responsiveness, or performance.
 ---
 
-# Afora — Browser Check (Chrome DevTools MCP)
+# Poente — Browser Check (Chrome DevTools MCP)
 
 The browser MCP is `chrome-devtools`. It runs its own isolated Google Chrome instance and profile
 without touching the user's personal browser sessions.

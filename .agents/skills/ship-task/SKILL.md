@@ -1,13 +1,13 @@
 ---
 name: ship-task
 description: >-
-  Deliver an Afora backlog task (AF-##) or feature end to end: read task -> contract-first ->
+  Deliver a Poente backlog task (AF-##) or feature end to end: read task -> contract-first ->
   written plan with approval gate -> implement -> self-check -> independent subagent code review
   -> browser check -> validation gate -> hand back. Use whenever the user asks to ship, deliver,
   or implement a task from docs/planning/backlog.md or any multi-step feature.
 ---
 
-# Afora — End-to-End Task Delivery (`ship-task`)
+# Poente — End-to-End Task Delivery (`ship-task`)
 
 Follow these steps strictly in order. Always communicate with the user (including plans and
 summaries) in **pt-BR**.
@@ -53,7 +53,7 @@ summaries) in **pt-BR**.
 
 ## 5. Self-check before review
 
-Inspect your diff against common Afora pitfalls and mark each checked, fixed, or N/A:
+Inspect your diff against common Poente pitfalls and mark each checked, fixed, or N/A:
 
 - **Ownership isolation (`api/`):** user-owned queries/mutations derive owner strictly from
   `AuthPrincipal`, return `404` on foreign IDs, and ship an ownership-isolation test.

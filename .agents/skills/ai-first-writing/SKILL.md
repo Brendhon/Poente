@@ -1,13 +1,13 @@
 ---
 name: ai-first-writing
 description: >-
-  Defines what documentation files and code comments in Afora may contain — written for the agent
+  Defines what documentation files and code comments in Poente may contain — written for the agent
   doing the next task, and what must stay out because it goes stale or adds noise. Use when
   creating or editing AGENTS.md, README.md, guidelines, design notes, or multi-line Javadoc/JSDoc
   blocks, and when asked to document, comment, or clean up documentation.
 ---
 
-# Afora — AI-First Writing
+# Poente — AI-First Writing
 
 Every line in a doc or comment is read by an agent on every task that touches the area and must be
 maintained whenever the area changes. A line earns its place only if both are true:

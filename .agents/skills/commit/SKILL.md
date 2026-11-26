@@ -1,12 +1,12 @@
 ---
 name: commit
 description: >-
-  Split and commit the Afora working tree by responsibility using Conventional Commits in English.
+  Split and commit the Poente working tree by responsibility using Conventional Commits in English.
   Use ONLY when the user explicitly asks to commit changes. Never pushes unless explicitly asked
   separately.
 ---
 
-# Afora — Structured Committing
+# Poente — Structured Committing
 
 This skill runs **only** on an explicit user request to commit. A request to commit is **not** a
 request to push — never push unless asked separately.

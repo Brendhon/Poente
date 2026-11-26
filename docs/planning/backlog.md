@@ -1,4 +1,4 @@
-# Backlog — Afora
+# Backlog — Poente
 
 Tasks are ordered by dependency. Keep each item small enough to implement and verify in a focused
 `ship-task` session. Product rules live in [../product/README.md](../product/README.md).
@@ -26,7 +26,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 ### - [x] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
 - **Scope:** `web`
 - **Depends on:** None
-- **Goal:** Establish Afora's semantic design tokens in `index.css`, the `cn()` utility, the base
+- **Goal:** Establish Poente's semantic design tokens in `index.css`, the `cn()` utility, the base
   authenticated app shell layout, and the foundational reusable UI primitives in `shared/ui/`
   following [web/docs/design-system/MASTER.md](../../web/docs/design-system/MASTER.md).
 - **Acceptance criteria:**
@@ -302,5 +302,5 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
   writes (`ownerUserId`); deferred until after Phase 3.
 - **Offline PWA read cache (Service Worker):** background caching of itineraries for offline travel
   access; deferred beyond MVP installability.
-- **Multi-user collaborative trip editing:** Afora remains strictly single-owner per trip.
+- **Multi-user collaborative trip editing:** Poente remains strictly single-owner per trip.
 - **Refresh token rotation / HttpOnly cookie auth:** deferred beyond the MVP 7-day JWT session.
