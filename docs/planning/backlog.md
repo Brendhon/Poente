@@ -5,7 +5,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ## Phase 1 — MVP
 
-### - [ ] `AF-01` — Google Sign-In & Session JWT (`auth/`)
+### - [x] `AF-01` — Google Sign-In & Session JWT (`auth/`)
 - **Scope:** `api`
 - **Depends on:** None
 - **Goal:** Implement Google ID token verification, user upsert persistence (`V2`), signed 7-day

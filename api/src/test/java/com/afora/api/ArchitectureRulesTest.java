@@ -52,25 +52,21 @@ class ArchitectureRulesTest {
 
     @Test
     void restControllersOnlyInInfrastructureWeb() {
-        // Remove allowEmptyShould(true) in the same commit that introduces the first @RestController.
         classes()
                 .that()
                 .areAnnotatedWith(RestController.class)
                 .should()
                 .resideInAPackage("..infrastructure.web..")
-                .allowEmptyShould(true)
                 .check(classes);
     }
 
     @Test
     void entitiesOnlyInInfrastructurePersistence() {
-        // Remove allowEmptyShould(true) in the same commit that introduces the first @Entity.
         classes()
                 .that()
                 .areAnnotatedWith(Entity.class)
                 .should()
                 .resideInAPackage("..infrastructure.persistence..")
-                .allowEmptyShould(true)
                 .check(classes);
     }
 }
