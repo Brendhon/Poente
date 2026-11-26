@@ -6,16 +6,20 @@ never reaches the browser and both `web/` and `assistant/` tools share one typed
 ## Target Google Places API v1 operations
 
 Base URL: `https://places.googleapis.com/v1` (authenticated via `X-Goog-Api-Key` header and
-explicit `X-Goog-FieldMask` headers to control billing/free-tier usage).
+explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
 
+### Phase 1 (MVP)
 1. **Autocomplete (`POST /places:autocomplete`)**
    - Input: `input` (non-empty query), optional `locationBias` circle (`latitude`, `longitude`,
      `radius` 1–50,000m), optional `includedPrimaryTypes`, optional `sessionToken`.
    - Output: place predictions (`placeId`, structured main/secondary text, types).
 2. **Place Details (`GET /places/{placeId}`)**
-   - Input: `placeId`, requested field mask (minimal fields by default).
+   - Input: `placeId`, optional `sessionToken` (closing an autocomplete session), minimal field mask
+     by default.
    - Output: normalized `Place` snapshot (display name, formatted address, coordinates, rating,
      opening hours, price level/range, website, phone, editorial summary, dining/lodging flags).
+
+### Phase 2 (Advanced search & AI assistant tools)
 3. **Text Search (`POST /places:searchText`)**
    - Input: `textQuery`, optional `locationBias` circle, optional `includedType`.
    - Output: list of normalized `Place` entries.
@@ -45,10 +49,16 @@ explicit `X-Goog-FieldMask` headers to control billing/free-tier usage).
   `point_of_interest`, `establishment`, `landmark`, `shopping_mall`, `grocery_store`, `pharmacy`,
   `bank`, `atm`, `post_office`, `hospital`, `police_station`, `fire_station`
 
-## Guardrails
+## Guardrails & free-tier protection
 
 - Validate coordinates (`-90..90`, `-180..180`), radius (`1..50000`), and non-empty queries before
   issuing outbound calls.
+- Always send an explicit, minimal `X-Goog-FieldMask` header — never request `*`.
+- Propagate `sessionToken` across autocomplete typing and the subsequent Place Details selection to
+  keep Places billing grouped per session.
+- Cache normalized Place Details responses in a lightweight short-TTL in-memory cache (bounded size,
+  e.g., 5–15 minutes TTL) in `places/infrastructure/` to avoid redundant lookups during itinerary
+  building and AI tool calls.
 - Always apply an explicit timeout and map upstream HTTP/timeout errors into `ApiErrorResponse`
   codes (`PLACES_UNAVAILABLE`, `PLACES_TIMEOUT`, `PLACE_NOT_FOUND`).
 - Treat `GOOGLE_PLACES_API_KEY` as a server-side secret with no default in `prod`.

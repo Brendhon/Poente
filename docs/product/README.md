@@ -1,13 +1,14 @@
 # Product & Domain Specification — Afora
 
 Self-contained product blueprint for **Afora** (personal travel planner with an embedded AI
-assistant). Architectural and code rules live in each module's `docs/guidelines/`.
+assistant). Architectural and code rules live in each module's `docs/guidelines/`; phased execution
+and task tracking live in [../planning/README.md](../planning/README.md).
 
 ## Documents
 
 | Document | Covers |
 |---|---|
-| [domain-model.md](./domain-model.md) | Trip, Activity, 5 activity categories, place taxonomy, itinerary rules, and planned AI-oriented extensions (travelers, costs, options, conditions, item status) |
-| [ai-assistant.md](./ai-assistant.md) | Conversational trip assistant: pt-BR streaming, Gemini free tier behind an outbound port, tool calling with user confirmation, and PostgreSQL chat history |
-| [user-flows.md](./user-flows.md) | Core user journeys: Google Sign-In, trip dashboard & filters, trip/activity forms, day-grouped itinerary, embedded chat, and PWA |
-| [google-places.md](./google-places.md) | Server-side Google Places API v1 integration in `api/` (`places/` bounded context): autocomplete, details, text search, nearby search, field masks |
+| [domain-model.md](./domain-model.md) | Trip, Activity, itinerary rules (multi-day banners, untimed items, conflict detection), and Phase 3 rich planning (travelers, FX-converted costs, decision slots/options/conditions, item status) |
+| [user-flows.md](./user-flows.md) | Core user journeys in pt-BR: Google Sign-In, trip dashboard & settings, day-grouped itinerary, multi-step activity creation, embedded AI chat drawer/sheet, Phase 3 planning views, and installable PWA |
+| [google-places.md](./google-places.md) | Server-side Google Places API v1 integration in `api/` (`places/`): phased operations, place subtype taxonomy, field masks, session tokens, and free-tier guardrails |
+| [ai-assistant.md](./ai-assistant.md) | Conversational trip assistant: pt-BR SSE streaming, `AiProvider` port, sliding-window context, persisted single-active conversation per trip, and batch confirmation cards |
