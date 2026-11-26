@@ -8,3 +8,11 @@ spring:
 app:
   cors:
     allowed-origins: http://localhost:3000
+  session:
+    jwt-secret: test-only-poente-session-secret-with-at-least-32-bytes
+  google:
+    client-id: test-google-client-id
+  gemini:
+    api-key: test-gemini-api-key
+  places:
+    api-key: test-places-api-key
