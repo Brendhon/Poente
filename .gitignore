@@ -1,0 +1,31 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# IDEs e editores
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Variáveis de ambiente
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# Front-end (Node / React)
+node_modules/
+web/dist/
+web/build/
+web/.next/
+
+# Back-end (Java / Maven / Gradle)
+api/target/
+api/build/
+api/.gradle/
+*.class
+*.jar
+*.war
