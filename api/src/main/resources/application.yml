@@ -42,7 +42,7 @@ app:
     client-id: ${GOOGLE_CLIENT_ID:dev-google-client-id}
   gemini:
     api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.5-flash}
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
 
