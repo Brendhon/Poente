@@ -1,0 +1,64 @@
+package com.poente.api.places.infrastructure.web;
+
+import com.poente.api.places.application.AutocompletePlacesUseCase;
+import com.poente.api.places.application.GetPlaceDetailsUseCase;
+import com.poente.api.places.domain.Place;
+import com.poente.api.places.domain.PlaceDetailsQuery;
+import com.poente.api.places.domain.PlacePrediction;
+import com.poente.api.shared.security.AuthPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/places")
+@Tag(name = "Places", description = "Server-side Google Places v1 autocomplete and place details")
+public class PlacesController {
+
+    private final AutocompletePlacesUseCase autocompletePlacesUseCase;
+    private final GetPlaceDetailsUseCase getPlaceDetailsUseCase;
+
+    public PlacesController(
+            AutocompletePlacesUseCase autocompletePlacesUseCase,
+            GetPlaceDetailsUseCase getPlaceDetailsUseCase) {
+        this.autocompletePlacesUseCase = autocompletePlacesUseCase;
+        this.getPlaceDetailsUseCase = getPlaceDetailsUseCase;
+    }
+
+    @PostMapping("/autocomplete")
+    @Operation(summary = "Autocomplete places via Google Places API v1")
+    public PlaceAutocompleteResponse autocomplete(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody PlaceAutocompleteRequest request) {
+        List<PlacePrediction> predictions =
+                autocompletePlacesUseCase.execute(principal, request.toQuery());
+        return PlaceAutocompleteResponse.from(predictions);
+    }
+
+    @GetMapping("/{placeId}")
+    @Operation(summary = "Fetch normalized place details by Google Place ID")
+    public PlaceDetailsResponse getPlaceDetails(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Parameter(description = "Google Place ID", example = "ChIJIQBpAG2ahYAR_6128GcTUEo")
+                    @PathVariable
+                    String placeId,
+            @Parameter(
+                            description = "Optional session token closing an autocomplete session",
+                            example = "8f6d2c1e-7c7e-4b3b-8a6b-2c2e8a7f1a11")
+                    @RequestParam(required = false)
+                    String sessionToken) {
+        Place place =
+                getPlaceDetailsUseCase.execute(principal, new PlaceDetailsQuery(placeId, sessionToken));
+        return PlaceDetailsResponse.from(place);
+    }
+}

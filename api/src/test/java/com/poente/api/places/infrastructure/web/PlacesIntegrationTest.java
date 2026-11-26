@@ -1,0 +1,335 @@
+package com.poente.api.places.infrastructure.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.poente.api.auth.domain.AuthUser;
+import com.poente.api.auth.domain.GoogleIdentity;
+import com.poente.api.auth.domain.port.AuthUserRepository;
+import com.poente.api.auth.domain.port.SessionTokenService;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class PlacesIntegrationTest {
+
+    private static final HttpServer STUB_SERVER;
+    private static final List<RecordedUpstreamCall> UPSTREAM_CALLS = new CopyOnWriteArrayList<>();
+    private static final AtomicReference<UpstreamHandler> HANDLER = new AtomicReference<>();
+
+    static {
+        try {
+            STUB_SERVER = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            STUB_SERVER.createContext("/", exchange -> {
+                byte[] requestBytes = exchange.getRequestBody().readAllBytes();
+                UPSTREAM_CALLS.add(new RecordedUpstreamCall(
+                        exchange.getRequestMethod(),
+                        exchange.getRequestURI().toString(),
+                        exchange.getRequestHeaders().getFirst("X-Goog-Api-Key"),
+                        exchange.getRequestHeaders().getFirst("X-Goog-FieldMask"),
+                        new String(requestBytes, StandardCharsets.UTF_8)));
+                UpstreamHandler current = HANDLER.get();
+                if (current == null) {
+                    sendJson(exchange, 500, "{\"error\":\"no stub configured\"}");
+                    return;
+                }
+                current.handle(exchange);
+            });
+            STUB_SERVER.start();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to start stub Google Places server", ex);
+        }
+    }
+
+    @DynamicPropertySource
+    static void registerPlacesProperties(DynamicPropertyRegistry registry) {
+        registry.add(
+                "app.places.base-url",
+                () -> "http://127.0.0.1:" + STUB_SERVER.getAddress().getPort() + "/v1");
+        registry.add("app.places.timeout", () -> "PT0.25S");
+        registry.add("app.places.details-cache-ttl", () -> "PT15M");
+        registry.add("app.places.details-cache-max-size", () -> "50");
+    }
+
+    @AfterAll
+    static void stopServer() {
+        STUB_SERVER.stop(0);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private AuthUserRepository authUserRepository;
+
+    @Autowired
+    private SessionTokenService sessionTokenService;
+
+    @BeforeEach
+    void resetStub() {
+        UPSTREAM_CALLS.clear();
+        HANDLER.set(null);
+    }
+
+    @Test
+    void endpointsRequireAuthentication() throws Exception {
+        mockMvc.perform(post("/places/autocomplete")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"input\":\"Lisboa\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/places/ChIJ123"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        assertThat(UPSTREAM_CALLS).isEmpty();
+    }
+
+    @Test
+    void autocompleteForwardsValidatedQueryAndMinimalFieldMask() throws Exception {
+        String auth = bearerForNewUser();
+        HANDLER.set(exchange -> sendJson(
+                exchange,
+                200,
+                """
+                {
+                  "suggestions": [
+                    {
+                      "placePrediction": {
+                        "placeId": "ChIJ-lisbon-1",
+                        "text": { "text": "Castelo de São Jorge, Lisboa" },
+                        "structuredFormat": {
+                          "mainText": { "text": "Castelo de São Jorge" },
+                          "secondaryText": { "text": "Lisboa, Portugal" }
+                        },
+                        "types": ["tourist_attraction", "historic_site"]
+                      }
+                    }
+                  ]
+                }
+                """));
+
+        Map<String, Object> body = Map.of(
+                "input", "Castelo",
+                "locationBias", Map.of("latitude", 38.7139, "longitude", -9.1334, "radius", 5000),
+                "includedPrimaryTypes", List.of("tourist_attraction"),
+                "sessionToken", "session-abc-123");
+
+        mockMvc.perform(post("/places/autocomplete")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestions.length()").value(1))
+                .andExpect(jsonPath("$.suggestions[0].placeId").value("ChIJ-lisbon-1"))
+                .andExpect(jsonPath("$.suggestions[0].mainText").value("Castelo de São Jorge"))
+                .andExpect(jsonPath("$.suggestions[0].secondaryText").value("Lisboa, Portugal"))
+                .andExpect(jsonPath("$.suggestions[0].types[0]").value("tourist_attraction"));
+
+        assertThat(UPSTREAM_CALLS).hasSize(1);
+        RecordedUpstreamCall call = UPSTREAM_CALLS.get(0);
+        assertThat(call.method()).isEqualTo("POST");
+        assertThat(call.uri()).isEqualTo("/v1/places:autocomplete");
+        assertThat(call.apiKey()).isEqualTo("test-places-api-key");
+        assertThat(call.fieldMask()).isNotBlank().doesNotContain("*").doesNotContain(" ");
+        assertThat(call.body()).contains("\"languageCode\":\"pt-BR\"").contains("session-abc-123");
+    }
+
+    @Test
+    void invalidInputsFailBeforeCallingGooglePlaces() throws Exception {
+        String auth = bearerForNewUser();
+
+        List<String> invalidJsonBodies = List.of(
+                "{\"input\":\"\"}",
+                "{\"input\":\"   \"}",
+                "{\"input\":\"Café\",\"locationBias\":{\"latitude\":91,\"longitude\":0,\"radius\":1000}}",
+                "{\"input\":\"Café\",\"locationBias\":{\"latitude\":0,\"longitude\":-181,\"radius\":1000}}",
+                "{\"input\":\"Café\",\"locationBias\":{\"latitude\":0,\"longitude\":0,\"radius\":0}}",
+                "{\"input\":\"Café\",\"locationBias\":{\"latitude\":0,\"longitude\":0,\"radius\":50001}}",
+                "{\"input\":\"Café\",\"includedPrimaryTypes\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\"]}");
+
+        for (String payload : invalidJsonBodies) {
+            mockMvc.perform(post("/places/autocomplete")
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        mockMvc.perform(post("/places/autocomplete")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(get("/places/invalid$place").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        assertThat(UPSTREAM_CALLS).isEmpty();
+    }
+
+    @Test
+    void placeDetailsCachesNormalizedResponseAcrossRequests() throws Exception {
+        String auth = bearerForNewUser();
+        String placeId = "ChIJ-cache-" + UUID.randomUUID();
+        HANDLER.set(exchange -> sendJson(
+                exchange,
+                200,
+                """
+                {
+                  "id": "%s",
+                  "displayName": { "text": "Pastéis de Belém" },
+                  "formattedAddress": "R. de Belém 84, Lisboa",
+                  "location": { "latitude": 38.6975, "longitude": -9.2033 },
+                  "primaryType": "bakery",
+                  "types": ["bakery", "cafe"],
+                  "rating": 4.7,
+                  "userRatingCount": 89000,
+                  "regularOpeningHours": {
+                    "weekdayDescriptions": ["segunda-feira: 08:00 – 22:00"]
+                  },
+                  "priceLevel": "PRICE_LEVEL_INEXPENSIVE",
+                  "priceRange": {
+                    "startPrice": { "currencyCode": "EUR", "units": "5", "nanos": 0 },
+                    "endPrice": { "currencyCode": "EUR", "units": "15", "nanos": 0 }
+                  },
+                  "websiteUri": "https://pasteisdebelem.pt",
+                  "internationalPhoneNumber": "+351 21 363 7423",
+                  "googleMapsUri": "https://maps.google.com/?cid=99"
+                }
+                """
+                        .formatted(placeId)));
+
+        mockMvc.perform(get("/places/" + placeId)
+                        .param("sessionToken", "sess-close-1")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.placeId").value(placeId))
+                .andExpect(jsonPath("$.displayName").value("Pastéis de Belém"))
+                .andExpect(jsonPath("$.priceRange.startPrice.currencyCode").value("EUR"))
+                .andExpect(jsonPath("$.priceRange.startPrice.amount").value(5));
+
+        mockMvc.perform(get("/places/" + placeId).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.placeId").value(placeId))
+                .andExpect(jsonPath("$.displayName").value("Pastéis de Belém"));
+
+        assertThat(UPSTREAM_CALLS).hasSize(1);
+        RecordedUpstreamCall call = UPSTREAM_CALLS.get(0);
+        assertThat(call.method()).isEqualTo("GET");
+        assertThat(call.uri())
+                .isEqualTo("/v1/places/" + placeId + "?languageCode=pt-BR&sessionToken=sess-close-1");
+        assertThat(call.fieldMask()).isNotBlank().doesNotContain("*").doesNotContain(" ");
+    }
+
+    @Test
+    void upstreamNotFoundErrorAndTimeoutMapToExpectedApiErrorsWithoutLeakingSecret() throws Exception {
+        String auth = bearerForNewUser();
+
+        HANDLER.set(exchange -> sendJson(exchange, 404, "{\"error\":{\"code\":404}}"));
+        mockMvc.perform(get("/places/ChIJ-missing-" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PLACE_NOT_FOUND"));
+
+        HANDLER.set(exchange -> sendJson(exchange, 500, "{\"error\":{\"code\":500}}"));
+        MvcResult unavailableResult = mockMvc.perform(post("/places/autocomplete")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"input\":\"Porto\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PLACES_UNAVAILABLE"))
+                .andReturn();
+        assertThat(unavailableResult.getResponse().getContentAsString())
+                .doesNotContain("test-places-api-key");
+
+        HANDLER.set(exchange -> {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            sendJson(exchange, 200, "{}");
+        });
+        mockMvc.perform(get("/places/ChIJ-slow-" + UUID.randomUUID())
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.code").value("PLACES_TIMEOUT"));
+    }
+
+    @Test
+    void openApiDocumentsPlacesEndpointsWithBearerSecurity() throws Exception {
+        MvcResult result =
+                mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn();
+
+        JsonNode doc = objectMapper.readTree(result.getResponse().getContentAsString());
+        JsonNode autocomplete = doc.path("paths").path("/places/autocomplete").path("post");
+        JsonNode details = doc.path("paths").path("/places/{placeId}").path("get");
+
+        for (JsonNode op : List.of(autocomplete, details)) {
+            assertThat(op.isMissingNode()).isFalse();
+            assertThat(op.path("tags").get(0).asString()).isEqualTo("Places");
+            assertThat(op.path("security").get(0).has("bearerAuth")).isTrue();
+        }
+    }
+
+    private String bearerForNewUser() {
+        String suffix = UUID.randomUUID().toString();
+        AuthUser user = authUserRepository.upsertByGoogleIdentity(
+                new GoogleIdentity("places-sub-" + suffix, "places-" + suffix + "@example.com", "Viajante", null));
+        return "Bearer " + sessionTokenService.issue(user).accessToken();
+    }
+
+    private static void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+
+    @FunctionalInterface
+    private interface UpstreamHandler {
+        void handle(HttpExchange exchange) throws IOException;
+    }
+
+    private record RecordedUpstreamCall(
+            String method, String uri, String apiKey, String fieldMask, String body) {}
+}
