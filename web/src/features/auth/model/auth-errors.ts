@@ -4,17 +4,17 @@ export function getSignInErrorMessage(error: unknown): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    return 'Não conseguimos conectar. Confira sua internet e tente de novo.';
   }
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'INVALID_GOOGLE_TOKEN' || parsed.status === 401) {
-      return 'Não foi possível validar sua conta Google. Tente entrar novamente.';
+      return 'Não conseguimos confirmar sua conta Google. Tente entrar de novo.';
     }
     if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
-      return 'A resposta de autenticação do Google veio incompleta. Tente novamente.';
+      return 'O Google não enviou todas as informações necessárias. Tente de novo.';
     }
   }
 
-  return 'Não foi possível iniciar sua sessão agora. Tente novamente em instantes.';
+  return 'Não conseguimos fazer seu login agora. Tente de novo em instantes.';
 }

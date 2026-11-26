@@ -108,7 +108,7 @@ describe('SignInPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Entre no Poente' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Bem-vindo ao Poente' })).toBeInTheDocument();
       expect(capturedCallback).not.toBeNull();
     });
 
@@ -167,7 +167,7 @@ describe('SignInPage', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Não foi possível validar sua conta Google. Tente entrar novamente.',
+        'Não conseguimos confirmar sua conta Google. Tente entrar de novo.',
       );
     });
   });

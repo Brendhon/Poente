@@ -26,16 +26,20 @@ describe('getSignInErrorMessage', () => {
   });
 
   it('maps VALIDATION_ERROR and INVALID_REQUEST to incomplete payload message', () => {
-    expect(getSignInErrorMessage(makeApiError(400, 'VALIDATION_ERROR'))).toContain('incompleta');
-    expect(getSignInErrorMessage(makeApiError(400, 'INVALID_REQUEST'))).toContain('incompleta');
+    expect(getSignInErrorMessage(makeApiError(400, 'VALIDATION_ERROR'))).toContain(
+      'não enviou todas as informações',
+    );
+    expect(getSignInErrorMessage(makeApiError(400, 'INVALID_REQUEST'))).toContain(
+      'não enviou todas as informações',
+    );
   });
 
   it('maps network errors to connectivity guidance', () => {
     const networkErr = new AxiosError('Network Error', 'ERR_NETWORK');
-    expect(getSignInErrorMessage(networkErr)).toContain('conectar ao servidor');
+    expect(getSignInErrorMessage(networkErr)).toContain('Confira sua internet');
   });
 
   it('falls back to a generic pt-BR error for unknown failures', () => {
-    expect(getSignInErrorMessage(new Error('boom'))).toContain('iniciar sua sessão');
+    expect(getSignInErrorMessage(new Error('boom'))).toContain('fazer seu login');
   });
 });

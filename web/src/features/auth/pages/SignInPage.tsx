@@ -13,18 +13,18 @@ import { TravelJournalPreview } from '../ui/TravelJournalPreview';
 const PLATFORM_HIGHLIGHTS = [
   {
     icon: Compass,
-    title: 'Roteiro claro por dia',
-    description: 'Acomodações, passeios e horários sem sobreposição.',
+    title: 'Um roteiro para cada dia',
+    description: 'Veja hospedagem, passeios e horários organizados, sem confusão.',
   },
   {
     icon: Sparkles,
-    title: 'IA sempre sob seu controle',
-    description: 'Propostas de ajuste aplicadas somente com sua confirmação.',
+    title: 'Ajuda da IA, você decide',
+    description: 'O assistente sugere mudanças e só aplica se você aprovar.',
   },
   {
     icon: ShieldCheck,
-    title: 'Acesso rápido com Google',
-    description: 'Conta criada automaticamente, sem senhas extras.',
+    title: 'Entre com o Google',
+    description: 'Sem criar senha: sua conta é criada na primeira vez que você entra.',
   },
 ] as const;
 
@@ -103,14 +103,14 @@ export function SignInPage() {
           <section className="space-y-7 lg:col-span-7">
             <div className="poente-enter space-y-3 motion-reduce:animate-none">
               <h1 className="font-display max-w-xl text-3xl font-semibold leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-4xl lg:text-[2.625rem]">
-                Cada dia da viagem, claro{' '}
+                Planeje sua viagem{' '}
                 <span className="whitespace-nowrap italic font-medium text-[var(--color-accent-text)]">
-                  no seu ritmo.
+                  do seu jeito.
                 </span>
               </h1>
               <p className="max-w-lg text-sm leading-relaxed text-[var(--color-text-secondary)] sm:text-base">
-                Reúna roteiros dia a dia, lugares, custos e um assistente de IA em um espaço calmo
-                feito para planejar sem ruído.
+                Guarde roteiros, lugares e gastos em um só lugar, com um assistente de IA para
+                ajudar você a planejar com calma.
               </p>
             </div>
 
@@ -123,10 +123,10 @@ export function SignInPage() {
             <div className="poente-glass-surface poente-enter poente-enter-delay-1 rounded-2xl border border-[var(--color-border-subtle)] p-6 sm:p-8 motion-reduce:animate-none">
               <div className="space-y-1.5">
                 <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-                  Entre no Poente
+                  Bem-vindo ao Poente
                 </h2>
                 <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                  Continue com sua conta Google para acessar suas viagens.
+                  Entre com sua conta Google para ver e planejar suas viagens.
                 </p>
               </div>
 
@@ -136,7 +136,7 @@ export function SignInPage() {
                     className="h-3.5 w-3.5 shrink-0 text-[var(--color-info)]"
                     aria-hidden="true"
                   />
-                  <span>Você voltará automaticamente à tela solicitada após entrar.</span>
+                  <span>Depois de entrar, você volta para a página que queria abrir.</span>
                 </div>
               )}
 
