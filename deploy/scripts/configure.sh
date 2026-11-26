@@ -46,8 +46,39 @@ if copy_if_missing "$DEPLOY_ROOT/apps/api/environment.example" "$DEPLOY_ROOT/app
     fi
 fi
 
+resolve_google_client_id() {
+    if [ -n "${GOOGLE_CLIENT_ID:-}" ] && [ "$GOOGLE_CLIENT_ID" != "CHANGE_ME_GOOGLE_CLIENT_ID" ]; then
+        printf '%s' "$GOOGLE_CLIENT_ID"
+        return 0
+    fi
+    if [ -f "$DEPLOY_ROOT/apps/api/.env" ]; then
+        local api_client_id
+        api_client_id="$(sed -n 's/^GOOGLE_CLIENT_ID=//p' "$DEPLOY_ROOT/apps/api/.env" | head -n 1 | tr -d '\r')"
+        api_client_id="${api_client_id#\"}"
+        api_client_id="${api_client_id%\"}"
+        api_client_id="${api_client_id#\'}"
+        api_client_id="${api_client_id%\'}"
+        if [ -n "$api_client_id" ] && [ "$api_client_id" != "CHANGE_ME_GOOGLE_CLIENT_ID" ]; then
+            printf '%s' "$api_client_id"
+            return 0
+        fi
+    fi
+    return 1
+}
+
 copy_if_missing "$DEPLOY_ROOT/apps/web/environment.example" "$DEPLOY_ROOT/apps/web/.env" || true
-copy_if_missing "$DEPLOY_ROOT/apps/web/environment.json.example" "$DEPLOY_ROOT/apps/web/environment.json" || true
+if copy_if_missing "$DEPLOY_ROOT/apps/web/environment.json.example" "$DEPLOY_ROOT/apps/web/environment.json"; then
+    if google_client_id="$(resolve_google_client_id)"; then
+        escaped_client_id="$(printf '%s' "$google_client_id" | sed -e 's/[\\&|]/\\&/g')"
+        tmp="$(mktemp)"
+        sed \
+            -e "s|CHANGE_ME_GOOGLE_CLIENT_ID|${escaped_client_id}|" \
+            "$DEPLOY_ROOT/apps/web/environment.json" > "$tmp"
+        chmod 644 "$tmp"
+        mv "$tmp" "$DEPLOY_ROOT/apps/web/environment.json"
+        echo "Populated googleClientId in apps/web/environment.json"
+    fi
+fi
 
 echo ""
 echo "Review remaining CHANGE_ME placeholders and hostnames before running docker compose up -d:"
