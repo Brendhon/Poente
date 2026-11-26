@@ -13,6 +13,20 @@
       }
     ]
   },
+  "format-edited-file": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/format-edited-file.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
   "repo-status": {
     "SessionStart": [
       {
