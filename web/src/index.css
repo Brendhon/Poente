@@ -6,16 +6,70 @@
   --color-parchment-white: #e0e1dd;
   --color-mist-gray: #a9b4c2;
   --color-royal-purple: #8443a4;
+
+  --color-bg-canvas: #0d1b2a;
+  --color-bg-surface: #1b263b;
+  --color-bg-elevated: #24344d;
+
+  --color-border-subtle: rgba(224, 225, 221, 0.1);
+  --color-border-strong: rgba(224, 225, 221, 0.22);
+
+  --color-text-primary: #e0e1dd;
+  --color-text-secondary: #a9b4c2;
+
+  --color-accent-solid: #8443a4;
+  --color-accent-hover: #9652b8;
+  --color-accent-text: #c89be0;
+  --color-accent-soft: rgba(132, 67, 164, 0.18);
+
+  --color-success: #4ade80;
+  --color-success-soft: rgba(74, 222, 128, 0.12);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.12);
+  --color-danger: #f87171;
+  --color-danger-solid: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-soft: rgba(248, 113, 113, 0.12);
+  --color-info: #60a5fa;
+  --color-info-soft: rgba(96, 165, 250, 0.12);
+
+  --color-category-accommodation: #c4b5fd;
+  --color-category-accommodation-soft: rgba(196, 181, 253, 0.12);
+  --color-category-transportation: #7dd3fc;
+  --color-category-transportation-soft: rgba(125, 211, 252, 0.12);
+  --color-category-food: #fcd34d;
+  --color-category-food-soft: rgba(252, 211, 77, 0.12);
+  --color-category-leisure: #6ee7b7;
+  --color-category-leisure-soft: rgba(110, 231, 183, 0.12);
+  --color-category-other: #cbd5e1;
+  --color-category-other-soft: rgba(203, 213, 225, 0.12);
+
   --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+    scroll-padding-top: 5rem;
+  }
+
   html,
   body {
-    background-color: var(--color-midnight-blue);
-    color: var(--color-parchment-white);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

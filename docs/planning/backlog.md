@@ -23,7 +23,7 @@ Tasks are ordered by dependency. Keep each item small enough to implement and ve
 
 ---
 
-### - [ ] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
+### - [x] `AF-16` — Design System Tokens, App Shell & Core Shared UI Kit (`web/`)
 - **Scope:** `web`
 - **Depends on:** None
 - **Goal:** Establish Afora's semantic design tokens in `index.css`, the `cn()` utility, the base
