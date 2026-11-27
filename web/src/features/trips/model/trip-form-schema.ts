@@ -9,6 +9,11 @@ export const TRIP_DESCRIPTION_MIN = 10;
 export const TRIP_DESCRIPTION_MAX = 1000;
 export const TRIP_DESTINATIONS_MAX = 20;
 export const TRIP_DESTINATION_MAX_LENGTH = 100;
+export const TRIP_TRAVELER_COUNT_MIN = 1;
+export const TRIP_TRAVELER_COUNT_MAX = 99;
+export const TRIP_INTERESTS_MAX = 20;
+export const TRIP_INTEREST_MAX_LENGTH = 50;
+export const TRIP_GROUP_CONSTRAINTS_MAX = 500;
 
 export function parseDestinationInput(raw: string): string[] {
   return raw
@@ -94,6 +99,44 @@ export const tripFormSchema = z
       .refine((value) => value.trim().length <= TRIP_DESCRIPTION_MAX, {
         message: `A descrição deve ter no máximo ${TRIP_DESCRIPTION_MAX} caracteres.`,
       }),
+    travelerCount: z
+      .string()
+      .trim()
+      .refine(
+        (value) => {
+          if (value.length === 0) {
+            return true;
+          }
+          if (!/^\d+$/.test(value)) {
+            return false;
+          }
+          const parsed = Number(value);
+          return parsed >= TRIP_TRAVELER_COUNT_MIN && parsed <= TRIP_TRAVELER_COUNT_MAX;
+        },
+        {
+          message: `Informe um número inteiro entre ${TRIP_TRAVELER_COUNT_MIN} e ${TRIP_TRAVELER_COUNT_MAX}.`,
+        },
+      ),
+    groupComposition: z.enum(['', 'solo', 'couple', 'family_with_kids', 'friends', 'group']),
+    budgetTier: z.enum(['', 'budget', 'moderate', 'comfort', 'luxury']),
+    pace: z.enum(['', 'relaxed', 'balanced', 'intense']),
+    tripInterests: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(
+            TRIP_INTEREST_MAX_LENGTH,
+            `Cada interesse deve ter no máximo ${TRIP_INTEREST_MAX_LENGTH} caracteres.`,
+          ),
+      )
+      .max(TRIP_INTERESTS_MAX, `Selecione no máximo ${TRIP_INTERESTS_MAX} interesses.`),
+    groupConstraints: z
+      .string()
+      .refine((value) => value.trim().length <= TRIP_GROUP_CONSTRAINTS_MAX, {
+        message: `As restrições devem ter no máximo ${TRIP_GROUP_CONSTRAINTS_MAX} caracteres.`,
+      }),
   })
   .superRefine((values, ctx) => {
     const start = parseIsoDate(values.startDate);
@@ -110,6 +153,7 @@ export const tripFormSchema = z
 export type TripFormValues = z.infer<typeof tripFormSchema>;
 
 export function toTripFormValues(trip?: TripDto): TripFormValues {
+  const profile = trip?.profile;
   return {
     name: trip?.name ?? '',
     countryCode: trip?.country.code ?? '',
@@ -117,6 +161,15 @@ export function toTripFormValues(trip?: TripDto): TripFormValues {
     endDate: trip?.endDate ?? '',
     destinations: trip?.destinations ?? [],
     description: trip?.description ?? '',
+    travelerCount:
+      profile?.travelerCount !== null && profile?.travelerCount !== undefined
+        ? String(profile.travelerCount)
+        : '',
+    groupComposition: profile?.groupComposition ?? '',
+    budgetTier: profile?.budgetTier ?? '',
+    pace: profile?.pace ?? '',
+    tripInterests: profile?.tripInterests ?? [],
+    groupConstraints: profile?.groupConstraints ?? '',
   };
 }
 
@@ -125,6 +178,8 @@ export function toTripMutationPayload(
   fallbackCountry?: TripCountryDto | null,
 ): TripMutationPayload {
   const trimmedDescription = values.description.trim();
+  const trimmedTravelerCount = values.travelerCount.trim();
+  const trimmedConstraints = values.groupConstraints.trim();
   const country = findCountryByCode(values.countryCode, fallbackCountry) ?? {
     code: values.countryCode.trim().toUpperCase(),
     name: values.countryCode.trim().toUpperCase(),
@@ -137,5 +192,13 @@ export function toTripMutationPayload(
     destinations: values.destinations.map((item) => item.trim()).filter(Boolean),
     startDate: values.startDate,
     endDate: values.endDate,
+    profile: {
+      travelerCount: trimmedTravelerCount.length > 0 ? Number(trimmedTravelerCount) : null,
+      groupComposition: values.groupComposition || null,
+      budgetTier: values.budgetTier || null,
+      pace: values.pace || null,
+      tripInterests: values.tripInterests.map((item) => item.trim()).filter(Boolean),
+      groupConstraints: trimmedConstraints.length > 0 ? trimmedConstraints : null,
+    },
   };
 }

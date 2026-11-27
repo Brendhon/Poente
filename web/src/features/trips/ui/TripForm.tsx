@@ -13,7 +13,9 @@ import {
   tripFormSchema,
   type TripFormValues,
 } from '../model/trip-form-schema';
+import { hasTripProfileData } from '../model/trip-profile-options';
 import { DestinationsField } from './DestinationsField';
+import { TripProfileSection } from './TripProfileSection';
 
 export interface TripFormSubmitHelpers {
   allowNextNavigation: () => void;
@@ -166,6 +168,14 @@ export function TripForm({
             {...register('description')}
           />
         </Field>
+
+        <TripProfileSection
+          register={register}
+          control={control}
+          errors={errors}
+          defaultOpen={mode === 'edit' && hasTripProfileData(initialTrip?.profile)}
+          disabled={isSubmitting}
+        />
 
         <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>

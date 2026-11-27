@@ -3,6 +3,28 @@ import { apiClient } from '@/shared/api/http-client';
 export type TripStatus = 'past' | 'active' | 'future';
 export type TripFilter = 'all' | TripStatus;
 
+export type GroupComposition = 'solo' | 'couple' | 'family_with_kids' | 'friends' | 'group';
+export type BudgetTier = 'budget' | 'moderate' | 'comfort' | 'luxury';
+export type TripPace = 'relaxed' | 'balanced' | 'intense';
+
+export interface TripProfileDto {
+  travelerCount: number | null;
+  groupComposition: GroupComposition | null;
+  budgetTier: BudgetTier | null;
+  pace: TripPace | null;
+  tripInterests: string[];
+  groupConstraints: string | null;
+}
+
+export interface TripProfilePayload {
+  travelerCount: number | null;
+  groupComposition: GroupComposition | null;
+  budgetTier: BudgetTier | null;
+  pace: TripPace | null;
+  tripInterests: string[];
+  groupConstraints: string | null;
+}
+
 export interface TripCountryDto {
   code: string;
   name: string;
@@ -17,6 +39,7 @@ export interface TripDto {
   startDate: string;
   endDate: string;
   status: TripStatus;
+  profile: TripProfileDto;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,6 +58,7 @@ export interface TripMutationPayload {
   destinations: string[];
   startDate: string;
   endDate: string;
+  profile: TripProfilePayload;
 }
 
 export interface ListTripsParams {

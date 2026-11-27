@@ -10,6 +10,7 @@ import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ActivityDto } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
+import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { EditActivityPage } from './EditActivityPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -24,6 +25,7 @@ const TRIP: TripDto = {
   startDate: '2027-03-10',
   endDate: '2027-03-12',
   status: 'future',
+  profile: EMPTY_TRIP_PROFILE,
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };

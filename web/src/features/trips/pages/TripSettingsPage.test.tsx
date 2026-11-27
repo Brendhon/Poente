@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
 import type { TripDto } from '../api/trips-api';
+import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { TripSettingsPage } from './TripSettingsPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -23,6 +24,7 @@ const EXISTING_TRIP: TripDto = {
   startDate: '2027-03-10',
   endDate: '2027-03-20',
   status: 'future',
+  profile: EMPTY_TRIP_PROFILE,
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };
@@ -132,6 +134,10 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
     const nameInput = screen.getByLabelText(/Nome da viagem/i);
     await user.clear(nameInput);
@@ -190,6 +196,10 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
     const endDateInput = screen.getByLabelText(/Data de término/i);
     await user.clear(endDateInput);
@@ -243,6 +253,10 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
     // Make form dirty to verify confirmed deletion still navigates cleanly without discard prompt.
     await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
@@ -299,6 +313,10 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
 
@@ -317,6 +335,86 @@ describe('TripSettingsPage', () => {
     await user.click(screen.getByRole('link', { name: 'Voltar ao roteiro' }));
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
+    });
+  });
+
+  it('auto-expands trip profile when filled and supports editing and clearing profile fields', async () => {
+    const user = userEvent.setup();
+    let updatedPayload: unknown = null;
+
+    const tripWithProfile: TripDto = {
+      ...EXISTING_TRIP,
+      profile: {
+        travelerCount: 2,
+        groupComposition: 'couple',
+        budgetTier: 'comfort',
+        pace: 'balanced',
+        tripInterests: ['gastronomy'],
+        groupConstraints: 'Evitar escadas',
+      },
+    };
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: tripWithProfile,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        updatedPayload = JSON.parse(String(config.data));
+        return {
+          data: { ...tripWithProfile, ...(updatedPayload as object) },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveValue('2');
+    expect(screen.getByRole('button', { name: 'Casal' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Clear couple and gastronomy, change travelerCount to 4 and pace to relaxed
+    const countInput = screen.getByLabelText(/Quantidade de viajantes/i);
+    await user.clear(countInput);
+    await user.type(countInput, '4');
+    await user.click(screen.getByRole('button', { name: 'Casal' }));
+    await user.click(screen.getByRole('button', { name: /^Tranquilo/i }));
+    await user.click(screen.getByRole('button', { name: 'Gastronomia' }));
+    await user.clear(screen.getByLabelText(/Restrições ou acessibilidade/i));
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Alterações salvas com sucesso.');
+    });
+    expect(updatedPayload).toMatchObject({
+      profile: {
+        travelerCount: 4,
+        groupComposition: null,
+        budgetTier: 'comfort',
+        pace: 'relaxed',
+        tripInterests: [],
+        groupConstraints: null,
+      },
     });
   });
 });

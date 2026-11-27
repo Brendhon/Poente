@@ -8,6 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
+import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { CreateTripPage } from './CreateTripPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -167,6 +168,101 @@ describe('CreateTripPage', () => {
       destinations: ['Lisboa', 'Porto'],
       startDate: '2027-03-10',
       endDate: '2027-03-20',
+      profile: EMPTY_TRIP_PROFILE,
+    });
+  });
+
+  it('keeps trip profile section collapsed by default and persists optional profile fields when expanded', async () => {
+    const user = userEvent.setup();
+    let capturedBody: unknown = null;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'post' && config.url === '/trips') {
+        capturedBody = JSON.parse(String(config.data));
+        return {
+          data: {
+            id: 'trip-new-profile',
+            ...(capturedBody as object),
+            status: 'future',
+            createdAt: '2026-11-26T00:00:00Z',
+            updatedAt: '2026-11-26T00:00:00Z',
+          },
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderCreatePage();
+
+    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/Quantidade de viajantes/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem com Perfil');
+    await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
+    await user.type(screen.getByLabelText(/Data de início/i), '2027-03-10');
+    await user.type(screen.getByLabelText(/Data de término/i), '2027-03-20');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '2');
+    await user.click(screen.getByRole('button', { name: 'Casal' }));
+    await user.click(screen.getByRole('button', { name: /^Conforto/i }));
+    await user.click(screen.getByRole('button', { name: /^Equilibrado/i }));
+    await user.click(screen.getByRole('button', { name: 'Gastronomia' }));
+    await user.type(
+      screen.getByLabelText(/Restrições ou acessibilidade/i),
+      'Evitar muitas escadas',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Roteiro da Viagem')).toBeInTheDocument();
+    });
+    expect(capturedBody).toEqual({
+      name: 'Viagem com Perfil',
+      description: null,
+      country: { code: 'PT', name: 'Portugal' },
+      destinations: [],
+      startDate: '2027-03-10',
+      endDate: '2027-03-20',
+      profile: {
+        travelerCount: 2,
+        groupComposition: 'couple',
+        budgetTier: 'comfort',
+        pace: 'balanced',
+        tripInterests: ['gastronomy'],
+        groupConstraints: 'Evitar muitas escadas',
+      },
+    });
+  });
+
+  it('validates invalid travelerCount, keeps section open on errors, and guards dirty profile changes', async () => {
+    const user = userEvent.setup();
+    renderCreatePage();
+
+    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    await user.click(toggle);
+    await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '0');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Informe um número inteiro entre 1 e 99.')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => {
+      expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
     });
   });
 

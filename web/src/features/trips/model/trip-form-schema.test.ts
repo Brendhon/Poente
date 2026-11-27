@@ -6,6 +6,7 @@ import {
   toTripMutationPayload,
   tripFormSchema,
 } from './trip-form-schema';
+import { EMPTY_TRIP_PROFILE } from './trip-profile-options';
 
 describe('trip-form-schema', () => {
   const validValues = {
@@ -15,9 +16,15 @@ describe('trip-form-schema', () => {
     endDate: '2027-03-20',
     destinations: ['Lisboa', 'Porto'],
     description: '',
+    travelerCount: '',
+    groupComposition: '' as const,
+    budgetTier: '' as const,
+    pace: '' as const,
+    tripInterests: [] as string[],
+    groupConstraints: '',
   };
 
-  it('accepts valid trip data with empty optional description and destinations', () => {
+  it('accepts valid trip data with empty optional description, destinations, and profile', () => {
     const result = tripFormSchema.safeParse({
       ...validValues,
       destinations: [],
@@ -28,12 +35,12 @@ describe('trip-form-schema', () => {
 
   it('requires name between 3 and 100 trimmed characters and valid country/dates', () => {
     const invalid = tripFormSchema.safeParse({
+      ...validValues,
       name: '  ab ',
       countryCode: '',
       startDate: '',
       endDate: '',
       destinations: [],
-      description: '',
     });
     expect(invalid.success).toBe(false);
     if (!invalid.success) {
@@ -80,29 +87,74 @@ describe('trip-form-schema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('maps form values to TripMutationPayload and back', () => {
-    const payload = toTripMutationPayload({
+  it('validates travelerCount integer bounds (1..99) and groupConstraints max length (500)', () => {
+    expect(tripFormSchema.safeParse({ ...validValues, travelerCount: '1' }).success).toBe(true);
+    expect(tripFormSchema.safeParse({ ...validValues, travelerCount: '99' }).success).toBe(true);
+
+    for (const invalidCount of ['0', '100', '-1', '1.5', 'dois']) {
+      const res = tripFormSchema.safeParse({ ...validValues, travelerCount: invalidCount });
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error.issues[0]?.path).toEqual(['travelerCount']);
+      }
+    }
+
+    const tooLongConstraints = tripFormSchema.safeParse({
+      ...validValues,
+      groupConstraints: 'a'.repeat(501),
+    });
+    expect(tooLongConstraints.success).toBe(false);
+    if (!tooLongConstraints.success) {
+      expect(tooLongConstraints.error.issues[0]?.path).toEqual(['groupConstraints']);
+    }
+  });
+
+  it('maps form values to TripMutationPayload and back with empty and populated profile', () => {
+    const minimalPayload = toTripMutationPayload({
       ...validValues,
       name: '  Férias em Portugal  ',
       description: '   ',
     });
-    expect(payload).toEqual({
+    expect(minimalPayload).toEqual({
       name: 'Férias em Portugal',
       description: null,
       country: { code: 'PT', name: 'Portugal' },
       destinations: ['Lisboa', 'Porto'],
       startDate: '2027-03-10',
       endDate: '2027-03-20',
+      profile: EMPTY_TRIP_PROFILE,
+    });
+
+    const fullPayload = toTripMutationPayload({
+      ...validValues,
+      travelerCount: ' 2 ',
+      groupComposition: 'couple',
+      budgetTier: 'comfort',
+      pace: 'balanced',
+      tripInterests: ['gastronomy', 'culture'],
+      groupConstraints: '  Sem escadas  ',
+    });
+    expect(fullPayload.profile).toEqual({
+      travelerCount: 2,
+      groupComposition: 'couple',
+      budgetTier: 'comfort',
+      pace: 'balanced',
+      tripInterests: ['gastronomy', 'culture'],
+      groupConstraints: 'Sem escadas',
     });
 
     const formValues = toTripFormValues({
       id: 'trip-1',
-      ...payload,
+      ...fullPayload,
       status: 'future',
       createdAt: '2026-11-26T00:00:00Z',
       updatedAt: '2026-11-26T00:00:00Z',
     });
-    expect(formValues.description).toBe('');
-    expect(formValues.countryCode).toBe('PT');
+    expect(formValues.travelerCount).toBe('2');
+    expect(formValues.groupComposition).toBe('couple');
+    expect(formValues.budgetTier).toBe('comfort');
+    expect(formValues.pace).toBe('balanced');
+    expect(formValues.tripInterests).toEqual(['gastronomy', 'culture']);
+    expect(formValues.groupConstraints).toBe('Sem escadas');
   });
 });

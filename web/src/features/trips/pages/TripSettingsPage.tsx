@@ -157,7 +157,7 @@ export function TripSettingsPage() {
             Configurações da viagem
           </CardTitle>
           <CardDescription>
-            Atualize o nome, país, datas, destinos ou descrição desta viagem.
+            Atualize o nome, país, datas, destinos, descrição ou perfil desta viagem.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

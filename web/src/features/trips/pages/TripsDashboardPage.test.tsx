@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
 import type { TripDto } from '../api/trips-api';
+import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { TripsDashboardPage } from './TripsDashboardPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -23,6 +24,7 @@ const SAMPLE_TRIPS: TripDto[] = [
     startDate: '2027-03-10',
     endDate: '2027-03-20',
     status: 'future',
+    profile: EMPTY_TRIP_PROFILE,
     createdAt: '2026-11-26T00:00:00Z',
     updatedAt: '2026-11-26T00:00:00Z',
   },
@@ -35,6 +37,7 @@ const SAMPLE_TRIPS: TripDto[] = [
     startDate: '2026-11-24',
     endDate: '2026-11-28',
     status: 'active',
+    profile: EMPTY_TRIP_PROFILE,
     createdAt: '2026-11-20T00:00:00Z',
     updatedAt: '2026-11-20T00:00:00Z',
   },
