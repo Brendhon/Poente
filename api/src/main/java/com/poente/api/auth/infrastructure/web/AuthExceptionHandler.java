@@ -2,6 +2,7 @@ package com.poente.api.auth.infrastructure.web;
 
 import com.poente.api.auth.domain.AuthUserNotFoundException;
 import com.poente.api.auth.domain.InvalidGoogleTokenException;
+import com.poente.api.auth.domain.UserProfileValidationException;
 import com.poente.api.shared.web.ApiErrorResponse;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,12 @@ public class AuthExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleAuthUserNotFound(AuthUserNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(new ApiErrorResponse("Unauthorized", "UNAUTHORIZED", "Authentication required"));
+    }
+
+    @ExceptionHandler(UserProfileValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleUserProfileValidation(UserProfileValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
