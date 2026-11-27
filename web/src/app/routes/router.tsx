@@ -37,6 +37,18 @@ const EditActivityPage = lazyWithRetry(() =>
   })),
 );
 
+const OnboardingPage = lazyWithRetry(() =>
+  import('@/features/profile/pages/OnboardingPage').then((mod) => ({
+    default: mod.OnboardingPage,
+  })),
+);
+
+const ProfileSettingsPage = lazyWithRetry(() =>
+  import('@/features/profile/pages/ProfileSettingsPage').then((mod) => ({
+    default: mod.ProfileSettingsPage,
+  })),
+);
+
 export const router = createBrowserRouter([
   {
     path: ROUTES.login,
@@ -49,6 +61,8 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: ROUTES.home, element: <TripsDashboardPage /> },
+          { path: ROUTES.onboarding, element: <OnboardingPage /> },
+          { path: ROUTES.profile, element: <ProfileSettingsPage /> },
           { path: ROUTES.tripNew, element: <CreateTripPage /> },
           { path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },

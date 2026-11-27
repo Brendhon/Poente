@@ -1,6 +1,8 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  onboarding: '/onboarding',
+  profile: '/profile',
   tripNew: '/trips/new',
   tripDetailsPattern: '/trips/details/:tripId',
   tripDetails: (tripId: string, options?: { activityId?: string }) =>

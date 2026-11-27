@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
@@ -13,6 +13,51 @@ import { AppLayout } from './AppLayout';
 
 const originalAdapter = apiClient.defaults.adapter;
 
+const ONBOARDED_PROFILE = {
+  birthDate: null,
+  mobilityAccessibility: 'none',
+  mobilityAccessibilityNote: null,
+  travelInterests: [],
+  preferredPace: null,
+  onboardingCompletedAt: '2026-11-27T10:00:00Z',
+  onboardingSkippedAt: null,
+};
+
+const FIRST_ACCESS_PROFILE = {
+  birthDate: null,
+  mobilityAccessibility: 'none',
+  mobilityAccessibilityNote: null,
+  travelInterests: [],
+  preferredPace: null,
+  onboardingCompletedAt: null,
+  onboardingSkippedAt: null,
+};
+
+function renderShell(initialEntry: string = ROUTES.home) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path={ROUTES.login} element={<div>Tela de Login</div>} />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppLayout />}>
+                <Route path={ROUTES.home} element={<div>Painel Principal</div>} />
+                <Route path={ROUTES.onboarding} element={<div>Tela de Onboarding</div>} />
+                <Route path={ROUTES.profile} element={<div>Tela de Perfil</div>} />
+              </Route>
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
 afterEach(() => {
   cleanup();
   apiClient.defaults.adapter = originalAdapter;
@@ -21,9 +66,8 @@ afterEach(() => {
 });
 
 describe('AppLayout', () => {
-  it('renders authenticated user info and signs out when clicking Sair', async () => {
+  it('renders authenticated user info, profile link, and signs out when clicking Sair', async () => {
     const user = userEvent.setup();
-    const queryClient = new QueryClient();
 
     saveAuthSession('valid-jwt', {
       id: 'u-1',
@@ -32,44 +76,50 @@ describe('AppLayout', () => {
       pictureUrl: null,
     });
 
-    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
-      data: {
-        id: 'u-1',
-        email: 'ana@example.com',
-        name: 'Ana Silva',
-        pictureUrl: null,
-      },
-      status: 200,
-      statusText: 'OK',
-      headers: new AxiosHeaders(),
-      config,
-    });
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile') {
+        return {
+          data: ONBOARDED_PROFILE,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={[ROUTES.home]}>
-            <Routes>
-              <Route path={ROUTES.login} element={<div>Tela de Login</div>} />
-              <Route element={<RequireAuth />}>
-                <Route element={<AppLayout />}>
-                  <Route path={ROUTES.home} element={<div>Painel Principal</div>} />
-                </Route>
-              </Route>
-            </Routes>
-          </MemoryRouter>
-        </AuthProvider>
-      </QueryClientProvider>,
-    );
+    renderShell();
 
     await waitFor(() => {
       expect(screen.getByText('Painel Principal')).toBeInTheDocument();
     });
 
     expect(screen.getByRole('link', { name: 'Poente' })).toHaveAttribute('href', ROUTES.home);
+    expect(screen.getByRole('link', { name: /Meu perfil/i })).toHaveAttribute(
+      'href',
+      ROUTES.profile,
+    );
     expect(document.querySelector('img[src="/logo.svg"]')).not.toBeNull();
     expect(screen.getAllByText('Ana Silva').length).toBeGreaterThan(0);
     expect(screen.getByText('AS')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /Meu perfil/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Tela de Perfil')).toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Sair da conta' }));
 
@@ -80,8 +130,6 @@ describe('AppLayout', () => {
   });
 
   it('renders avatar image with referrerPolicy="no-referrer" and falls back to initials on error', async () => {
-    const queryClient = new QueryClient();
-
     saveAuthSession('valid-jwt', {
       id: 'u-1',
       email: 'ana@example.com',
@@ -89,34 +137,31 @@ describe('AppLayout', () => {
       pictureUrl: 'https://lh3.googleusercontent.com/a/avatar',
     });
 
-    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
-      data: {
-        id: 'u-1',
-        email: 'ana@example.com',
-        name: 'Ana Silva',
-        pictureUrl: 'https://lh3.googleusercontent.com/a/avatar',
-      },
-      status: 200,
-      statusText: 'OK',
-      headers: new AxiosHeaders(),
-      config,
-    });
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile') {
+        return {
+          data: ONBOARDED_PROFILE,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: 'https://lh3.googleusercontent.com/a/avatar',
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={[ROUTES.home]}>
-            <Routes>
-              <Route element={<RequireAuth />}>
-                <Route element={<AppLayout />}>
-                  <Route path={ROUTES.home} element={<div>Painel Principal</div>} />
-                </Route>
-              </Route>
-            </Routes>
-          </MemoryRouter>
-        </AuthProvider>
-      </QueryClientProvider>,
-    );
+    renderShell();
 
     await waitFor(() => {
       expect(screen.getByText('Painel Principal')).toBeInTheDocument();
@@ -132,6 +177,78 @@ describe('AppLayout', () => {
 
     await waitFor(() => {
       expect(screen.getByText('AS')).toBeInTheDocument();
+    });
+  });
+
+  it('redirects first-access user to /onboarding when profile has not been completed or skipped', async () => {
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile') {
+        return {
+          data: FIRST_ACCESS_PROFILE,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    renderShell();
+
+    await waitFor(() => {
+      expect(screen.getByText('Tela de Onboarding')).toBeInTheDocument();
+    });
+  });
+
+  it('does not block dashboard access when GET /profile fails', async () => {
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile') {
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    renderShell();
+
+    await waitFor(() => {
+      expect(screen.getByText('Painel Principal')).toBeInTheDocument();
     });
   });
 });
