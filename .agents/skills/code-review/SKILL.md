@@ -3,8 +3,8 @@ name: code-review
 description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
-  frontend layer boundaries, and acceptance criteria. Use when asked to review changes, run
-  /code-review, or during ship-task.
+  frontend layer boundaries, and acceptance criteria. Use when asked to review changes, invoke
+  the code-review skill, or during ship-task.
 ---
 
 # Poente — Code & Security Review (`code-review`)
@@ -25,10 +25,11 @@ review to that target.
 
 ## 2. Independent review pass
 
-When reviewing changes written in the same session, delegate the review to a read-only
-**`research` subagent** (`invoke_subagent`) with the diff/file list and the checklist below so the
-reviewer has fresh eyes and cannot alter files. As soon as the reviewer returns its final report and
-no follow-up is needed, terminate it with `manage_subagents` (`kill`).
+When reviewing changes written in the same session, if your client supports read-only subagents,
+delegate the review with the diff/file list and the checklist below so the reviewer has fresh eyes
+and cannot alter files (clean up the subagent once it returns its final report if your client
+requires explicit termination). If subagents are unavailable, perform a strict read-only
+self-review pass against the same diff and checklist.
 
 Check every touched area against Poente's invariants:
 

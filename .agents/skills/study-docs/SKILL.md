@@ -35,13 +35,15 @@ backlog in the external task tracker.
 3. **Write lean outputs (only after user alignment):**
    - **Update `docs/product/*` in place** with finalized product decisions (rewrite affected
      sections; never append changelog notes).
-   - **Create/update tasks in Notion via MCP** in the data source configured in
-     `.agents/task-tracker.local.md` (using `notion-query-data-sources`, `notion-create-pages`,
+   - **If the Notion MCP is connected, create/update tasks** in the data source configured in
+     `.agents/task-tracker.local.md` (e.g. via `notion-query-data-sources`, `notion-create-pages`,
      `notion-update-page`):
      - Use numbered codes (`AF-##` for planned phases, `ICE-##` for `Icebox`), `Ordem`, `Fase`,
        `Escopo` (`api`, `web`, `deploy`), `Tipo`, 1–2 line `Descrição`, `Depende de` relations,
        and `## Critérios de aceite` checkboxes inside the page body (plus a `<callout>` for any
        `UNVERIFIED` decision).
+     If the Notion MCP is unavailable in the current session, output the structured task list in
+     chat so the user can sync it manually.
 4. **Stable IDs:** once an `AF-##` or `ICE-##` code exists, never renumber it; append new tasks at
    the end.
 

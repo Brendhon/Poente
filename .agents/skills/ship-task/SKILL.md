@@ -12,20 +12,22 @@ description: >-
 
 Execute these steps strictly in order. Communicate with the user (questions, plans, reports) in
 **pt-BR**; keep code, identifiers, comments, and `.agents/**` / `docs/**` files in **English** per
-[../../../AGENTS.md](../../../AGENTS.md). Terminate every finished subagent immediately via
-`manage_subagents` (`kill`).
+[../../../AGENTS.md](../../../AGENTS.md). If your client supports subagents and requires explicit cleanup,
+terminate finished subagents as soon as they report back.
 
 ## 1. Read the task & check prerequisites
 
 - **Tracked task (`AF-##` / `ICE-##`):** read `.agents/task-tracker.local.md` (schema in
   [../../task-tracker.example.md](../../task-tracker.example.md)) for the Notion `Data Source URL`.
-  Query the task via `notion-query-data-sources` + `notion-fetch` and extract `Escopo`,
-  `Descrição`, `Depende de`, `UNVERIFIED` callouts, and `Critérios de aceite`. Flag any `Depende de`
-  prerequisite whose `Status` is not `Concluído` before planning.
+  If the Notion MCP is connected, query the task (e.g. via `notion-query-data-sources` +
+  `notion-fetch`) and extract `Escopo`, `Descrição`, `Depende de`, `UNVERIFIED` callouts, and
+  `Critérios de aceite`. Flag any `Depende de` prerequisite whose `Status` is not `Concluído`
+  before planning. If the Notion MCP is unavailable in the current session, ask the user to paste
+  the task details or acceptance criteria in chat and proceed.
 - **Free-form request (or absent `.agents/task-tracker.local.md`):** extract explicit goals and note
   missing acceptance criteria or edge cases to lock down in Step 3. If the request is still an
   unshaped product or epic exploration rather than a deliverable feature, stop and recommend
-  `/grill-me` or [../study-docs/SKILL.md](../study-docs/SKILL.md) first.
+  a structured requirements interview or [../study-docs/SKILL.md](../study-docs/SKILL.md) first.
 
 ## 2. Ground in source, guidelines, and contracts
 
@@ -46,18 +48,19 @@ rules:
 - **Never ask what source code, guidelines, or the Notion card already answer.**
 - **Skip directly to Step 4** when acceptance criteria, UX states, and contracts have zero
   `UNVERIFIED` items or genuine trade-offs — never invent filler questions.
-- **Interview via `ask_question`** (in **pt-BR**, batching independent questions in one call,
-  putting `(Recommended)` first with concise trade-off context) whenever any of these exist:
+- **Interview the user (using your client's structured question tool if available, or directly in chat)**
+  (in **pt-BR**, batching independent questions when possible, putting `(Recommended)` first with
+  concise trade-off context) whenever any of these exist:
   - `UNVERIFIED` callouts in Notion or `UNVERIFIED` rows / contract changes from `contract-first`;
   - free-form requests missing concrete acceptance criteria, validation rules, or edge cases;
   - multiple viable UX flows, partial-failure semantics, or design trade-offs not settled by docs.
-- Wait for the user's answers before writing the plan so `implementation_plan.md` reflects locked
+- Wait for the user's answers before writing the plan so the implementation plan reflects locked
   decisions rather than assumptions.
 
 ## 4. Write the plan & wait for approval
 
-- Write `implementation_plan.md` in the conversation artifact directory (in **pt-BR**,
-  `UserFacing: true`, `RequestFeedback: true`) covering:
+- Present the implementation plan in **pt-BR** (using your client's plan/artifact mechanism if
+  available, or directly in chat) covering:
   - locked acceptance criteria (from Notion or confirmed in Step 3) mapped 1-to-1 to test scenarios;
   - files to create or modify per module (`api/`, `web/`, `deploy/`, `docs/`);
   - verified API contract changes and new Flyway migrations (flagged explicitly);
@@ -70,8 +73,8 @@ rules:
 
 ## 5. Implement
 
-- If delivering a tracked Notion task, set `Status` to `Em andamento` via `notion-update-page`
-  (`command: "update_properties"`).
+- If delivering a tracked Notion task and the Notion MCP is connected, set `Status` to
+  `Em andamento` (e.g. via `notion-update-page` with `command: "update_properties"`).
 - Implement strictly what the approved plan specifies — rename or replace in place with zero dead
   aliases or legacy shims.
 - For `web/` UI work, apply [../ui-ux-pro-max/SKILL.md](../ui-ux-pro-max/SKILL.md) alongside
@@ -81,8 +84,9 @@ rules:
 
 - Load [../code-review/SKILL.md](../code-review/SKILL.md). Self-inspect your diff against its
   checklist first so obvious defects, missing list states, or ownership gaps are fixed before
-  delegating, then run the independent read-only `research` subagent review (and `kill` it as soon
-  as its report arrives).
+  delegating, then run the independent read-only review pass defined in
+  [../code-review/SKILL.md](../code-review/SKILL.md) (delegating to a read-only subagent if your
+  client supports it, and cleaning it up when done).
 - Fix every **Crítico** and **Importante** finding before advancing; state explicitly if any
   **Sugestão** is deferred and why.
 
@@ -98,8 +102,9 @@ rules:
 ## 8. Hand back
 
 - If this was a tracked Notion task and **every** acceptance criterion and required gate passed,
-  update the Notion page via `notion-update-page`: check off verified `- [x]` acceptance criteria
-  (`update_content`) and set `Status` to `Concluído` (`update_properties`).
+  update the Notion page when the Notion MCP is connected (check off verified `- [x]` acceptance
+  criteria and set `Status` to `Concluído`, e.g. via `notion-update-page`); if the Notion MCP is
+  unavailable, note in the summary that the Notion card should be updated manually.
 - **Leave git state untouched** — do not commit, branch, push, or revert unless explicitly asked.
 - Summarize in **pt-BR**:
   - acceptance criteria checklist (passed / unverified);

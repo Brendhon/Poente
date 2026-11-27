@@ -6,7 +6,7 @@ Poente's execution backlog and roadmap can be managed in an external Notion data
 
 1. Copy this file to `.agents/task-tracker.local.md` (ignored by `.gitignore`).
 2. Replace the placeholders below with your Notion database details.
-3. Ensure the Notion MCP server is connected in your Antigravity client.
+3. Ensure the Notion MCP server is connected in your agent client.
 
 ```markdown
 - **Provider:** Notion MCP
@@ -17,7 +17,7 @@ Poente's execution backlog and roadmap can be managed in an external Notion data
 - **Card language:** pt-BR (technical identifiers in backticks)
 ```
 
-> When `.agents/task-tracker.local.md` is absent (for example, in a fresh clone), `ship-task` runs normally using free-form requirements provided in chat.
+> When `.agents/task-tracker.local.md` is absent (for example, in a fresh clone) or the Notion MCP server is not connected in the current session, `ship-task` runs normally using free-form requirements provided in chat.
 
 ## Expected Notion Schema
 

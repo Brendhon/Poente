@@ -34,8 +34,9 @@ request to push — never push unless asked separately.
 ## 3. Build each commit safely
 
 When a single file contains edits for multiple commits, avoid partial manual retyping — back up
-the full working tree state to the scratch directory first, build intermediate states cleanly, and
-verify nothing is lost against the backup at the end.
+the full working tree state to a temporary directory outside the repository (e.g. `/tmp` or your
+client's scratch directory) first, build intermediate states cleanly, and verify nothing is lost
+against the backup at the end.
 
 For clean per-file splits:
 
@@ -47,18 +48,19 @@ For clean per-file splits:
 4. Commit with a clear subject and body explaining **why** (problem/requirement, key decision,
    consequence reviewers should notice), not restating the diff.
 
-## 4. Subagent delegation (`Model: "flash"`)
+## 4. Optional subagent delegation
 
 When invoked inside an ongoing conversation with clean file-level boundaries (after any required
-Step 2 user confirmation on multi-commit splits), delegate inspection, staging, targeted checks,
-and `git commit` execution to a `self` subagent (`invoke_subagent` with `Model: "flash"`):
+Step 2 user confirmation on multi-commit splits) and your client supports subagents, you may
+delegate inspection, staging, targeted checks, and `git commit` execution to a lighter/faster
+subagent:
 
-- Pass a concise summary of the **why** and key decisions from the conversation in `Prompt` so the
-  fresh subagent writes a meaningful commit body rather than narrating the diff.
-- Keep `Model: "inherit"` (or run in the main session) whenever a single file mixes edits across
-  multiple commits.
-- Terminate the subagent via `manage_subagents` (`kill`) immediately after it returns the report
-  data.
+- Pass a concise summary of the **why** and key decisions from the conversation so the fresh
+  subagent writes a meaningful commit body rather than narrating the diff.
+- Keep the work in the main session (or on the primary model) whenever a single file mixes edits
+  across multiple commits.
+- Clean up the subagent immediately after it reports back if your client requires explicit
+  termination.
 
 ## 5. Hooks
 

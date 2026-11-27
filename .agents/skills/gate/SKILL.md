@@ -20,7 +20,7 @@ Run this **before** telling the user a task is done. Scope it to every module to
   gate** — state what ran, what failed, and what was skipped.
 - If a module is not scaffolded yet (no `package.json`, no `pom.xml`, no `docker-compose.yml`),
   state plainly that no build/test runner exists yet instead of claiming a pass.
-- **Never drive the browser (`chrome-devtools` MCP) while a heavy gate is running.** Heavy builds
+- **Never drive a browser automation MCP (e.g. `chrome-devtools`) while a heavy gate is running.** Heavy builds
   and tests saturate the machine and stall the local app. Finish the browser check first, then run
   the gate.
 
@@ -70,11 +70,11 @@ Targeted iteration commands: `pnpm type-check`, `pnpm lint`, `pnpm format:check`
 
 ## Running long gates in a subagent
 
-When broad Maven/Vite output would clutter a long conversation, delegate the final broad run to a
-`self` subagent (`invoke_subagent` with `Model: "flash"`) with explicit instructions: **run the
-gate and report only the module table, literal test counts, and raw failing output — never edit
-files**. Terminate the subagent via `manage_subagents` (`kill`) as soon as it reports back; fixing
-and re-running stay in the main session.
+When broad Maven/Vite output would clutter a long conversation and your client supports subagents,
+you may delegate the final broad run to a lighter/faster subagent with explicit instructions: **run
+the gate and report only the module table, literal test counts, and raw failing output — never edit
+files**. Clean up the subagent as soon as it reports back (if required by your client); fixing and
+re-running stay in the main session.
 
 ## Reporting format
 

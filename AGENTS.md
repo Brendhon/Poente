@@ -26,7 +26,7 @@ Operational entry point for AI sessions in **Poente** (personal travel planner m
 | `AGENTS.md`, `docs/**`, `.agents/**`, studies/proposals | **English** |
 | Git commit messages and PR descriptions | **English** |
 
-Never translate a file's language casually. Always speak with the user — including implementation plans and walkthrough artifacts — in **pt-BR**.
+Never translate a file's language casually. Always speak with the user — including implementation plans and walkthroughs and final reports — in **pt-BR**.
 
 ## Commit shape
 
@@ -53,7 +53,7 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 ## Boundaries and stale state
 
 - **Do not commit, branch, push, or revert unless explicitly asked.** Leave changes in the working tree and list every new untracked file.
-- **Terminate finished subagents:** call `manage_subagents` (`kill`) as soon as a subagent returns its final result and no further follow-up is needed, so idle subagents are not left active.
+- **Clean up finished subagents:** if your client supports spawning subagents and requires explicit cleanup, terminate each subagent as soon as it returns its final result and no further follow-up is needed.
 - Re-read any file immediately before editing if it may have changed outside the session. If its content differs from what you last saw, report the change and re-plan.
 
 ## Conflict resolution order

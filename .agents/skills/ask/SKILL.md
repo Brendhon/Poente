@@ -2,11 +2,11 @@
 name: ask
 description: >-
   Answer a question directly in chat without editing, creating, or deleting any files, proposing
-  plans, or running gates. Use when the user asks a read-only question, invokes /ask, or explicitly
-  wants an explanation grounded in Poente source code without side effects.
+  plans, or running gates. Use when the user asks a read-only question, invokes this skill, or
+  explicitly wants an explanation grounded in Poente source code without side effects.
 ---
 
-# Poente — Read-Only Question (`/ask`)
+# Poente — Read-Only Question (`ask`)
 
 Answer in this conversation only.
 

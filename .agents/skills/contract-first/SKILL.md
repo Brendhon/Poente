@@ -28,9 +28,9 @@ API shape or an **assumed** root cause. Verify both sides from source before wri
 3. **Docs, OpenAPI summaries, and design notes** are reference only — never treat them as a
    verified contract without checking source.
 
-For broad read-only contract sweeps across many files, delegate source collection to the `research`
-subagent (`invoke_subagent` with `Model: "flash"`), keep only its verified `file:line` table and
-consumer list, and terminate it immediately via `manage_subagents` (`kill`).
+For broad read-only contract sweeps across many files, if your client supports subagents, you may
+delegate source collection to a fast, read-only subagent, keep only its verified `file:line` table
+and consumer list, and clean it up as soon as it reports back (if required by your client).
 
 ## 1. Contract table (required before planning)
 
