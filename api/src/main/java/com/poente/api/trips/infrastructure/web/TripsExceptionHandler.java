@@ -1,8 +1,12 @@
 package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.shared.web.ApiErrorResponse;
+import com.poente.api.trips.domain.ActivityNotFoundException;
+import com.poente.api.trips.domain.InvalidActivityException;
 import com.poente.api.trips.domain.InvalidTripException;
+import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,8 +25,24 @@ public class TripsExceptionHandler {
                 .body(new ApiErrorResponse("Not Found", "TRIP_NOT_FOUND", "Trip not found"));
     }
 
-    @ExceptionHandler(InvalidTripException.class)
-    public ResponseEntity<ApiErrorResponse> handleInvalidTrip(InvalidTripException ex) {
+    @ExceptionHandler(ActivityNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleActivityNotFound(ActivityNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("Not Found", "ACTIVITY_NOT_FOUND", "Activity not found"));
+    }
+
+    @ExceptionHandler(TripDatesConflictWithActivitiesException.class)
+    public ResponseEntity<ApiErrorResponse> handleTripDatesConflict(TripDatesConflictWithActivitiesException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(
+                        "Conflict",
+                        "TRIP_DATES_CONFLICT_WITH_ACTIVITIES",
+                        ex.getMessage(),
+                        Map.of("affectedActivitiesCount", ex.affectedActivitiesCount())));
+    }
+
+    @ExceptionHandler({InvalidTripException.class, InvalidActivityException.class})
+    public ResponseEntity<ApiErrorResponse> handleDomainValidation(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));
     }

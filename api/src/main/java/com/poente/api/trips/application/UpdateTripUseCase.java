@@ -2,7 +2,9 @@ package com.poente.api.trips.application;
 
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.Trip;
+import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
+import com.poente.api.trips.domain.port.ActivityRepository;
 import com.poente.api.trips.domain.port.TripRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,17 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class UpdateTripUseCase {
 
     private final TripRepository tripRepository;
+    private final ActivityRepository activityRepository;
     private final Clock clock;
 
-    public UpdateTripUseCase(TripRepository tripRepository, Clock clock) {
+    public UpdateTripUseCase(
+            TripRepository tripRepository, ActivityRepository activityRepository, Clock clock) {
         this.tripRepository = tripRepository;
+        this.activityRepository = activityRepository;
         this.clock = clock;
     }
 
     @Transactional
     public Trip execute(AuthPrincipal principal, UUID tripId, TripDetails details) {
         Trip existing = tripRepository
-                .findByIdAndOwner(tripId, principal.userId())
+                .findByIdAndOwnerForUpdate(tripId, principal.userId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));
         Trip updated = existing.withDetails(
                 details.name(),
@@ -35,6 +40,11 @@ public class UpdateTripUseCase {
                 details.startDate(),
                 details.endDate(),
                 Instant.now(clock));
+        long affectedActivitiesCount =
+                activityRepository.countOutsideDateRange(tripId, updated.startDate(), updated.endDate());
+        if (affectedActivitiesCount > 0) {
+            throw new TripDatesConflictWithActivitiesException(affectedActivitiesCount);
+        }
         return tripRepository.save(updated);
     }
 }

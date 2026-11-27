@@ -35,7 +35,9 @@ class ArchitectureRulesTest {
                         "..infrastructure..",
                         "org.springframework..",
                         "jakarta.persistence..",
-                        "io.swagger..")
+                        "io.swagger..",
+                        "com.fasterxml.jackson..",
+                        "tools.jackson..")
                 .check(classes);
     }
 

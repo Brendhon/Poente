@@ -14,6 +14,8 @@ public interface TripRepository {
 
     Optional<Trip> findByIdAndOwner(UUID tripId, UUID ownerUserId);
 
+    Optional<Trip> findByIdAndOwnerForUpdate(UUID tripId, UUID ownerUserId);
+
     TripPage findPage(UUID ownerUserId, TripFilter filter, LocalDate today, int page, int size);
 
     /** Returns {@code false} when no trip with this ID is owned by the user. */

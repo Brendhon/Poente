@@ -20,10 +20,10 @@ Document as you write:
 - Each bounded context maps its own domain exceptions via a package-scoped
   `@RestControllerAdvice(basePackages = ...)` returning `ApiErrorResponse` — avoid a sprawling
   global handler that couples every context's exceptions together.
-- `ApiErrorResponse` (`{error, code, message}`) is the only custom error payload — never return
-  ad-hoc `Map<String, Object>` error bodies.
-- `web/` branches on HTTP status and `code`; `message` is English developer prose and is never
-  parsed or displayed directly to end users.
+- `ApiErrorResponse` (`{error, code, message}`, plus optional `details` omitted when null) is
+  the only custom error payload — never return ad-hoc `Map<String, Object>` error bodies.
+- `web/` branches on HTTP status, `code`, and optional structured `details`; `message` is English
+  developer prose and is never parsed or displayed directly to end users.
 - Validation (`400`) and framework access refusals (`403`) follow consistent structured responses.
 
 ## Paginated listings

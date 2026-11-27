@@ -38,6 +38,12 @@ public class JpaTripRepositoryAdapter implements TripRepository {
     }
 
     @Override
+    @Transactional
+    public Optional<Trip> findByIdAndOwnerForUpdate(UUID tripId, UUID ownerUserId) {
+        return jpaRepository.findByIdAndOwnerForUpdate(tripId, ownerUserId).map(TripEntity::toDomain);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public TripPage findPage(UUID ownerUserId, TripFilter filter, LocalDate today, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size, filter == TripFilter.PAST ? MOST_RECENT_FIRST : UPCOMING_FIRST);
