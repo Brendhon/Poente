@@ -2,6 +2,7 @@ package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.trips.application.TripDetails;
 import com.poente.api.trips.domain.TripCountry;
+import com.poente.api.trips.domain.TripProfile;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -38,7 +39,10 @@ public record TripRequest(
                 LocalDate startDate,
         @Schema(example = "2027-03-20", description = "Last day of the trip (ISO local date, on or after startDate)")
                 @NotNull(message = "endDate is required")
-                LocalDate endDate) {
+                LocalDate endDate,
+        @Schema(description = "Optional trip planning profile; omitted or null means empty profile", nullable = true)
+                @Valid
+                TripProfileRequest profile) {
 
     TripDetails toDetails() {
         return new TripDetails(
@@ -47,6 +51,7 @@ public record TripRequest(
                 country == null ? null : new TripCountry(country.code(), country.name()),
                 destinations,
                 startDate,
-                endDate);
+                endDate,
+                profile == null ? TripProfile.empty() : profile.toDomain());
     }
 }

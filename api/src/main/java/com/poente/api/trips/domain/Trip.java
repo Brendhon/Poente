@@ -16,6 +16,7 @@ public record Trip(
         List<String> destinations,
         LocalDate startDate,
         LocalDate endDate,
+        TripProfile profile,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -57,6 +58,7 @@ public record Trip(
         if (endDate.isBefore(startDate)) {
             throw new InvalidTripException("endDate must be on or after startDate");
         }
+        profile = profile == null ? TripProfile.empty() : profile;
     }
 
     public TripStatus status(LocalDate today) {
@@ -71,6 +73,7 @@ public record Trip(
             List<String> newDestinations,
             LocalDate newStartDate,
             LocalDate newEndDate,
+            TripProfile newProfile,
             Instant now) {
         return new Trip(
                 id,
@@ -81,6 +84,7 @@ public record Trip(
                 newDestinations,
                 newStartDate,
                 newEndDate,
+                newProfile,
                 createdAt,
                 now);
     }

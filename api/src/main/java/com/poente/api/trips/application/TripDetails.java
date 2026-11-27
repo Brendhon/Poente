@@ -1,6 +1,7 @@
 package com.poente.api.trips.application;
 
 import com.poente.api.trips.domain.TripCountry;
+import com.poente.api.trips.domain.TripProfile;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -11,4 +12,10 @@ public record TripDetails(
         TripCountry country,
         List<String> destinations,
         LocalDate startDate,
-        LocalDate endDate) {}
+        LocalDate endDate,
+        TripProfile profile) {
+
+    public TripDetails {
+        profile = profile == null ? TripProfile.empty() : profile;
+    }
+}

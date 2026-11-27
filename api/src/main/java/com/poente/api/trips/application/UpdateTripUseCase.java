@@ -39,6 +39,7 @@ public class UpdateTripUseCase {
                 details.destinations(),
                 details.startDate(),
                 details.endDate(),
+                details.profile(),
                 Instant.now(clock));
         long affectedActivitiesCount =
                 activityRepository.countOutsideDateRange(tripId, updated.startDate(), updated.endDate());

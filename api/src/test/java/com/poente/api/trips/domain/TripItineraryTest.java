@@ -28,6 +28,7 @@ class TripItineraryTest {
                 List.of("Lisboa"),
                 DAY_1,
                 DAY_3,
+                TripProfile.empty(),
                 BASE_TIME,
                 BASE_TIME);
 
@@ -114,6 +115,7 @@ class TripItineraryTest {
                 List.of("Porto"),
                 DAY_1,
                 DAY_2,
+                TripProfile.empty(),
                 BASE_TIME,
                 BASE_TIME);
 

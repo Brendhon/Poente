@@ -74,6 +74,9 @@ class TripsIntegrationTest {
                 .andExpect(jsonPath("$.startDate").value(today.plusDays(30).toString()))
                 .andExpect(jsonPath("$.endDate").value(today.plusDays(40).toString()))
                 .andExpect(jsonPath("$.status").value("future"))
+                .andExpect(jsonPath("$.profile.travelerCount").doesNotExist())
+                .andExpect(jsonPath("$.profile.tripInterests").isArray())
+                .andExpect(jsonPath("$.profile.tripInterests").isEmpty())
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty())
                 .andReturn();
@@ -320,8 +323,134 @@ class TripsIntegrationTest {
         assertThat(schemas.has("TripRequest")).isTrue();
         assertThat(schemas.has("TripResponse")).isTrue();
         assertThat(schemas.has("TripPageResponse")).isTrue();
+        assertThat(schemas.has("TripProfileRequest")).isTrue();
+        assertThat(schemas.has("TripProfileResponse")).isTrue();
         assertThat(schemas.path("TripResponse").path("properties").path("status").path("enum").toString())
                 .contains("past", "active", "future");
+    }
+
+    @Test
+    void createUpdateAndClearTripProfilePersistsAcrossGetAndList() throws Exception {
+        String auth = bearerForNewUser();
+        LocalDate start = LocalDate.of(2030, 8, 10);
+        LocalDate end = LocalDate.of(2030, 8, 20);
+
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("travelerCount", 2);
+        profile.put("groupComposition", "couple");
+        profile.put("budgetTier", "comfort");
+        profile.put("pace", "balanced");
+        profile.put("tripInterests", List.of(" Gastronomy ", "Culture", "gastronomy"));
+        profile.put("groupConstraints", "  Evitar muitas escadas  ");
+
+        Map<String, Object> body = tripBody("Roteiro de Casal", start, end);
+        body.put("profile", profile);
+
+        MvcResult created = mockMvc.perform(post("/trips")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.profile.travelerCount").value(2))
+                .andExpect(jsonPath("$.profile.groupComposition").value("couple"))
+                .andExpect(jsonPath("$.profile.budgetTier").value("comfort"))
+                .andExpect(jsonPath("$.profile.pace").value("balanced"))
+                .andExpect(jsonPath("$.profile.tripInterests[0]").value("gastronomy"))
+                .andExpect(jsonPath("$.profile.tripInterests[1]").value("culture"))
+                .andExpect(jsonPath("$.profile.tripInterests.length()").value(2))
+                .andExpect(jsonPath("$.profile.groupConstraints").value("Evitar muitas escadas"))
+                .andReturn();
+        String tripId = idOf(created);
+
+        mockMvc.perform(get("/trips/" + tripId).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(2))
+                .andExpect(jsonPath("$.profile.groupComposition").value("couple"))
+                .andExpect(jsonPath("$.profile.budgetTier").value("comfort"))
+                .andExpect(jsonPath("$.profile.pace").value("balanced"))
+                .andExpect(jsonPath("$.profile.groupConstraints").value("Evitar muitas escadas"));
+
+        mockMvc.perform(get("/trips").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].profile.travelerCount").value(2))
+                .andExpect(jsonPath("$.items[0].profile.budgetTier").value("comfort"));
+
+        Map<String, Object> updatedProfile = new LinkedHashMap<>();
+        updatedProfile.put("travelerCount", 4);
+        updatedProfile.put("groupComposition", "family_with_kids");
+        updatedProfile.put("budgetTier", "moderate");
+        updatedProfile.put("pace", "relaxed");
+        updatedProfile.put("tripInterests", List.of("family", "beaches"));
+        updatedProfile.put("groupConstraints", "Carrinho de bebê");
+
+        Map<String, Object> updateBody = tripBody("Roteiro em Família", start, end);
+        updateBody.put("profile", updatedProfile);
+
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateBody)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(4))
+                .andExpect(jsonPath("$.profile.groupComposition").value("family_with_kids"))
+                .andExpect(jsonPath("$.profile.budgetTier").value("moderate"))
+                .andExpect(jsonPath("$.profile.pace").value("relaxed"))
+                .andExpect(jsonPath("$.profile.tripInterests[0]").value("family"))
+                .andExpect(jsonPath("$.profile.tripInterests[1]").value("beaches"))
+                .andExpect(jsonPath("$.profile.groupConstraints").value("Carrinho de bebê"));
+
+        // Sending null or empty profile on PUT clears all optional trip profile fields
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Roteiro em Família", start, end), "profile", null))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").doesNotExist())
+                .andExpect(jsonPath("$.profile.groupComposition").doesNotExist())
+                .andExpect(jsonPath("$.profile.budgetTier").doesNotExist())
+                .andExpect(jsonPath("$.profile.pace").doesNotExist())
+                .andExpect(jsonPath("$.profile.tripInterests").isEmpty())
+                .andExpect(jsonPath("$.profile.groupConstraints").doesNotExist());
+
+        mockMvc.perform(post("/trips")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Perfil Vazio", start, end), "profile", Map.of()))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.profile.travelerCount").doesNotExist())
+                .andExpect(jsonPath("$.profile.tripInterests").isEmpty());
+    }
+
+    @Test
+    void rejectsInvalidTripProfileValuesWithValidationError() throws Exception {
+        String auth = bearerForNewUser();
+        LocalDate start = LocalDate.of(2030, 8, 10);
+        LocalDate end = LocalDate.of(2030, 8, 20);
+
+        List<String> tooManyInterests = java.util.stream.IntStream.rangeClosed(1, 21)
+                .mapToObj(i -> "tag-" + i)
+                .toList();
+        List<Map<String, Object>> invalidProfiles = List.of(
+                Map.of("travelerCount", 0),
+                Map.of("travelerCount", 100),
+                Map.of("groupComposition", "invalid_group"),
+                Map.of("budgetTier", "billionaire"),
+                Map.of("pace", "sprint"),
+                Map.of("groupConstraints", "x".repeat(501)),
+                Map.of("tripInterests", List.of("x".repeat(51))),
+                Map.of("tripInterests", tooManyInterests));
+
+        for (Map<String, Object> invalidProfile : invalidProfiles) {
+            Map<String, Object> body = with(tripBody("Viagem", start, end), "profile", invalidProfile);
+            mockMvc.perform(post("/trips")
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(body)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
     }
 
     private String createTrip(String auth, String name, LocalDate start, LocalDate end) throws Exception {

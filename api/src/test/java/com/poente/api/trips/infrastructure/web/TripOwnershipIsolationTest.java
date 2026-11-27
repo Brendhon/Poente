@@ -31,7 +31,9 @@ class TripOwnershipIsolationTest {
 
     private static final String ORIGINAL_BODY = """
             {"name":"Viagem da Ana","description":"Roteiro privado da Ana","country":{"code":"PT","name":"Portugal"},
-             "destinations":["Lisboa"],"startDate":"2030-06-01","endDate":"2030-06-10"}
+             "destinations":["Lisboa"],"startDate":"2030-06-01","endDate":"2030-06-10",
+             "profile":{"travelerCount":2,"groupComposition":"couple","budgetTier":"comfort","pace":"balanced",
+              "tripInterests":["gastronomy"],"groupConstraints":"Hotel silencioso"}}
             """;
     private static final String HIJACK_BODY = """
             {"name":"Sequestrada","country":{"code":"BR","name":"Brasil"},
@@ -84,7 +86,9 @@ class TripOwnershipIsolationTest {
                 .andExpect(jsonPath("$.name").value("Viagem da Ana"))
                 .andExpect(jsonPath("$.description").value("Roteiro privado da Ana"))
                 .andExpect(jsonPath("$.country.code").value("PT"))
-                .andExpect(jsonPath("$.startDate").value("2030-06-01"));
+                .andExpect(jsonPath("$.startDate").value("2030-06-01"))
+                .andExpect(jsonPath("$.profile.travelerCount").value(2))
+                .andExpect(jsonPath("$.profile.groupConstraints").value("Hotel silencioso"));
 
         mockMvc.perform(get("/trips").header(HttpHeaders.AUTHORIZATION, ownerAuth))
                 .andExpect(status().isOk())

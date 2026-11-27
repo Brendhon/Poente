@@ -33,6 +33,7 @@ public class CreateTripUseCase {
                 details.destinations(),
                 details.startDate(),
                 details.endDate(),
+                details.profile(),
                 now,
                 now);
         return tripRepository.save(trip);

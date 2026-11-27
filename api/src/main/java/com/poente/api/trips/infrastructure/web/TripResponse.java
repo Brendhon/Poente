@@ -23,6 +23,7 @@ public record TripResponse(
                         allowableValues = {"past", "active", "future"},
                         description = "Status derived from the date range and the reference date")
                 String status,
+        TripProfileResponse profile,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -36,6 +37,7 @@ public record TripResponse(
                 trip.startDate(),
                 trip.endDate(),
                 trip.status(today).name().toLowerCase(Locale.ROOT),
+                TripProfileResponse.from(trip.profile()),
                 trip.createdAt(),
                 trip.updatedAt());
     }

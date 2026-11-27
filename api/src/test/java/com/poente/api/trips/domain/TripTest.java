@@ -85,9 +85,23 @@ class TripTest {
     void withDetailsKeepsIdentityOwnerAndCreationTime() {
         Trip original = trip("Férias", null, null, START, END);
         Instant later = original.createdAt().plusSeconds(60);
+        TripProfile newProfile = new TripProfile(
+                4,
+                GroupComposition.FRIENDS,
+                BudgetTier.MODERATE,
+                TripPace.INTENSE,
+                List.of("adventure", "gastronomy"),
+                "Evitar passeios muito cedo");
 
         Trip updated = original.withDetails(
-                "Novo nome", "Descrição atualizada", new TripCountry("ES", "Espanha"), List.of("Madri"), END, END, later);
+                "Novo nome",
+                "Descrição atualizada",
+                new TripCountry("ES", "Espanha"),
+                List.of("Madri"),
+                END,
+                END,
+                newProfile,
+                later);
 
         assertThat(updated.id()).isEqualTo(original.id());
         assertThat(updated.ownerUserId()).isEqualTo(original.ownerUserId());
@@ -95,17 +109,39 @@ class TripTest {
         assertThat(updated.updatedAt()).isEqualTo(later);
         assertThat(updated.name()).isEqualTo("Novo nome");
         assertThat(updated.country().code()).isEqualTo("ES");
+        assertThat(updated.profile()).isEqualTo(newProfile);
         assertThat(updated.status(END)).isEqualTo(TripStatus.ACTIVE);
     }
 
     private static Trip trip(String name, String description, List<String> destinations, LocalDate start, LocalDate end) {
         Instant now = Instant.parse("2027-01-01T12:00:00Z");
         return new Trip(
-                UUID.randomUUID(), UUID.randomUUID(), name, description, PORTUGAL, destinations, start, end, now, now);
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                name,
+                description,
+                PORTUGAL,
+                destinations,
+                start,
+                end,
+                null,
+                now,
+                now);
     }
 
     private static Trip trip(TripCountry country) {
         Instant now = Instant.parse("2027-01-01T12:00:00Z");
-        return new Trip(UUID.randomUUID(), UUID.randomUUID(), "Férias", null, country, null, START, END, now, now);
+        return new Trip(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "Férias",
+                null,
+                country,
+                null,
+                START,
+                END,
+                null,
+                now,
+                now);
     }
 }
