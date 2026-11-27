@@ -1,22 +1,32 @@
-# AI Assistant — Product & Architecture Specification
+# Atlas — AI Assistant Product & Architecture Specification
 
-An embedded conversational travel assistant inside **Poente** that helps plan a trip in natural
-language (`pt-BR`) like a real travel agent.
+**Atlas** is the embedded conversational travel assistant inside **Poente** that helps plan a trip
+in natural language (`pt-BR`) like a real travel agent.
 
 ## Capabilities by phase
 
 ### Phase 2 (Core conversational assistant)
-- Answer questions and recommend itineraries grounded in the user's live trip metadata and
-  day-by-day activities.
+- Act as an interrogative travel specialist that checks the user's `UserProfile` (age/birth date,
+  mobility/accessibility, travel interests, preferred pace), `Trip` metadata/`TripProfile` (dates,
+  destinations, group composition, budget tier, constraints), and live day-by-day activities before
+  responding, asking **only** for missing context.
+- Support both **trip-less planning** (starting from the Dashboard before a trip exists and creating
+  the trip via confirmation) and **trip-scoped planning** (enhancing an existing trip without
+  re-asking known fields such as dates or saved activities).
 - Search and suggest real places (text search and nearby search anchored to existing trip places)
   through the `places/` bounded context.
 - Guide decision ordering (e.g., pick key tours/activities first, then choose a well-located hotel)
   and assemble day-by-day itineraries.
+- Emit concise pt-BR text plus **standardized structured response blocks** (`question`, `options`,
+  `proposal`) so `web/` renders interactive choices, animated one-by-one option cards, and persisted
+  confirmation cards.
 - Act on trip data through **tool calling**: automatic read tools plus structured single or batch
-  write proposals (create/edit/delete activities) gated by explicit user confirmation.
+  write proposals (create/update trip or create/edit/delete activities) gated by explicit user
+  confirmation.
 
 ### Phase 3 (Rich-planning intelligence)
-- Tailor recommendations to trip traveler profiles (age groups, pace, mobility, preferences).
+- Extend Phase 2's `UserProfile` and `TripProfile` reasoning with individual traveler profiles (age
+  groups, individual pace, mobility, preferences).
 - Compare `DecisionSlot` alternatives (`agency` vs. `direct`) with FX-converted total and
   per-person costs.
 - Explain inclusions, fare rules, baggage allowances, cancellation windows, refundability, and
@@ -24,14 +34,28 @@ language (`pt-BR`) like a real travel agent.
 - Propose updates to options/costs and generate concise pt-BR summaries ready to share with fellow
   travelers.
 
+## Structured response protocol
+
+Alongside concise streaming pt-BR text, assistant turns may attach typed structured blocks consumed
+by `web/`:
+
+1. **`question`:** asks one focused clarifying question with clickable options (`single` or `multi`
+   select) plus a free-text fallback so the user answers quickly without verbose typing.
+2. **`options`:** returns curated alternatives (tours, restaurants, stays, enriched with minimal
+   Google Places metadata) for `web/` to present **one option at a time** in an animated card deck
+   (select/skip), sending only compact chosen IDs/labels back to the model.
+3. **`proposal`:** persists one or more pending write actions (create/update a `Trip` +
+   `TripProfile`, or create/update/delete `Activity` items) awaiting explicit confirmation.
+
 ## Non-negotiable product & security rules
 
-1. **Confirmation before writes (batch-capable & idempotent):** read tools run automatically; any
-   tool call that creates, updates, or deletes trip data must return a structured proposal (single
-   action or multi-item batch, such as building a full day) and wait for explicit user confirmation.
-   Users can confirm individual items, click "Confirmar todas", or reject ("Recusar"). Proposal
-   item states (`pending`, `confirmed`, `rejected`) are persisted on the assistant message in
-   PostgreSQL so page reloads never lose state or re-execute mutations.
+1. **Confirmation before writes (trip creation + activity batches, idempotent):** read tools run
+   automatically; any tool call that creates or updates a trip or creates, updates, or deletes
+   activities must return a persisted `proposal` (`pending`) and wait for explicit user
+   confirmation. Confirming a trip-creation proposal creates the trip and links the conversation's
+   `trip_id` automatically. Users can confirm individual items, click "Confirmar todas", or reject
+   ("Recusar"); proposal item states (`pending`, `confirmed`, `rejected`) are persisted in
+   PostgreSQL so reloads never lose state or re-execute mutations.
 2. **Streaming in pt-BR:** chat responses stream incrementally to `web/` (SSE) in Brazilian
    Portuguese.
 3. **Server-side only:** model calls live strictly in `api/` — API keys never reach `web/`.
@@ -39,29 +63,43 @@ language (`pt-BR`) like a real travel agent.
    an outbound interface; the initial adapter in `assistant/infrastructure/` targets the configured
    **Google Gemini API (`GEMINI_MODEL`, free tier)** so models or providers can be swapped without
    touching domain or use cases.
-5. **Free-tier context discipline:** build model prompts with a sliding window (structured live
-   trip snapshot + most recent conversation messages) rather than unbounded message histories.
+5. **Token discipline & context compaction:**
+   - Inject a compact structured snapshot (`UserProfile` + `Trip` metadata/`TripProfile` +
+     lightweight activity summary without raw Google Places payloads).
+   - System prompts instruct the agent to keep prose short and rely on structured blocks
+     (`question`, `options`, `proposal`).
+   - Run **transparent auto-compaction** when uncompacted turns/estimated tokens exceed a
+     configurable threshold (plus a manual compact endpoint): summarize older turns into a
+     structured `compacted_summary` anchored at `compacted_until_message_id`, so prompts only send
+     `[compact snapshot + compacted_summary + recent uncompacted messages]` (`O(1)` token growth
+     per turn) while preserving full visual history in the UI.
 6. **User isolation on every tool:** every assistant tool delegates to the owning bounded context's
    use cases with the authenticated `AuthPrincipal`, obeying the exact same ownership DoD as REST
    endpoints.
-7. **Persisted conversation history:** conversations and messages are stored per trip in
-   PostgreSQL (owned by the `assistant/` context). Each trip exposes one active conversation with
-   an explicit "Nova conversa" action that archives the previous thread while keeping
-   `conversation_id` records intact.
+7. **Persisted conversation history (optional `trip_id`):** conversations and messages are stored in
+   PostgreSQL (owned by the `assistant/` context) scoped to `ownerUserId`. `trip_id` is nullable at
+   creation to support trip-less planning from the Dashboard and is populated automatically once a
+   trip-creation proposal is confirmed. Each trip exposes one active conversation with an explicit
+   "Nova conversa" action that archives the previous thread while keeping `conversation_id` records
+   intact.
 
 ## Module placement
 
 - **`api/` (`assistant/` bounded context):**
-  - `domain/`: conversation, message, batch proposal/item confirmation state models (pure Java, no
-    Spring/JPA/SDK).
-  - `application/`: chat orchestration use cases, sliding-window context builder, tool registry,
-    outbound `AiProvider` port.
-  - `infrastructure/`: Gemini streaming adapter, JPA persistence for conversations/messages/proposals,
-    SSE streaming and proposal-confirmation REST controllers.
-- **`web/` (`features/assistant/`):** collapsible desktop side panel (split-pane/drawer) and
-  dedicated mobile tab/sheet (`390x844`), SSE streaming consumer over `shared/api`, "Nova conversa"
-  action, and interactive batch confirmation cards (see [user-flows.md](./user-flows.md)).
+  - `domain/`: conversation (nullable `tripId`, compaction summary/cursor), message, structured
+    blocks, and batch proposal/item confirmation state models (pure Java, no Spring/JPA/SDK).
+  - `application/`: chat orchestration use cases, compact snapshot builder, context compaction
+    service, tool registry, outbound `AiProvider` port.
+  - `infrastructure/`: Gemini streaming adapter, JPA persistence for
+    conversations/messages/proposals, SSE streaming, compaction, and proposal-confirmation REST
+    controllers.
+- **`web/` (`features/assistant/`):** spacious dedicated Atlas workspace accessible from the
+  Dashboard ("Planejar viagem com o Atlas") and inside each trip workspace (tab/expanded mode
+  alongside the itinerary; mobile-verified at `390x844`), SSE streaming consumer over `shared/api`,
+  interactive `question` chips, animated one-at-a-time `options` deck, batch `proposal`
+  confirmation cards, compaction controls ("Compactar conversa"), and "Nova conversa" action (see
+  [user-flows.md](./user-flows.md)).
 - **`deploy/`:** `GEMINI_API_KEY` configured exclusively in `deploy/apps/api/.env` (required in
   `prod`, no default).
-- **Contract discipline:** streaming chat and confirmation endpoints follow the `contract-first`
-  skill before implementation.
+- **Contract discipline:** streaming chat, compaction, and confirmation endpoints follow the
+  `contract-first` skill before implementation.

@@ -57,14 +57,42 @@ Personal travel planner domain concepts and phased extensions. Exact database sc
   `current.end > next.start`. `accommodation` and untimed activities are excluded from overlap
   detection so multi-day lodging never produces false conflicts with daytime activities.
 
-## 2. Rich planning extensions (Phase 3)
+## 2. Personalization profiles (Phase 2)
 
-Built on top of trips and activities without breaking Phase 1 contracts:
+Structured context persisted for the authenticated user and each trip so manual planning and the AI
+assistant avoid repeating basic questions.
+
+### User Profile (`UserProfile`)
+- `userId`: owning authenticated user UUID (`1:1` with user)
+- `birthDate`: optional ISO local date (used for age-appropriate activity pacing and suggestions)
+- `mobilityAccessibility`: structured accessibility level (`none` | `limited_walking` | `wheelchair`
+  | `stroller` | `other`) plus an optional free-text note
+- `travelInterests`: list of selected style/interest tags (e.g., nature, gastronomy, culture,
+  adventure, shopping, family)
+- `preferredPace`: optional default travel pace (`relaxed` | `balanced` | `intense`)
+- `onboardingCompletedAt`, `onboardingSkippedAt`: optional timestamps recording whether the
+  first-access onboarding was completed or skipped (profile remains editable afterwards)
+
+### Trip Profile (`TripProfile`)
+- Optional structured planning profile attached to `Trip` (optional on manual creation; fillable or
+  updatable via trip settings or the AI assistant):
+  - `travelerCount`: optional positive integer (minimum 1 when set)
+  - `groupComposition`: optional (`solo` | `couple` | `family_with_kids` | `friends` | `group`)
+  - `budgetTier`: optional (`budget` | `moderate` | `comfort` | `luxury`)
+  - `pace`: optional trip-specific override (`relaxed` | `balanced` | `intense`)
+  - `tripInterests`: optional list of trip-specific interest tags
+  - `groupConstraints`: optional free-text or structured group accessibility/dietary/scheduling
+    constraints
+
+## 3. Rich planning extensions (Phase 3)
+
+Built on top of trips, profiles, and activities without breaking Phase 1–2 contracts:
 
 ### Travelers
-- Lightweight trip-scoped list of traveler profiles (`name`/label, optional age group, optional
-  pace, mobility, and preference notes) with a derived `headcount` (minimum 1 when dividing costs).
-- Profiles require no user accounts and feed both per-person cost calculations and AI
+- Evolves Phase 2's summary `TripProfile` into a lightweight trip-scoped list of individual
+  traveler profiles (`name`/label, optional age group, optional individual pace, mobility, and
+  preference notes) with a derived `headcount` (minimum 1 when dividing costs).
+- Profiles require no user accounts and feed both per-person cost calculations and richer AI
   recommendations.
 
 ### Item lifecycle status
@@ -92,5 +120,11 @@ Built on top of trips and activities without breaking Phase 1 contracts:
   itinerary `Activity`, keeping the itinerary clean while preserving compared quotes and conditions.
 
 ### Assistant history
-- Conversations, messages, and write-proposal states are persisted per trip in PostgreSQL under the
-  `assistant/` bounded context ([ai-assistant.md](./ai-assistant.md)).
+- Conversations, messages, structured response blocks (`question`, `options`, `proposal`), and
+  write-proposal states are persisted in PostgreSQL under the `assistant/` bounded context
+  ([ai-assistant.md](./ai-assistant.md)).
+- `tripId` on a conversation is optional so users can start planning before creating a trip;
+  confirming a trip-creation proposal automatically links the conversation to the newly created
+  `tripId`.
+- Conversations track compaction state (`compactedSummary`, `compactedUntilMessageId`) so long
+  threads maintain constant prompt token usage without truncating the stored UI history.
