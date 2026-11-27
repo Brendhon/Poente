@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button, ConfirmDialog, Field, Input, Select, Textarea } from '@/shared/ui';
 import type { TripDto, TripMutationPayload } from '../api/trips-api';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { getCountryOptions } from '../model/countries';
 import {
   mergeDestinations,

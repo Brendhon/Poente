@@ -10,7 +10,7 @@ import type {
   ActivityType,
 } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import {
   ACTIVITY_CATEGORIES,
   getCategoryMeta,
