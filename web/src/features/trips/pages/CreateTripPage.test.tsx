@@ -21,6 +21,7 @@ function renderCreatePage() {
     [
       { path: ROUTES.home, element: <div>Dashboard Viagens</div> },
       { path: ROUTES.tripNew, element: <CreateTripPage /> },
+      { path: ROUTES.tripDetailsPattern, element: <div>Roteiro da Viagem</div> },
     ],
     { initialEntries: [ROUTES.tripNew] },
   );
@@ -156,7 +157,7 @@ describe('CreateTripPage', () => {
     await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Dashboard Viagens')).toBeInTheDocument();
+      expect(screen.getByText('Roteiro da Viagem')).toBeInTheDocument();
     });
     expect(screen.queryByText('Descartar alterações não salvas?')).not.toBeInTheDocument();
     expect(capturedBody).toEqual({

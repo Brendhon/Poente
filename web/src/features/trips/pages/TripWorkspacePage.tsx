@@ -1,0 +1,293 @@
+import { ArrowLeft, Calendar, MapPin, Plus, Settings } from 'lucide-react';
+import { useMemo } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
+import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
+import type { ActivityDto } from '../api/activities-api';
+import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
+import { useTripQuery } from '../hooks/useTripsQueries';
+import { resolveConflictingTitles } from '../model/itinerary-formatters';
+import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
+import {
+  getItineraryLoadErrorMessage,
+  getTripsLoadErrorMessage,
+  isTripMissingOrInvalidIdError,
+} from '../model/trip-errors';
+import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
+import { DayJumpNav } from '../ui/DayJumpNav';
+import { ItineraryDaySection } from '../ui/ItineraryDaySection';
+import { TripStatusBadge } from '../ui/TripStatusBadge';
+
+export function TripWorkspacePage() {
+  const { tripId = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedActivityId = searchParams.get('activity');
+
+  const tripQuery = useTripQuery(tripId);
+  const itineraryQuery = useTripItineraryQuery(tripId, Boolean(tripQuery.data));
+
+  const itinerary = itineraryQuery.data;
+
+  const selectedContext = useMemo(() => {
+    if (!selectedActivityId || !itinerary) {
+      return { activity: undefined, conflictWarning: null as string | null };
+    }
+
+    let foundActivity: ActivityDto | undefined;
+    const conflictMessages: string[] = [];
+
+    for (const day of itinerary.days) {
+      if (!foundActivity) {
+        foundActivity =
+          day.banners.find((item) => item.id === selectedActivityId) ??
+          day.untimedItems.find((item) => item.id === selectedActivityId);
+      }
+
+      const scheduled = day.timedItems.find((item) => item.activity.id === selectedActivityId);
+      if (scheduled) {
+        foundActivity = scheduled.activity;
+        if (scheduled.hasTimeConflict) {
+          const conflictingTitles = resolveConflictingTitles(
+            scheduled.conflictingActivityIds,
+            day.timedItems,
+          );
+          if (conflictingTitles.length > 0) {
+            conflictMessages.push(
+              `Dia ${day.dayNumber}: conflito de horário com ${conflictingTitles.join(', ')}.`,
+            );
+          } else {
+            conflictMessages.push(`Dia ${day.dayNumber}: conflito de horário detectado.`);
+          }
+        }
+      }
+    }
+
+    return {
+      activity: foundActivity,
+      conflictWarning: conflictMessages.length > 0 ? conflictMessages.join(' ') : null,
+    };
+  }, [itinerary, selectedActivityId]);
+
+  const totalActivitiesCount = useMemo(() => {
+    if (!itinerary) {
+      return 0;
+    }
+    const uniqueIds = new Set<string>();
+    for (const day of itinerary.days) {
+      for (const item of day.banners) {
+        uniqueIds.add(item.id);
+      }
+      for (const item of day.untimedItems) {
+        uniqueIds.add(item.id);
+      }
+      for (const item of day.timedItems) {
+        uniqueIds.add(item.activity.id);
+      }
+    }
+    return uniqueIds.size;
+  }, [itinerary]);
+
+  function handleSelectActivity(activityId: string) {
+    const next = new URLSearchParams(searchParams);
+    next.set('activity', activityId);
+    setSearchParams(next, { replace: false });
+  }
+
+  function handleCloseActivity() {
+    if (!searchParams.has('activity')) {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('activity');
+    setSearchParams(next, { replace: true });
+  }
+
+  if (tripQuery.isLoading || (tripQuery.data && itineraryQuery.isLoading)) {
+    return (
+      <section
+        role="status"
+        aria-label="Carregando roteiro da viagem"
+        className="flex flex-1 flex-col gap-6"
+      >
+        <Skeleton className="h-6 w-36" />
+        <div className="space-y-2">
+          <Skeleton className="h-9 w-72" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <div className="flex gap-2 overflow-hidden">
+          <Skeleton className="h-11 w-28 rounded-full" />
+          <Skeleton className="h-11 w-28 rounded-full" />
+          <Skeleton className="h-11 w-28 rounded-full" />
+        </div>
+        <Skeleton className="h-56 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-xl" />
+      </section>
+    );
+  }
+
+  if (tripQuery.isError || !tripQuery.data) {
+    const isNotFound = isTripMissingOrInvalidIdError(tripQuery.error);
+
+    return (
+      <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        {isNotFound ? (
+          <StateFeedback
+            variant="empty"
+            title="Viagem não encontrada"
+            description="Esta viagem não existe, foi removida ou não pertence à sua conta."
+            action={
+              <Link to={ROUTES.home} className={buttonVariants({ variant: 'primary' })}>
+                Voltar às viagens
+              </Link>
+            }
+          />
+        ) : (
+          <StateFeedback
+            variant="error"
+            title="Não foi possível carregar a viagem"
+            description={getTripsLoadErrorMessage(tripQuery.error)}
+            actionLabel="Tentar novamente"
+            onAction={() => {
+              void tripQuery.refetch();
+            }}
+          />
+        )}
+      </section>
+    );
+  }
+
+  const trip = tripQuery.data;
+  const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
+
+  return (
+    <section className="flex flex-1 flex-col gap-6">
+      <div className="space-y-4">
+        <Link
+          to={ROUTES.home}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Minhas viagens</span>
+        </Link>
+
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <TripStatusBadge status={trip.status} size="md" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                <span>{trip.country.name}</span>
+              </span>
+              <span aria-hidden="true" className="text-text-secondary">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+                <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {formatTripDateRange(trip.startDate, trip.endDate)} (
+                  {formatTripDuration(durationDays)})
+                </span>
+              </span>
+            </div>
+
+            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
+              {trip.name}
+            </h1>
+
+            {trip.description ? (
+              <p className="max-w-3xl break-words text-sm leading-relaxed text-text-secondary">
+                {trip.description}
+              </p>
+            ) : null}
+
+            {trip.destinations.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {trip.destinations.map((destination) => (
+                  <Badge key={destination} variant="neutral" size="sm">
+                    {destination}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Link
+              to={ROUTES.tripEdit(trip.id)}
+              className={buttonVariants({
+                variant: 'secondary',
+                className: 'w-full sm:w-auto',
+              })}
+            >
+              <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Configurações</span>
+            </Link>
+            <Link
+              to={ROUTES.activityNew(trip.id)}
+              className={buttonVariants({
+                variant: 'primary',
+                className: 'w-full sm:w-auto',
+              })}
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Nova atividade</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {itineraryQuery.isError || !itinerary ? (
+        <StateFeedback
+          variant="error"
+          title="Não foi possível carregar o roteiro"
+          description={getItineraryLoadErrorMessage(itineraryQuery.error)}
+          actionLabel="Tentar novamente"
+          onAction={() => {
+            void itineraryQuery.refetch();
+          }}
+        />
+      ) : (
+        <>
+          {totalActivitiesCount === 0 ? (
+            <StateFeedback
+              variant="empty"
+              title="Seu roteiro ainda está vazio"
+              description="Adicione sua hospedagem, voos ou os primeiros passeios para organizar cada dia da viagem."
+              action={
+                <Link
+                  to={ROUTES.activityNew(trip.id)}
+                  className={buttonVariants({ variant: 'primary' })}
+                >
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Adicionar primeira atividade</span>
+                </Link>
+              }
+            />
+          ) : null}
+
+          <DayJumpNav days={itinerary.days} />
+
+          <div className="space-y-5">
+            {itinerary.days.map((day) => (
+              <ItineraryDaySection
+                key={day.date}
+                tripId={trip.id}
+                day={day}
+                onSelectActivity={handleSelectActivity}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      <ActivityDetailSheet
+        key={selectedActivityId ?? 'closed'}
+        tripId={trip.id}
+        activityId={selectedActivityId}
+        initialActivity={selectedContext.activity}
+        conflictWarning={selectedContext.conflictWarning}
+        onClose={handleCloseActivity}
+      />
+    </section>
+  );
+}

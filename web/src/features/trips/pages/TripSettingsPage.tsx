@@ -25,6 +25,7 @@ import {
   getTripDeleteErrorMessage,
   getTripSaveErrorMessage,
   getTripsLoadErrorMessage,
+  isTripDatesConflictError,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
 import { toTripFormValues } from '../model/trip-form-schema';
@@ -41,6 +42,7 @@ export function TripSettingsPage() {
 
   const deleteBypassRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [hasDateConflictError, setHasDateConflictError] = useState(false);
   const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -50,12 +52,14 @@ export function TripSettingsPage() {
     { resetWithValues }: TripFormSubmitHelpers,
   ) {
     setSubmitError(null);
+    setHasDateConflictError(false);
     setSubmitSuccessMessage(null);
     try {
       const updated = await updateMutation.mutateAsync(payload);
       resetWithValues(toTripFormValues(updated));
       setSubmitSuccessMessage('Alterações salvas com sucesso.');
     } catch (error) {
+      setHasDateConflictError(isTripDatesConflictError(error));
       setSubmitError(getTripSaveErrorMessage(error));
     }
   }
@@ -127,11 +131,11 @@ export function TripSettingsPage() {
     <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
       <div className="space-y-3">
         <Link
-          to={ROUTES.home}
+          to={ROUTES.tripDetails(trip.id)}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Voltar às viagens</span>
+          <span>Voltar ao roteiro</span>
         </Link>
 
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -156,7 +160,19 @@ export function TripSettingsPage() {
             Atualize o nome, país, datas, destinos ou descrição desta viagem.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {hasDateConflictError ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-xs text-warning">
+              <span>Você pode ajustar ou remover as atividades fora do período no roteiro.</span>
+              <Link
+                to={ROUTES.tripDetails(trip.id)}
+                className="rounded font-semibold underline underline-offset-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
+              >
+                Ir para o roteiro ajustar atividades
+              </Link>
+            </div>
+          ) : null}
+
           <TripForm
             key={trip.id}
             mode="edit"
@@ -165,7 +181,7 @@ export function TripSettingsPage() {
             submitError={submitError}
             submitSuccessMessage={submitSuccessMessage}
             onSubmit={handleUpdate}
-            onCancel={() => navigate(ROUTES.home)}
+            onCancel={() => navigate(ROUTES.tripDetails(trip.id))}
             externalBypassRef={deleteBypassRef}
           />
         </CardContent>

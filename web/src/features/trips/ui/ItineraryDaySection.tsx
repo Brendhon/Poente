@@ -1,0 +1,297 @@
+import { AlertTriangle, Clock, MapPin, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
+import { Badge, buttonVariants, Card, CardContent, CardHeader, cn } from '@/shared/ui';
+import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
+import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
+import {
+  formatActivityTimeRange,
+  formatDurationMinutes,
+  formatItineraryDayHeading,
+  getBannerDayRoleLabel,
+  resolveConflictingTitles,
+} from '../model/itinerary-formatters';
+import { formatTripDateRange } from '../model/trip-dates';
+import { ActivityCategoryIcon } from './ActivityCategoryIcon';
+
+export interface ItineraryDaySectionProps {
+  tripId: string;
+  day: ItineraryDayDto;
+  onSelectActivity: (activityId: string) => void;
+}
+
+function ActivityPlaceSummary({ activity }: { activity: ActivityDto }) {
+  if (!activity.place) {
+    return null;
+  }
+  const summary = activity.place.formattedAddress ?? activity.place.displayName;
+  return (
+    <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-secondary">
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+      <span className="truncate">{summary}</span>
+    </p>
+  );
+}
+
+export function ItineraryDaySection({ tripId, day, onSelectActivity }: ItineraryDaySectionProps) {
+  const { fullLabel } = formatItineraryDayHeading(day.date);
+  const isEmptyDay =
+    day.banners.length === 0 && day.untimedItems.length === 0 && day.timedItems.length === 0;
+
+  return (
+    <section
+      id={`day-${day.date}`}
+      aria-labelledby={`day-heading-${day.date}`}
+      className="scroll-mt-24"
+    >
+      <Card>
+        <CardHeader className="gap-3 border-b border-border-subtle pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id={`day-heading-${day.date}`}
+                  className="font-display text-lg font-semibold text-text-primary md:text-xl"
+                >
+                  Dia {day.dayNumber}
+                </h2>
+                <span className="text-sm capitalize text-text-secondary">{fullLabel}</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {day.dailyDurationMinutes > 0 ? (
+                  <Badge variant="neutral" size="sm">
+                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{formatDurationMinutes(day.dailyDurationMinutes)} planejadas</span>
+                  </Badge>
+                ) : null}
+
+                {day.hasTimeConflicts ? (
+                  <Badge variant="warning" size="sm">
+                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Conflito de horário</span>
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            <Link
+              to={ROUTES.activityNew(tripId, { date: day.date })}
+              className={buttonVariants({
+                variant: 'secondary',
+                size: 'sm',
+                className: 'shrink-0',
+              })}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Adicionar neste dia</span>
+            </Link>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-5 pt-5">
+          {isEmptyDay ? (
+            <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-bg-elevated/40 px-4 py-4 sm:flex-row sm:items-center">
+              <p className="text-sm text-text-secondary">
+                Nenhuma atividade registrada para este dia ainda.
+              </p>
+              <Link
+                to={ROUTES.activityNew(tripId, { date: day.date })}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Planejar Dia {day.dayNumber}</span>
+              </Link>
+            </div>
+          ) : null}
+
+          {day.banners.length > 0 ? (
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Hospedagem e estadias multi-dia
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {day.banners.map((banner) => {
+                  const category = getCategoryMeta(banner.type);
+                  const roleLabel = getBannerDayRoleLabel(banner, day.date);
+                  const subTypeLabel = getSubTypeLabel(banner.type, banner.subType);
+
+                  return (
+                    <button
+                      key={banner.id}
+                      type="button"
+                      onClick={() => onSelectActivity(banner.id)}
+                      className={cn(
+                        'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3.5 text-left',
+                        'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={category.badgeVariant} size="sm">
+                            <ActivityCategoryIcon type={banner.type} className="h-3 w-3 shrink-0" />
+                            <span>{subTypeLabel ?? category.label}</span>
+                          </Badge>
+                          <Badge variant="accent" size="sm">
+                            {roleLabel}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-text-secondary">
+                          {formatTripDateRange(banner.startDate, banner.endDate)}
+                        </span>
+                      </div>
+
+                      <h3 className="break-words text-base font-medium text-text-primary">
+                        {banner.title}
+                      </h3>
+
+                      {banner.startTime || banner.endTime ? (
+                        <p className="text-xs text-text-secondary">
+                          {formatActivityTimeRange(banner.startTime, banner.endTime)}
+                        </p>
+                      ) : null}
+
+                      <ActivityPlaceSummary activity={banner} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {day.untimedItems.length > 0 ? (
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Sem horário definido
+              </p>
+              <div className="space-y-2">
+                {day.untimedItems.map((item) => {
+                  const category = getCategoryMeta(item.type);
+                  const subTypeLabel = getSubTypeLabel(item.type, item.subType);
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectActivity(item.id)}
+                      className={cn(
+                        'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3.5 text-left',
+                        'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge variant={category.badgeVariant} size="sm">
+                          <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
+                          <span>{subTypeLabel ?? category.label}</span>
+                        </Badge>
+                        <span className="text-xs text-text-secondary">Dia todo / livre</span>
+                      </div>
+
+                      <h3 className="break-words text-base font-medium text-text-primary">
+                        {item.title}
+                      </h3>
+
+                      <ActivityPlaceSummary activity={item} />
+
+                      {item.notes ? (
+                        <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
+                          {item.notes}
+                        </p>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {day.timedItems.length > 0 ? (
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Cronograma do dia
+              </p>
+              <ol className="space-y-2.5">
+                {day.timedItems.map((scheduled) => {
+                  const { activity } = scheduled;
+                  const category = getCategoryMeta(activity.type);
+                  const subTypeLabel = getSubTypeLabel(activity.type, activity.subType);
+                  const conflictTitles = resolveConflictingTitles(
+                    scheduled.conflictingActivityIds,
+                    day.timedItems,
+                  );
+
+                  return (
+                    <li key={activity.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectActivity(activity.id)}
+                        className={cn(
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3.5 text-left sm:flex-row sm:items-start sm:gap-4',
+                          'transition-colors duration-150 motion-reduce:transition-none',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
+                          scheduled.hasTimeConflict
+                            ? 'border-warning/50 bg-warning-soft/70 hover:border-warning/80'
+                            : 'border-border-subtle bg-bg-elevated/60 hover:border-border-strong hover:bg-bg-elevated',
+                        )}
+                      >
+                        <div className="flex shrink-0 items-center justify-between gap-2 sm:w-32 sm:flex-col sm:items-start">
+                          <span className="text-sm font-semibold tabular-nums text-text-primary">
+                            {formatActivityTimeRange(activity.startTime, activity.endTime)}
+                          </span>
+                          {scheduled.durationMinutes > 0 ? (
+                            <span className="text-xs text-text-secondary">
+                              {formatDurationMinutes(scheduled.durationMinutes)}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={category.badgeVariant} size="sm">
+                              <ActivityCategoryIcon
+                                type={activity.type}
+                                className="h-3 w-3 shrink-0"
+                              />
+                              <span>{subTypeLabel ?? category.label}</span>
+                            </Badge>
+
+                            {scheduled.hasTimeConflict ? (
+                              <Badge variant="warning" size="sm">
+                                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>Conflito de horário</span>
+                              </Badge>
+                            ) : null}
+                          </div>
+
+                          <h3 className="break-words text-base font-medium text-text-primary">
+                            {activity.title}
+                          </h3>
+
+                          <ActivityPlaceSummary activity={activity} />
+
+                          {activity.notes ? (
+                            <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
+                              {activity.notes}
+                            </p>
+                          ) : null}
+
+                          {scheduled.hasTimeConflict && conflictTitles.length > 0 ? (
+                            <p className="text-xs font-medium text-warning">
+                              Sobrepõe com: {conflictTitles.join(', ')}
+                            </p>
+                          ) : null}
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}

@@ -1,0 +1,515 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/shared/api/http-client';
+import { ROUTES } from '@/shared/routes/routes';
+import type { ActivityDto, TripItineraryDto } from '../api/activities-api';
+import type { TripDto } from '../api/trips-api';
+import { TripWorkspacePage } from './TripWorkspacePage';
+
+const originalAdapter = apiClient.defaults.adapter;
+const OriginalRequest = globalThis.Request;
+
+const TRIP: TripDto = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Roteiro em Madri',
+  description: 'Três dias explorando museus e cafés.',
+  country: { code: 'ES', name: 'Espanha' },
+  destinations: ['Madri'],
+  startDate: '2027-03-10',
+  endDate: '2027-03-12',
+  status: 'future',
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+const HOTEL_BANNER: ActivityDto = {
+  id: 'act-hotel-1',
+  tripId: TRIP.id,
+  type: 'accommodation',
+  subType: 'hotel',
+  title: 'Hotel Gran Vía',
+  place: {
+    placeId: 'place-hotel-1',
+    displayName: 'Hotel Gran Vía',
+    formattedAddress: 'Gran Vía, 25, Madri, Espanha',
+    latitude: 40.42,
+    longitude: -3.7,
+    primaryType: 'hotel',
+    types: ['hotel'],
+    rating: 4.7,
+    userRatingCount: 1200,
+    weekdayDescriptions: [],
+    priceLevel: 'PRICE_LEVEL_MODERATE',
+    priceRange: null,
+    websiteUri: 'https://hotelgranvia.example.com',
+    internationalPhoneNumber: '+34 910 000 000',
+    googleMapsUri: 'https://maps.google.com/?cid=999',
+  },
+  startDate: '2027-03-10',
+  endDate: '2027-03-12',
+  startTime: '15:00',
+  endTime: '11:00',
+  notes: 'Check-in após 15h',
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+const UNTIMED_ITEM: ActivityDto = {
+  id: 'act-untimed-1',
+  tripId: TRIP.id,
+  type: 'leisure',
+  subType: 'park',
+  title: 'Caminhada pelo Parque do Retiro',
+  place: null,
+  startDate: '2027-03-10',
+  endDate: '2027-03-10',
+  startTime: null,
+  endTime: null,
+  notes: 'Levar garrafa de água',
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+const TIMED_MUSEUM: ActivityDto = {
+  id: 'act-timed-1',
+  tripId: TRIP.id,
+  type: 'leisure',
+  subType: 'museum',
+  title: 'Museu do Prado',
+  place: {
+    placeId: 'place-prado',
+    displayName: 'Museu Nacional do Prado',
+    formattedAddress: 'C. de Ruiz de Alarcón, 23, Madri',
+    latitude: 40.4137,
+    longitude: -3.6921,
+    primaryType: 'museum',
+    types: ['museum'],
+    rating: 4.8,
+    userRatingCount: 112400,
+    weekdayDescriptions: ['quarta-feira: 10:00 – 20:00'],
+    priceLevel: 'PRICE_LEVEL_MODERATE',
+    priceRange: {
+      startPrice: { currencyCode: 'EUR', amount: 15 },
+      endPrice: { currencyCode: 'EUR', amount: 15 },
+    },
+    websiteUri: 'https://www.museodelprado.es',
+    internationalPhoneNumber: '+34 913 30 28 00',
+    googleMapsUri: 'https://maps.google.com/?cid=12345',
+  },
+  startDate: '2027-03-10',
+  endDate: '2027-03-10',
+  startTime: '10:00',
+  endTime: '12:30',
+  notes: 'Comprar ingresso online',
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+const TIMED_CAFE_CONFLICT: ActivityDto = {
+  id: 'act-timed-2',
+  tripId: TRIP.id,
+  type: 'food',
+  subType: 'cafe',
+  title: 'Café da Manhã Especial',
+  place: null,
+  startDate: '2027-03-10',
+  endDate: '2027-03-10',
+  startTime: '11:30',
+  endTime: '12:15',
+  notes: null,
+  createdAt: '2026-11-26T00:00:00Z',
+  updatedAt: '2026-11-26T00:00:00Z',
+};
+
+const SAMPLE_ITINERARY: TripItineraryDto = {
+  tripId: TRIP.id,
+  startDate: TRIP.startDate,
+  endDate: TRIP.endDate,
+  days: [
+    {
+      dayNumber: 1,
+      date: '2027-03-10',
+      dailyDurationMinutes: 195,
+      hasTimeConflicts: true,
+      banners: [HOTEL_BANNER],
+      untimedItems: [UNTIMED_ITEM],
+      timedItems: [
+        {
+          activity: TIMED_MUSEUM,
+          durationMinutes: 150,
+          hasTimeConflict: true,
+          conflictingActivityIds: [TIMED_CAFE_CONFLICT.id],
+        },
+        {
+          activity: TIMED_CAFE_CONFLICT,
+          durationMinutes: 45,
+          hasTimeConflict: true,
+          conflictingActivityIds: [TIMED_MUSEUM.id],
+        },
+      ],
+    },
+    {
+      dayNumber: 2,
+      date: '2027-03-11',
+      dailyDurationMinutes: 0,
+      hasTimeConflicts: false,
+      banners: [HOTEL_BANNER],
+      untimedItems: [],
+      timedItems: [],
+    },
+    {
+      dayNumber: 3,
+      date: '2027-03-12',
+      dailyDurationMinutes: 0,
+      hasTimeConflicts: false,
+      banners: [HOTEL_BANNER],
+      untimedItems: [],
+      timedItems: [],
+    },
+  ],
+};
+
+function renderWorkspace(initialEntry = ROUTES.tripDetails(TRIP.id)) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+  });
+
+  const router = createMemoryRouter(
+    [
+      { path: ROUTES.home, element: <div>Dashboard Viagens</div> },
+      { path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> },
+      { path: ROUTES.tripEditPattern, element: <div>Configurações Rota</div> },
+      { path: ROUTES.activityNewPattern, element: <div>Nova Atividade Rota</div> },
+      { path: ROUTES.activityEditPattern, element: <div>Editar Atividade Rota</div> },
+    ],
+    { initialEntries: [initialEntry] },
+  );
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'Request',
+    class extends OriginalRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        if (init?.signal) {
+          const rest = { ...init };
+          delete rest.signal;
+          super(input, rest);
+          return;
+        }
+        super(input, init);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  apiClient.defaults.adapter = originalAdapter;
+});
+
+describe('TripWorkspacePage', () => {
+  it('renders loading skeleton, recovers from itinerary error on retry, and renders all days with banners, untimed items, duration, and conflicts', async () => {
+    const user = userEvent.setup();
+    let failItinerary = true;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return {
+          data: TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        if (failItinerary) {
+          throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+        }
+        return {
+          data: SAMPLE_ITINERARY,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    expect(
+      screen.getByRole('status', { name: 'Carregando roteiro da viagem' }),
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar o roteiro');
+    });
+
+    failItinerary = false;
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Roteiro em Madri' })).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('navigation', { name: 'Dias do roteiro' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dia 2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dia 3' })).toBeInTheDocument();
+
+    expect(screen.getByText('3h 15min planejadas')).toBeInTheDocument();
+    expect(screen.getAllByText('Conflito de horário').length).toBeGreaterThan(0);
+    expect(screen.getByText('Sobrepõe com: Café da Manhã Especial')).toBeInTheDocument();
+    expect(screen.getByText('Check-in')).toBeInTheDocument();
+    expect(screen.getByText('Estadia')).toBeInTheDocument();
+    expect(screen.getByText('Check-out')).toBeInTheDocument();
+    expect(screen.getByText('Caminhada pelo Parque do Retiro')).toBeInTheDocument();
+  });
+
+  it('opens the activity detail sheet with Google Places metadata and confirms deletion', async () => {
+    const user = userEvent.setup();
+    let deleteCalled = false;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return {
+          data: TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: deleteCalled
+            ? {
+                ...SAMPLE_ITINERARY,
+                days: SAMPLE_ITINERARY.days.map((day) => ({
+                  ...day,
+                  hasTimeConflicts: false,
+                  timedItems: day.timedItems.filter((item) => item.activity.id !== TIMED_MUSEUM.id),
+                })),
+              }
+            : SAMPLE_ITINERARY,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (
+        config.method === 'get' &&
+        config.url === `/trips/${TRIP.id}/activities/${TIMED_MUSEUM.id}`
+      ) {
+        return {
+          data: TIMED_MUSEUM,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (
+        config.method === 'delete' &&
+        config.url === `/trips/${TRIP.id}/activities/${TIMED_MUSEUM.id}`
+      ) {
+        deleteCalled = true;
+        return {
+          data: '',
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    await waitFor(() => {
+      expect(screen.getByText('Museu do Prado')).toBeInTheDocument();
+    });
+
+    const museumHeading = screen.getByRole('heading', { name: 'Museu do Prado' });
+    await user.click(museumHeading.closest('button')!);
+
+    await waitFor(() => {
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toBeInTheDocument();
+      expect(within(dialog).getByText('Museu Nacional do Prado')).toBeInTheDocument();
+      expect(within(dialog).getByText('C. de Ruiz de Alarcón, 23, Madri')).toBeInTheDocument();
+      expect(within(dialog).getByText('4.8 (112.400)')).toBeInTheDocument();
+      expect(within(dialog).getByRole('link', { name: /Abrir no Google Maps/i })).toHaveAttribute(
+        'href',
+        'https://maps.google.com/?cid=12345',
+      );
+      expect(within(dialog).getByRole('link', { name: /Editar atividade/i })).toHaveAttribute(
+        'href',
+        ROUTES.activityEdit(TRIP.id, TIMED_MUSEUM.id),
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByText('Excluir atividade?')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Excluir atividade' }));
+
+    await waitFor(() => {
+      expect(deleteCalled).toBe(true);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Opening a second activity after deletion must still fetch fresh activity details.
+    const cafeHeading = screen.getByRole('heading', { name: 'Café da Manhã Especial' });
+    let secondActivityFetched = false;
+    const prevAdapter = apiClient.defaults.adapter!;
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (
+        config.method === 'get' &&
+        config.url === `/trips/${TRIP.id}/activities/${TIMED_CAFE_CONFLICT.id}`
+      ) {
+        secondActivityFetched = true;
+        return {
+          data: TIMED_CAFE_CONFLICT,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return prevAdapter(config);
+    };
+
+    await user.click(cafeHeading.closest('button')!);
+    await waitFor(() => {
+      expect(secondActivityFetched).toBe(true);
+      expect(
+        within(screen.getByRole('dialog')).getByText('Café da Manhã Especial'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('handles missing activity deep link (?activity=) and DayJumpNav click cleanly', async () => {
+    const user = userEvent.setup();
+    const scrollIntoViewMock = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return {
+          data: TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: SAMPLE_ITINERARY,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/activities/missing-act`) {
+        throw new AxiosError(
+          'Not Found',
+          'ERR_BAD_REQUEST',
+          config,
+          {},
+          {
+            status: 404,
+            statusText: 'Not Found',
+            headers: new AxiosHeaders(),
+            config,
+            data: { error: 'Not Found', code: 'ACTIVITY_NOT_FOUND', message: 'Activity not found' },
+          },
+        );
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace(ROUTES.tripDetails(TRIP.id, { activityId: 'missing-act' }));
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('dialog')).getByText('Atividade não encontrada'),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    const jumpNav = screen.getByRole('navigation', { name: 'Dias do roteiro' });
+    await user.click(within(jumpNav).getByRole('button', { name: /Dia 2/i }));
+    expect(scrollIntoViewMock).toHaveBeenCalled();
+  });
+
+  it('shows empty itinerary callout while still rendering every trip day', async () => {
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return {
+          data: TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: {
+            tripId: TRIP.id,
+            startDate: TRIP.startDate,
+            endDate: TRIP.endDate,
+            days: [
+              {
+                dayNumber: 1,
+                date: '2027-03-10',
+                dailyDurationMinutes: 0,
+                hasTimeConflicts: false,
+                banners: [],
+                untimedItems: [],
+                timedItems: [],
+              },
+            ],
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    await waitFor(() => {
+      expect(screen.getByText('Seu roteiro ainda está vazio')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
+    });
+  });
+});

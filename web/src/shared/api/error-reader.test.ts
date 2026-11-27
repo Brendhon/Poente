@@ -21,6 +21,58 @@ describe('readApiError', () => {
     expect(readApiError(err)).toEqual({ kind: 'api', status: 401, code: 'UNAUTHORIZED' });
   });
 
+  it('extracts structured details object when present and ignores non-object details', () => {
+    const withDetails = new AxiosError(
+      'Conflict',
+      'ERR_BAD_REQUEST',
+      undefined,
+      {},
+      {
+        status: 409,
+        statusText: 'Conflict',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: {
+          error: 'Conflict',
+          code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+          message: 'internal prose',
+          details: { affectedActivitiesCount: 2 },
+        },
+      },
+    );
+
+    expect(readApiError(withDetails)).toEqual({
+      kind: 'api',
+      status: 409,
+      code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+      details: { affectedActivitiesCount: 2 },
+    });
+
+    const withArrayDetails = new AxiosError(
+      'Bad Request',
+      'ERR_BAD_REQUEST',
+      undefined,
+      {},
+      {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: {
+          error: 'Bad Request',
+          code: 'VALIDATION_ERROR',
+          details: ['ignored'],
+        },
+      },
+    );
+
+    expect(readApiError(withArrayDetails)).toEqual({
+      kind: 'api',
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
+  });
+
   it('classifies request with no response as network error', () => {
     const err = new AxiosError('Network Error', 'ERR_NETWORK');
     expect(readApiError(err)).toEqual({ kind: 'network' });

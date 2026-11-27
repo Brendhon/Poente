@@ -51,6 +51,7 @@ function renderDashboard(initialEntry = '/') {
         <Routes>
           <Route path={ROUTES.home} element={<TripsDashboardPage />} />
           <Route path={ROUTES.tripNew} element={<div>Nova Viagem Rota</div>} />
+          <Route path={ROUTES.tripDetailsPattern} element={<div>Roteiro da Viagem Rota</div>} />
           <Route path={ROUTES.tripEditPattern} element={<div>Configurações da Viagem Rota</div>} />
         </Routes>
       </MemoryRouter>
@@ -153,7 +154,7 @@ describe('TripsDashboardPage', () => {
     expect(screen.getByText('+1')).toBeInTheDocument();
 
     const cardLink = screen.getByRole('link', { name: /Férias em Portugal/i });
-    expect(cardLink).toHaveAttribute('href', ROUTES.tripEdit('trip-1'));
+    expect(cardLink).toHaveAttribute('href', ROUTES.tripDetails('trip-1'));
 
     await user.click(screen.getByRole('button', { name: 'Ativas' }));
     await waitFor(() => {

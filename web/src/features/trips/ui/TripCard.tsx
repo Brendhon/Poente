@@ -20,7 +20,7 @@ export function TripCard({ trip }: TripCardProps) {
 
   return (
     <Link
-      to={ROUTES.tripEdit(trip.id)}
+      to={ROUTES.tripDetails(trip.id)}
       className="group block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas"
     >
       <Card variant="interactive" className="flex h-full min-w-0 flex-col">
@@ -71,7 +71,7 @@ export function TripCard({ trip }: TripCardProps) {
         </CardContent>
 
         <CardFooter className="justify-between text-xs font-medium text-text-secondary group-hover:text-text-primary">
-          <span>Configurações da viagem</span>
+          <span>Abrir roteiro</span>
           <ArrowRight
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
             aria-hidden="true"

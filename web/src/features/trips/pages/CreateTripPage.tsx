@@ -19,9 +19,9 @@ export function CreateTripPage() {
   ) {
     setSubmitError(null);
     try {
-      await createMutation.mutateAsync(payload);
+      const created = await createMutation.mutateAsync(payload);
       allowNextNavigation();
-      navigate(ROUTES.home);
+      navigate(ROUTES.tripDetails(created.id));
     } catch (error) {
       setSubmitError(getTripSaveErrorMessage(error));
     }

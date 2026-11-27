@@ -1,8 +1,10 @@
 {
+  "id": "/",
   "name": "Poente — Planejador de Viagens",
   "short_name": "Poente",
   "description": "Planejador de viagens pessoal com roteiros por dia e assistente de IA.",
   "lang": "pt-BR",
+  "scope": "/",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#131210",

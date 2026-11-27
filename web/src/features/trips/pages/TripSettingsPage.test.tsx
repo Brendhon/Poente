@@ -34,6 +34,7 @@ function renderSettings(tripId = EXISTING_TRIP.id) {
   const router = createMemoryRouter(
     [
       { path: ROUTES.home, element: <div>Dashboard Viagens</div> },
+      { path: ROUTES.tripDetailsPattern, element: <div>Roteiro da Viagem</div> },
       { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
     ],
     { initialEntries: [ROUTES.tripEdit(tripId)] },
@@ -142,10 +143,68 @@ describe('TripSettingsPage', () => {
     });
     expect(updatedPayload).toMatchObject({ name: 'Roteiro Ibérico' });
 
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar ao roteiro' }));
     await waitFor(() => {
-      expect(screen.getByText('Dashboard Viagens')).toBeInTheDocument();
+      expect(screen.getByText('Roteiro da Viagem')).toBeInTheDocument();
     });
+  });
+
+  it('displays clear pt-BR message and itinerary link on 409 TRIP_DATES_CONFLICT_WITH_ACTIVITIES', async () => {
+    const user = userEvent.setup();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: EXISTING_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        throw new AxiosError(
+          'Conflict',
+          'ERR_BAD_REQUEST',
+          config,
+          {},
+          {
+            status: 409,
+            statusText: 'Conflict',
+            headers: new AxiosHeaders(),
+            config,
+            data: {
+              error: 'Conflict',
+              code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+              message: 'raw internal conflict detail',
+              details: { affectedActivitiesCount: 2 },
+            },
+          },
+        );
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    const endDateInput = screen.getByLabelText(/Data de término/i);
+    await user.clear(endDateInput);
+    await user.type(endDateInput, '2027-03-15');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '2 atividades ficariam fora do novo período',
+      );
+    });
+    expect(screen.getByRole('alert')).not.toHaveTextContent('raw internal conflict detail');
+    expect(
+      screen.getByRole('link', { name: 'Ir para o roteiro ajustar atividades' }),
+    ).toHaveAttribute('href', ROUTES.tripDetails(EXISTING_TRIP.id));
   });
 
   it('requires explicit confirmation to delete a trip and navigates back to dashboard without refetching deleted trip', async () => {
@@ -255,7 +314,7 @@ describe('TripSettingsPage', () => {
       expect(screen.getByText(/tente excluir novamente/i)).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar ao roteiro' }));
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
     });

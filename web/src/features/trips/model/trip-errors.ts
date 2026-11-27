@@ -17,6 +17,24 @@ export function isTripMissingOrInvalidIdError(error: unknown): boolean {
   );
 }
 
+export function isActivityMissingOrInvalidIdError(error: unknown): boolean {
+  const parsed = readApiError(error);
+  if (parsed.kind !== 'api') {
+    return false;
+  }
+  return (
+    parsed.status === 404 ||
+    parsed.code === 'TRIP_NOT_FOUND' ||
+    parsed.code === 'ACTIVITY_NOT_FOUND' ||
+    (parsed.status === 400 && parsed.code === 'INVALID_REQUEST')
+  );
+}
+
+export function isTripDatesConflictError(error: unknown): boolean {
+  const parsed = readApiError(error);
+  return parsed.kind === 'api' && parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES';
+}
+
 export function getTripsLoadErrorMessage(error: unknown): string {
   const parsed = readApiError(error);
 
@@ -35,6 +53,22 @@ export function getTripSaveErrorMessage(error: unknown): string {
   }
 
   if (parsed.kind === 'api') {
+    if (parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES') {
+      const rawCount = parsed.details?.affectedActivitiesCount;
+      const count =
+        typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount > 0
+          ? rawCount
+          : null;
+
+      if (count === 1) {
+        return 'Não foi possível alterar as datas da viagem porque 1 atividade ficaria fora do novo período. Ajuste ou remova essa atividade no roteiro antes de salvar.';
+      }
+      if (count !== null) {
+        return `Não foi possível alterar as datas da viagem porque ${count} atividades ficariam fora do novo período. Ajuste ou remova essas atividades no roteiro antes de salvar.`;
+      }
+      return 'Não foi possível alterar as datas da viagem porque existem atividades fora do novo período. Ajuste ou remova essas atividades no roteiro antes de salvar.';
+    }
+
     if (parsed.status === 404 || parsed.code === 'TRIP_NOT_FOUND') {
       return 'Esta viagem não foi encontrada ou já foi removida.';
     }
@@ -58,4 +92,96 @@ export function getTripDeleteErrorMessage(error: unknown): string {
   }
 
   return 'Não foi possível excluir a viagem agora. Tente novamente em instantes.';
+}
+
+export function getItineraryLoadErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+  }
+
+  return 'Não foi possível carregar o roteiro da viagem agora. Tente novamente em instantes.';
+}
+
+export function getActivityLoadErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+  }
+
+  if (
+    parsed.kind === 'api' &&
+    (parsed.status === 404 ||
+      parsed.code === 'ACTIVITY_NOT_FOUND' ||
+      parsed.code === 'TRIP_NOT_FOUND')
+  ) {
+    return 'Esta atividade não foi encontrada ou já foi removida.';
+  }
+
+  return 'Não foi possível carregar os detalhes da atividade agora.';
+}
+
+export function getActivitySaveErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+  }
+
+  if (parsed.kind === 'api') {
+    if (parsed.code === 'TRIP_NOT_FOUND') {
+      return 'Esta viagem não foi encontrada ou já foi removida.';
+    }
+    if (parsed.code === 'ACTIVITY_NOT_FOUND' || parsed.status === 404) {
+      return 'Esta atividade não foi encontrada ou já foi removida.';
+    }
+    if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
+      return 'Revise os dados, datas e horários da atividade e tente novamente.';
+    }
+  }
+
+  return 'Não foi possível salvar a atividade agora. Tente novamente em instantes.';
+}
+
+export function getActivityDeleteErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente excluir novamente.';
+  }
+
+  if (
+    parsed.kind === 'api' &&
+    (parsed.status === 404 ||
+      parsed.code === 'ACTIVITY_NOT_FOUND' ||
+      parsed.code === 'TRIP_NOT_FOUND')
+  ) {
+    return 'Esta atividade não foi encontrada ou já foi removida.';
+  }
+
+  return 'Não foi possível excluir a atividade agora. Tente novamente em instantes.';
+}
+
+export function getPlacesErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Sem conexão para buscar locais agora. Você pode pular esta etapa e preencher manualmente.';
+  }
+
+  if (parsed.kind === 'api') {
+    if (parsed.code === 'PLACES_TIMEOUT' || parsed.status === 504) {
+      return 'A busca de locais demorou mais do que o esperado. Tente novamente ou preencha manualmente.';
+    }
+    if (parsed.code === 'PLACES_UNAVAILABLE' || parsed.status === 503) {
+      return 'A busca no Google Places está indisponível no momento. Você pode pular e preencher manualmente.';
+    }
+    if (parsed.code === 'PLACE_NOT_FOUND' || parsed.status === 404) {
+      return 'Não encontramos os detalhes deste local. Escolha outro resultado ou preencha manualmente.';
+    }
+  }
+
+  return 'Não foi possível buscar locais agora. Você pode pular esta etapa e preencher manualmente.';
 }
