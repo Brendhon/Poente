@@ -22,8 +22,9 @@ Poente/
 ├── docs/         # Especificação de produto, guidelines transversais e notas de design
 ├── .agents/      # Skills e hooks de automação para agentes
 ├── .lefthook/    # Scripts dos Git hooks locais
+├── scripts/      # Orquestração do ambiente local integrado
 ├── lefthook.yml  # Configuração do Lefthook (pre-commit, commit-msg, pre-push)
-├── package.json  # Pacote raiz dedicado ao Lefthook
+├── package.json  # Scripts de desenvolvimento integrado e instalação do Lefthook
 ├── AGENTS.md     # Regras operacionais do monorepo
 └── README.md
 ```
@@ -37,21 +38,51 @@ Poente/
 
 ---
 
+## Pré-requisitos
+
+Antes de rodar o projeto localmente, garanta que sua máquina tenha instalados:
+
+- **Git** — controle de versão e execução dos Git hooks locais.
+- **Node.js e pnpm** — execução dos scripts da raiz, Git hooks e front-end `web/`, nas versões mínimas definidas em [`package.json`](./package.json) (o `pnpm` pode ser ativado com `corepack enable`).
+- **JDK** — compilação e execução local da API em `api/`, na versão declarada em [`api/pom.xml`](./api/pom.xml) (o Maven Wrapper `./mvnw` / `mvnw.cmd` já está incluído no repositório).
+- **Docker e Docker Compose** — execução local das instâncias PostgreSQL de desenvolvimento e de testes ([`api/docker/docker-compose.yml`](./api/docker/docker-compose.yml)).
+
+---
+
 ## Início Rápido (Local)
 
 ```bash
-# 1. Instalar Git hooks locais na raiz (Lefthook)
+# 1. Instalar Git hooks locais na raiz (Lefthook) e dependências do front-end
 pnpm install
+pnpm --dir web install
 
-# 2. Subir PostgreSQL local (dev + banco de teste)
-docker compose -f api/docker/docker-compose.yml up -d postgres postgres-test
+# 2. Subir o ambiente híbrido completo (PostgreSQL no Docker + API em :8080 + Web em :3000)
+pnpm dev
+```
 
-# 3. Rodar o gate da API (em api/)
-./mvnw -ntp spotless:apply verify
+O comando `pnpm dev` aguarda o healthcheck do PostgreSQL local (`5438`), cria `web/public/environment.json` a partir de `environment.json.example` caso ainda não exista e executa a API e o Web em paralelo no mesmo terminal (`Ctrl+C` encerra ambos). Para configurar `googleClientId` ou chaves opcionais (`GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`, `GOOGLE_PLACES_API_KEY` em `api/.env`), consulte [`web/README.md`](./web/README.md) e [`api/README.md`](./api/README.md).
 
-# 4. Instalar e rodar o front-end (em web/)
-pnpm install
-pnpm dev      # http://localhost:3000
+### Scripts da Raiz
+
+| Script | O que faz |
+| :--- | :--- |
+| `pnpm dev` | Sobe o PostgreSQL de dev e executa API (`:8080`) + Web (`:3000`) em paralelo |
+| `pnpm dev:api` | Sobe o PostgreSQL de dev e executa apenas a API (`:8080`) |
+| `pnpm dev:web` | Prepara o `web/` se necessário e executa apenas o front-end (`:3000`) |
+| `pnpm db:up` | Sobe `postgres` (dev) e `postgres-test` (testes) em segundo plano |
+| `pnpm db:down` | Para e remove os containers locais do Compose da API |
+
+### Validação (Gates)
+
+```bash
+# Subir os bancos locais
+pnpm db:up
+
+# Gate da API (em api/)
+./mvnw -ntp spotless:apply verify      # Windows PowerShell: .\mvnw.cmd -ntp spotless:apply verify
+
+# Gate do Web (da raiz)
+pnpm --dir web gate
 ```
 
 ---
