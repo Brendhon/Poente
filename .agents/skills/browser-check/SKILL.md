@@ -25,8 +25,37 @@ without touching the user's personal browser sessions.
   for clicks and form fills come from snapshots; screenshots are for layout verification.
 - **Never run while the gate runs** (skill `gate`): heavy builds/tests saturate the machine and
   stall the local app. Run the browser check before the gate, or after it completes.
-- **Never type real user credentials.** Use local test accounts and sign out at the end.
+- **Never type real user credentials.** Always reuse the canonical local test user below (never
+  create new random test users) and sign out at the end.
 - **Report every scenario you could not verify, with the reason.** Never drop one silently.
+
+## Local test user authentication
+
+Interactive Google OAuth is blocked in automated Chrome instances. When validating authenticated
+screens locally, simulate sign-in **without modifying application code** by reusing this fixed
+test user in PostgreSQL (`poente-local-postgres`):
+
+- `id`: `00000000-0000-4000-8000-00000000e2e1`
+- `google_sub`: `poente-local-test-user`
+- `email`: `teste.e2e@poente.local`
+- `name`: `Usuário de Teste`
+- `picture_url`: `NULL`
+
+Procedure:
+
+1. Ensure the local stack is running (`pnpm dev`, `/actuator/health` -> `200`, Web on `:3000`).
+2. Upsert the canonical user via `ON CONFLICT (google_sub) DO UPDATE` into `users` on
+   `poente-local-postgres` so the same UUID is always reused.
+3. Mint a short-lived HS256 session JWT matching `HmacSessionTokenService` (`iss: "poente-api"`,
+   `sub`, `iat`, `exp`, `jti`, `email`, `name`) using `SESSION_JWT_SECRET` from `api/.env` (or the
+   local fallback from `api/src/main/resources/application.yml` when unset) and verify
+   `GET http://localhost:8080/auth/me` returns `200`.
+4. Serve `{ jwt, user }` once from an ephemeral `127.0.0.1:0` HTTP listener with
+   `Access-Control-Allow-Origin: *` that exits immediately after the request, and fetch it inside
+   `evaluate_script` on `http://localhost:3000/` to set `poente:accessToken` and `poente:user` in
+   `localStorage` (avoids `evaluate_script` `sourcePath` workspace restrictions and keeps the JWT
+   out of tool arguments, logs, and repo files), then reload `http://localhost:3000/`.
+5. Never print or log `SESSION_JWT_SECRET` or the minted JWT, and sign out at the end of the check.
 
 ## Per-screen verification pass
 
