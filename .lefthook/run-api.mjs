@@ -26,13 +26,18 @@ function toSpotlessPattern(fileArgs) {
       .join('[\\\\/]');
     patterns.push(`.*${escaped}`);
   }
-  return patterns.join('|');
+  return patterns.join(',');
+}
+
+function formatMavenArgs(mavenArgs) {
+  return isWindows ? mavenArgs.map((arg) => `"${arg.replace(/"/g, '\\"')}"`) : mavenArgs;
 }
 
 function spawnMaven(mavenArgs, captureOutput = false) {
   const command = isWindows ? 'mvnw.cmd' : './mvnw';
+  const args = formatMavenArgs(mavenArgs);
   if (!captureOutput) {
-    const res = spawnSync(command, mavenArgs, {
+    const res = spawnSync(command, args, {
       cwd: API_DIR,
       stdio: 'inherit',
       shell: isWindows,
@@ -41,7 +46,7 @@ function spawnMaven(mavenArgs, captureOutput = false) {
   }
 
   return new Promise((resolve) => {
-    const child = spawn(command, mavenArgs, {
+    const child = spawn(command, args, {
       cwd: API_DIR,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: isWindows,
@@ -68,7 +73,11 @@ if (subcommand === 'spotless') {
   if (!pattern) {
     process.exit(0);
   }
-  const { status } = spawnMaven(['-ntp', '-q', 'spotless:apply', `-DspotlessFiles=${pattern}`]);
+  const mavenArgs =
+    pattern.length > 4000
+      ? ['-ntp', '-q', 'spotless:apply']
+      : ['-ntp', '-q', 'spotless:apply', `-DspotlessFiles=${pattern}`];
+  const { status } = spawnMaven(mavenArgs);
   process.exit(status);
 } else if (subcommand === 'pre-push') {
   const { status, output } = await spawnMaven([
