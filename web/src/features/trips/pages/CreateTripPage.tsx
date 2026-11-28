@@ -43,7 +43,7 @@ export function CreateTripPage() {
             Nova viagem
           </h1>
           <p className="text-sm leading-relaxed text-text-secondary">
-            Defina o país, as datas e os destinos principais da sua próxima viagem.
+            Escolha o país e as datas para começar o roteiro.
           </p>
         </div>
       </div>

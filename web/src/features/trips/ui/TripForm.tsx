@@ -1,7 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo, useState, type FormEvent, type RefObject } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Button, ConfirmDialog, Field, Input, Select, Textarea } from '@/shared/ui';
+import {
+  Button,
+  Field,
+  FormDisclosure,
+  FormValidationSummary,
+  Input,
+  Select,
+  Textarea,
+  UnsavedChangesDialog,
+} from '@/shared/ui';
 import type { TripDto, TripMutationPayload } from '../api/trips-api';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { getCountryOptions } from '../model/countries';
@@ -33,6 +42,17 @@ export interface TripFormProps {
   externalBypassRef?: RefObject<boolean>;
 }
 
+const OPTIONAL_FIELDS = [
+  'destinations',
+  'description',
+  'travelerCount',
+  'groupComposition',
+  'budgetTier',
+  'pace',
+  'tripInterests',
+  'groupConstraints',
+] as const;
+
 export function TripForm({
   mode,
   initialTrip,
@@ -43,20 +63,32 @@ export function TripForm({
   onCancel,
   externalBypassRef,
 }: TripFormProps) {
+  const idPrefix = useId();
   const [destinationDraft, setDestinationDraft] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(
+    Boolean(
+      initialTrip &&
+      (initialTrip.destinations.length ||
+        initialTrip.description ||
+        hasTripProfileData(initialTrip.profile)),
+    ),
+  );
+  const [invalidAttempt, setInvalidAttempt] = useState(0);
+  const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
 
-  const { register, control, handleSubmit, setValue, getValues, reset, formState } =
+  const { register, control, handleSubmit, setValue, getValues, reset, trigger, formState } =
     useForm<TripFormValues>({
       resolver: zodResolver(tripFormSchema),
       defaultValues: toTripFormValues(initialTrip),
+      shouldFocusError: false,
     });
 
   // Read isDirty during render so React Hook Form's Proxy starts tracking dirty state immediately.
   const { errors, isDirty } = formState;
-  const destinations = useWatch({ control, name: 'destinations' });
+  const [destinations, startDate] = useWatch({ control, name: ['destinations', 'startDate'] });
   const hasUnsavedChanges = isDirty || destinationDraft.trim().length > 0;
 
-  const { isPromptOpen, confirmLeave, cancelLeave, allowNextNavigation } = useUnsavedChangesGuard({
+  const guard = useUnsavedChangesGuard({
     isDirty: hasUnsavedChanges,
     externalBypassRef,
   });
@@ -68,6 +100,7 @@ export function TripForm({
 
   function resetWithValues(values: TripFormValues) {
     setDestinationDraft('');
+    endDateIsAutomatic.current &&= values.startDate === values.endDate;
     reset(values);
   }
 
@@ -80,15 +113,38 @@ export function TripForm({
       setDestinationDraft('');
     }
 
-    await handleSubmit(async (values) => {
-      const payload = toTripMutationPayload(values, initialTrip?.country);
-      await onSubmit(payload, { allowNextNavigation, resetWithValues });
-    })(event);
+    await handleSubmit(
+      async (values) => {
+        if (isSubmitting) return;
+        const payload = toTripMutationPayload(values, initialTrip?.country);
+        await onSubmit(payload, {
+          allowNextNavigation: guard.allowNextNavigation,
+          resetWithValues,
+        });
+      },
+      (invalidFields) => {
+        if (OPTIONAL_FIELDS.some((name) => invalidFields[name])) setDetailsOpen(true);
+        setInvalidAttempt((count) => count + 1);
+      },
+    )(event);
   }
 
   const destinationsError =
     errors.destinations?.message ??
     errors.destinations?.find?.((item) => Boolean(item?.message))?.message;
+
+  const issues = (
+    ['name', 'countryCode', 'startDate', 'endDate', ...OPTIONAL_FIELDS] as const
+  ).flatMap((name) => {
+    const message =
+      name === 'destinations'
+        ? destinationsError
+        : name === 'tripInterests'
+          ? (errors.tripInterests?.message ??
+            errors.tripInterests?.find?.((item) => Boolean(item?.message))?.message)
+          : errors[name]?.message;
+    return message ? [{ id: `${idPrefix}-${name}`, message }] : [];
+  });
 
   return (
     <>
@@ -111,7 +167,20 @@ export function TripForm({
           </div>
         ) : null}
 
-        <Field label="Nome da viagem" required error={errors.name?.message}>
+        <FormValidationSummary
+          attempt={invalidAttempt}
+          issues={issues}
+          onRevealIssue={(id) => {
+            if (OPTIONAL_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setDetailsOpen(true);
+          }}
+        />
+
+        <Field
+          label="Nome da viagem"
+          htmlFor={`${idPrefix}-name`}
+          required
+          error={errors.name?.message}
+        >
           <Input
             type="text"
             autoFocus={mode === 'create'}
@@ -121,7 +190,12 @@ export function TripForm({
           />
         </Field>
 
-        <Field label="País principal" required error={errors.countryCode?.message}>
+        <Field
+          label="País principal"
+          htmlFor={`${idPrefix}-countryCode`}
+          required
+          error={errors.countryCode?.message}
+        >
           <Select disabled={isSubmitting} {...register('countryCode')}>
             <option value="">Selecione um país</option>
             {countryOptions.map((country) => (
@@ -133,74 +207,102 @@ export function TripForm({
         </Field>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Data de início" required error={errors.startDate?.message}>
-            <Input type="date" disabled={isSubmitting} {...register('startDate')} />
+          <Field
+            label="Data de início"
+            htmlFor={`${idPrefix}-startDate`}
+            required
+            error={errors.startDate?.message}
+          >
+            <Input
+              type="date"
+              disabled={isSubmitting}
+              {...register('startDate', {
+                onChange: (event) => {
+                  if (endDateIsAutomatic.current) {
+                    setValue('endDate', String(event.target.value), { shouldDirty: true });
+                  }
+                  void trigger(['startDate', 'endDate']);
+                },
+              })}
+            />
           </Field>
 
-          <Field label="Data de término" required error={errors.endDate?.message}>
-            <Input type="date" disabled={isSubmitting} {...register('endDate')} />
+          <Field
+            label="Data de término"
+            htmlFor={`${idPrefix}-endDate`}
+            required
+            error={errors.endDate?.message}
+          >
+            <Input
+              type="date"
+              min={startDate || undefined}
+              disabled={isSubmitting}
+              {...register('endDate', {
+                onChange: () => {
+                  endDateIsAutomatic.current = false;
+                  void trigger('endDate');
+                },
+              })}
+            />
           </Field>
         </div>
 
-        <DestinationsField
-          value={destinations}
-          draft={destinationDraft}
-          onDraftChange={setDestinationDraft}
-          onChange={(nextDestinations) =>
-            setValue('destinations', nextDestinations, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-          error={destinationsError}
+        <FormDisclosure
+          label="Detalhes da viagem"
+          open={detailsOpen}
+          onToggle={() => setDetailsOpen(!detailsOpen)}
           disabled={isSubmitting}
-        />
-
-        <Field
-          label="Descrição (opcional)"
-          hint="Se preenchida, informe entre 10 e 1000 caracteres."
-          error={errors.description?.message}
         >
-          <Textarea
-            rows={4}
+          <DestinationsField
+            id={`${idPrefix}-destinations`}
+            value={destinations}
+            draft={destinationDraft}
+            onDraftChange={setDestinationDraft}
+            onChange={(nextDestinations) =>
+              setValue('destinations', nextDestinations, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+            error={destinationsError}
             disabled={isSubmitting}
-            placeholder="Ex.: Roteiro de dez dias entre Lisboa e Porto com foco em gastronomia e caminhadas."
-            {...register('description')}
           />
-        </Field>
 
-        <TripProfileSection
-          register={register}
-          control={control}
-          errors={errors}
-          defaultOpen={mode === 'edit' && hasTripProfileData(initialTrip?.profile)}
-          disabled={isSubmitting}
-        />
+          <Field
+            label="Descrição (opcional)"
+            htmlFor={`${idPrefix}-description`}
+            hint="Se preenchida, informe entre 10 e 1000 caracteres."
+            error={errors.description?.message}
+          >
+            <Textarea
+              rows={3}
+              disabled={isSubmitting}
+              placeholder="Ex.: Roteiro entre Lisboa e Porto com foco em gastronomia e caminhadas."
+              {...register('description')}
+            />
+          </Field>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <TripProfileSection
+            register={register}
+            control={control}
+            errors={errors}
+            idPrefix={idPrefix}
+            defaultOpen={mode === 'edit' && hasTripProfileData(initialTrip?.profile)}
+            disabled={isSubmitting}
+          />
+        </FormDisclosure>
+
+        <div className="flex flex-col gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:justify-end">
           <Button type="submit" variant="primary" isLoading={isSubmitting}>
             {mode === 'create' ? 'Criar viagem' : 'Salvar alterações'}
+          </Button>
+          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+            Cancelar
           </Button>
         </div>
       </form>
 
-      <ConfirmDialog
-        open={isPromptOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            cancelLeave();
-          }
-        }}
-        title="Descartar alterações não salvas?"
-        description="Você tem alterações pendentes neste formulário. Se sair agora, o que foi modificado será perdido."
-        confirmLabel="Sair sem salvar"
-        cancelLabel="Continuar editando"
-        variant="danger"
-        onConfirm={confirmLeave}
-      />
+      <UnsavedChangesDialog guard={guard} />
     </>
   );
 }

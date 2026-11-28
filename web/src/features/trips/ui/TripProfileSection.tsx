@@ -89,6 +89,7 @@ export interface TripProfileSectionProps {
   register: UseFormRegister<TripFormValues>;
   control: Control<TripFormValues>;
   errors: FieldErrors<TripFormValues>;
+  idPrefix: string;
   defaultOpen: boolean;
   disabled?: boolean;
 }
@@ -97,6 +98,7 @@ export function TripProfileSection({
   register,
   control,
   errors,
+  idPrefix,
   defaultOpen,
   disabled = false,
 }: TripProfileSectionProps) {
@@ -196,6 +198,7 @@ export function TripProfileSection({
         >
           <Field
             label="Quantidade de viajantes (opcional)"
+            htmlFor={`${idPrefix}-travelerCount`}
             hint={`Informe entre ${TRIP_TRAVELER_COUNT_MIN} e ${TRIP_TRAVELER_COUNT_MAX} pessoas.`}
             error={errors.travelerCount?.message}
             className="max-w-xs"
@@ -209,7 +212,13 @@ export function TripProfileSection({
             />
           </Field>
 
-          <fieldset className="space-y-2.5" disabled={disabled}>
+          <fieldset
+            id={`${idPrefix}-groupComposition`}
+            tabIndex={-1}
+            aria-invalid={Boolean(errors.groupComposition) || undefined}
+            className="space-y-2.5"
+            disabled={disabled}
+          >
             <legend className="text-sm font-medium text-text-primary">
               Composição do grupo (opcional)
             </legend>
@@ -246,7 +255,13 @@ export function TripProfileSection({
             />
           </fieldset>
 
-          <fieldset className="space-y-2.5" disabled={disabled}>
+          <fieldset
+            id={`${idPrefix}-budgetTier`}
+            tabIndex={-1}
+            aria-invalid={Boolean(errors.budgetTier) || undefined}
+            className="space-y-2.5"
+            disabled={disabled}
+          >
             <legend className="text-sm font-medium text-text-primary">
               Faixa de orçamento (opcional)
             </legend>
@@ -275,7 +290,13 @@ export function TripProfileSection({
             />
           </fieldset>
 
-          <fieldset className="space-y-2.5" disabled={disabled}>
+          <fieldset
+            id={`${idPrefix}-pace`}
+            tabIndex={-1}
+            aria-invalid={Boolean(errors.pace) || undefined}
+            className="space-y-2.5"
+            disabled={disabled}
+          >
             <legend className="text-sm font-medium text-text-primary">
               Ritmo da viagem (opcional)
             </legend>
@@ -307,7 +328,13 @@ export function TripProfileSection({
             />
           </fieldset>
 
-          <fieldset className="space-y-2.5" disabled={disabled}>
+          <fieldset
+            id={`${idPrefix}-tripInterests`}
+            tabIndex={-1}
+            aria-invalid={Boolean(errors.tripInterests) || undefined}
+            className="space-y-2.5"
+            disabled={disabled}
+          >
             <legend className="text-sm font-medium text-text-primary">
               Interesses específicos da viagem (opcional)
             </legend>
@@ -363,6 +390,7 @@ export function TripProfileSection({
 
           <Field
             label="Restrições ou acessibilidade do grupo (opcional)"
+            htmlFor={`${idPrefix}-groupConstraints`}
             hint={`Informe detalhes como mobilidade reduzida, alergias ou horários (${constraintsLength}/${TRIP_GROUP_CONSTRAINTS_MAX}).`}
             error={errors.groupConstraints?.message}
           >

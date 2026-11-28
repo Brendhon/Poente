@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react';
-import { useId, type KeyboardEvent } from 'react';
+import { type KeyboardEvent } from 'react';
 import { Badge, Button, Input } from '@/shared/ui';
 import {
   mergeDestinations,
@@ -8,6 +8,7 @@ import {
 } from '../model/trip-form-schema';
 
 export interface DestinationsFieldProps {
+  id: string;
   value: string[];
   draft: string;
   onDraftChange: (nextDraft: string) => void;
@@ -17,6 +18,7 @@ export interface DestinationsFieldProps {
 }
 
 export function DestinationsField({
+  id: inputId,
   value,
   draft,
   onDraftChange,
@@ -24,7 +26,6 @@ export function DestinationsField({
   error,
   disabled = false,
 }: DestinationsFieldProps) {
-  const inputId = useId();
   const hintId = `${inputId}-hint`;
   const errorId = error ? `${inputId}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;

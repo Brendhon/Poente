@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -63,31 +63,37 @@ describe('CreateTripPage', () => {
     const user = userEvent.setup();
     renderCreatePage();
 
-    await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
-
-    await waitFor(() => {
-      expect(screen.getByText('O nome deve ter pelo menos 3 caracteres.')).toBeInTheDocument();
-      expect(screen.getByText('Selecione o país principal da viagem.')).toBeInTheDocument();
-      expect(screen.getByText('Informe a data de início.')).toBeInTheDocument();
-      expect(screen.getByText('Informe a data de término.')).toBeInTheDocument();
-    });
+    const details = screen.getByRole('button', { name: 'Detalhes da viagem' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText(/Descrição/i)).not.toBeVisible();
+    const submit = screen.getByRole('button', { name: 'Criar viagem' });
+    await user.click(submit);
+    expect(await screen.findByRole('region', { name: 'Revise os campos abaixo' })).toHaveFocus();
+    const start = screen.getByLabelText(/Data de início/i);
+    const end = screen.getByLabelText(/Data de término/i);
+    await user.click(screen.getByRole('link', { name: 'Informe a data de início.' }));
+    expect(start).toHaveFocus();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem Teste');
     await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
-    await user.type(screen.getByLabelText(/Data de início/i), '2027-03-20');
-    await user.type(screen.getByLabelText(/Data de término/i), '2027-03-10');
+    fireEvent.change(start, { target: { value: '2027-03-10' } });
+    expect(end).toHaveValue('2027-03-10');
+    fireEvent.change(end, { target: { value: '2027-03-15' } });
+    fireEvent.change(start, { target: { value: '2027-03-20' } });
+    expect(end).toHaveAttribute('min', '2027-03-20');
+    expect(end).toHaveValue('2027-03-15');
+    await waitFor(() => expect(end).toHaveAccessibleDescription(/igual ou posterior/i));
+    await user.click(details);
     await user.type(screen.getByLabelText(/Descrição/i), 'curta');
-
-    await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('A data de término deve ser igual ou posterior à data de início.'),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText('A descrição deve ter pelo menos 10 caracteres ou ficar vazia.'),
-      ).toBeInTheDocument();
+    await user.click(details);
+    await user.click(submit);
+    const descriptionError = await screen.findByRole('link', {
+      name: /A descrição deve ter pelo menos/i,
     });
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    await user.click(details);
+    await user.click(descriptionError);
+    expect(screen.getByLabelText(/Descrição/i)).toHaveFocus();
   });
 
   it('blocks navigation when form is dirty and lets the user stay or discard changes', async () => {
@@ -146,9 +152,12 @@ describe('CreateTripPage', () => {
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Férias em Portugal');
     await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
-    await user.type(screen.getByLabelText(/Data de início/i), '2027-03-10');
-    await user.type(screen.getByLabelText(/Data de término/i), '2027-03-20');
+    fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
+    fireEvent.change(screen.getByLabelText(/Data de término/i), {
+      target: { value: '2027-03-20' },
+    });
 
+    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
     const destInput = screen.getByLabelText(/Destinos \(opcional\)/i);
     await user.type(destInput, 'Lisboa, Porto');
     await user.click(screen.getByRole('button', { name: 'Adicionar' }));
@@ -198,14 +207,17 @@ describe('CreateTripPage', () => {
 
     renderCreatePage();
 
+    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
     const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText(/Quantidade de viajantes/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem com Perfil');
     await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
-    await user.type(screen.getByLabelText(/Data de início/i), '2027-03-10');
-    await user.type(screen.getByLabelText(/Data de término/i), '2027-03-20');
+    fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
+    fireEvent.change(screen.getByLabelText(/Data de término/i), {
+      target: { value: '2027-03-20' },
+    });
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -247,6 +259,7 @@ describe('CreateTripPage', () => {
     const user = userEvent.setup();
     renderCreatePage();
 
+    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
     const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
     await user.click(toggle);
     await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '0');
@@ -257,7 +270,9 @@ describe('CreateTripPage', () => {
 
     await waitFor(() => {
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByText('Informe um número inteiro entre 1 e 99.')).toBeInTheDocument();
+      expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveAccessibleDescription(
+        /Informe um número inteiro entre 1 e 99/,
+      );
     });
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -293,8 +308,10 @@ describe('CreateTripPage', () => {
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem Teste');
     await user.selectOptions(screen.getByLabelText(/País principal/i), 'BR');
-    await user.type(screen.getByLabelText(/Data de início/i), '2027-03-10');
-    await user.type(screen.getByLabelText(/Data de término/i), '2027-03-12');
+    fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
+    fireEvent.change(screen.getByLabelText(/Data de término/i), {
+      target: { value: '2027-03-12' },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
 

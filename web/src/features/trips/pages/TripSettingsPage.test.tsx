@@ -141,6 +141,8 @@ describe('TripSettingsPage', () => {
 
     const nameInput = screen.getByLabelText(/Nome da viagem/i);
     await user.clear(nameInput);
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(nameInput).toHaveFocus());
     await user.type(nameInput, 'Roteiro Ibérico');
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
@@ -148,6 +150,11 @@ describe('TripSettingsPage', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Alterações salvas com sucesso.');
     });
     expect(updatedPayload).toMatchObject({ name: 'Roteiro Ibérico' });
+
+    await user.clear(nameInput);
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(nameInput).toHaveFocus());
+    await user.type(nameInput, 'Roteiro Ibérico');
 
     await user.click(screen.getByRole('link', { name: 'Voltar ao roteiro' }));
     await waitFor(() => {
