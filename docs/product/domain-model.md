@@ -64,6 +64,12 @@ Accommodation and activities spanning multiple dates are ineligible. Only the da
 so each activity keeps its local times, including omitted times. Overlaps are advisory.
 Apply the confirmed selection atomically so a failed move leaves the itinerary intact.
 
+### Reusing a place (Phase 2)
+
+An activity with an external place ID in another trip owned by the same user can supply
+the place for a new activity. Dates, participation, notes, costs, and booking details belong
+to the individual visit and follow the new activity's creation flow.
+
 ## 2. Personalization profiles (Phase 2)
 
 Structured context persisted for the authenticated user and each trip so manual planning and the AI

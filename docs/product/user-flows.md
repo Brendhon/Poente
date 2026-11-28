@@ -73,6 +73,9 @@ overhead).
   2. Optionally search and pick a place via `api/`'s Places endpoints (Autocomplete + Details in
      Phase 1; Text Search and Nearby recommendations anchored to an existing trip place such as the
      hotel in Phase 2), or skip to create a manual activity without a Place ID.
+     In Phase 2, **Locais de viagens anteriores** lists [reusable places](./domain-model.md#reusing-a-place-phase-2)
+     by name and address, with matching destinations first. Selecting one keeps the day already
+     chosen in the form. Label any opening hours from the earlier lookup as historical.
   3. Fill `title` (pre-filled when a place was chosen), dates (within trip bounds), optional
      start/end times, and description/notes (Phase 3 adds lifecycle status and cost) with
      cross-field validation (`endDate >= startDate`, `endTime > startTime` on the same day when
