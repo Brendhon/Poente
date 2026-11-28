@@ -153,6 +153,7 @@ describe('OnboardingPage', () => {
     ).toBeInTheDocument();
 
     const birthInput = screen.getByLabelText('Data de nascimento (opcional)');
+    expect(birthInput).toHaveFocus();
     await user.clear(birthInput);
     await user.type(birthInput, '1992-06-15');
     await user.click(screen.getByRole('radio', { name: /Caminhadas curtas/i }));
@@ -168,6 +169,10 @@ describe('OnboardingPage', () => {
       ).toBeInTheDocument();
     });
 
+    expect(
+      screen.getByRole('heading', { name: 'O que você mais gosta nas viagens' }),
+    ).toHaveFocus();
+    expect(screen.getByText('Passo 2 de 3')).toHaveAttribute('aria-live', 'polite');
     await user.click(screen.getByRole('button', { name: 'Gastronomia' }));
     await user.click(screen.getByRole('button', { name: 'Cultura e museus' }));
     await user.click(screen.getByRole('button', { name: 'Voltar' }));
@@ -259,7 +264,7 @@ describe('OnboardingPage', () => {
       ).toBeInTheDocument();
     });
 
-    await user.click(screen.getAllByRole('button', { name: 'Pular por agora' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Pular por agora' }));
 
     await waitFor(() => {
       expect(screen.getByText('Nova Viagem')).toBeInTheDocument();
@@ -406,7 +411,7 @@ describe('OnboardingPage', () => {
       ).toBeInTheDocument();
     });
 
-    await user.click(screen.getAllByRole('button', { name: 'Pular por agora' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Pular por agora' }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor');

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
@@ -11,10 +11,8 @@ import {
   buttonVariants,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  ConfirmDialog,
+  FormValidationSummary,
+  UnsavedChangesDialog,
   Skeleton,
   StateFeedback,
 } from '@/shared/ui';
@@ -29,12 +27,23 @@ import {
 } from '../model/profile-form-schema';
 import { needsOnboarding } from '../model/profile-options';
 import {
+  OnboardingActions,
+  OnboardingProgress,
+  OnboardingStepHeader,
+} from '../ui/OnboardingStepControls';
+import {
   BirthAndMobilityFields,
   TravelInterestsFields,
   TravelPaceFields,
 } from '../ui/ProfilePreferencesFields';
 
 type OnboardingStep = 1 | 2 | 3;
+
+const STEP_FIELDS = {
+  1: ['birthDate', 'mobilityAccessibility', 'mobilityAccessibilityNote'],
+  2: ['travelInterests'],
+  3: ['preferredPace'],
+} as const satisfies Record<OnboardingStep, readonly (keyof ProfileFormValues)[]>;
 
 const STEP_META: Record<OnboardingStep, { title: string; subtitle: string }> = {
   1: {
@@ -69,6 +78,8 @@ export function OnboardingPage() {
   const profileQuery = useUserProfileQuery(Boolean(user));
   const updateMutation = useUpdateUserProfileMutation();
 
+  const idPrefix = useId();
+  const [invalidAttempt, setInvalidAttempt] = useState(0);
   const [step, setStep] = useState<OnboardingStep>(1);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -85,11 +96,12 @@ export function OnboardingPage() {
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(schema),
     defaultValues: DEFAULT_PROFILE_FORM_VALUES,
+    shouldFocusError: false,
   });
 
   const noteValue = useWatch({ control, name: 'mobilityAccessibilityNote' }) ?? '';
 
-  const { isPromptOpen, confirmLeave, cancelLeave, allowNextNavigation } = useUnsavedChangesGuard({
+  const guard = useUnsavedChangesGuard({
     isDirty,
   });
 
@@ -142,22 +154,14 @@ export function OnboardingPage() {
   }
 
   async function handleNextStep() {
+    if (step === 3 || updateMutation.isPending) return;
     setSubmitError(null);
-    if (step === 1) {
-      const valid = await trigger([
-        'birthDate',
-        'mobilityAccessibility',
-        'mobilityAccessibilityNote',
-      ]);
-      if (!valid) {
-        return;
-      }
-      setStep(2);
+    const valid = await trigger(STEP_FIELDS[step]);
+    if (!valid) {
+      setInvalidAttempt((count) => count + 1);
       return;
     }
-    if (step === 2) {
-      setStep(3);
-    }
+    setStep(step === 1 ? 2 : 3);
   }
 
   async function handleSkip() {
@@ -171,7 +175,7 @@ export function OnboardingPage() {
         preferredPace: null,
         onboardingAction: 'skip',
       });
-      allowNextNavigation();
+      guard.allowNextNavigation();
       navigate(returnTo, { replace: true });
     } catch (error) {
       setSubmitError(getProfileSaveErrorMessage(error));
@@ -182,7 +186,7 @@ export function OnboardingPage() {
     setSubmitError(null);
     try {
       await updateMutation.mutateAsync(toUpdateProfilePayload(values, 'complete'));
-      allowNextNavigation();
+      guard.allowNextNavigation();
       navigate(returnTo, { replace: true });
     } catch (error) {
       setSubmitError(getProfileSaveErrorMessage(error));
@@ -190,7 +194,10 @@ export function OnboardingPage() {
   }
 
   const meta = STEP_META[step];
-  const progressPercent = step === 1 ? '33%' : step === 2 ? '66%' : '100%';
+  const issues = STEP_FIELDS[step].flatMap((name) => {
+    const message = errors[name]?.message;
+    return message ? [{ id: `${idPrefix}-${name}`, message }] : [];
+  });
 
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
@@ -207,39 +214,23 @@ export function OnboardingPage() {
             Leva menos de um minuto e você pode pular ou editar tudo depois.
           </p>
         </div>
-
         <Button
           type="button"
           variant="ghost"
           disabled={updateMutation.isPending}
-          onClick={() => {
-            void handleSkip();
-          }}
+          isLoading={
+            updateMutation.isPending && updateMutation.variables?.onboardingAction === 'skip'
+          }
+          onClick={() => void handleSkip()}
         >
           Pular por agora
         </Button>
       </div>
 
-      <div className="space-y-2" aria-label={`Passo ${step} de 3`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-text-secondary">
-          <span>Passo {step} de 3</span>
-          <span>{meta.title}</span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated">
-          <div
-            className="h-full rounded-full bg-accent-solid transition-all duration-200 motion-reduce:transition-none"
-            style={{ width: progressPercent }}
-          />
-        </div>
-      </div>
+      <OnboardingProgress step={step} total={3} />
 
       <Card>
-        <CardHeader>
-          <CardTitle as="h2" className="font-display text-xl font-semibold">
-            {meta.title}
-          </CardTitle>
-          <CardDescription>{meta.subtitle}</CardDescription>
-        </CardHeader>
+        <OnboardingStepHeader title={meta.title} subtitle={meta.subtitle} />
 
         <CardContent>
           <form
@@ -250,7 +241,14 @@ export function OnboardingPage() {
                 void handleNextStep();
                 return;
               }
-              void handleSubmit(handleComplete)(event);
+              if (updateMutation.isPending) return;
+              void handleSubmit(handleComplete, (invalidFields) => {
+                const firstInvalidStep = ([1, 2, 3] as const).find((candidate) =>
+                  STEP_FIELDS[candidate].some((name) => invalidFields[name]),
+                );
+                if (firstInvalidStep) setStep(firstInvalidStep);
+                setInvalidAttempt((count) => count + 1);
+              })(event);
             }}
             className="space-y-6"
           >
@@ -263,11 +261,14 @@ export function OnboardingPage() {
               </div>
             ) : null}
 
+            <FormValidationSummary attempt={invalidAttempt} issues={issues} />
+
             {step === 1 ? (
               <BirthAndMobilityFields
                 register={register}
                 control={control}
                 errors={errors}
+                idPrefix={idPrefix}
                 noteValue={noteValue}
                 todayIso={todayIso}
                 disabled={updateMutation.isPending}
@@ -278,6 +279,7 @@ export function OnboardingPage() {
               <TravelInterestsFields
                 control={control}
                 errors={errors}
+                idPrefix={idPrefix}
                 disabled={updateMutation.isPending}
               />
             ) : null}
@@ -286,83 +288,36 @@ export function OnboardingPage() {
               <TravelPaceFields
                 control={control}
                 errors={errors}
+                idPrefix={idPrefix}
                 disabled={updateMutation.isPending}
               />
             ) : null}
 
-            <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                {step > 1 ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={updateMutation.isPending}
-                    leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => {
+            <OnboardingActions
+              isLastStep={step === 3}
+              isSaving={updateMutation.isPending}
+              isCompleting={
+                updateMutation.isPending &&
+                updateMutation.variables?.onboardingAction === 'complete'
+              }
+              onBack={
+                step === 1
+                  ? undefined
+                  : () => {
                       setSubmitError(null);
-                      setStep((current) => (current === 3 ? 2 : 1));
-                    }}
-                  >
-                    Voltar
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={updateMutation.isPending}
-                  onClick={() => {
-                    void handleSkip();
-                  }}
-                >
-                  Pular por agora
-                </Button>
-
-                {step < 3 ? (
-                  <Button
-                    key="onboarding-next"
-                    type="button"
-                    variant="primary"
-                    disabled={updateMutation.isPending}
-                    rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => {
-                      void handleNextStep();
-                    }}
-                  >
-                    Próximo
-                  </Button>
-                ) : (
-                  <Button
-                    key="onboarding-submit"
-                    type="submit"
-                    variant="primary"
-                    isLoading={updateMutation.isPending}
-                    leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
-                  >
-                    Concluir perfil
-                  </Button>
-                )}
-              </div>
-            </div>
+                      setStep(step === 3 ? 2 : 1);
+                    }
+              }
+            />
           </form>
         </CardContent>
       </Card>
 
-      <ConfirmDialog
-        open={isPromptOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            cancelLeave();
-          }
-        }}
+      <UnsavedChangesDialog
+        guard={guard}
         title="Sair do onboarding?"
         description="Você já preencheu algumas preferências. Se sair agora sem concluir ou pular, essas escolhas não serão salvas."
-        confirmLabel="Sair sem salvar"
         cancelLabel="Continuar"
-        variant="danger"
-        onConfirm={confirmLeave}
       />
     </section>
   );

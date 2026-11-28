@@ -68,6 +68,7 @@ export interface BirthAndMobilityFieldsProps {
   register: UseFormRegister<ProfileFormValues>;
   control: Control<ProfileFormValues>;
   errors: FieldErrors<ProfileFormValues>;
+  idPrefix?: string;
   noteValue: string;
   todayIso: string;
   disabled?: boolean;
@@ -77,6 +78,7 @@ export function BirthAndMobilityFields({
   register,
   control,
   errors,
+  idPrefix,
   noteValue,
   todayIso,
   disabled = false,
@@ -85,6 +87,7 @@ export function BirthAndMobilityFields({
     <div className="space-y-6">
       <Field
         label="Data de nascimento (opcional)"
+        htmlFor={idPrefix && `${idPrefix}-birthDate`}
         hint="Ajuda a sugerir passeios e ritmos mais adequados para você."
         error={errors.birthDate?.message}
         className="max-w-xs"
@@ -98,7 +101,12 @@ export function BirthAndMobilityFields({
         />
       </Field>
 
-      <fieldset className="space-y-3" disabled={disabled}>
+      <fieldset
+        id={idPrefix && `${idPrefix}-mobilityAccessibility`}
+        tabIndex={idPrefix ? -1 : undefined}
+        className="space-y-3"
+        disabled={disabled}
+      >
         <legend className="text-sm font-medium text-text-primary">
           Mobilidade e acessibilidade
         </legend>
@@ -163,6 +171,7 @@ export function BirthAndMobilityFields({
 
       <Field
         label="Observação sobre mobilidade ou acessibilidade (opcional)"
+        htmlFor={idPrefix && `${idPrefix}-mobilityAccessibilityNote`}
         hint={`Conte detalhes como preferência por elevadores ou pausas (${noteValue.length}/${MAX_MOBILITY_NOTE_LENGTH}).`}
         error={errors.mobilityAccessibilityNote?.message}
       >
@@ -181,16 +190,23 @@ export function BirthAndMobilityFields({
 export interface TravelInterestsFieldsProps {
   control: Control<ProfileFormValues>;
   errors: FieldErrors<ProfileFormValues>;
+  idPrefix?: string;
   disabled?: boolean;
 }
 
 export function TravelInterestsFields({
   control,
   errors,
+  idPrefix,
   disabled = false,
 }: TravelInterestsFieldsProps) {
   return (
-    <fieldset className="space-y-3" disabled={disabled}>
+    <fieldset
+      id={idPrefix && `${idPrefix}-travelInterests`}
+      tabIndex={idPrefix ? -1 : undefined}
+      className="space-y-3"
+      disabled={disabled}
+    >
       <legend className="text-sm font-medium text-text-primary">
         Interesses e estilo de viagem
       </legend>
@@ -254,12 +270,23 @@ export function TravelInterestsFields({
 export interface TravelPaceFieldsProps {
   control: Control<ProfileFormValues>;
   errors: FieldErrors<ProfileFormValues>;
+  idPrefix?: string;
   disabled?: boolean;
 }
 
-export function TravelPaceFields({ control, errors, disabled = false }: TravelPaceFieldsProps) {
+export function TravelPaceFields({
+  control,
+  errors,
+  idPrefix,
+  disabled = false,
+}: TravelPaceFieldsProps) {
   return (
-    <fieldset className="space-y-3" disabled={disabled}>
+    <fieldset
+      id={idPrefix && `${idPrefix}-preferredPace`}
+      tabIndex={idPrefix ? -1 : undefined}
+      className="space-y-3"
+      disabled={disabled}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <legend className="text-sm font-medium text-text-primary">Ritmo preferido</legend>
         <Controller
