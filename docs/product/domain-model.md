@@ -57,6 +57,13 @@ Personal travel planner domain concepts and phased extensions. Exact database sc
   `current.end > next.start`. `accommodation` and untimed activities are excluded from overlap
   detection so multi-day lodging never produces false conflicts with daytime activities.
 
+### Moving activities between days (Phase 2)
+
+A day move takes single-day activities from one date to another within the same trip.
+Accommodation and activities spanning multiple dates are ineligible. Only the dates change,
+so each activity keeps its local times, including omitted times. Overlaps are advisory.
+Apply the confirmed selection atomically so a failed move leaves the itinerary intact.
+
 ## 2. Personalization profiles (Phase 2)
 
 Structured context persisted for the authenticated user and each trip so manual planning and the AI

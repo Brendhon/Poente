@@ -80,6 +80,11 @@ overhead).
 - Activity detail view displays place metadata (address, rating, opening hours, website) when
   present and allows editing or deletion.
 - **Adicionar neste dia** opens activity creation with the selected day filled in.
+- In Phase 2, **Mover atividades** in the day header lets the user select
+  [eligible activities](./domain-model.md#moving-activities-between-days-phase-2) and a destination
+  date. Preview the selection at its original times alongside the destination schedule and flag
+  overlaps. The user can deselect items or accept a conflict before confirming the move.
+  In Phase 3, highlight booked items and explain that the change applies only to the Poente itinerary.
 - In Phase 3, the activity form and details show **Participantes**. The form defaults to
   **Todos os viajantes** and offers **Selecionar pessoas** from the trip roster. The details offer
   **Editar participantes**. A link to the trip's **Viajantes** section handles missing people.
@@ -124,6 +129,11 @@ overhead).
 
 Preview dates, destinations, itinerary, and costs before choosing **Copiar resumo**, then show
 copy feedback. Omit private traveler notes.
+
+Immediately after a day move succeeds in the itinerary or Atlas, **Copiar alteração** previews
+the activities actually moved, with their original and new dates and any scheduled times.
+The user may select an itinerary activity to include as a meeting point. Copy exactly the
+preview, omitting private notes, and let the user choose where to send it.
 
 ## 8. Installable PWA — Phase 1
 

@@ -17,6 +17,11 @@ in natural language (`pt-BR`) like a real travel agent.
   through the `places/` bounded context.
 - Guide decision ordering (e.g., pick key tours/activities first, then choose a well-located hotel)
   and assemble day-by-day itineraries.
+- When asked where activities could fit, consult the itinerary, respect the commitments the
+  user wants to keep, and ask only about missing constraints that affect the answer. A suggestion
+  can end the exchange. When asked to move activities, preview each item's original and proposed
+  date, times, and conflicts. Apply the [day move](./domain-model.md#moving-activities-between-days-phase-2)
+  to the explicitly confirmed selection.
 - Emit concise pt-BR text plus **standardized structured response blocks** (`question`, `options`,
   `proposal`) so `web/` renders interactive choices, animated one-by-one option cards, and persisted
   confirmation cards.
