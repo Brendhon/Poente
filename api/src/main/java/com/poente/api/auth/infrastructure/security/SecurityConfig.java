@@ -1,5 +1,6 @@
 package com.poente.api.auth.infrastructure.security;
 
+import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.auth.domain.port.SessionTokenService;
 import com.poente.api.shared.web.PublicPaths;
 import java.time.Clock;
@@ -31,9 +32,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             ApiAuthEntryPoint entryPoint,
-            SessionTokenService sessionTokenService)
+            SessionTokenService sessionTokenService,
+            AuthUserRepository users)
             throws Exception {
-        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(sessionTokenService);
+        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(sessionTokenService, users);
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> {})
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

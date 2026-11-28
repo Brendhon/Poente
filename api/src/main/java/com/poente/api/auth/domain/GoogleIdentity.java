@@ -3,7 +3,11 @@ package com.poente.api.auth.domain;
 import java.util.Locale;
 
 /** Verified identity claims extracted from a Google ID token. */
-public record GoogleIdentity(String googleSub, String email, String name, String pictureUrl) {
+public record GoogleIdentity(String googleSub, String email, String name, String pictureUrl, String nonce) {
+    public GoogleIdentity(String googleSub, String email, String name, String pictureUrl) {
+        this(googleSub, email, name, pictureUrl, null);
+    }
+
 
     public GoogleIdentity {
         if (googleSub == null || googleSub.isBlank()) {

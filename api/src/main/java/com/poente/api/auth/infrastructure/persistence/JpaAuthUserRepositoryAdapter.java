@@ -40,4 +40,21 @@ public class JpaAuthUserRepositoryAdapter implements AuthUserRepository {
     public Optional<AuthUser> findById(UUID userId) {
         return jpaRepository.findById(userId).map(AuthUserEntity::toDomain);
     }
+
+    @Override
+    public boolean existsById(UUID userId) {
+        return jpaRepository.existsById(userId);
+    }
+
+    @Override
+    @Transactional
+    public boolean saveDeletionChallenge(UUID userId, String nonce) {
+        return jpaRepository.saveDeletionChallenge(userId, nonce) == 1;
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteWithChallenge(UUID userId, String googleSub, String nonce) {
+        return jpaRepository.deleteWithChallenge(userId, googleSub, nonce) == 1;
+    }
 }

@@ -11,4 +11,10 @@ public interface AuthUserRepository {
     AuthUser upsertByGoogleIdentity(GoogleIdentity identity);
 
     Optional<AuthUser> findById(UUID userId);
+
+    boolean existsById(UUID userId);
+
+    boolean saveDeletionChallenge(UUID userId, String nonce);
+
+    boolean deleteWithChallenge(UUID userId, String googleSub, String nonce);
 }

@@ -1,5 +1,6 @@
 package com.poente.api.auth.infrastructure.security;
 
+import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.auth.domain.port.SessionTokenService;
 import com.poente.api.shared.security.AuthPrincipal;
 import jakarta.servlet.FilterChain;
@@ -27,9 +28,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String MDC_USER_ID = "userId";
 
     private final SessionTokenService sessionTokenService;
+    private final AuthUserRepository users;
 
-    public JwtAuthenticationFilter(SessionTokenService sessionTokenService) {
+    public JwtAuthenticationFilter(SessionTokenService sessionTokenService, AuthUserRepository users) {
         this.sessionTokenService = sessionTokenService;
+        this.users = users;
     }
 
     @Override
@@ -41,7 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
             if (authHeader != null && authHeader.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
                 String token = authHeader.substring(BEARER_PREFIX.length()).trim();
-                Optional<AuthPrincipal> principalOpt = sessionTokenService.verify(token);
+                Optional<AuthPrincipal> principalOpt =
+                        sessionTokenService.verify(token).filter(principal -> users.existsById(principal.userId()));
                 if (principalOpt.isPresent()) {
                     AuthPrincipal principal = principalOpt.get();
                     UsernamePasswordAuthenticationToken authentication =

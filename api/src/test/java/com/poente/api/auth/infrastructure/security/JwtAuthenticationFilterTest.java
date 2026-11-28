@@ -2,9 +2,12 @@ package com.poente.api.auth.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.IssuedSessionToken;
+import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.auth.domain.port.SessionTokenService;
 import com.poente.api.shared.security.AuthPrincipal;
 import jakarta.servlet.ServletException;
@@ -31,7 +34,9 @@ class JwtAuthenticationFilterTest {
     void setsPrincipalAndMdcDuringRequestAndClearsMdcAfterCompletion() throws Exception {
         UUID userId = UUID.randomUUID();
         AuthPrincipal principal = new AuthPrincipal(userId, "ana@example.com", "Ana");
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(stubTokenService("valid-jwt", principal));
+        AuthUserRepository users = mock(AuthUserRepository.class);
+        when(users.existsById(userId)).thenReturn(true);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(stubTokenService("valid-jwt", principal), users);
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/me");
         request.addHeader(HttpHeaders.AUTHORIZATION, "bearer valid-jwt");
@@ -55,7 +60,9 @@ class JwtAuthenticationFilterTest {
     void clearsMdcEvenWhenDownstreamThrowsException() {
         UUID userId = UUID.randomUUID();
         AuthPrincipal principal = new AuthPrincipal(userId, "ana@example.com", "Ana");
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(stubTokenService("valid-jwt", principal));
+        AuthUserRepository users = mock(AuthUserRepository.class);
+        when(users.existsById(userId)).thenReturn(true);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(stubTokenService("valid-jwt", principal), users);
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/me");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer valid-jwt");

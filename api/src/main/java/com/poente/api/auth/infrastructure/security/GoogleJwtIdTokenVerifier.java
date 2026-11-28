@@ -127,6 +127,7 @@ public class GoogleJwtIdTokenVerifier implements GoogleIdTokenVerifier {
             picture = null;
         }
 
-        return new GoogleIdentity(subject, normalizedEmail, resolvedName, picture);
+        String nonce = jwt.getClaim("nonce") instanceof String value ? value : null;
+        return new GoogleIdentity(subject, normalizedEmail, resolvedName, picture, nonce);
     }
 }

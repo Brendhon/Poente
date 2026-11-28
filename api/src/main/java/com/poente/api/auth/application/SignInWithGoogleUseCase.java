@@ -2,6 +2,7 @@ package com.poente.api.auth.application;
 
 import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.GoogleIdentity;
+import com.poente.api.auth.domain.InvalidGoogleTokenException;
 import com.poente.api.auth.domain.IssuedSessionToken;
 import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.auth.domain.port.GoogleIdTokenVerifier;
@@ -27,6 +28,9 @@ public class SignInWithGoogleUseCase {
 
     public AuthSessionResult execute(String googleIdToken) {
         GoogleIdentity identity = googleIdTokenVerifier.verify(googleIdToken);
+        if (identity.nonce() != null && identity.nonce().startsWith(DeleteAccountUseCase.NONCE_PREFIX)) {
+            throw new InvalidGoogleTokenException("Account deletion credentials cannot start a session");
+        }
         AuthUser user = authUserRepository.upsertByGoogleIdentity(identity);
         IssuedSessionToken token = sessionTokenService.issue(user);
         return new AuthSessionResult(token, user);
