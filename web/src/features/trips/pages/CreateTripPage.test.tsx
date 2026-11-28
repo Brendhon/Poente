@@ -63,8 +63,14 @@ describe('CreateTripPage', () => {
     const user = userEvent.setup();
     renderCreatePage();
 
-    const details = screen.getByRole('button', { name: 'Detalhes da viagem' });
+    const details = screen.getByRole('button', { name: 'Sobre a viagem' });
+    const profile = screen.getByRole('button', { name: 'Perfil da viagem' });
     expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(profile).toHaveAttribute('aria-expanded', 'false');
+    expect(details).toHaveAccessibleDescription('Destinos e descrição.');
+    expect(profile).toHaveAccessibleDescription(
+      'Grupo, orçamento, ritmo, interesses e restrições.',
+    );
     expect(screen.getByLabelText(/Descrição/i)).not.toBeVisible();
     const submit = screen.getByRole('button', { name: 'Criar viagem' });
     await user.click(submit);
@@ -91,6 +97,7 @@ describe('CreateTripPage', () => {
       name: /A descrição deve ter pelo menos/i,
     });
     expect(details).toHaveAttribute('aria-expanded', 'true');
+    expect(profile).toHaveAttribute('aria-expanded', 'false');
     await user.click(details);
     await user.click(descriptionError);
     expect(screen.getByLabelText(/Descrição/i)).toHaveFocus();
@@ -157,7 +164,7 @@ describe('CreateTripPage', () => {
       target: { value: '2027-03-20' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
+    await user.click(screen.getByRole('button', { name: 'Sobre a viagem' }));
     const destInput = screen.getByLabelText(/Destinos \(opcional\)/i);
     await user.type(destInput, 'Lisboa, Porto');
     await user.click(screen.getByRole('button', { name: 'Adicionar' }));
@@ -207,8 +214,8 @@ describe('CreateTripPage', () => {
 
     renderCreatePage();
 
-    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
-    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    const details = screen.getByRole('button', { name: 'Sobre a viagem' });
+    const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText(/Quantidade de viajantes/i)).not.toBeInTheDocument();
 
@@ -221,6 +228,11 @@ describe('CreateTripPage', () => {
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    await user.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(details);
 
     await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '2');
     await user.click(screen.getByRole('button', { name: 'Casal' }));
@@ -259,8 +271,8 @@ describe('CreateTripPage', () => {
     const user = userEvent.setup();
     renderCreatePage();
 
-    await user.click(screen.getByRole('button', { name: 'Detalhes da viagem' }));
-    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    const details = screen.getByRole('button', { name: 'Sobre a viagem' });
+    const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
     await user.click(toggle);
     await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '0');
     await user.click(toggle);
@@ -270,11 +282,16 @@ describe('CreateTripPage', () => {
 
     await waitFor(() => {
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(details).toHaveAttribute('aria-expanded', 'false');
       expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveAccessibleDescription(
         /Informe um número inteiro entre 1 e 99/,
       );
     });
 
+    await user.click(toggle);
+    await user.click(screen.getByRole('link', { name: /Informe um número inteiro entre 1 e 99/ }));
+    expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveFocus();
+    expect(details).toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();

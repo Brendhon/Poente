@@ -42,9 +42,9 @@ export interface TripFormProps {
   externalBypassRef?: RefObject<boolean>;
 }
 
-const OPTIONAL_FIELDS = [
-  'destinations',
-  'description',
+const DETAILS_FIELDS = ['destinations', 'description'] as const;
+
+const PROFILE_FIELDS = [
   'travelerCount',
   'groupComposition',
   'budgetTier',
@@ -66,12 +66,10 @@ export function TripForm({
   const idPrefix = useId();
   const [destinationDraft, setDestinationDraft] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(
-      initialTrip &&
-      (initialTrip.destinations.length ||
-        initialTrip.description ||
-        hasTripProfileData(initialTrip.profile)),
-    ),
+    mode === 'edit' && Boolean(initialTrip?.destinations.length || initialTrip?.description),
+  );
+  const [profileOpen, setProfileOpen] = useState(
+    mode === 'edit' && hasTripProfileData(initialTrip?.profile),
   );
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
@@ -123,7 +121,8 @@ export function TripForm({
         });
       },
       (invalidFields) => {
-        if (OPTIONAL_FIELDS.some((name) => invalidFields[name])) setDetailsOpen(true);
+        if (DETAILS_FIELDS.some((name) => invalidFields[name])) setDetailsOpen(true);
+        if (PROFILE_FIELDS.some((name) => invalidFields[name])) setProfileOpen(true);
         setInvalidAttempt((count) => count + 1);
       },
     )(event);
@@ -134,7 +133,7 @@ export function TripForm({
     errors.destinations?.find?.((item) => Boolean(item?.message))?.message;
 
   const issues = (
-    ['name', 'countryCode', 'startDate', 'endDate', ...OPTIONAL_FIELDS] as const
+    ['name', 'countryCode', 'startDate', 'endDate', ...DETAILS_FIELDS, ...PROFILE_FIELDS] as const
   ).flatMap((name) => {
     const message =
       name === 'destinations'
@@ -171,7 +170,8 @@ export function TripForm({
           attempt={invalidAttempt}
           issues={issues}
           onRevealIssue={(id) => {
-            if (OPTIONAL_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setDetailsOpen(true);
+            if (DETAILS_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setDetailsOpen(true);
+            if (PROFILE_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setProfileOpen(true);
           }}
         />
 
@@ -248,7 +248,8 @@ export function TripForm({
         </div>
 
         <FormDisclosure
-          label="Detalhes da viagem"
+          label="Sobre a viagem"
+          description="Destinos e descrição."
           open={detailsOpen}
           onToggle={() => setDetailsOpen(!detailsOpen)}
           disabled={isSubmitting}
@@ -281,13 +282,21 @@ export function TripForm({
               {...register('description')}
             />
           </Field>
+        </FormDisclosure>
 
+        <FormDisclosure
+          label="Perfil da viagem"
+          description="Grupo, orçamento, ritmo, interesses e restrições."
+          open={profileOpen}
+          onToggle={() => setProfileOpen(!profileOpen)}
+          keepMounted={false}
+          disabled={isSubmitting}
+        >
           <TripProfileSection
             register={register}
             control={control}
             errors={errors}
             idPrefix={idPrefix}
-            defaultOpen={mode === 'edit' && hasTripProfileData(initialTrip?.profile)}
             disabled={isSubmitting}
           />
         </FormDisclosure>

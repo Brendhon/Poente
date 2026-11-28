@@ -134,6 +134,10 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: 'Sobre a viagem' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
       'aria-expanded',
       'false',
@@ -351,6 +355,8 @@ describe('TripSettingsPage', () => {
 
     const tripWithProfile: TripDto = {
       ...EXISTING_TRIP,
+      description: null,
+      destinations: [],
       profile: {
         travelerCount: 2,
         groupComposition: 'couple',
@@ -390,8 +396,12 @@ describe('TripSettingsPage', () => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
 
-    const toggle = screen.getByRole('button', { name: /Perfil da viagem/i });
+    const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Sobre a viagem' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveValue('2');
     expect(screen.getByRole('button', { name: 'Casal' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
