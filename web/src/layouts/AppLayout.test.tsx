@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe('AppLayout', () => {
-  it('renders authenticated user info, profile link, and signs out when clicking Sair', async () => {
+  it('opens the avatar menu, navigates to profile settings, and signs out', async () => {
     const user = userEvent.setup();
 
     saveAuthSession('valid-jwt', {
@@ -107,21 +107,40 @@ describe('AppLayout', () => {
     });
 
     expect(screen.getByRole('link', { name: 'Poente' })).toHaveAttribute('href', ROUTES.home);
-    expect(screen.getByRole('link', { name: /Configurações/i })).toHaveAttribute(
-      'href',
-      ROUTES.profile,
-    );
     expect(document.querySelector('img[src="/logo.svg"]')).not.toBeNull();
-    expect(screen.getAllByText('Ana Silva').length).toBeGreaterThan(0);
-    expect(screen.getByText('AS')).toBeInTheDocument();
+    const avatar = screen.getByRole('button', { name: 'Menu da conta de Ana Silva' });
+    expect(avatar.querySelector('[data-initials]')).toHaveAttribute('data-initials', 'AS');
+    expect(avatar).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: /Configurações/i }));
+    avatar.focus();
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Ana Silva')).toBeInTheDocument();
+    expect(within(menu).getByText('ana@example.com')).toBeInTheDocument();
+    const settings = within(menu).getByRole('menuitem', { name: 'Configurações do perfil' });
+    expect(settings).toHaveAttribute('href', ROUTES.profile);
+    await waitFor(() => expect(settings).toHaveFocus());
+    await user.keyboard('{ArrowDown}');
+    expect(within(menu).getByRole('menuitem', { name: 'Sair' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(avatar).toHaveFocus());
+    expect(avatar).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(avatar);
+    await user.click(screen.getByRole('menuitem', { name: 'Configurações do perfil' }));
 
     await waitFor(() => {
       expect(screen.getByText('Tela de Perfil')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: 'Sair da conta' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await user.click(avatar);
+    expect(screen.getByRole('menuitem', { name: 'Configurações do perfil' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Sair' }));
 
     await waitFor(() => {
       expect(screen.getByText('Tela de Login')).toBeInTheDocument();
@@ -176,7 +195,8 @@ describe('AppLayout', () => {
     fireEvent.error(avatarImg!);
 
     await waitFor(() => {
-      expect(screen.getByText('AS')).toBeInTheDocument();
+      const avatar = screen.getByRole('button', { name: 'Menu da conta de Ana Silva' });
+      expect(avatar.querySelector('[data-initials]')).toHaveAttribute('data-initials', 'AS');
     });
   });
 

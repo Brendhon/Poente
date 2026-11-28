@@ -1,14 +1,18 @@
-import { LogOut, Settings } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { ChevronDown, LogOut, Settings } from 'lucide-react';
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { needsOnboarding, useUserProfileQuery } from '@/features/profile';
 import { ROUTES } from '@/shared/routes/routes';
 import { useAuth } from '@/shared/session';
-import { Button, cn, Skeleton } from '@/shared/ui';
+import { Skeleton } from '@/shared/ui';
 
 export interface AppLayoutProps {
   headerActions?: ReactNode;
 }
+
+const accountMenuItemClass =
+  'flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:ring-2 data-highlighted:ring-inset data-highlighted:ring-accent-text';
 
 function getUserInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -72,16 +76,10 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
             {headerActions}
 
             {user && (
-              <>
-                <Link
-                  to={ROUTES.profile}
-                  aria-current={isOnProfilePage ? 'page' : undefined}
-                  title={`${user.name} (${user.email}) — Configurações`}
-                  className={cn(
-                    'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 transition-colors duration-150 motion-reduce:transition-none',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
-                    isOnProfilePage ? 'bg-accent-soft' : 'hover:bg-bg-elevated',
-                  )}
+              <DropdownMenu.Root modal={false}>
+                <DropdownMenu.Trigger
+                  aria-label={`Menu da conta de ${user.name}`}
+                  className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface data-[state=open]:bg-bg-elevated"
                 >
                   {showAvatarImage && user.pictureUrl ? (
                     <img
@@ -94,36 +92,46 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-text-primary"
-                    >
-                      {getUserInitials(user.name)}
-                    </span>
+                      data-initials={getUserInitials(user.name)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-text-primary before:content-[attr(data-initials)]"
+                    />
                   )}
-                  <div className="hidden min-w-0 flex-col sm:flex">
-                    <span className="max-w-[180px] truncate text-sm font-medium leading-tight text-text-primary">
-                      {user.name}
-                    </span>
-                    <span className="max-w-[180px] truncate text-xs leading-tight text-text-secondary">
-                      {user.email}
-                    </span>
-                  </div>
-                  <span className="max-w-[96px] truncate text-sm font-medium text-text-primary sm:hidden">
+                  <span className="hidden min-w-0 max-w-[180px] truncate text-sm font-medium sm:block">
                     {user.name}
                   </span>
-                  <Settings className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-                  <span className="sr-only">, Configurações</span>
-                </Link>
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 text-text-secondary"
+                    aria-hidden="true"
+                  />
+                </DropdownMenu.Trigger>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={signOut}
-                  aria-label="Sair da conta"
-                  leftIcon={<LogOut className="h-4 w-4" aria-hidden="true" />}
-                >
-                  <span>Sair</span>
-                </Button>
-              </>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="end"
+                    sideOffset={8}
+                    collisionPadding={8}
+                    className="z-20 w-64 max-w-[var(--radix-dropdown-menu-content-available-width)] rounded-lg border border-border-subtle bg-bg-surface p-1 shadow-lg"
+                  >
+                    <DropdownMenu.Label className="px-3 py-2">
+                      <div className="break-words text-sm font-medium text-text-primary">
+                        {user.name}
+                      </div>
+                      <div className="break-all text-xs text-text-secondary">{user.email}</div>
+                    </DropdownMenu.Label>
+                    <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+                    <DropdownMenu.Item asChild className={accountMenuItemClass}>
+                      <Link to={ROUTES.profile} aria-current={isOnProfilePage ? 'page' : undefined}>
+                        <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Configurações do perfil
+                      </Link>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item className={accountMenuItemClass} onSelect={signOut}>
+                      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Sair
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
             )}
           </div>
         </div>
