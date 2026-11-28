@@ -31,7 +31,7 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `gemini-3.5-flash` | **Sim** | Chave e modelo do provedor Gemini (servidor) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `conforme [application.yml](src/main/resources/application.yml)` | **Sim** | Chave e modelo do provedor Gemini (servidor) |
 | `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
 | `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
 
