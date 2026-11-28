@@ -134,6 +134,7 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
+    expect(screen.getByRole('combobox', { name: 'País principal' })).toHaveValue('Portugal');
     expect(screen.getByRole('button', { name: 'Sobre a viagem' })).toHaveAttribute(
       'aria-expanded',
       'true',

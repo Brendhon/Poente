@@ -1,13 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   Button,
   Field,
   FormDisclosure,
   FormValidationSummary,
   Input,
-  Select,
   Textarea,
   UnsavedChangesDialog,
 } from '@/shared/ui';
@@ -23,6 +22,7 @@ import {
   type TripFormValues,
 } from '../model/trip-form-schema';
 import { hasTripProfileData } from '../model/trip-profile-options';
+import { CountryCombobox } from './CountryCombobox';
 import { DestinationsField } from './DestinationsField';
 import { TripProfileSection } from './TripProfileSection';
 
@@ -65,6 +65,7 @@ export function TripForm({
 }: TripFormProps) {
   const idPrefix = useId();
   const [destinationDraft, setDestinationDraft] = useState('');
+  const [countryQuery, setCountryQuery] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(
     mode === 'edit' && Boolean(initialTrip?.destinations.length || initialTrip?.description),
   );
@@ -74,17 +75,27 @@ export function TripForm({
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
 
-  const { register, control, handleSubmit, setValue, getValues, reset, trigger, formState } =
-    useForm<TripFormValues>({
-      resolver: zodResolver(tripFormSchema),
-      defaultValues: toTripFormValues(initialTrip),
-      shouldFocusError: false,
-    });
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    getValues,
+    reset,
+    trigger,
+    clearErrors,
+    formState,
+  } = useForm<TripFormValues>({
+    resolver: zodResolver(tripFormSchema),
+    defaultValues: toTripFormValues(initialTrip),
+    shouldFocusError: false,
+  });
 
   // Read isDirty during render so React Hook Form's Proxy starts tracking dirty state immediately.
   const { errors, isDirty } = formState;
   const [destinations, startDate] = useWatch({ control, name: ['destinations', 'startDate'] });
-  const hasUnsavedChanges = isDirty || destinationDraft.trim().length > 0;
+  const hasUnsavedChanges =
+    isDirty || Boolean(countryQuery?.trim()) || destinationDraft.trim().length > 0;
 
   const guard = useUnsavedChangesGuard({
     isDirty: hasUnsavedChanges,
@@ -98,6 +109,7 @@ export function TripForm({
 
   function resetWithValues(values: TripFormValues) {
     setDestinationDraft('');
+    setCountryQuery(null);
     endDateIsAutomatic.current &&= values.startDate === values.endDate;
     reset(values);
   }
@@ -196,14 +208,32 @@ export function TripForm({
           required
           error={errors.countryCode?.message}
         >
-          <Select disabled={isSubmitting} {...register('countryCode')}>
-            <option value="">Selecione um país</option>
-            {countryOptions.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.name}
-              </option>
-            ))}
-          </Select>
+          <Controller
+            name="countryCode"
+            control={control}
+            render={({ field }) => (
+              <CountryCombobox
+                options={countryOptions}
+                countryCode={field.value}
+                query={countryQuery}
+                onQueryChange={(query) => {
+                  setCountryQuery(query);
+                  if (field.value) field.onChange('');
+                }}
+                onSelect={(code) => {
+                  setCountryQuery(null);
+                  field.onChange(code);
+                  clearErrors('countryCode');
+                }}
+                onBlur={() => {
+                  field.onBlur();
+                  if (countryQuery?.trim()) void trigger('countryCode');
+                }}
+                inputRef={field.ref}
+                disabled={isSubmitting}
+              />
+            )}
+          />
         </Field>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

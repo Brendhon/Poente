@@ -34,6 +34,11 @@ function renderCreatePage() {
   );
 }
 
+async function selectCountry(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(screen.getByRole('combobox', { name: 'País principal' }), name);
+  await user.click(screen.getByRole('option', { name }));
+}
+
 beforeEach(() => {
   // React Router passes jsdom's AbortSignal into Node's undici Request during navigation.
   vi.stubGlobal(
@@ -81,7 +86,7 @@ describe('CreateTripPage', () => {
     expect(start).toHaveFocus();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem Teste');
-    await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
+    await selectCountry(user, 'Portugal');
     fireEvent.change(start, { target: { value: '2027-03-10' } });
     expect(end).toHaveValue('2027-03-10');
     fireEvent.change(end, { target: { value: '2027-03-15' } });
@@ -101,6 +106,60 @@ describe('CreateTripPage', () => {
     await user.click(details);
     await user.click(descriptionError);
     expect(screen.getByLabelText(/Descrição/i)).toHaveFocus();
+  });
+
+  it('requires a listed country and supports accent-insensitive keyboard selection', async () => {
+    const user = userEvent.setup();
+    let payload: unknown;
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      payload = JSON.parse(String(config.data));
+      return {
+        data: { id: 'trip-with-country' },
+        status: 201,
+        statusText: 'Created',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    });
+    apiClient.defaults.adapter = adapter;
+    renderCreatePage();
+
+    await user.type(screen.getByLabelText(/Nome da viagem/i), 'Férias em São Tomé');
+    fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
+    const country = screen.getByRole('combobox', { name: 'País principal' });
+    const submit = screen.getByRole('button', { name: 'Criar viagem' });
+    await user.type(country, 'Lugar inventado');
+    expect(screen.getByRole('status')).toHaveTextContent('Nenhum país encontrado.');
+    await user.tab();
+    expect(await screen.findByText('Selecione o país principal da viagem.')).toBeInTheDocument();
+    await user.clear(country);
+    await selectCountry(user, 'Brasil');
+    expect(country).not.toHaveAttribute('aria-invalid');
+
+    await user.clear(country);
+    await user.type(country, 'Lugar inventado');
+    await user.click(submit);
+    await waitFor(() => expect(country).toHaveFocus());
+    expect(country).toHaveAccessibleDescription('Selecione o país principal da viagem.');
+    expect(country).toHaveValue('Lugar inventado');
+    expect(adapter).not.toHaveBeenCalled();
+
+    await user.clear(country);
+    await user.type(country, 'sao tome');
+    const suggestion = screen.getByRole('option', { name: 'São Tomé e Príncipe' });
+    await user.keyboard('{Escape}');
+    expect(country).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{ArrowDown}');
+    expect(country).toHaveAttribute('aria-activedescendant', suggestion.id);
+    await user.keyboard('{Enter}');
+    expect(country).toHaveValue('São Tomé e Príncipe');
+    expect(country).toHaveAttribute('aria-expanded', 'false');
+    expect(country).not.toHaveAttribute('aria-invalid');
+    expect(adapter).not.toHaveBeenCalled();
+
+    await user.click(submit);
+    expect(await screen.findByText('Roteiro da Viagem')).toBeInTheDocument();
+    expect(payload).toMatchObject({ country: { code: 'ST', name: 'São Tomé e Príncipe' } });
   });
 
   it('blocks navigation when form is dirty and lets the user stay or discard changes', async () => {
@@ -158,7 +217,7 @@ describe('CreateTripPage', () => {
     renderCreatePage();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Férias em Portugal');
-    await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
+    await selectCountry(user, 'Portugal');
     fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
     fireEvent.change(screen.getByLabelText(/Data de término/i), {
       target: { value: '2027-03-20' },
@@ -220,7 +279,7 @@ describe('CreateTripPage', () => {
     expect(screen.queryByLabelText(/Quantidade de viajantes/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem com Perfil');
-    await user.selectOptions(screen.getByLabelText(/País principal/i), 'PT');
+    await selectCountry(user, 'Portugal');
     fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
     fireEvent.change(screen.getByLabelText(/Data de término/i), {
       target: { value: '2027-03-20' },
@@ -324,7 +383,7 @@ describe('CreateTripPage', () => {
     renderCreatePage();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem Teste');
-    await user.selectOptions(screen.getByLabelText(/País principal/i), 'BR');
+    await selectCountry(user, 'Brasil');
     fireEvent.change(screen.getByLabelText(/Data de início/i), { target: { value: '2027-03-10' } });
     fireEvent.change(screen.getByLabelText(/Data de término/i), {
       target: { value: '2027-03-12' },
