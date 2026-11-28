@@ -1,5 +1,6 @@
 package com.poente.api.assistant.application.port;
 
+import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.domain.AssistantMessage;
 import java.util.List;
 import java.util.function.Consumer;
@@ -9,8 +10,42 @@ public interface AiProvider {
 
     enum Operation {
         REPLY,
+        CLASSIFY,
+        PLAN,
         COMPACT
     }
+
+    enum Intent {
+        GENERAL,
+        MOVE_ACTIVITY,
+        ITINERARY_ADVICE
+    }
+
+    enum PlanningStage {
+        GENERAL,
+        ITINERARY_LOOKUP,
+        MOVE_DECISION,
+        MOVE_RESOLUTION
+    }
+
+    record Step(
+            String type,
+            String action,
+            tools.jackson.databind.node.ObjectNode args,
+            String text,
+            String mode,
+            List<String> choices,
+            List<String> ids,
+            List<com.poente.api.assistant.application.AtlasActions.Command> items) {}
+
+    Intent classify(List<AssistantMessage> messages);
+
+    Step plan(
+            String instruction,
+            List<AssistantMessage> messages,
+            List<Capability> capabilities,
+            boolean hasPlaceOptions,
+            PlanningStage stage);
 
     String streamReply(
             Operation operation,

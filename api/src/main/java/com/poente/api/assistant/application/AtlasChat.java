@@ -2,16 +2,20 @@ package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.security.AuthPrincipal;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class AtlasChat {
     private final ConversationRepository store;
     private final AiProvider ai;
+    private final AtlasPlanner planner;
+    private final ProposalRepository proposals;
     private final AtlasSnapshot snapshot;
     private final int maxTurns, historyTokens;
 
@@ -19,12 +23,16 @@ public class AtlasChat {
             ConversationRepository store,
             AiProvider ai,
             AtlasSnapshot snapshot,
+            AtlasPlanner planner,
+            ProposalRepository proposals,
             @Value("${app.atlas.compact-turns:8}") int maxTurns,
             @Value("${app.atlas.history-tokens:3000}") int historyTokens) {
         if (maxTurns < 4 || maxTurns > 32 || historyTokens < 256 || historyTokens > 16000)
             throw new IllegalArgumentException("Invalid Atlas history limits");
         this.store = store;
         this.ai = ai;
+        this.planner = planner;
+        this.proposals = proposals;
         this.snapshot = snapshot;
         this.maxTurns = maxTurns;
         this.historyTokens = historyTokens;
@@ -75,7 +83,10 @@ public class AtlasChat {
         return store.memory(owner, id);
     }
 
-    public String reply(UUID owner, UUID id, Turn turn, Consumer<String> delta) {
+    public record Reply(String text, List<JsonNode> blocks) {}
+
+    public Reply reply(AuthPrincipal principal, UUID id, Turn turn, Consumer<String> delta) {
+        UUID owner = principal.userId();
         try {
             var conversation = store.owned(owner, id, false);
             var memory = compact(owner, id, false);
@@ -94,19 +105,30 @@ public class AtlasChat {
                     message(
                             AssistantMessage.Role.USER,
                             question.append(turn.question()).toString()));
-            String answer =
-                    ai.streamReply(
-                            AiProvider.Operation.REPLY,
-                            "Você é Atlas, assistente de viagens. Responda em pt-BR de forma breve"
-                                + " e prática. Use os dados fornecidos; pergunte apenas o que falta"
-                                + " e muda a sugestão. Respeite restrições e horários. Não alegue"
-                                + " ter realizado alterações ou consultas externas.",
-                            messages,
-                            1536,
-                            delta);
-            if (!store.finish(turn.id(), answer))
-                throw new ConversationFailure(ConversationFailure.Reason.CONFLICT);
-            return answer;
+            var plan = planner.plan(principal, conversation.tripId(), messages);
+            String answer = plan.answer();
+            if (answer != null) delta.accept(answer);
+            else
+                answer =
+                        ai.streamReply(
+                                AiProvider.Operation.REPLY,
+                                "Você é Atlas, assistente de viagens. Responda em pt-BR de forma"
+                                    + " breve e prática. Use os dados fornecidos; pergunte apenas o"
+                                    + " que falta e muda a sugestão. Respeite restrições e"
+                                    + " horários. Não alegue ter realizado alterações. Para excluir"
+                                    + " conta, indique Configurações → Conta → Excluir conta."
+                                        + (conversation.tripId() == null
+                                                ? " Para tratar de viagem existente, oriente a"
+                                                      + " abrir a viagem."
+                                                : " Preserve os compromissos do roteiro"
+                                                      + " consultado."),
+                                messages,
+                                1536,
+                                delta);
+            return new Reply(
+                    answer,
+                    proposals.complete(
+                            principal, id, turn.id(), answer, plan.blocks(), plan.proposals()));
         } catch (RuntimeException failure) {
             store.finish(turn.id(), null);
             throw failure;

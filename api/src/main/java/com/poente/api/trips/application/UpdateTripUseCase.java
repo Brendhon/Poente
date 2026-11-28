@@ -32,6 +32,17 @@ public class UpdateTripUseCase {
         Trip existing = tripRepository
                 .findByIdAndOwnerForUpdate(tripId, principal.userId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));
+        return tripRepository.save(validate(existing, details));
+    }
+
+    @Transactional(readOnly = true, noRollbackFor = TripDatesConflictWithActivitiesException.class)
+    public Trip preview(AuthPrincipal principal, UUID tripId, TripDetails details) {
+        Trip existing = tripRepository.findByIdAndOwner(tripId, principal.userId())
+                .orElseThrow(() -> new TripNotFoundException(tripId));
+        return validate(existing, details);
+    }
+
+    private Trip validate(Trip existing, TripDetails details) {
         Trip updated = existing.withDetails(
                 details.name(),
                 details.description(),
@@ -42,10 +53,10 @@ public class UpdateTripUseCase {
                 details.profile(),
                 Instant.now(clock));
         long affectedActivitiesCount =
-                activityRepository.countOutsideDateRange(tripId, updated.startDate(), updated.endDate());
+                activityRepository.countOutsideDateRange(existing.id(), updated.startDate(), updated.endDate());
         if (affectedActivitiesCount > 0) {
             throw new TripDatesConflictWithActivitiesException(affectedActivitiesCount);
         }
-        return tripRepository.save(updated);
+        return updated;
     }
 }

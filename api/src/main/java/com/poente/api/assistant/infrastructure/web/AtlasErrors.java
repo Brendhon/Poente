@@ -5,9 +5,12 @@ import com.poente.api.shared.web.ApiErrorResponse;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
-@RestControllerAdvice(assignableTypes = AtlasController.class)
+@RestControllerAdvice(assignableTypes = {AtlasController.class, ProposalController.class})
 public class AtlasErrors {
-    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    @ExceptionHandler({
+        IllegalArgumentException.class,
+        org.springframework.web.bind.MethodArgumentNotValidException.class
+    })
     ResponseEntity<ApiErrorResponse> invalidFields() {
         return ResponseEntity.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -28,6 +31,28 @@ public class AtlasErrors {
                                 "Bad Request",
                                 "INVALID_REQUEST",
                                 "Malformed request payload or parameter"));
+    }
+
+    @ExceptionHandler(
+            com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictException.class)
+    ResponseEntity<ApiErrorResponse> overlap(
+            com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictException failure) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(
+                        new ApiErrorResponse(
+                                "Conflict",
+                                failure.reason().name(),
+                                "Revise os conflitos antes de confirmar."));
+    }
+
+    @ExceptionHandler(com.poente.api.trips.domain.TripDatesConflictWithActivitiesException.class)
+    ResponseEntity<ApiErrorResponse> tripDates() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(
+                        new ApiErrorResponse(
+                                "Conflict",
+                                "TRIP_DATES_CONFLICT_WITH_ACTIVITIES",
+                                "Há atividades fora das datas propostas."));
     }
 
     @ExceptionHandler(ConversationFailure.class)

@@ -6,9 +6,17 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Intent;
+import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
+import com.poente.api.assistant.application.port.ProposalRepository.*;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
+import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.application.*;
+import com.poente.api.trips.domain.*;
 import java.io.*;
 import java.net.*;
 import java.net.http.*;
@@ -24,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -44,6 +53,10 @@ class AtlasIntegrationTest {
     @BeforeEach
     void setup() {
         owner = user();
+        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(step("{\"type\":\"text\"}"));
     }
 
     AuthUser user() {
@@ -282,7 +295,11 @@ class AtlasIntegrationTest {
                                     UUID.randomUUID(),
                                     "Agora vamos com criança. Mensagem " + i)
                             .turn();
-            chat.reply(owner.id(), id, turn, s -> {});
+            chat.reply(
+                    new com.poente.api.shared.security.AuthPrincipal(owner.id(), null, null),
+                    id,
+                    turn,
+                    s -> {});
         }
         assertThat(store.history(owner.id(), id, 0, 1).total()).isEqualTo(100);
         assertThat(calls.get()).isBetween(1, 25);
@@ -292,5 +309,678 @@ class AtlasIntegrationTest {
         assertThat(chat.compact(owner.id(), id, true)).isEqualTo(mem);
         assertThat(calls.get()).isEqualTo(before);
         assertThat(mem.compactedSummary()).contains("criança");
+    }
+
+    @Autowired ProposalRepository proposals;
+    @Autowired ObjectMapper json;
+    @Autowired GetTripUseCase trips;
+    @Autowired UpdateTripUseCase updateTrip;
+    @Autowired GetTripItineraryUseCase itinerary;
+    @MockitoBean SearchPlacesUseCase places;
+
+    AuthPrincipal principal() {
+        return new AuthPrincipal(owner.id(), owner.email(), owner.name());
+    }
+
+    AiProvider.Step step(String raw) {
+        return json.readValue(raw, AiProvider.Step.class);
+    }
+
+    Card offer(UUID conversation, String items) {
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(step("{\"type\":\"proposal\",\"items\":" + items + "}"));
+        var t =
+                store.reserve(owner.id(), conversation, UUID.randomUUID(), "Preparar proposta")
+                        .turn();
+        var reply = chat.reply(principal(), conversation, t, ignored -> {});
+        return json.treeToValue(reply.blocks().getFirst(), Card.class);
+    }
+
+    Decision decision(Card c, String action, Item... items) {
+        return new Decision(
+                UUID.randomUUID(),
+                c.revision(),
+                action,
+                Arrays.stream(items).map(Item::id).toList(),
+                false);
+    }
+
+    UUID proposeTrip(UUID c) {
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12"}}]
+                        """);
+        var d = decision(card, "confirm", card.items().getFirst());
+        var result = proposals.decide(principal(), card.id(), d, false);
+        assertThat(result.stale()).isFalse();
+        assertThat(json.valueToTree(result.result()).toString()).isNotEmpty();
+        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        return store.owned(owner.id(), c, false).tripId();
+    }
+
+    @Test
+    void selectedChangesStaleReviewIsolationAndDeletionReplay() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"updateTrip","args":{"name":"Recife novo"}},
+                         {"action":"createActivity","args":{"title":"Praia","type":"LEISURE","startDate":"2027-03-10","endDate":"2027-03-10"}},
+                         {"action":"createActivity","args":{"title":"Mirante","type":"LEISURE","startDate":"2027-03-10","endDate":"2027-03-10"}}]
+                        """);
+        var original = trips.execute(principal(), trip);
+        updateTrip.execute(
+                principal(),
+                trip,
+                new TripDetails(
+                        "Viagem alterada",
+                        null,
+                        original.country(),
+                        List.of(),
+                        original.startDate(),
+                        original.endDate(),
+                        original.profile()));
+        var selection = decision(card, "confirm", card.items().get(0), card.items().get(1));
+        var stale = proposals.decide(principal(), card.id(), selection, false);
+        assertThat(stale.stale()).isTrue();
+        assertThat(itinerary.execute(principal(), trip).days().getFirst().untimedItems()).isEmpty();
+        var fresh = (Card) stale.result();
+        var accepted =
+                (Card)
+                        proposals
+                                .decide(
+                                        principal(),
+                                        card.id(),
+                                        decision(
+                                                fresh,
+                                                "confirm",
+                                                fresh.items().get(0),
+                                                fresh.items().get(1)),
+                                        false)
+                                .result();
+        assertThat(itinerary.execute(principal(), trip).days().getFirst().untimedItems())
+                .hasSize(1);
+        var reject = decision(accepted, "reject", accepted.items().get(2));
+        var other = user();
+        var req =
+                HttpRequest.newBuilder(
+                                URI.create(
+                                        "http://localhost:"
+                                                + port
+                                                + "/assistant/proposals/"
+                                                + card.id()
+                                                + "/decisions"))
+                        .header("Authorization", "Bearer " + tokens.issue(other).accessToken())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(reject)))
+                        .build();
+        assertThat(client.send(req, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(404);
+        proposals.decide(principal(), card.id(), reject, false);
+        var deletion = offer(c, "[ {\"action\":\"deleteTrip\",\"args\":{}} ]");
+        var confirm = decision(deletion, "confirm", deletion.items().getFirst());
+        assertThatThrownBy(() -> proposals.decide(principal(), deletion.id(), confirm, false))
+                .isInstanceOf(ConversationFailure.class);
+        proposals.decide(principal(), deletion.id(), confirm, true);
+        assertThat(proposals.decide(principal(), deletion.id(), confirm, true).stale()).isFalse();
+        assertThat(store.active(owner.id(), null)).isEmpty();
+        db.sql("delete from users where id=?").param(owner.id()).update();
+        assertThat(
+                        db.sql("select count(*) from assistant_decisions where owner_user_id=?")
+                                .param(owner.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+    }
+
+    @Test
+    void choicesAndGroundedOptionsSurviveHistoryAndReplay() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"question","mode":"single","text":"Qual ritmo?","choices":["Leve","Intenso"]}
+                                """),
+                        step(
+                                """
+                                {"type":"read","action":"placesText","args":{"textQuery":"Parque Recife"}}
+                                """),
+                        step(
+                                """
+                                {"type":"options","text":"Escolha o local.","ids":["park"]}
+                                """));
+        when(places.searchText(any(), any()))
+                .thenReturn(List.of(new PlaceSearchResult("park", "Parque", "Recife")));
+        var key = UUID.randomUUID();
+        var first = client.send(send(c, key), HttpResponse.BodyHandlers.ofString()).body();
+        assertThat(first).contains("question", "Leve");
+        assertThat(client.send(send(c, key), HttpResponse.BodyHandlers.ofString()).body())
+                .contains("question", "Leve");
+        long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
+        var req =
+                request("/" + c + "/messages")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.writeValueAsString(
+                                                Map.of(
+                                                        "clientMessageId",
+                                                        UUID.randomUUID(),
+                                                        "choice",
+                                                        Map.of(
+                                                                "turnId",
+                                                                turn,
+                                                                "ids",
+                                                                List.of("1"))))))
+                        .build();
+        assertThat(client.send(req, HttpResponse.BodyHandlers.ofString()).body())
+                .contains("options", "Parque");
+        assertThat(
+                        store.history(owner.id(), c, 0, 1)
+                                .items()
+                                .getFirst()
+                                .blocks()
+                                .getFirst()
+                                .toString())
+                .contains("park");
+        verify(provider, times(2))
+                .plan(anyString(), anyList(), anyList(), eq(false), any(PlanningStage.class));
+        verify(provider)
+                .plan(anyString(), anyList(), anyList(), eq(true), any(PlanningStage.class));
+    }
+
+    @Autowired CreateActivityUseCase createActivity;
+    @Autowired GetActivityUseCase getActivity;
+    @Autowired AtlasActions actions;
+
+    @Test
+    void reducedMoveRechecksConflictsAndAppliesOnlySelectedActivity() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var ids = new ArrayList<UUID>();
+        for (int i = 0; i < 3; i++) {
+            var date = i == 2 ? day.plusDays(1) : day;
+            ids.add(
+                    createActivity
+                            .execute(
+                                    principal(),
+                                    trip,
+                                    new ActivityDetails(
+                                            ActivityType.LEISURE,
+                                            null,
+                                            "Passeio " + i,
+                                            null,
+                                            date,
+                                            date,
+                                            java.time.LocalTime.NOON,
+                                            java.time.LocalTime.of(13, 0),
+                                            null))
+                            .id());
+        }
+        var card =
+                offer(
+                        c,
+                        json.writeValueAsString(
+                                List.of(
+                                        Map.of(
+                                                "action",
+                                                "moveActivities",
+                                                "args",
+                                                Map.of(
+                                                        "activityIds",
+                                                        ids.subList(0, 2),
+                                                        "sourceDate",
+                                                        day,
+                                                        "destinationDate",
+                                                        day.plusDays(1))))));
+        assertThat(card.items()).hasSize(2);
+        var reduced =
+                proposals.decide(
+                        principal(),
+                        card.id(),
+                        decision(card, "confirm", card.items().getFirst()),
+                        false);
+        assertThat(reduced.stale()).isTrue();
+        var fresh = (Card) reduced.result();
+        var d = decision(fresh, "confirm", fresh.items().getFirst());
+        assertThatThrownBy(() -> proposals.decide(principal(), fresh.id(), d, false))
+                .isInstanceOf(MoveActivitiesUseCase.MoveConflictException.class);
+        proposals.decide(
+                principal(),
+                fresh.id(),
+                new Decision(UUID.randomUUID(), d.revision(), d.action(), d.itemIds(), true),
+                false);
+        assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
+                .isEqualTo(day.plusDays(1));
+        assertThat(getActivity.execute(principal(), trip, ids.get(1)).startDate()).isEqualTo(day);
+    }
+
+    @Autowired com.poente.api.auth.application.GetUserProfileUseCase getProfile;
+    @Autowired DeleteActivityUseCase deleteActivity;
+
+    @Test
+    void profileActivityEditAndMissingTarget() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"updateProfile","args":{"travelInterests":["praia"]}},{"action":"updateTrip","args":{"profile":{"travelerCount":2}}}]
+                        """);
+        proposals.decide(
+                principal(),
+                card.id(),
+                decision(card, "confirm", card.items().toArray(Item[]::new)),
+                false);
+        assertThat(getProfile.execute(principal()).travelInterests()).contains("praia");
+        assertThat(trips.execute(principal(), trip).profile().travelerCount()).isEqualTo(2);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var activity =
+                createActivity.execute(
+                        principal(),
+                        trip,
+                        new ActivityDetails(
+                                ActivityType.LEISURE,
+                                null,
+                                "Praia",
+                                null,
+                                day,
+                                day,
+                                null,
+                                null,
+                                null));
+        var edit =
+                offer(
+                        c,
+                        json.writeValueAsString(
+                                List.of(
+                                        Map.of(
+                                                "action",
+                                                "updateActivity",
+                                                "args",
+                                                Map.of(
+                                                        "activityId",
+                                                        activity.id(),
+                                                        "title",
+                                                        "Praia nova")))));
+        proposals.decide(
+                principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
+        assertThat(getActivity.execute(principal(), trip, activity.id()).title())
+                .isEqualTo("Praia nova");
+        var removal =
+                offer(
+                        c,
+                        json.writeValueAsString(
+                                List.of(
+                                        Map.of(
+                                                "action",
+                                                "deleteActivity",
+                                                "args",
+                                                Map.of("activityId", activity.id())))));
+        deleteActivity.execute(principal(), trip, activity.id());
+        var missing =
+                proposals.decide(
+                        principal(),
+                        removal.id(),
+                        decision(removal, "confirm", removal.items().getFirst()),
+                        false);
+        assertThat(missing.stale()).isTrue();
+        assertThat(((Card) missing.result()).items().getFirst().status()).isEqualTo("unavailable");
+    }
+
+    @Test
+    void concurrentConfirmationsReplayOneReceipt() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var t = proposeTrip(c);
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"createActivity","args":{"title":"Uma visita","type":"LEISURE","startDate":"2027-03-10","endDate":"2027-03-10"}}]
+                        """);
+        var d = decision(card, "confirm", card.items().getFirst());
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            Callable<Outcome> submit =
+                    () -> {
+                        start.await();
+                        return proposals.decide(principal(), card.id(), d, false);
+                    };
+            var first = workers.submit(submit);
+            var second = workers.submit(submit);
+            start.countDown();
+            assertThat(json.<JsonNode>valueToTree(first.get(10, TimeUnit.SECONDS).result()))
+                    .isEqualTo(json.valueToTree(second.get(10, TimeUnit.SECONDS).result()));
+        }
+        assertThat(itinerary.execute(principal(), t).days().getFirst().untimedItems()).hasSize(1);
+    }
+
+    @Test
+    void itinerarySuggestionUsesOwnerScheduleAndWritesNoProposal() {
+        var c = store.create(owner.id(), null).id();
+        var t = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        createActivity.execute(
+                principal(),
+                t,
+                new ActivityDetails(
+                        ActivityType.LEISURE,
+                        null,
+                        "Museu",
+                        null,
+                        day,
+                        day,
+                        java.time.LocalTime.NOON,
+                        java.time.LocalTime.of(14, 0),
+                        null));
+        when(provider.classify(anyList())).thenReturn(Intent.ITINERARY_ADVICE);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-10\"}}"));
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL)))
+                .thenReturn(step("{\"type\":\"text\"}"));
+        when(provider.streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(2);
+                            assertThat(context.getLast().content())
+                                    .contains("itinerary", "Museu", "12:00", "14:00");
+                            return "Praia pela manhã e mirante depois do museu.";
+                        });
+        var turn =
+                store.reserve(owner.id(), c, UUID.randomUUID(), "Onde cabem a praia e o mirante?")
+                        .turn();
+        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
+        assertThat(
+                        db.sql("select count(*) from assistant_proposals where message_id=?")
+                                .param(turn.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+    }
+
+    @Test
+    void retriesInvalidMoveWithTargetedFeedbackAndAcceptsArgumentlessItinerary() {
+        var conversation = store.create(owner.id(), null).id();
+        var trip = proposeTrip(conversation);
+        var date = java.time.LocalDate.of(2027, 3, 10);
+        var beach =
+                createActivity.execute(
+                        principal(),
+                        trip,
+                        new ActivityDetails(
+                                ActivityType.LEISURE,
+                                null,
+                                "Praia",
+                                null,
+                                date,
+                                date,
+                                null,
+                                null,
+                                null));
+        var arguments =
+                json.createObjectNode()
+                        .put("sourceDate", date.toString())
+                        .put("destinationDate", date.plusDays(1).toString());
+        arguments.putArray("activityIds").add("Praia");
+        var invalidMove =
+                new AiProvider.Step(
+                        "proposal",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.moveActivities, arguments)));
+        var corrected = arguments.deepCopy();
+        corrected.putArray("activityIds").add(beach.id().toString());
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\"}"));
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenReturn(invalidMove)
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content())
+                                    .contains("itinerary", "activityIds", "UUIDs");
+                            return step(
+                                    "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-10\"}}");
+                        })
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content())
+                                    .contains(beach.id().toString(), "Praia");
+                            return new AiProvider.Step(
+                                    "proposal",
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    List.of(
+                                            new AtlasActions.Command(
+                                                    AtlasActions.Capability.moveActivities,
+                                                    corrected)));
+                        });
+
+        var turn =
+                store.reserve(
+                                owner.id(),
+                                conversation,
+                                UUID.randomUUID(),
+                                "Mova a Praia para amanhã")
+                        .turn();
+        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
+        assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(date);
+        verify(provider).classify(anyList());
+
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenReturn(step("{\"type\":\"text\"}"));
+        var retry =
+                store.reserve(
+                                owner.id(),
+                                conversation,
+                                UUID.randomUUID(),
+                                "Passe a Praia para amanhã")
+                        .turn();
+        assertThat(chat.reply(principal(), conversation, retry, ignored -> {}).blocks()).isEmpty();
+        verify(provider, never())
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void repeatedMoveLookupRequiresAStructuredDecision() {
+        var conversation = store.create(owner.id(), null).id();
+        proposeTrip(conversation);
+        var read =
+                step(
+                        "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-10\"}}");
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(read);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenReturn(read);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_RESOLUTION)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
+                                    + " atividade?\",\"choices\":[]}"));
+
+        var turn =
+                store.reserve(
+                                owner.id(),
+                                conversation,
+                                UUID.randomUUID(),
+                                "Mova a atividade para amanhã")
+                        .turn();
+        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("question");
+        verify(provider)
+                .plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION));
+        verify(provider)
+                .plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_RESOLUTION));
+    }
+
+    @Test
+    void ungroundedChoicesAndRepeatedToolCallsEndWithoutWrites() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"options","text":"Escolha o local","ids":["inventado"]}
+                                """));
+        var invalid = store.reserve(owner.id(), c, UUID.randomUUID(), "Sugira locais").turn();
+        assertThat(chat.reply(principal(), c, invalid, ignored -> {}).blocks()).isEmpty();
+        verify(provider, times(2))
+                .plan(anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class));
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"read","action":"placesText","args":{"textQuery":"Parques"}}
+                                """));
+        var repeated = store.reserve(owner.id(), c, UUID.randomUUID(), "Quais parques?").turn();
+        assertThat(chat.reply(principal(), c, repeated, ignored -> {}).blocks()).isEmpty();
+        verify(places, times(3)).searchText(eq(principal()), any());
+    }
+
+    @Test
+    void nearbySearchUsesOwnedAnchorAndTripDateReviewIncludesNewCommitments() {
+        var c = store.create(owner.id(), null).id();
+        UUID t = proposeTrip(c);
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"updateTrip","args":{"endDate":"2027-03-11"}}]
+                        """);
+        var day = java.time.LocalDate.of(2027, 3, 12);
+        var place =
+                json.readValue(
+                        """
+                        {"placeId":"anchor","displayName":"Museu","latitude":-8.06,"longitude":-34.87}
+                        """,
+                        ActivityPlace.class);
+        var anchor =
+                createActivity.execute(
+                        principal(),
+                        t,
+                        new ActivityDetails(
+                                ActivityType.LEISURE,
+                                null,
+                                "Museu",
+                                place,
+                                day,
+                                day,
+                                null,
+                                null,
+                                null));
+        var read =
+                json.readValue(
+                        json.writeValueAsString(
+                                Map.of(
+                                        "action",
+                                        "placesNearby",
+                                        "args",
+                                        Map.of(
+                                                "activityId",
+                                                anchor.id(),
+                                                "includedType",
+                                                "restaurant"))),
+                        AtlasActions.Command.class);
+        actions.read(principal(), t, read);
+        verify(places)
+                .searchNearby(
+                        eq(principal()),
+                        argThat(
+                                query ->
+                                        query.locationRestriction().latitude() == -8.06
+                                                && query.locationRestriction().longitude()
+                                                        == -34.87));
+        var foreign = user();
+        assertThatThrownBy(
+                        () ->
+                                actions.read(
+                                        new AuthPrincipal(
+                                                foreign.id(), foreign.email(), foreign.name()),
+                                        t,
+                                        read))
+                .isInstanceOf(TripNotFoundException.class);
+        var result =
+                proposals.decide(
+                        principal(),
+                        card.id(),
+                        decision(card, "confirm", card.items().getFirst()),
+                        false);
+        assertThat(result.stale()).isTrue();
+        assertThat(((Card) result.result()).items().getFirst().status()).isEqualTo("unavailable");
+        assertThat(trips.execute(principal(), t).endDate()).isEqualTo(day);
     }
 }

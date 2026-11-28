@@ -22,7 +22,7 @@ public class GetActivityUseCase {
         this.activityRepository = activityRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = ActivityNotFoundException.class)
     public Activity execute(AuthPrincipal principal, UUID tripId, UUID activityId) {
         tripRepository
                 .findByIdAndOwner(tripId, principal.userId())

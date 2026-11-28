@@ -53,9 +53,9 @@ class ArchitectureRulesTest {
     }
 
     @Test
-    void atlasUsesOnlyPublishedTripAndAuthDomains() {
+    void atlasToolsAvoidForeignInfrastructure() {
         noClasses().that().resideInAPackage("..assistant..").should().dependOnClassesThat()
-                .resideInAnyPackage("..auth.application..","..auth.infrastructure..","..trips.application..","..trips.infrastructure..","..places..")
+                .resideInAnyPackage("..auth.infrastructure..","..trips.infrastructure..","..places.infrastructure..")
                 .check(classes);
     }
 

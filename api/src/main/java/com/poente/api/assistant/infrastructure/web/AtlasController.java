@@ -2,6 +2,7 @@ package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.application.AtlasChat;
 import com.poente.api.assistant.application.port.ConversationRepository;
+import com.poente.api.assistant.application.port.ProposalRepository;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,16 +24,53 @@ public class AtlasController {
     private final ConversationRepository store;
     private final AtlasChat chat;
     private final ObjectMapper json;
+    private final ProposalRepository proposals;
 
-    public AtlasController(ConversationRepository store, AtlasChat chat, ObjectMapper json) {
+    public AtlasController(
+            ConversationRepository store,
+            AtlasChat chat,
+            ObjectMapper json,
+            ProposalRepository proposals) {
         this.store = store;
         this.chat = chat;
+        this.proposals = proposals;
         this.json = json;
     }
 
     public record Start(UUID tripId) {}
 
-    public record Send(@NotNull UUID clientMessageId, @NotBlank @Size(max = 4000) String text) {}
+    public record Choice(long turnId, @NotEmpty @Size(max = 8) List<@NotBlank String> ids) {}
+
+    public record Send(
+            @NotNull UUID clientMessageId, @Size(max = 4000) String text, @Valid Choice choice) {}
+
+    private String travelerMessage(UUID owner, UUID conversation, Send send) {
+        if (send.choice() == null) {
+            if (send.text() == null || send.text().isBlank()) throw new IllegalArgumentException();
+            return send.text();
+        }
+        var choice = send.choice();
+        if (new HashSet<>(choice.ids()).size() != choice.ids().size())
+            throw new IllegalArgumentException();
+        var labels = new ArrayList<String>();
+        for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
+            if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
+                throw new IllegalArgumentException();
+            boolean question = block.path("type").asString("").equals("question");
+            for (var option : block.path(question ? "choices" : "options")) {
+                if (choice.ids().contains(option.path(question ? "id" : "placeId").asString()))
+                    labels.add(option.path(question ? "label" : "displayName").asString());
+            }
+        }
+        if (labels.size() != choice.ids().size()) throw new IllegalArgumentException();
+        return "Escolha do turno "
+                + choice.turnId()
+                + " "
+                + choice.ids()
+                + ": "
+                + String.join(", ", labels)
+                + (send.text() == null ? "" : " — " + send.text());
+    }
 
     public record Cursor(long compactedUntilMessageId) {}
 
@@ -84,13 +122,14 @@ public class AtlasController {
     @PostMapping(value = "/{id}/messages", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(
             summary = "Stream a reply or replay a previously submitted turn",
-            description = """
-            Each SSE data payload is JSON. accepted contains id and status, delta contains text,
-            and done contains id and the full persisted text. error carries ATLAS_GENERATION_FAILED.
-            Replaying a pending clientMessageId returns accepted only; consult history for completion.
-            Retry a failed turn explicitly with a new clientMessageId. Before streaming, invalid input
-            returns 400, unknown or foreign resources 404, and conflicting operations 409.
-            """)
+            description =
+                    """
+                    Each SSE data payload is JSON. accepted contains id and status, delta contains text,
+                    and done contains id, persisted text and typed blocks (question, options, proposal). error carries ATLAS_GENERATION_FAILED.
+                    Replaying a pending clientMessageId returns accepted only; consult history for completion.
+                    Retry a failed turn explicitly with a new clientMessageId. Before streaming, invalid input
+                    returns 400, unknown or foreign resources 404, and conflicting operations 409.
+                    """)
     public void send(
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable UUID id,
@@ -98,7 +137,11 @@ public class AtlasController {
             HttpServletResponse response)
             throws IOException {
         var reservation =
-                store.reserve(principal.userId(), id, send.clientMessageId(), send.text());
+                store.reserve(
+                        principal.userId(),
+                        id,
+                        send.clientMessageId(),
+                        travelerMessage(principal.userId(), id, send));
         response.setContentType("text/event-stream;charset=UTF-8");
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Accel-Buffering", "no");
@@ -107,19 +150,29 @@ public class AtlasController {
         stream.emit("accepted", Map.of("id", turn.id(), "status", turn.status()));
         if (!reservation.fresh()) {
             if (turn.status().equals("completed"))
-                stream.emit("done", Map.of("id", turn.id(), "text", turn.answer()));
+                stream.emit(
+                        "done",
+                        Map.of(
+                                "id",
+                                turn.id(),
+                                "text",
+                                turn.answer(),
+                                "blocks",
+                                proposals.blocks(principal.userId(), id, turn.id())));
             if (turn.status().equals("failed"))
                 stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
             return;
         }
         try {
-            String answer =
+            var answer =
                     chat.reply(
-                            principal.userId(),
+                            principal,
                             id,
                             turn,
                             chunk -> stream.emit("delta", Map.of("text", chunk)));
-            stream.emit("done", Map.of("id", turn.id(), "text", answer));
+            stream.emit(
+                    "done",
+                    Map.of("id", turn.id(), "text", answer.text(), "blocks", answer.blocks()));
         } catch (RuntimeException failure) {
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
         }

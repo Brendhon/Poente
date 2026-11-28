@@ -7,7 +7,20 @@ public interface ConversationRepository {
     record Page<T>(List<T> items, long total, int page, int size) {}
 
     record History(
-            List<Turn> items, long total, int page, int size, long compactedUntilMessageId) {}
+            List<HistoryTurn> items,
+            long total,
+            int page,
+            int size,
+            long compactedUntilMessageId) {}
+
+    record HistoryTurn(
+            long id,
+            UUID clientMessageId,
+            String question,
+            String answer,
+            String status,
+            java.time.OffsetDateTime createdAt,
+            List<tools.jackson.databind.JsonNode> blocks) {}
 
     record Reservation(Turn turn, boolean fresh) {}
 

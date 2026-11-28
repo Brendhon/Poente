@@ -19,8 +19,11 @@ public class ConversationStore implements ConversationRepository {
                     + " expires_at<=now() then 'failed' else status end as status, created_at";
     private final JdbcClient db;
     private final TripRepository trips;
+    private final tools.jackson.databind.ObjectMapper json;
 
-    public ConversationStore(JdbcClient db, TripRepository trips) {
+    public ConversationStore(
+            JdbcClient db, TripRepository trips, tools.jackson.databind.ObjectMapper json) {
+        this.json = json;
         this.db = db;
         this.trips = trips;
     }
@@ -132,12 +135,25 @@ public class ConversationStore implements ConversationRepository {
                 db.sql(
                                 "select "
                                         + TURN_FIELDS
-                                        + " from assistant_messages where conversation_id=? order"
-                                        + " by id desc limit ? offset ?")
+                                        + ", blocks::text from assistant_messages where"
+                                        + " conversation_id=? order by id desc limit ? offset ?")
                         .param(id)
                         .param(size)
                         .param((long) page * size)
-                        .query(Turn.class)
+                        .query(
+                                (r, i) ->
+                                        new HistoryTurn(
+                                                r.getLong(1),
+                                                r.getObject(2, UUID.class),
+                                                r.getString(3),
+                                                r.getString(4),
+                                                r.getString(5),
+                                                r.getObject(6, java.time.OffsetDateTime.class),
+                                                List.of(
+                                                        json.readValue(
+                                                                r.getString(7),
+                                                                tools.jackson.databind.JsonNode[]
+                                                                        .class))))
                         .list();
         long total =
                 db.sql("select count(*) from assistant_messages where conversation_id=?")
@@ -182,7 +198,7 @@ public class ConversationStore implements ConversationRepository {
                 db.sql(
                                 "insert into"
                                     + " assistant_messages(conversation_id,client_message_id,question,status,expires_at)"
-                                    + " values(?,?,?,'pending',now()+interval '120 seconds')"
+                                    + " values(?,?,?,'pending',now()+interval '360 seconds')"
                                     + " returning "
                                         + TURN_FIELDS)
                         .param(id)
@@ -197,7 +213,7 @@ public class ConversationStore implements ConversationRepository {
     private boolean hasPendingTurn(UUID id) {
         return db.sql(
                         "select exists(select 1 from assistant_messages where conversation_id=? and"
-                            + " status='pending' and expires_at>now())")
+                                + " status='pending' and expires_at>now())")
                 .param(id)
                 .query(Boolean.class)
                 .single();
@@ -259,8 +275,8 @@ public class ConversationStore implements ConversationRepository {
     public void releaseCompaction(UUID id, UUID lease) {
         db.sql(
                         "update assistant_conversations set"
-                            + " compaction_lease=null,compaction_expires_at=null where id=? and"
-                            + " compaction_lease=?")
+                                + " compaction_lease=null,compaction_expires_at=null where id=? and"
+                                + " compaction_lease=?")
                 .param(id)
                 .param(lease)
                 .update();

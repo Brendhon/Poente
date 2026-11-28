@@ -67,7 +67,7 @@ public class MoveActivitiesUseCase {
         }
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, noRollbackFor = {ActivityNotFoundException.class, InvalidActivityException.class})
     public Preview preview(AuthPrincipal principal, UUID tripId, Selection selection) {
         Trip trip = tripRepository
                 .findByIdAndOwner(tripId, principal.userId())

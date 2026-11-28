@@ -1,0 +1,401 @@
+package com.poente.api.assistant.application;
+
+import com.poente.api.auth.application.*;
+import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.*;
+import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.application.*;
+import com.poente.api.trips.domain.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.ObjectNode;
+
+@Service
+public class AtlasActions {
+    private final GetUserProfileUseCase profile;
+    private final GetTripUseCase trip;
+    private final GetActivityUseCase activity;
+    private final GetTripItineraryUseCase itinerary;
+    private final SearchPlacesUseCase places;
+    private final CreateTripUseCase createTrip;
+    private final UpdateTripUseCase updateTrip;
+    private final DeleteTripUseCase deleteTrip;
+    private final CreateActivityUseCase createActivity;
+    private final UpdateActivityUseCase updateActivity;
+    private final DeleteActivityUseCase deleteActivity;
+    private final UpdateUserProfileUseCase updateProfile;
+    private final MoveActivitiesUseCase move;
+    private final ObjectMapper json;
+
+    public AtlasActions(
+            GetUserProfileUseCase profile,
+            GetTripUseCase trip,
+            GetActivityUseCase activity,
+            GetTripItineraryUseCase itinerary,
+            SearchPlacesUseCase places,
+            CreateTripUseCase createTrip,
+            UpdateTripUseCase updateTrip,
+            DeleteTripUseCase deleteTrip,
+            CreateActivityUseCase createActivity,
+            UpdateActivityUseCase updateActivity,
+            DeleteActivityUseCase deleteActivity,
+            UpdateUserProfileUseCase updateProfile,
+            MoveActivitiesUseCase move,
+            ObjectMapper json) {
+        this.profile = profile;
+        this.trip = trip;
+        this.activity = activity;
+        this.itinerary = itinerary;
+        this.places = places;
+        this.createTrip = createTrip;
+        this.updateTrip = updateTrip;
+        this.deleteTrip = deleteTrip;
+        this.createActivity = createActivity;
+        this.updateActivity = updateActivity;
+        this.deleteActivity = deleteActivity;
+        this.updateProfile = updateProfile;
+        this.move = move;
+        this.json = json;
+    }
+
+    private enum Scope {
+        ANY,
+        TRIP,
+        DASHBOARD
+    }
+
+    public enum Capability {
+        profile("dados do viajante", Scope.ANY),
+        trip("viagem e perfil", Scope.TRIP),
+        itinerary(
+                "args {} ou {date: AAAA-MM-DD}; devolve até 7 dias com IDs das atividades",
+                Scope.TRIP),
+        placesText("textQuery", Scope.ANY),
+        placesNearby("activityId de local salvo, includedType", Scope.TRIP),
+        createTrip("name,country:{code,name},startDate,endDate,destinations", Scope.DASHBOARD),
+        updateTrip(
+                "campos alterados: name,description,country,destinations,startDate,endDate,profile",
+                Scope.TRIP),
+        deleteTrip("exclusão dedicada", Scope.TRIP),
+        updateProfile(
+                "travelInterests,preferredPace (RELAXED,BALANCED,INTENSE),mobilityAccessibility"
+                    + " (NONE,LIMITED_WALKING,WHEELCHAIR,STROLLER,OTHER),mobilityAccessibilityNote",
+                Scope.ANY),
+        createActivity(
+                "title,type"
+                    + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes",
+                Scope.TRIP),
+        updateActivity("activityId e campos alterados da atividade", Scope.TRIP),
+        deleteActivity("activityId", Scope.TRIP),
+        moveActivities(
+                "sourceDate e destinationDate (AAAA-MM-DD), activityIds (lista de UUIDs do"
+                        + " roteiro)",
+                Scope.TRIP);
+        final String description;
+        final Scope scope;
+
+        Capability(String description, Scope scope) {
+            this.description = description;
+            this.scope = scope;
+        }
+
+        public boolean readOnly() {
+            return acceptsEmptyRead() || this == placesText || this == placesNearby;
+        }
+
+        boolean acceptsEmptyRead() {
+            return this == profile || this == trip || this == itinerary;
+        }
+
+        boolean available(UUID trip) {
+            return scope == Scope.ANY
+                    || (scope == Scope.TRIP && trip != null)
+                    || (scope == Scope.DASHBOARD && trip == null);
+        }
+    }
+
+    public record Command(Capability action, ObjectNode args) {}
+
+    public record Preview(Command command, JsonNode before, JsonNode after) {}
+
+    public Object read(AuthPrincipal p, UUID t, Command c) {
+        check(t, c);
+        var a = c.args();
+        return switch (c.action()) {
+            case profile -> {
+                var profileData = editable(profile.execute(p), UpdateUserProfileCommand.class);
+                profileData.remove("birthDate");
+                yield profileData;
+            }
+            case trip -> editable(trip.execute(p, t), TripDetails.class);
+            case itinerary -> {
+                var plan = itinerary.execute(p, t);
+                var start =
+                        a.has("date")
+                                ? LocalDate.parse(a.required("date").asString())
+                                : plan.startDate();
+                yield plan.days().stream()
+                        .filter(d -> !d.date().isBefore(start))
+                        .limit(7)
+                        .map(
+                                d ->
+                                        Map.of(
+                                                "date",
+                                                d.date(),
+                                                "activityFields",
+                                                List.of("id", "title", "startTime", "endTime"),
+                                                "activities",
+                                                java.util.stream.Stream.of(
+                                                                d.banners().stream(),
+                                                                d.untimedItems().stream(),
+                                                                d.timedItems().stream()
+                                                                        .map(
+                                                                                ScheduledActivity
+                                                                                        ::activity))
+                                                        .flatMap(s -> s)
+                                                        .map(
+                                                                v ->
+                                                                        Arrays.asList(
+                                                                                v.id(),
+                                                                                v.title(),
+                                                                                v.startTime(),
+                                                                                v.endTime()))
+                                                        .toList()))
+                        .toList();
+            }
+            case placesText ->
+                    places.searchText(
+                            p,
+                            new PlaceTextSearchQuery(
+                                    a.required("textQuery").asString(), null, null));
+            case placesNearby -> {
+                var anchor = activity.execute(p, t, id(a)).place();
+                if (anchor == null || anchor.latitude() == null)
+                    throw new IllegalArgumentException();
+                yield places.searchNearby(
+                        p,
+                        new PlaceNearbySearchQuery(
+                                new GeoCircle(anchor.latitude(), anchor.longitude(), 2000),
+                                List.of(a.required("includedType").asString()),
+                                PlaceNearbySearchQuery.RankPreference.DISTANCE));
+            }
+            default -> throw new IllegalArgumentException();
+        };
+    }
+
+    private static void check(UUID t, Command c) {
+        if (c == null || c.action() == null || c.args() == null || !c.action().available(t))
+            throw new IllegalArgumentException();
+    }
+
+    private static UUID id(ObjectNode a) {
+        return UUID.fromString(a.required("activityId").asString());
+    }
+
+    private ObjectNode editable(Object data, Class<?> type) {
+        ObjectNode n = json.valueToTree(data);
+        n.retain(
+                Arrays.stream(type.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getName)
+                        .toList());
+        return n;
+    }
+
+    private ObjectNode merge(ObjectNode before, ObjectNode patch, Class<?> type) {
+        var allowed =
+                Arrays.stream(type.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getName)
+                        .toList();
+        var result = before.deepCopy();
+        for (var e : patch.properties()) {
+            if (!allowed.contains(e.getKey()) || e.getKey().equals("onboardingAction"))
+                throw new IllegalArgumentException();
+            if (e.getValue().isObject() && result.path(e.getKey()).isObject()) {
+                var nested = (ObjectNode) result.get(e.getKey());
+                nested.setAll((ObjectNode) e.getValue());
+            } else result.set(e.getKey(), e.getValue());
+        }
+        return result;
+    }
+
+    @org.springframework.transaction.annotation.Transactional(
+            readOnly = true,
+            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            noRollbackFor = {
+                ActivityNotFoundException.class,
+                InvalidActivityException.class,
+                TripDatesConflictWithActivitiesException.class
+            })
+    public Preview preview(AuthPrincipal p, UUID t, Command c) {
+        check(t, c);
+        var patch = c.args().deepCopy();
+        ObjectNode before = json.createObjectNode();
+        JsonNode after = json.createObjectNode();
+        switch (c.action()) {
+            case updateTrip, createTrip -> {
+                if (t != null) before = editable(trip.execute(p, t), TripDetails.class);
+                var fields = merge(before, patch, TripDetails.class);
+                var v = json.treeToValue(fields, TripDetails.class);
+                var checked =
+                        t != null
+                                ? updateTrip.preview(p, t, v)
+                                : new Trip(
+                                        p.userId(),
+                                        p.userId(),
+                                        v.name(),
+                                        v.description(),
+                                        v.country(),
+                                        v.destinations(),
+                                        v.startDate(),
+                                        v.endDate(),
+                                        v.profile(),
+                                        Instant.EPOCH,
+                                        Instant.EPOCH);
+                after = editable(checked, TripDetails.class);
+            }
+            case deleteTrip -> {
+                before = editable(trip.execute(p, t), TripDetails.class);
+                before.set(
+                        "activities",
+                        json.valueToTree(
+                                itinerary.execute(p, t).days().stream()
+                                        .flatMap(
+                                                d ->
+                                                        java.util.stream.Stream.of(
+                                                                        d.banners().stream(),
+                                                                        d.untimedItems().stream(),
+                                                                        d.timedItems().stream()
+                                                                                .map(
+                                                                                        ScheduledActivity
+                                                                                                ::activity))
+                                                                .flatMap(s -> s))
+                                        .distinct()
+                                        .map(v -> List.of(v.id(), v.title()))
+                                        .toList()));
+            }
+            case updateProfile -> {
+                if (patch.has("birthDate")) throw new IllegalArgumentException();
+                before = editable(profile.execute(p), UpdateUserProfileCommand.class);
+                var command =
+                        json.treeToValue(
+                                merge(before, patch, UpdateUserProfileCommand.class),
+                                UpdateUserProfileCommand.class);
+                com.poente.api.auth.domain.UserProfile.normalizeNote(
+                        command.mobilityAccessibilityNote());
+                com.poente.api.auth.domain.UserProfile.normalizeInterests(
+                        command.travelInterests());
+                after = json.valueToTree(command);
+            }
+            case updateActivity, deleteActivity, createActivity -> {
+                if (c.action() != Capability.createActivity) {
+                    before = editable(activity.execute(p, t, id(patch)), ActivityDetails.class);
+                    patch.remove("activityId");
+                }
+                if (c.action() != Capability.deleteActivity) {
+                    if (patch.has("place")) throw new IllegalArgumentException();
+                    if (c.action() == Capability.updateActivity
+                            && (patch.has("startDate")
+                                            && !patch.get("startDate")
+                                                    .equals(before.get("startDate"))
+                                    || patch.has("endDate")
+                                            && !patch.get("endDate").equals(before.get("endDate"))))
+                        throw new IllegalArgumentException("Use moveActivities");
+                    var v =
+                            json.treeToValue(
+                                    merge(before, patch, ActivityDetails.class),
+                                    ActivityDetails.class);
+                    var checked =
+                            new Activity(
+                                    p.userId(),
+                                    t,
+                                    v.type(),
+                                    v.subType(),
+                                    v.title(),
+                                    v.place(),
+                                    v.startDate(),
+                                    v.endDate(),
+                                    v.startTime(),
+                                    v.endTime(),
+                                    v.notes(),
+                                    Instant.EPOCH,
+                                    Instant.EPOCH);
+                    var scope = trip.execute(p, t);
+                    checked.ensureWithinTripDates(scope.startDate(), scope.endDate());
+                    after = editable(checked, ActivityDetails.class);
+                }
+            }
+            case moveActivities -> {
+                var selection = json.treeToValue(patch, MoveActivitiesUseCase.Selection.class);
+                if (selection.sourceDate() == null
+                        || selection.destinationDate() == null
+                        || selection.activityIds() == null
+                        || selection.activityIds().isEmpty()
+                        || selection.activityIds().stream().anyMatch(Objects::isNull))
+                    throw new IllegalArgumentException("Missing activity move arguments");
+                var preview = move.preview(p, t, selection);
+                before.set(
+                        "activities",
+                        json.valueToTree(
+                                selection.activityIds().stream()
+                                        .map(i -> activity.execute(p, t, i))
+                                        .toList()));
+                ObjectNode impact = json.createObjectNode();
+                impact.put("token", preview.token());
+                impact.put("destinationDate", selection.destinationDate().toString());
+                impact.set(
+                        "schedule",
+                        json.valueToTree(
+                                preview.destinationDay().timedItems().stream()
+                                        .filter(
+                                                item ->
+                                                        selection
+                                                                .activityIds()
+                                                                .contains(item.activity().id()))
+                                        .map(
+                                                item ->
+                                                        Map.of(
+                                                                "id",
+                                                                item.activity().id(),
+                                                                "conflicts",
+                                                                item.conflictingActivityIds()))
+                                        .toList()));
+                after = impact;
+            }
+            default -> throw new IllegalArgumentException();
+        }
+        return new Preview(c, before, after);
+    }
+
+    public UUID apply(AuthPrincipal p, UUID t, Preview v, boolean overlaps) {
+        var c = v.command();
+        switch (c.action()) {
+            case createTrip -> {
+                return createTrip.execute(p, json.treeToValue(v.after(), TripDetails.class)).id();
+            }
+            case updateTrip ->
+                    updateTrip.execute(p, t, json.treeToValue(v.after(), TripDetails.class));
+            case deleteTrip -> deleteTrip.execute(p, t);
+            case updateProfile ->
+                    updateProfile.execute(
+                            p, json.treeToValue(v.after(), UpdateUserProfileCommand.class));
+            case createActivity ->
+                    createActivity.execute(
+                            p, t, json.treeToValue(v.after(), ActivityDetails.class));
+            case updateActivity ->
+                    updateActivity.execute(
+                            p, t, id(c.args()), json.treeToValue(v.after(), ActivityDetails.class));
+            case deleteActivity -> deleteActivity.execute(p, t, id(c.args()));
+            case moveActivities ->
+                    move.confirm(
+                            p,
+                            t,
+                            json.treeToValue(c.args(), MoveActivitiesUseCase.Selection.class),
+                            v.after().required("token").asString(),
+                            overlaps);
+            default -> throw new IllegalArgumentException();
+        }
+        return null;
+    }
+}
