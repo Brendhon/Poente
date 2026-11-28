@@ -54,7 +54,7 @@ export function TripsDashboardPage() {
 
   return (
     <section className="flex flex-1 flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto]">
         <div className="space-y-1.5">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Minhas viagens
@@ -74,9 +74,10 @@ export function TripsDashboardPage() {
           <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Nova viagem</span>
         </Link>
+        <div className="sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
+          <TripFilterTabs activeFilter={activeFilter} onChange={handleFilterChange} />
+        </div>
       </div>
-
-      <TripFilterTabs activeFilter={activeFilter} onChange={handleFilterChange} />
 
       {tripsQuery.isLoading ? (
         <TripListSkeleton />

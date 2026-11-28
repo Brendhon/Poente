@@ -187,150 +187,154 @@ export function TripForm({
           }}
         />
 
-        <Field
-          label="Nome da viagem"
-          htmlFor={`${idPrefix}-name`}
-          required
-          error={errors.name?.message}
-        >
-          <Input
-            type="text"
-            autoFocus={mode === 'create'}
-            disabled={isSubmitting}
-            placeholder="Ex.: Férias em Portugal"
-            {...register('name')}
-          />
-        </Field>
+        <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-8">
+          <div className="min-w-0 space-y-5">
+            <Field
+              label="Nome da viagem"
+              htmlFor={`${idPrefix}-name`}
+              required
+              error={errors.name?.message}
+            >
+              <Input
+                type="text"
+                autoFocus={mode === 'create'}
+                disabled={isSubmitting}
+                placeholder="Ex.: Férias em Portugal"
+                {...register('name')}
+              />
+            </Field>
 
-        <Field
-          label="País principal"
-          htmlFor={`${idPrefix}-countryCode`}
-          required
-          error={errors.countryCode?.message}
-        >
-          <Controller
-            name="countryCode"
-            control={control}
-            render={({ field }) => (
-              <CountryCombobox
-                options={countryOptions}
-                countryCode={field.value}
-                query={countryQuery}
-                onQueryChange={(query) => {
-                  setCountryQuery(query);
-                  if (field.value) field.onChange('');
-                }}
-                onSelect={(code) => {
-                  setCountryQuery(null);
-                  field.onChange(code);
-                  clearErrors('countryCode');
-                }}
-                onBlur={() => {
-                  field.onBlur();
-                  if (countryQuery?.trim()) void trigger('countryCode');
-                }}
-                inputRef={field.ref}
+            <Field
+              label="País principal"
+              htmlFor={`${idPrefix}-countryCode`}
+              required
+              error={errors.countryCode?.message}
+            >
+              <Controller
+                name="countryCode"
+                control={control}
+                render={({ field }) => (
+                  <CountryCombobox
+                    options={countryOptions}
+                    countryCode={field.value}
+                    query={countryQuery}
+                    onQueryChange={(query) => {
+                      setCountryQuery(query);
+                      if (field.value) field.onChange('');
+                    }}
+                    onSelect={(code) => {
+                      setCountryQuery(null);
+                      field.onChange(code);
+                      clearErrors('countryCode');
+                    }}
+                    onBlur={() => {
+                      field.onBlur();
+                      if (countryQuery?.trim()) void trigger('countryCode');
+                    }}
+                    inputRef={field.ref}
+                    disabled={isSubmitting}
+                  />
+                )}
+              />
+            </Field>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Data de início"
+                htmlFor={`${idPrefix}-startDate`}
+                required
+                error={errors.startDate?.message}
+              >
+                <Input
+                  type="date"
+                  disabled={isSubmitting}
+                  {...register('startDate', {
+                    onChange: (event) => {
+                      if (endDateIsAutomatic.current) {
+                        setValue('endDate', String(event.target.value), { shouldDirty: true });
+                      }
+                      void trigger(['startDate', 'endDate']);
+                    },
+                  })}
+                />
+              </Field>
+
+              <Field
+                label="Data de término"
+                htmlFor={`${idPrefix}-endDate`}
+                required
+                error={errors.endDate?.message}
+              >
+                <Input
+                  type="date"
+                  min={startDate || undefined}
+                  disabled={isSubmitting}
+                  {...register('endDate', {
+                    onChange: () => {
+                      endDateIsAutomatic.current = false;
+                      void trigger('endDate');
+                    },
+                  })}
+                />
+              </Field>
+            </div>
+          </div>
+          <div className="min-w-0 space-y-5">
+            <FormDisclosure
+              label="Sobre a viagem"
+              description="Destinos e descrição."
+              open={detailsOpen}
+              onToggle={() => setDetailsOpen(!detailsOpen)}
+              disabled={isSubmitting}
+            >
+              <DestinationsField
+                id={`${idPrefix}-destinations`}
+                value={destinations}
+                draft={destinationDraft}
+                onDraftChange={setDestinationDraft}
+                onChange={(nextDestinations) =>
+                  setValue('destinations', nextDestinations, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                error={destinationsError}
                 disabled={isSubmitting}
               />
-            )}
-          />
-        </Field>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label="Data de início"
-            htmlFor={`${idPrefix}-startDate`}
-            required
-            error={errors.startDate?.message}
-          >
-            <Input
-              type="date"
-              disabled={isSubmitting}
-              {...register('startDate', {
-                onChange: (event) => {
-                  if (endDateIsAutomatic.current) {
-                    setValue('endDate', String(event.target.value), { shouldDirty: true });
-                  }
-                  void trigger(['startDate', 'endDate']);
-                },
-              })}
-            />
-          </Field>
+              <Field
+                label="Descrição (opcional)"
+                htmlFor={`${idPrefix}-description`}
+                hint="Se preenchida, informe entre 10 e 1000 caracteres."
+                error={errors.description?.message}
+              >
+                <Textarea
+                  rows={3}
+                  disabled={isSubmitting}
+                  placeholder="Ex.: Roteiro entre Lisboa e Porto com foco em gastronomia e caminhadas."
+                  {...register('description')}
+                />
+              </Field>
+            </FormDisclosure>
 
-          <Field
-            label="Data de término"
-            htmlFor={`${idPrefix}-endDate`}
-            required
-            error={errors.endDate?.message}
-          >
-            <Input
-              type="date"
-              min={startDate || undefined}
+            <FormDisclosure
+              label="Perfil da viagem"
+              description="Grupo, orçamento, ritmo, interesses e restrições."
+              open={profileOpen}
+              onToggle={() => setProfileOpen(!profileOpen)}
+              keepMounted={false}
               disabled={isSubmitting}
-              {...register('endDate', {
-                onChange: () => {
-                  endDateIsAutomatic.current = false;
-                  void trigger('endDate');
-                },
-              })}
-            />
-          </Field>
+            >
+              <TripProfileSection
+                register={register}
+                control={control}
+                errors={errors}
+                idPrefix={idPrefix}
+                disabled={isSubmitting}
+              />
+            </FormDisclosure>
+          </div>
         </div>
-
-        <FormDisclosure
-          label="Sobre a viagem"
-          description="Destinos e descrição."
-          open={detailsOpen}
-          onToggle={() => setDetailsOpen(!detailsOpen)}
-          disabled={isSubmitting}
-        >
-          <DestinationsField
-            id={`${idPrefix}-destinations`}
-            value={destinations}
-            draft={destinationDraft}
-            onDraftChange={setDestinationDraft}
-            onChange={(nextDestinations) =>
-              setValue('destinations', nextDestinations, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-            error={destinationsError}
-            disabled={isSubmitting}
-          />
-
-          <Field
-            label="Descrição (opcional)"
-            htmlFor={`${idPrefix}-description`}
-            hint="Se preenchida, informe entre 10 e 1000 caracteres."
-            error={errors.description?.message}
-          >
-            <Textarea
-              rows={3}
-              disabled={isSubmitting}
-              placeholder="Ex.: Roteiro entre Lisboa e Porto com foco em gastronomia e caminhadas."
-              {...register('description')}
-            />
-          </Field>
-        </FormDisclosure>
-
-        <FormDisclosure
-          label="Perfil da viagem"
-          description="Grupo, orçamento, ritmo, interesses e restrições."
-          open={profileOpen}
-          onToggle={() => setProfileOpen(!profileOpen)}
-          keepMounted={false}
-          disabled={isSubmitting}
-        >
-          <TripProfileSection
-            register={register}
-            control={control}
-            errors={errors}
-            idPrefix={idPrefix}
-            disabled={isSubmitting}
-          />
-        </FormDisclosure>
-
         <div className="flex flex-col gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:justify-end">
           <Button type="submit" variant="primary" isLoading={isSubmitting}>
             {mode === 'create' ? 'Criar viagem' : 'Salvar alterações'}

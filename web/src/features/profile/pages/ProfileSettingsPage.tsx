@@ -111,7 +111,7 @@ function ProfileSettingsForm({ initialProfile }: ProfileSettingsFormProps) {
           </div>
         ) : null}
 
-        <Card>
+        <Card id="mobility" className="scroll-mt-20">
           <CardHeader>
             <CardTitle as="h2" className="font-display text-lg font-semibold">
               Dados básicos e mobilidade
@@ -132,7 +132,7 @@ function ProfileSettingsForm({ initialProfile }: ProfileSettingsFormProps) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="preferences" className="scroll-mt-20">
           <CardHeader>
             <CardTitle as="h2" className="font-display text-lg font-semibold">
               Interesses e ritmo de viagem
@@ -212,7 +212,7 @@ export function ProfileSettingsPage() {
       <section
         role="status"
         aria-label="Carregando perfil"
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6"
+        className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
@@ -242,7 +242,7 @@ export function ProfileSettingsPage() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <div className="space-y-3">
         <Link
           to={ROUTES.home}
@@ -262,34 +262,52 @@ export function ProfileSettingsPage() {
         </div>
       </div>
 
-      {user ? (
-        <Card variant="elevated">
-          <CardContent className="flex items-center gap-4">
-            {showAvatarImage && user.pictureUrl ? (
-              <img
-                src={user.pictureUrl}
-                alt=""
-                referrerPolicy="no-referrer"
-                onError={() => setFailedPictureUrl(user.pictureUrl)}
-                className="h-12 w-12 shrink-0 rounded-full border border-border-strong object-cover"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-text"
-              >
-                {getInitials(user.name)}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-medium text-text-primary">{user.name}</p>
-              <p className="truncate text-sm text-text-secondary">{user.email}</p>
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
+      <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          {user ? (
+            <Card variant="elevated">
+              <CardContent className="flex items-center gap-4">
+                {showAvatarImage && user.pictureUrl ? (
+                  <img
+                    src={user.pictureUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedPictureUrl(user.pictureUrl)}
+                    className="h-12 w-12 shrink-0 rounded-full border border-border-strong object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-text"
+                  >
+                    {getInitials(user.name)}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-medium text-text-primary">{user.name}</p>
+                  <p className="truncate text-sm text-text-secondary">{user.email}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
-      <ProfileSettingsForm initialProfile={profileQuery.data} />
+          <nav aria-label="Seções do perfil" className="flex flex-wrap gap-2 lg:flex-col">
+            {[
+              ['mobility', 'Dados e mobilidade'],
+              ['preferences', 'Interesses e ritmo'],
+            ].map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-accent-text hover:bg-accent-soft"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        </aside>
+        <ProfileSettingsForm initialProfile={profileQuery.data} />
+      </div>
     </section>
   );
 }

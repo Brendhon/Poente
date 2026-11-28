@@ -82,7 +82,7 @@ export function TripSettingsPage() {
       <section
         role="status"
         aria-label="Carregando configurações da viagem"
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6"
+        className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
@@ -128,7 +128,7 @@ export function TripSettingsPage() {
   const trip = tripQuery.data;
 
   return (
-    <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <div className="space-y-3">
         <Link
           to={ROUTES.tripDetails(trip.id)}
