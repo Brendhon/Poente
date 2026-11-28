@@ -9,6 +9,7 @@ import com.poente.api.places.domain.PlaceAutocompleteQuery;
 import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceNotFoundException;
 import com.poente.api.places.domain.PlacePrediction;
+import com.poente.api.places.domain.PlaceTextSearchQuery;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
 import java.io.IOException;
@@ -186,6 +187,9 @@ class GooglePlacesClientAdapterTest {
                     throw new SocketTimeoutException("read timed out");
                 }));
         assertThatThrownBy(() -> timeoutAdapter.getPlaceDetails(new PlaceDetailsQuery("ChIJT", null)))
+                .isInstanceOf(PlacesTimeoutException.class);
+
+        assertThatThrownBy(() -> timeoutAdapter.searchText(new PlaceTextSearchQuery("Praia", null, null)))
                 .isInstanceOf(PlacesTimeoutException.class);
 
         GooglePlacesClientAdapter ioFailureAdapter = newAdapter(

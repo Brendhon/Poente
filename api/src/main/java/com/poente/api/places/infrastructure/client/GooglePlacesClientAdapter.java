@@ -4,13 +4,17 @@ import com.poente.api.places.domain.GeoCircle;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceAutocompleteQuery;
 import com.poente.api.places.domain.PlaceDetailsQuery;
+import com.poente.api.places.domain.PlaceNearbySearchQuery;
 import com.poente.api.places.domain.PlaceNotFoundException;
 import com.poente.api.places.domain.PlacePrediction;
+import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.places.domain.PlaceTextSearchQuery;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
 import com.poente.api.places.domain.port.PlacesGateway;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.AutocompleteWireResponse;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.PlaceDetailsWireResponse;
+import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.SearchWireResponse;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
@@ -48,6 +52,8 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
                     + "suggestions.placePrediction.structuredFormat.mainText.text,"
                     + "suggestions.placePrediction.structuredFormat.secondaryText.text,"
                     + "suggestions.placePrediction.types";
+    private static final int SEARCH_RESULT_LIMIT = 10;
+    static final String SEARCH_FIELD_MASK = "places.id,places.displayName.text,places.formattedAddress";
     static final String PLACE_DETAILS_FIELD_MASK =
             "id,displayName.text,formattedAddress,location,primaryType,types,rating,userRatingCount,"
                     + "regularOpeningHours.weekdayDescriptions,priceLevel,priceRange,websiteUri,"
@@ -87,20 +93,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         body.put("input", query.input());
         body.put("languageCode", LANGUAGE_CODE);
         if (query.locationBias() != null) {
-            GeoCircle circle = query.locationBias();
-            body.put(
-                    "locationBias",
-                    Map.of(
-                            "circle",
-                            Map.of(
-                                    "center",
-                                    Map.of(
-                                            "latitude",
-                                            circle.latitude(),
-                                            "longitude",
-                                            circle.longitude()),
-                                    "radius",
-                                    circle.radiusMeters())));
+            body.put("locationBias", wireCircle(query.locationBias()));
         }
         if (!query.includedPrimaryTypes().isEmpty()) {
             body.put("includedPrimaryTypes", query.includedPrimaryTypes());
@@ -134,6 +127,68 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         } catch (RestClientException ex) {
             throw mapTransportError(ex);
         }
+    }
+
+    @Override
+    public List<PlaceSearchResult> searchText(PlaceTextSearchQuery query) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("textQuery", query.textQuery());
+        body.put("pageSize", SEARCH_RESULT_LIMIT);
+        if (query.locationBias() != null) {
+            body.put("locationBias", wireCircle(query.locationBias()));
+        }
+        if (query.includedType() != null) {
+            body.put("includedType", query.includedType());
+        }
+        return search("/places:searchText", body);
+    }
+
+    @Override
+    public List<PlaceSearchResult> searchNearby(PlaceNearbySearchQuery query) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("locationRestriction", wireCircle(query.locationRestriction()));
+        body.put("rankPreference", query.rankPreference().name());
+        body.put("maxResultCount", SEARCH_RESULT_LIMIT);
+        if (!query.includedPrimaryTypes().isEmpty()) {
+            body.put("includedPrimaryTypes", query.includedPrimaryTypes());
+        }
+        return search("/places:searchNearby", body);
+    }
+
+    private List<PlaceSearchResult> search(String path, Map<String, Object> body) {
+        body.put("languageCode", LANGUAGE_CODE);
+        String configuredKey = requireApiKey();
+
+        try {
+            SearchWireResponse response = restClient
+                    .post()
+                    .uri(path)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header(API_KEY_HEADER, configuredKey)
+                    .header(FIELD_MASK_HEADER, SEARCH_FIELD_MASK)
+                    .body(body)
+                    .retrieve()
+                    .body(SearchWireResponse.class);
+            if (response == null || response.places() == null) {
+                return List.of();
+            }
+            return response.places().stream()
+                    .filter(Objects::nonNull)
+                    .map(GooglePlacesWireModels.SearchPlaceWire::toDomain)
+                    .filter(Objects::nonNull)
+                    .limit(SEARCH_RESULT_LIMIT)
+                    .toList();
+        } catch (RestClientResponseException ex) {
+            throw mapHttpError(ex, false);
+        } catch (RestClientException ex) {
+            throw mapTransportError(ex);
+        }
+    }
+
+    private static Map<String, Object> wireCircle(GeoCircle circle) {
+        return Map.of("circle", Map.of(
+                "center", Map.of("latitude", circle.latitude(), "longitude", circle.longitude()),
+                "radius", circle.radiusMeters()));
     }
 
     @Override

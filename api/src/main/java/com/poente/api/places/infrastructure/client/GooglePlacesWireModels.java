@@ -4,6 +4,7 @@ import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceMoney;
 import com.poente.api.places.domain.PlacePrediction;
 import com.poente.api.places.domain.PlacePriceRange;
+import com.poente.api.places.domain.PlaceSearchResult;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -14,6 +15,20 @@ final class GooglePlacesWireModels {
     private GooglePlacesWireModels() {}
 
     record AutocompleteWireResponse(List<SuggestionWire> suggestions) {}
+
+    record SearchWireResponse(List<SearchPlaceWire> places) {}
+
+    record SearchPlaceWire(String id, LocalizedTextWire displayName, String formattedAddress) {
+
+        PlaceSearchResult toDomain() {
+            String placeId = trimToNull(id);
+            String name = displayName == null ? null : trimToNull(displayName.text());
+            if (placeId == null || name == null) {
+                return null;
+            }
+            return new PlaceSearchResult(placeId, name, trimToNull(formattedAddress));
+        }
+    }
 
     record SuggestionWire(PlacePredictionWire placePrediction) {}
 

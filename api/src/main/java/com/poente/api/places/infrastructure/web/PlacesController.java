@@ -2,6 +2,7 @@ package com.poente.api.places.infrastructure.web;
 
 import com.poente.api.places.application.AutocompletePlacesUseCase;
 import com.poente.api.places.application.GetPlaceDetailsUseCase;
+import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlacePrediction;
@@ -22,17 +23,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/places")
-@Tag(name = "Places", description = "Server-side Google Places v1 autocomplete and place details")
+@Tag(name = "Places", description = "Server-side Google Places v1 search and place details")
 public class PlacesController {
 
     private final AutocompletePlacesUseCase autocompletePlacesUseCase;
     private final GetPlaceDetailsUseCase getPlaceDetailsUseCase;
 
+    private final SearchPlacesUseCase searchPlacesUseCase;
+
     public PlacesController(
             AutocompletePlacesUseCase autocompletePlacesUseCase,
-            GetPlaceDetailsUseCase getPlaceDetailsUseCase) {
+            GetPlaceDetailsUseCase getPlaceDetailsUseCase,
+            SearchPlacesUseCase searchPlacesUseCase) {
         this.autocompletePlacesUseCase = autocompletePlacesUseCase;
         this.getPlaceDetailsUseCase = getPlaceDetailsUseCase;
+        this.searchPlacesUseCase = searchPlacesUseCase;
     }
 
     @PostMapping("/autocomplete")
@@ -43,6 +48,22 @@ public class PlacesController {
         List<PlacePrediction> predictions =
                 autocompletePlacesUseCase.execute(principal, request.toQuery());
         return PlaceAutocompleteResponse.from(predictions);
+    }
+
+    @PostMapping("/search-text")
+    @Operation(summary = "Search for places by text via Google Places API v1")
+    public PlaceSearchResponse searchText(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody PlaceTextSearchRequest request) {
+        return PlaceSearchResponse.from(searchPlacesUseCase.searchText(principal, request.toQuery()));
+    }
+
+    @PostMapping("/search-nearby")
+    @Operation(summary = "Search for places within a circle via Google Places API v1")
+    public PlaceSearchResponse searchNearby(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody PlaceNearbySearchRequest request) {
+        return PlaceSearchResponse.from(searchPlacesUseCase.searchNearby(principal, request.toQuery()));
     }
 
     @GetMapping("/{placeId}")

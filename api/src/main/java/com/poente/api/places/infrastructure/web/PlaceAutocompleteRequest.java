@@ -14,7 +14,7 @@ public record PlaceAutocompleteRequest(
                 @Size(max = 200, message = "input must not exceed 200 characters")
                 String input,
         @Schema(description = "Optional circular location bias", nullable = true) @Valid
-                PlaceLocationBiasRequest locationBias,
+                PlaceCircleRequest locationBias,
         @Schema(
                         example = "[\"museum\", \"tourist_attraction\"]",
                         description = "Optional primary place types (at most 5)",

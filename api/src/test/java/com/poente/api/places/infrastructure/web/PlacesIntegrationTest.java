@@ -119,6 +119,145 @@ class PlacesIntegrationTest {
     }
 
     @Test
+    void textAndNearbySearchRequireAuthentication() throws Exception {
+        for (String route : List.of("/places/search-text", "/places/search-nearby")) {
+            mockMvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        }
+        assertThat(UPSTREAM_CALLS).isEmpty();
+    }
+
+    @Test
+    void textAndNearbySearchForwardFiltersAndReturnOnlyListFields() throws Exception {
+        String auth = bearerForNewUser();
+        HANDLER.set(exchange -> sendJson(exchange, 200, """
+                {"places":[{"id":"ChIJcafe","displayName":{"text":"Café Lisboa"},
+                "formattedAddress":"Rua do Café","rating":4.8}]}
+                """));
+
+        mockMvc.perform(post("/places/search-text")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"textQuery":"  Cafés em Lisboa  ","includedType":"cafe",
+                                "locationBias":{"latitude":0,"longitude":180,"radius":1}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.places[0].placeId").value("ChIJcafe"))
+                .andExpect(jsonPath("$.places[0].displayName").value("Café Lisboa"))
+                .andExpect(jsonPath("$.places[0].formattedAddress").value("Rua do Café"))
+                .andExpect(jsonPath("$.places[0].rating").doesNotExist());
+
+        for (String rank : List.of("DISTANCE", "POPULARITY")) {
+            mockMvc.perform(post("/places/search-nearby")
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"locationRestriction":{"latitude":-90,"longitude":0,"radius":50000},
+                                    "includedPrimaryTypes":["restaurant","cafe"],"rankPreference":"%s"}
+                                    """.formatted(rank)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.places[0].placeId").value("ChIJcafe"));
+        }
+
+        assertThat(UPSTREAM_CALLS).extracting(RecordedUpstreamCall::uri)
+                .containsExactly("/v1/places:searchText", "/v1/places:searchNearby", "/v1/places:searchNearby");
+        assertThat(UPSTREAM_CALLS).allSatisfy(call -> {
+            assertThat(call.method()).isEqualTo("POST");
+            assertThat(call.fieldMask()).isEqualTo("places.id,places.displayName.text,places.formattedAddress");
+            assertThat(call.apiKey()).isNotBlank();
+        });
+        JsonNode text = objectMapper.readTree(UPSTREAM_CALLS.getFirst().body());
+        assertThat(text.path("textQuery").asString()).isEqualTo("Cafés em Lisboa");
+        assertThat(text.path("includedType").asString()).isEqualTo("cafe");
+        assertThat(text.path("pageSize").asInt()).isEqualTo(10);
+        assertThat(text.at("/locationBias/circle/center/longitude").asDouble()).isEqualTo(180);
+        assertThat(text.at("/locationBias/circle/radius").asDouble()).isEqualTo(1);
+
+        JsonNode nearby = objectMapper.readTree(UPSTREAM_CALLS.get(1).body());
+        assertThat(nearby.path("rankPreference").asString()).isEqualTo("DISTANCE");
+        assertThat(nearby.path("maxResultCount").asInt()).isEqualTo(10);
+        assertThat(nearby.path("includedPrimaryTypes").get(1).asString()).isEqualTo("cafe");
+        assertThat(nearby.at("/locationRestriction/circle/center/latitude").asDouble()).isEqualTo(-90);
+        assertThat(nearby.at("/locationRestriction/circle/radius").asDouble()).isEqualTo(50000);
+        assertThat(objectMapper.readTree(UPSTREAM_CALLS.get(2).body()).path("rankPreference").asString())
+                .isEqualTo("POPULARITY");
+    }
+
+    @Test
+    void rejectInvalidSearchQueriesBeforeCallingGoogle() throws Exception {
+        String auth = bearerForNewUser();
+        Map<String, List<String>> invalidBodies = Map.of(
+                "/places/search-text",
+                List.of("""
+                        {"textQuery":" "}
+                        """, """
+                        {"textQuery":"cafe","includedType":"invalid type"}
+                        """, """
+                        {"textQuery":"cafe","includedType":"made_up_type"}
+                        """),
+                "/places/search-nearby",
+                List.of("""
+                        {"rankPreference":"DISTANCE"}
+                        """, """
+                        {"locationRestriction":{"latitude":91,"longitude":180,"radius":1},"rankPreference":"DISTANCE"}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":181,"radius":1},"rankPreference":"DISTANCE"}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":0},"rankPreference":"DISTANCE"}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":50001},"rankPreference":"DISTANCE"}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":1},"rankPreference":"LATEST"}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":1},"rankPreference":0}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":1},"rankPreference":"DISTANCE",
+                         "includedPrimaryTypes":["(regions)",null]}
+                        """, """
+                        {"locationRestriction":{"latitude":0,"longitude":0,"radius":1},"rankPreference":"DISTANCE",
+                         "includedPrimaryTypes":["restaurant","street_address"]}
+                        """));
+        for (var route : invalidBodies.entrySet()) {
+            for (String payload : route.getValue()) {
+                mockMvc.perform(post(route.getKey())
+                                .header(HttpHeaders.AUTHORIZATION, auth)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payload))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+            }
+        }
+        assertThat(UPSTREAM_CALLS).isEmpty();
+    }
+
+    @Test
+    void mapSearchEmptyResultsAndUpstreamFailure() throws Exception {
+        String auth = bearerForNewUser();
+        HANDLER.set(exchange -> sendJson(exchange, 200, "{}"));
+        mockMvc.perform(post("/places/search-text")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"textQuery":"Lisboa"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.places").isEmpty());
+
+        HANDLER.set(exchange -> sendJson(exchange, 429, "{}"));
+        mockMvc.perform(post("/places/search-nearby")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"locationRestriction":{"latitude":0,"longitude":0,"radius":2000},
+                                "rankPreference":"DISTANCE"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PLACES_UNAVAILABLE"));
+    }
+
+    @Test
     void autocompleteForwardsValidatedQueryAndMinimalFieldMask() throws Exception {
         String auth = bearerForNewUser();
         HANDLER.set(exchange -> sendJson(
@@ -302,7 +441,9 @@ class PlacesIntegrationTest {
         JsonNode autocomplete = doc.path("paths").path("/places/autocomplete").path("post");
         JsonNode details = doc.path("paths").path("/places/{placeId}").path("get");
 
-        for (JsonNode op : List.of(autocomplete, details)) {
+        JsonNode textSearch = doc.path("paths").path("/places/search-text").path("post");
+        JsonNode nearbySearch = doc.path("paths").path("/places/search-nearby").path("post");
+        for (JsonNode op : List.of(autocomplete, details, textSearch, nearbySearch)) {
             assertThat(op.isMissingNode()).isFalse();
             assertThat(op.path("tags").get(0).asString()).isEqualTo("Places");
             assertThat(op.path("security").get(0).has("bearerAuth")).isTrue();
