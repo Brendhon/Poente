@@ -168,7 +168,7 @@ export function getPlacesErrorMessage(error: unknown): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Sem conexão para buscar locais agora. Você pode pular esta etapa e preencher manualmente.';
+    return 'Sem conexão para buscar locais agora. Você pode preencher a atividade manualmente.';
   }
 
   if (parsed.kind === 'api') {
@@ -176,12 +176,12 @@ export function getPlacesErrorMessage(error: unknown): string {
       return 'A busca de locais demorou mais do que o esperado. Tente novamente ou preencha manualmente.';
     }
     if (parsed.code === 'PLACES_UNAVAILABLE' || parsed.status === 503) {
-      return 'A busca no Google Places está indisponível no momento. Você pode pular e preencher manualmente.';
+      return 'A busca no Google Places está indisponível no momento. Você pode preencher a atividade manualmente.';
     }
     if (parsed.code === 'PLACE_NOT_FOUND' || parsed.status === 404) {
       return 'Não encontramos os detalhes deste local. Escolha outro resultado ou preencha manualmente.';
     }
   }
 
-  return 'Não foi possível buscar locais agora. Você pode pular esta etapa e preencher manualmente.';
+  return 'Não foi possível buscar locais agora. Você pode preencher a atividade manualmente.';
 }

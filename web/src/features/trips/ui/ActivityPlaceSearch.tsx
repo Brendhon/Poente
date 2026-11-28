@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Loader2, MapPin, Search, X } from 'lucide-react';
+import { CheckCircle2, Loader2, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Badge, Button, Input, cn } from '@/shared/ui';
 import type { ActivityPlaceDto, ActivityType } from '../api/activities-api';
@@ -6,16 +6,16 @@ import { autocompletePlaces, getPlaceDetails, type PlacePredictionDto } from '..
 import { getAutocompletePrimaryTypes } from '../model/activity-categories';
 import { getPlacesErrorMessage } from '../model/trip-errors';
 
-export interface PlaceSearchStepProps {
+export interface ActivityPlaceSearchProps {
   activityType: ActivityType;
   subType: string;
   selectedPlace: ActivityPlaceDto | null;
   tripCountryName: string;
   onSelectPlace: (place: ActivityPlaceDto) => void;
   onClearPlace: () => void;
-  onNext: (draftQuery: string) => void;
-  onSkipManual: (draftQuery: string) => void;
-  onBack: () => void;
+  onUseQueryAsTitle?: (query: string) => void;
+  onDetailsPendingChange: (pending: boolean) => void;
+  disabled: boolean;
 }
 
 function generateSessionToken(): string {
@@ -25,18 +25,19 @@ function generateSessionToken(): string {
   return `poente-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function PlaceSearchStep({
+export function ActivityPlaceSearch({
   activityType,
   subType,
   selectedPlace,
   tripCountryName,
   onSelectPlace,
   onClearPlace,
-  onNext,
-  onSkipManual,
-  onBack,
-}: PlaceSearchStepProps) {
+  onUseQueryAsTitle,
+  onDetailsPendingChange,
+  disabled,
+}: ActivityPlaceSearchProps) {
   const searchInputId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [predictions, setPredictions] = useState<PlacePredictionDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -44,6 +45,10 @@ export function PlaceSearchStep({
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearchExpanded, setIsSearchExpanded] = useState(!selectedPlace);
+
+  useEffect(() => {
+    if (isSearchExpanded) searchInputRef.current?.focus();
+  }, [isSearchExpanded]);
 
   const sessionTokenRef = useRef<string | null>(null);
   const detailsAbortRef = useRef<AbortController | null>(null);
@@ -56,7 +61,7 @@ export function PlaceSearchStep({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!isSearchExpanded || trimmed.length < 2) {
+    if (disabled || !isSearchExpanded || trimmed.length < 2) {
       setPredictions([]);
       setIsSearching(false);
       setHasSearched(false);
@@ -70,9 +75,11 @@ export function PlaceSearchStep({
     const activeToken = sessionTokenRef.current;
     const controller = new AbortController();
 
+    setPredictions([]);
+    setHasSearched(false);
+    setIsSearching(true);
+    setSearchError(null);
     const timer = window.setTimeout(async () => {
-      setIsSearching(true);
-      setSearchError(null);
       try {
         const includedPrimaryTypes = getAutocompletePrimaryTypes(activityType, subType);
         const results = await autocompletePlaces(
@@ -104,7 +111,15 @@ export function PlaceSearchStep({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [activityType, isSearchExpanded, query, subType]);
+  }, [activityType, disabled, isSearchExpanded, query, subType]);
+
+  useEffect(() => {
+    if (disabled) {
+      detailsAbortRef.current?.abort();
+      setIsLoadingDetails(false);
+      onDetailsPendingChange(false);
+    }
+  }, [disabled, onDetailsPendingChange]);
 
   async function handleChoosePrediction(prediction: PlacePredictionDto) {
     detailsAbortRef.current?.abort();
@@ -113,6 +128,7 @@ export function PlaceSearchStep({
 
     const activeToken = sessionTokenRef.current ?? generateSessionToken();
     setIsLoadingDetails(true);
+    onDetailsPendingChange(true);
     setSearchError(null);
 
     try {
@@ -134,6 +150,7 @@ export function PlaceSearchStep({
     } finally {
       if (!controller.signal.aborted) {
         setIsLoadingDetails(false);
+        onDetailsPendingChange(false);
       }
     }
   }
@@ -147,20 +164,11 @@ export function PlaceSearchStep({
     setSearchError(null);
     onClearPlace();
     setIsSearchExpanded(true);
+    searchInputRef.current?.focus();
   }
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1">
-        <h2 className="font-display text-lg font-semibold text-text-primary">
-          Buscar local (opcional)
-        </h2>
-        <p className="text-sm leading-relaxed text-text-secondary">
-          Pesquise no Google Places para preencher nome, endereço e horários automaticamente, ou
-          pule para cadastrar de forma manual.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       {selectedPlace ? (
         <div className="space-y-3 rounded-xl border border-accent-text/40 bg-accent-soft/40 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -169,16 +177,16 @@ export function PlaceSearchStep({
                 <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Local selecionado</span>
               </Badge>
-              <h3 className="break-words text-base font-semibold text-text-primary">
+              <p className="wrap-break-word text-base font-semibold text-text-primary">
                 {selectedPlace.displayName}
-              </h3>
+              </p>
               {selectedPlace.formattedAddress ? (
                 <p className="flex items-start gap-1.5 text-xs text-text-secondary">
                   <MapPin
                     className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
                     aria-hidden="true"
                   />
-                  <span className="break-words">{selectedPlace.formattedAddress}</span>
+                  <span className="wrap-break-word">{selectedPlace.formattedAddress}</span>
                 </p>
               ) : null}
             </div>
@@ -188,7 +196,7 @@ export function PlaceSearchStep({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={isLoadingDetails}
+                disabled={disabled || isLoadingDetails}
                 onClick={() => setIsSearchExpanded((prev) => !prev)}
               >
                 {isSearchExpanded ? 'Ocultar busca' : 'Trocar local'}
@@ -197,7 +205,7 @@ export function PlaceSearchStep({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={isLoadingDetails}
+                disabled={disabled || isLoadingDetails}
                 leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={handleRemovePlace}
               >
@@ -221,10 +229,16 @@ export function PlaceSearchStep({
               />
               <Input
                 id={searchInputId}
+                ref={searchInputRef}
                 type="text"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                disabled={isLoadingDetails}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                  }
+                }}
+                disabled={disabled || isLoadingDetails}
                 placeholder="Ex.: Museu do Prado, Hotel Chiado, Aeroporto..."
                 className="pl-10 pr-10"
               />
@@ -258,7 +272,7 @@ export function PlaceSearchStep({
                 <li key={prediction.placeId}>
                   <button
                     type="button"
-                    disabled={isLoadingDetails}
+                    disabled={disabled || isLoadingDetails}
                     onClick={() => {
                       void handleChoosePrediction(prediction);
                     }}
@@ -298,34 +312,16 @@ export function PlaceSearchStep({
         </div>
       ) : null}
 
-      <div className="flex flex-col-reverse gap-3 border-t border-border-subtle pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <Button type="button" variant="secondary" disabled={isLoadingDetails} onClick={onBack}>
-          Voltar
+      {isSearchExpanded && onUseQueryAsTitle && query.trim() ? (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled || isLoadingDetails}
+          onClick={() => onUseQueryAsTitle(query.trim())}
+        >
+          Usar busca como título
         </Button>
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          <Button
-            type="button"
-            variant={selectedPlace ? 'ghost' : 'secondary'}
-            disabled={isLoadingDetails}
-            onClick={() => onSkipManual(query.trim())}
-          >
-            Pular e preencher manualmente
-          </Button>
-
-          {selectedPlace ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={isLoadingDetails}
-              rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => onNext(query.trim())}
-            >
-              Continuar com local
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      ) : null}
     </div>
   );
 }

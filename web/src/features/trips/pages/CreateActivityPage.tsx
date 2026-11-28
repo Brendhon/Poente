@@ -11,7 +11,7 @@ import {
   getTripsLoadErrorMessage,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
-import { ActivityWizardForm, type ActivityWizardSubmitHelpers } from '../ui/ActivityWizardForm';
+import { ActivityForm, type ActivityFormSubmitHelpers } from '../ui/ActivityForm';
 
 export function CreateActivityPage() {
   const { tripId = '' } = useParams();
@@ -25,13 +25,13 @@ export function CreateActivityPage() {
 
   async function handleSubmit(
     payload: ActivityMutationPayload,
-    { allowNextNavigation }: ActivityWizardSubmitHelpers,
+    { allowNextNavigation }: ActivityFormSubmitHelpers,
   ) {
     setSubmitError(null);
     try {
-      await createMutation.mutateAsync(payload);
+      const created = await createMutation.mutateAsync(payload);
       allowNextNavigation();
-      navigate(ROUTES.tripDetails(tripId));
+      navigate(ROUTES.tripDetails(tripId, { activityId: created.id }));
     } catch (error) {
       setSubmitError(getActivitySaveErrorMessage(error));
     }
@@ -111,7 +111,7 @@ export function CreateActivityPage() {
 
       <Card>
         <CardContent>
-          <ActivityWizardForm
+          <ActivityForm
             mode="create"
             trip={trip}
             prefillDate={prefillDate}

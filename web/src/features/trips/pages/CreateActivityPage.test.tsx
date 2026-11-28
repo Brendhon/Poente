@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useSearchParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
@@ -48,6 +48,11 @@ const PLACE_DETAILS: ActivityPlaceDto = {
   googleMapsUri: 'https://maps.google.com/?cid=12345',
 };
 
+function Workspace() {
+  const [searchParams] = useSearchParams();
+  return <div>Workspace da Viagem {searchParams.get('activity')}</div>;
+}
+
 function renderCreateActivity(entry = ROUTES.activityNew(TRIP.id, { date: '2027-03-11' })) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -56,7 +61,7 @@ function renderCreateActivity(entry = ROUTES.activityNew(TRIP.id, { date: '2027-
   const router = createMemoryRouter(
     [
       { path: ROUTES.home, element: <div>Dashboard</div> },
-      { path: ROUTES.tripDetailsPattern, element: <div>Workspace da Viagem</div> },
+      { path: ROUTES.tripDetailsPattern, element: <Workspace /> },
       { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },
     ],
     { initialEntries: [entry] },
@@ -93,10 +98,14 @@ afterEach(() => {
 });
 
 describe('CreateActivityPage', () => {
-  it('walks through 3 steps, reuses the same sessionToken across autocomplete and details, and submits activity', async () => {
+  it('links a place inline, reuses the search session token, and opens the saved activity', async () => {
     const user = userEvent.setup();
     let autocompleteSessionToken: string | undefined;
     let detailsSessionToken: string | undefined;
+    let releaseDetails!: () => void;
+    const detailsGate = new Promise<void>((resolve) => {
+      releaseDetails = resolve;
+    });
     let createdPayload: unknown = null;
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -133,6 +142,7 @@ describe('CreateActivityPage', () => {
       if (config.method === 'get' && config.url === `/places/${PLACE_DETAILS.placeId}`) {
         detailsSessionToken = (config.params as { sessionToken?: string } | undefined)
           ?.sessionToken;
+        await detailsGate;
         return {
           data: PLACE_DETAILS,
           status: 200,
@@ -162,15 +172,10 @@ describe('CreateActivityPage', () => {
 
     renderCreateActivity();
 
-    await waitFor(() => {
-      expect(screen.getByText('Qual é o tipo de atividade?')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: /Lazer/i }));
-    await user.selectOptions(screen.getByLabelText(/Subtipo/i), 'museum');
-    await user.click(screen.getByRole('button', { name: 'Continuar para local' }));
-
-    expect(screen.getByText('Buscar local (opcional)')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Título da atividade/i)).toHaveFocus();
+    expect(screen.getByLabelText(/Categoria/i)).toHaveValue('leisure');
+    expect(screen.getByLabelText(/Data da atividade/i)).toHaveValue('2027-03-11');
+    await user.click(screen.getByRole('button', { name: 'Buscar local (opcional)' }));
     await user.type(screen.getByLabelText(/Pesquisar local/i), 'Prado');
 
     await waitFor(() => {
@@ -180,24 +185,22 @@ describe('CreateActivityPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Museu Nacional do Prado/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Local selecionado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar ao roteiro' })).toBeDisabled();
+    releaseDetails();
+    const linkedPlace = await screen.findByRole('button', {
+      name: 'Local: Museu Nacional do Prado',
     });
+    expect(linkedPlace).toHaveAttribute('aria-expanded', 'false');
+    expect(linkedPlace).toHaveFocus();
     expect(detailsSessionToken).toBe(autocompleteSessionToken);
-
-    await user.click(screen.getByRole('button', { name: 'Continuar com local' }));
-
-    await waitFor(() => {
-      expect(screen.getByDisplayValue('Museu Nacional do Prado')).toBeInTheDocument();
-    });
-    expect(screen.getByLabelText(/Data de início/i)).toHaveValue('2027-03-11');
-
+    expect(screen.getByLabelText(/Título da atividade/i)).toHaveValue('Museu Nacional do Prado');
+    await user.click(screen.getByRole('button', { name: 'Mais detalhes' }));
     await user.type(screen.getByLabelText(/Horário de início/i), '10:00');
     await user.type(screen.getByLabelText(/Horário de término/i), '12:30');
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Workspace da Viagem')).toBeInTheDocument();
+      expect(screen.getByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
     });
     expect(createdPayload).toMatchObject({
       type: 'leisure',
@@ -211,7 +214,7 @@ describe('CreateActivityPage', () => {
     });
   });
 
-  it('gracefully handles PLACES_UNAVAILABLE and allows manual skip + unsaved changes guard', async () => {
+  it('gracefully handles PLACES_UNAVAILABLE and lets the user keep editing manually and guards unsaved changes', async () => {
     const user = userEvent.setup();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -248,12 +251,8 @@ describe('CreateActivityPage', () => {
 
     renderCreateActivity();
 
-    await waitFor(() => {
-      expect(screen.getByText('Qual é o tipo de atividade?')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: /Alimentação/i }));
-    await user.click(screen.getByRole('button', { name: 'Continuar para local' }));
+    await user.selectOptions(await screen.findByLabelText(/Categoria/i), 'food');
+    await user.click(screen.getByRole('button', { name: 'Buscar local (opcional)' }));
 
     await user.type(screen.getByLabelText(/Pesquisar local/i), 'Café Central');
 
@@ -262,7 +261,7 @@ describe('CreateActivityPage', () => {
     });
     expect(screen.getByRole('alert')).not.toHaveTextContent('raw places key missing');
 
-    await user.click(screen.getByRole('button', { name: 'Pular e preencher manualmente' }));
+    await user.click(screen.getByRole('button', { name: 'Usar busca como título' }));
     expect(screen.getByDisplayValue('Café Central')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Voltar ao roteiro' }));
@@ -326,12 +325,9 @@ describe('CreateActivityPage', () => {
 
     renderCreateActivity();
 
-    await waitFor(() => {
-      expect(screen.getByText('Qual é o tipo de atividade?')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: /Acomodação/i }));
-    await user.click(screen.getByRole('button', { name: 'Continuar para local' }));
+    await user.selectOptions(await screen.findByLabelText(/Categoria/i), 'accommodation');
+    await user.type(screen.getByLabelText(/Título da atividade/i), 'Minha hospedagem');
+    await user.click(screen.getByRole('button', { name: 'Buscar local (opcional)' }));
 
     await user.type(screen.getByLabelText(/Pesquisar local/i), 'Gran');
     await waitFor(() => {
@@ -340,16 +336,146 @@ describe('CreateActivityPage', () => {
     expect(autocompleteCalls[0]?.includedPrimaryTypes).toHaveLength(5);
 
     await user.click(screen.getByRole('button', { name: /Hotel Gran Vía/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Local selecionado')).toBeInTheDocument();
-    });
-
+    await user.click(await screen.findByRole('button', { name: 'Local: Hotel Gran Vía' }));
+    expect(screen.getByLabelText(/Título da atividade/i)).toHaveValue('Minha hospedagem');
     await user.click(screen.getByRole('button', { name: 'Remover' }));
+    expect(screen.getByLabelText(/Pesquisar local/i)).toHaveFocus();
     await user.type(screen.getByLabelText(/Pesquisar local/i), 'Ritz');
     await waitFor(() => {
       expect(autocompleteCalls.length).toBeGreaterThanOrEqual(2);
     });
     expect(autocompleteCalls[1]?.sessionToken).toBeTruthy();
     expect(autocompleteCalls[1]?.sessionToken).not.toBe(autocompleteCalls[0]?.sessionToken);
+  });
+
+  it('prefills a one-day activity and saves it without looking up a place or opening details', async () => {
+    const user = userEvent.setup();
+    const requests: string[] = [];
+    let payload: unknown;
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      requests.push(String(config.url));
+      if (config.method === 'get') {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      payload = JSON.parse(String(config.data));
+      return {
+        data: { id: 'act-created-1' },
+        status: 201,
+        statusText: 'Created',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    renderCreateActivity();
+    const title = await screen.findByLabelText(/Título da atividade/i);
+    expect(screen.getByRole('button', { name: 'Mais detalhes' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Buscar local (opcional)' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await user.type(title, 'Caminhada');
+    fireEvent.change(screen.getByLabelText(/Data da atividade/i), {
+      target: { value: TRIP.endDate },
+    });
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
+
+    expect(await screen.findByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
+    expect(requests).toEqual([`/trips/${TRIP.id}`, `/trips/${TRIP.id}/activities`]);
+    expect(payload).toEqual({
+      type: 'leisure',
+      title: 'Caminhada',
+      startDate: TRIP.endDate,
+      endDate: TRIP.endDate,
+      subType: null,
+      startTime: null,
+      endTime: null,
+      notes: null,
+      place: null,
+    });
+  });
+
+  it('retains a manual end date, reopens invalid details, and validates the trip bounds and times', async () => {
+    const user = userEvent.setup();
+    const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get')
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      throw new Error('Invalid schedules should never be sent');
+    });
+    apiClient.defaults.adapter = adapter;
+    renderCreateActivity();
+
+    await user.type(await screen.findByLabelText(/Título da atividade/i), 'Passeio');
+    const details = screen.getByRole('button', { name: 'Mais detalhes' });
+    await user.click(details);
+    await user.click(screen.getByRole('button', { name: 'Adicionar data de término' }));
+    const start = screen.getByLabelText(/Data de início/i);
+    const end = screen.getByLabelText(/Data de término/i);
+    await user.tab();
+    expect(end).toHaveFocus();
+    fireEvent.change(start, { target: { value: '2027-03-10' } });
+    expect(end).toHaveValue('2027-03-10');
+    fireEvent.change(end, { target: { value: '2027-03-11' } });
+    await user.click(details);
+    fireEvent.change(start, { target: { value: '2027-03-12' } });
+    expect(end).toHaveValue('2027-03-11');
+    expect(end).toHaveAttribute('min', '2027-03-12');
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
+    await waitFor(() => expect(end).toHaveFocus());
+    expect(end).toHaveAccessibleDescription(
+      'A data de término deve ser igual ou posterior à data de início.',
+    );
+
+    fireEvent.change(start, { target: { value: '2027-03-15' } });
+    await waitFor(() =>
+      expect(start).toHaveAccessibleDescription(/data de início deve estar dentro/i),
+    );
+    fireEvent.change(start, { target: { value: '2027-03-12' } });
+    await user.click(screen.getByRole('button', { name: 'Usar a mesma data' }));
+    const startTime = screen.getByLabelText(/Horário de início/i);
+    const endTime = screen.getByLabelText(/Horário de término/i);
+    await user.type(endTime, '10:00');
+    await waitFor(() =>
+      expect(startTime).toHaveAccessibleDescription(/informe o horário de início/i),
+    );
+    await user.type(startTime, '11:00');
+    await waitFor(() =>
+      expect(endTime).toHaveAccessibleDescription(/horário de término deve ser posterior/i),
+    );
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains edits and prevents accidental exit when creating the activity fails', async () => {
+    const user = userEvent.setup();
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      throw new AxiosError(
+        'Internal Server Error',
+        'ERR_BAD_RESPONSE',
+        config,
+        {},
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: new AxiosHeaders(),
+          config,
+          data: { code: 'UNEXPECTED_ERROR' },
+        },
+      );
+    };
+
+    renderCreateActivity();
+    const title = await screen.findByLabelText(/Título da atividade/i);
+    await user.type(title, 'Passeio da manhã');
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não foi possível salvar/i);
+    expect(title).toHaveValue('Passeio da manhã');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(await screen.findByText('Descartar alterações não salvas?')).toBeInTheDocument();
   });
 });

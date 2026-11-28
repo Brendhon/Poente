@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -90,7 +90,7 @@ afterEach(() => {
 });
 
 describe('EditActivityPage', () => {
-  it('opens directly on Step 3, allows switching steps, and updates activity via PUT', async () => {
+  it('shows saved details and preserves them when updating the title via PUT', async () => {
     const user = userEvent.setup();
     let updatedPayload: unknown = null;
 
@@ -132,11 +132,12 @@ describe('EditActivityPage', () => {
       expect(screen.getByDisplayValue('Museu do Prado')).toBeInTheDocument();
     });
 
-    const stepper = screen.getByRole('navigation', { name: 'Etapas do cadastro de atividade' });
-    await user.click(within(stepper).getByRole('button', { name: 'Categoria' }));
-    expect(screen.getByText('Qual é o tipo de atividade?')).toBeInTheDocument();
-
-    await user.click(within(stepper).getByRole('button', { name: 'Detalhes e horário' }));
+    expect(screen.getByRole('button', { name: 'Mais detalhes' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByLabelText(/Horário de início/i)).toHaveValue('10:00');
+    expect(screen.getByLabelText(/Notas/i)).toHaveValue('Entrada principal');
 
     const titleInput = screen.getByLabelText(/Título da atividade/i);
     await user.clear(titleInput);
@@ -150,6 +151,11 @@ describe('EditActivityPage', () => {
       title: 'Museu Reina Sofía',
       type: 'leisure',
       subType: 'museum',
+      startDate: ACTIVITY.startDate,
+      endDate: ACTIVITY.endDate,
+      startTime: ACTIVITY.startTime,
+      endTime: ACTIVITY.endTime,
+      notes: ACTIVITY.notes,
     });
   });
 });

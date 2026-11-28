@@ -13,7 +13,7 @@ import {
   isActivityMissingOrInvalidIdError,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
-import { ActivityWizardForm, type ActivityWizardSubmitHelpers } from '../ui/ActivityWizardForm';
+import { ActivityForm, type ActivityFormSubmitHelpers } from '../ui/ActivityForm';
 
 export function EditActivityPage() {
   const { tripId = '', activityId = '' } = useParams();
@@ -26,7 +26,7 @@ export function EditActivityPage() {
 
   async function handleSubmit(
     payload: ActivityMutationPayload,
-    { allowNextNavigation }: ActivityWizardSubmitHelpers,
+    { allowNextNavigation }: ActivityFormSubmitHelpers,
   ) {
     setSubmitError(null);
     try {
@@ -148,7 +148,7 @@ export function EditActivityPage() {
 
       <Card>
         <CardContent>
-          <ActivityWizardForm
+          <ActivityForm
             key={activity.id}
             mode="edit"
             trip={trip}
