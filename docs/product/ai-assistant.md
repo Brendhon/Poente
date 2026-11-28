@@ -20,19 +20,25 @@ in natural language (`pt-BR`) like a real travel agent.
 - Emit concise pt-BR text plus **standardized structured response blocks** (`question`, `options`,
   `proposal`) so `web/` renders interactive choices, animated one-by-one option cards, and persisted
   confirmation cards.
-- Act on trip data through **tool calling**: automatic read tools plus structured single or batch
-  write proposals (create/update trip or create/edit/delete activities) gated by explicit user
-  confirmation.
+- Cover signed-in planning actions available in the product through tools backed by the owning
+  use cases. Phase 2 covers trip and activity management, travel profiles, and place search.
+  Authentication, session management, and conversation controls belong to the interface.
+- For account deletion requests, link to the [account settings flow](./user-flows.md#account-deletion).
+  Keep account deletion out of the tool registry.
 
 ### Phase 3 (Rich-planning intelligence)
 - Extend Phase 2's `UserProfile` and `TripProfile` reasoning with individual traveler profiles (age
   groups, individual pace, mobility, preferences).
+- Support saved travelers, trip rosters, and activity participation. Resolve names against the
+  relevant roster, ask when a person or activity is ambiguous, and preview the resulting
+  participants before confirming a change from all travelers to a specific selection. Apply the
+  same [participation rules](./domain-model.md#activity-participation) as the manual flow.
 - Compare `DecisionSlot` alternatives (`agency` vs. `direct`) with FX-converted total and
   per-person costs.
 - Explain inclusions, fare rules, baggage allowances, cancellation windows, refundability, and
   rescheduling conditions.
-- Propose updates to options/costs and generate concise pt-BR summaries ready to share with fellow
-  travelers.
+- Support management of decision slots, options, conditions, and costs through proposals, and
+  follow the [shareable summary flow](./user-flows.md#shareable-summary).
 
 ## Structured response protocol
 
@@ -44,18 +50,17 @@ by `web/`:
 2. **`options`:** returns curated alternatives (tours, restaurants, stays, enriched with minimal
    Google Places metadata) for `web/` to present **one option at a time** in an animated card deck
    (select/skip), sending only compact chosen IDs/labels back to the model.
-3. **`proposal`:** persists one or more pending write actions (create/update a `Trip` +
-   `TripProfile`, or create/update/delete `Activity` items) awaiting explicit confirmation.
+3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
+   for explicit confirmation.
 
 ## Non-negotiable product & security rules
 
-1. **Confirmation before writes (trip creation + activity batches, idempotent):** read tools run
-   automatically; any tool call that creates or updates a trip or creates, updates, or deletes
-   activities must return a persisted `proposal` (`pending`) and wait for explicit user
-   confirmation. Confirming a trip-creation proposal creates the trip and links the conversation's
-   `trip_id` automatically. Users can confirm individual items, click "Confirmar todas", or reject
-   ("Recusar"); proposal item states (`pending`, `confirmed`, `rejected`) are persisted in
-   PostgreSQL so reloads never lose state or re-execute mutations.
+1. **Confirmation before writes:** reads run automatically. Every write requires a persisted
+   `pending` proposal and explicit confirmation. Recheck permissions and the proposed state
+   before executing. If the change is stale, show the updated proposal for fresh confirmation.
+   Persist proposal outcomes so retries and reloads cannot repeat a write. Trip creation links the
+   conversation's `trip_id`. Trip deletion requires dedicated confirmation with the trip, period,
+   and affected data visible, outside any batch.
 2. **Streaming in pt-BR:** chat responses stream incrementally to `web/` (SSE) in Brazilian
    Portuguese.
 3. **Server-side only:** model calls live strictly in `api/` — API keys never reach `web/`.

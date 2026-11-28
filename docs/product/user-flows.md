@@ -8,9 +8,8 @@ overhead).
 - Public sign-in screen with "Entrar com Google" (Google Identity Services).
 - `web/` reads `googleClientId` alongside `apiBaseUrl` from `/environment.json` at runtime (zero
   build-time secrets) and sends the Google ID token to `api/` (`POST /auth/google`).
-- `api/` validates the Google token against `GOOGLE_CLIENT_ID`, upserts/resolves the user record
-  (no manual registration or user CRUD screens), and issues a signed Poente session JWT (7-day
-  expiry; no refresh token in MVP).
+- `api/` validates the Google token against `GOOGLE_CLIENT_ID`, upserts/resolves the user record,
+  and issues a signed Poente session JWT (7-day expiry; no refresh token in MVP).
 - `web/` stores the JWT and user summary through `shared/session/` (`localStorage`), redirects
   unauthenticated visitors on guarded routes to sign-in preserving the intended path as `next`, and
   clears user-scoped session keys on sign-out or `401`.
@@ -25,6 +24,15 @@ overhead).
   dashboard.
 - A Profile settings screen accessible from the App Shell lets users review or update these
   preferences at any time.
+- In Phase 3, **Meu perfil → Viajantes salvos** manages reusable companions. The **Eu** entry in the
+  trip traveler picker uses the owner's profile.
+
+### Account deletion
+
+- **Configurações → Conta → Excluir conta** shows the scope of deletion and asks for fresh
+  Google authentication for the same account and dedicated confirmation. Deletion removes the
+  Poente account and its owned data, ends the local session, and invalidates its existing tokens.
+  New account-owned data, including Atlas history and proposals, follows the same deletion flow.
 
 ## 3. Trip Dashboard — Phase 1 (extended in Phase 2)
 
@@ -46,8 +54,13 @@ overhead).
   confirmation.
 - Attempting to narrow trip dates when activities exist outside the new range displays a clear
   validation message stating how many activities must be moved or removed first.
+- In Phase 3, **Viajantes** is available during trip creation and from the trip workspace.
+  Users can add a saved person, create someone in place, or use **Usar viajantes de outra viagem**
+  to review and select people from an earlier roster. **Salvar para próximas viagens** is optional
+  for a trip-only traveler. **Remover da viagem** previews the impact on the itinerary before
+  confirmation. See [traveler and roster rules](./domain-model.md#travelers).
 
-## 5. Day-Grouped Itinerary & Multi-Step Activity Creation — Phase 1 (extended in Phase 2)
+## 5. Day-Grouped Itinerary & Multi-Step Activity Creation — Phase 1 (extended in Phases 2–3)
 
 - Trip detail screen displays each trip day in order:
   - Top-of-day banner/section for multi-day activities covering that date (notably `accommodation`).
@@ -66,6 +79,11 @@ overhead).
      times are set).
 - Activity detail view displays place metadata (address, rating, opening hours, website) when
   present and allows editing or deletion.
+- **Adicionar neste dia** opens activity creation with the selected day filled in.
+- In Phase 3, the activity form and details show **Participantes**. The form defaults to
+  **Todos os viajantes** and offers **Selecionar pessoas** from the trip roster. The details offer
+  **Editar participantes**. A link to the trip's **Viajantes** section handles missing people.
+  See [activity participation rules](./domain-model.md#activity-participation).
 
 ## 6. Atlas — AI Travel Assistant — Phase 2
 
@@ -73,6 +91,8 @@ overhead).
   (**"Planejar viagem com o Atlas"**, starting with no `tripId`) and from **inside a trip
   workspace** (dedicated tab or expanded mode alongside the itinerary; responsive on mobile
   `390x844` with zero horizontal overflow).
+- **Pedir ao Atlas** opens the trip conversation with the relevant day or activity in context
+  when launched from that item.
 - When a trip-less conversation confirms a trip-creation proposal, `api/` creates the trip
   (including any collected Trip Profile), links the conversation's `tripId` automatically, and
   `web/` transitions into that trip's workspace preserving the conversation thread.
@@ -86,24 +106,24 @@ overhead).
      (enriched with Google Places metadata) **one option at a time with simple transitions**,
      allowing the user to select or skip each option before feeding selections back into the
      conversation.
-  3. **Write confirmation card (`proposal`):** interactive card (single action or batch) for
-     creating/updating a trip or adding/editing/deleting itinerary activities, supporting per-item
-     approval, **"Confirmar todas"**, or **"Recusar"**, refreshing the trip/itinerary immediately
-     and preserving resolved states (`confirmed` / `rejected`) across reloads.
+  3. **Write confirmation card (`proposal`):** shows the proposed changes and supports per-item
+     approval, **"Confirmar todas"**, or **"Recusar"** for eligible batches. Confirmed changes refresh
+     the affected data, and resolved states persist across reloads. See
+     [confirmation rules](./ai-assistant.md#non-negotiable-product--security-rules).
 - Context & token controls: displays a subtle divider when auto-compaction has summarized older
   turns, plus manual **"Compactar conversa"** and **"Nova conversa"** actions.
 
 ## 7. Rich Planning & Shareable Summary — Phase 3
 
-- **Travelers:** manage individual trip traveler profiles (name/label, age group,
-  preferences/mobility notes) inside trip settings/workspace.
 - **Costs:** view total trip cost and per-person breakdown automatically converted to
   `Trip.defaultCurrency` (falling back to per-currency grouping if the FX provider is unavailable).
 - **Decision slots & options:** compare competing quotes (`agency` vs. `direct`) with structured
   conditions (baggage, cancellation, refundability, rescheduling), update status (`idea..booked`),
   and promote a chosen/booked option into an itinerary activity.
-- **Shareable summary:** generate a concise pt-BR text/Markdown trip summary ready to copy and send
-  to fellow travelers.
+### Shareable summary
+
+Preview dates, destinations, itinerary, and costs before choosing **Copiar resumo**, then show
+copy feedback. Omit private traveler notes.
 
 ## 8. Installable PWA — Phase 1
 

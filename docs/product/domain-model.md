@@ -89,11 +89,26 @@ assistant avoid repeating basic questions.
 Built on top of trips, profiles, and activities without breaking Phase 1–2 contracts:
 
 ### Travelers
-- Evolves Phase 2's summary `TripProfile` into a lightweight trip-scoped list of individual
-  traveler profiles (`name`/label, optional age group, optional individual pace, mobility, and
-  preference notes) with a derived `headcount` (minimum 1 when dividing costs).
-- Profiles require no user accounts and feed both per-person cost calculations and richer AI
-  recommendations.
+- A saved traveler is private to the trip owner and stores a display name plus optional age
+  group, pace, interests, and practical travel needs. The owner uses their existing `UserProfile`.
+  Companions require no Poente account.
+- A trip traveler has a trip-scoped identity and editable preferences. Adding a saved traveler
+  copies their preferences into the trip. Editing or removing the saved profile preserves
+  existing trip copies. Reusing a previous roster resolves linked people to their current saved
+  profiles when available and copies trip-only people from the source trip.
+- A named roster supplies the headcount when defined. Trips can still use the aggregate
+  `TripProfile.travelerCount` without a roster. Use a minimum divisor of one for cost estimates.
+
+### Activity participation
+- New activities default to all travelers. For future activities this selection follows the
+  trip roster. A specific selection contains only traveler identities from the same trip, with
+  additions to the roster requiring explicit selection. Existing activities without participation
+  data remain unspecified until reviewed.
+- Removing a traveler from the trip updates future participation and preserves the resolved
+  participation of past activities. Show impacts on future activities, including booked items,
+  before confirming. Removing someone from one activity affects only that activity.
+- Edits to participation preserve recorded costs and apply only to the Poente itinerary. The
+  trip-wide per-person estimate follows the trip headcount.
 
 ### Item lifecycle status
 - Added to `Activity` and `Option`: `idea` -> `quoted` -> `chosen` -> `booked`.
