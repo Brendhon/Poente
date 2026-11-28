@@ -32,6 +32,7 @@ web/.next/
 
 # Configuração local de agentes (IDs externos pessoais)
 .agents/*.local.md
+.claude/settings.local.json
 
 # Git hooks locais (sobrescritas pessoais do Lefthook)
 lefthook-local.yml
