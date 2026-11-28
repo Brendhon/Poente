@@ -27,6 +27,7 @@ import { TripStatusBadge } from '../ui/TripStatusBadge';
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [moveFeedback, setMoveFeedback] = useState<{ date: string; count: number } | null>(null);
   const selectedActivityId = searchParams.get('activity');
 
   const tripQuery = useTripQuery(tripId);
@@ -105,6 +106,16 @@ export function TripWorkspacePage() {
       focusDay.current = false;
     }
   }, [day, view]);
+
+  useEffect(() => {
+    if (!moveFeedback || day?.date !== moveFeedback.date) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = document.getElementById(`day-heading-${moveFeedback.date}`);
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [day?.date, moveFeedback]);
 
   function showView(nextView: string, date = day?.date) {
     const next = new URLSearchParams(searchParams);
@@ -273,7 +284,7 @@ export function TripWorkspacePage() {
         </div>
       </div>
 
-      {itineraryQuery.isError || !itinerary ? (
+      {!itinerary ? (
         <StateFeedback
           variant="error"
           title="Não foi possível carregar o roteiro"
@@ -302,6 +313,12 @@ export function TripWorkspacePage() {
               </button>
             ))}
           </div>
+          <p role="status" className={moveFeedback ? 'text-sm text-text-secondary' : 'sr-only'}>
+            {moveFeedback &&
+              (moveFeedback.count === 1
+                ? 'Atividade movida.'
+                : `${moveFeedback.count} atividades movidas.`)}
+          </p>
           {view === 'overview' ? (
             <ItineraryOverview
               tripId={trip.id}
@@ -319,6 +336,11 @@ export function TripWorkspacePage() {
                 <ItineraryDaySection
                   tripId={trip.id}
                   day={day}
+                  days={itinerary.days}
+                  onMoved={(date, count) => {
+                    setMoveFeedback({ date, count });
+                    showView('agenda', date);
+                  }}
                   onSelectActivity={handleSelectActivity}
                 />
               </div>

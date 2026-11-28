@@ -13,10 +13,13 @@ import {
 } from '../model/itinerary-formatters';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
+import { MoveActivitiesDialog } from './MoveActivitiesDialog';
 
 export interface ItineraryDaySectionProps {
   tripId: string;
   day: ItineraryDayDto;
+  days: ItineraryDayDto[];
+  onMoved: (date: string, count: number) => void;
   onSelectActivity: (activityId: string) => void;
 }
 
@@ -33,7 +36,13 @@ function ActivityPlaceSummary({ activity }: { activity: ActivityDto }) {
   );
 }
 
-export function ItineraryDaySection({ tripId, day, onSelectActivity }: ItineraryDaySectionProps) {
+export function ItineraryDaySection({
+  tripId,
+  day,
+  days,
+  onMoved,
+  onSelectActivity,
+}: ItineraryDaySectionProps) {
   const { fullLabel } = formatItineraryDayHeading(day.date);
   const isEmptyDay =
     day.banners.length === 0 && day.untimedItems.length === 0 && day.timedItems.length === 0;
@@ -76,18 +85,27 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
               </div>
             </div>
 
-            <Link
-              to={ROUTES.activityNew(tripId, { date: day.date })}
-              state={{ view: 'agenda', day: day.date }}
-              className={buttonVariants({
-                variant: 'secondary',
-                size: 'sm',
-                className: 'shrink-0',
-              })}
-            >
-              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Adicionar neste dia</span>
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <MoveActivitiesDialog
+                key={day.date}
+                tripId={tripId}
+                day={day}
+                days={days}
+                onMoved={onMoved}
+              />
+              <Link
+                to={ROUTES.activityNew(tripId, { date: day.date })}
+                state={{ view: 'agenda', day: day.date }}
+                className={buttonVariants({
+                  variant: 'secondary',
+                  size: 'sm',
+                  className: 'shrink-0',
+                })}
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Adicionar neste dia</span>
+              </Link>
+            </div>
           </div>
         </CardHeader>
 

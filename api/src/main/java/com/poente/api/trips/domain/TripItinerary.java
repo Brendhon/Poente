@@ -39,7 +39,7 @@ public record TripItinerary(UUID tripId, LocalDate startDate, LocalDate endDate,
         return new TripItinerary(trip.id(), trip.startDate(), trip.endDate(), List.copyOf(days));
     }
 
-    private static ItineraryDay buildDay(int dayNumber, LocalDate date, List<Activity> activities) {
+    public static ItineraryDay buildDay(int dayNumber, LocalDate date, List<Activity> activities) {
         List<Activity> banners = activities.stream()
                 .filter(activity -> activity.isBannerItem() && activity.coversDate(date))
                 .sorted(BANNER_ORDER)

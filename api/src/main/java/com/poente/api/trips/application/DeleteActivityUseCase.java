@@ -24,7 +24,7 @@ public class DeleteActivityUseCase {
     @Transactional
     public void execute(AuthPrincipal principal, UUID tripId, UUID activityId) {
         tripRepository
-                .findByIdAndOwner(tripId, principal.userId())
+                .findByIdAndOwnerForUpdate(tripId, principal.userId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));
         if (!activityRepository.deleteByIdAndTripId(activityId, tripId)) {
             throw new ActivityNotFoundException(activityId);

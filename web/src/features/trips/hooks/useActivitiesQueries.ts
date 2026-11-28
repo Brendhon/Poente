@@ -4,8 +4,12 @@ import {
   deleteActivity,
   getActivity,
   getTripItinerary,
+  moveActivities,
+  previewActivityMove,
   updateActivity,
   type ActivityMutationPayload,
+  type ActivityMoveSelection,
+  type ConfirmActivityMove,
 } from '../api/activities-api';
 import {
   isActivityMissingOrInvalidIdError,
@@ -78,6 +82,34 @@ export function useDeleteActivityMutation(tripId: string) {
       const activityKey = tripKeys.activity(tripId, activityId);
       await queryClient.cancelQueries({ queryKey: activityKey });
       queryClient.removeQueries({ queryKey: activityKey });
+      await queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) });
+    },
+  });
+}
+
+export function useActivityMovePreview(tripId: string, selection: ActivityMoveSelection) {
+  return useQuery({
+    queryKey: tripKeys.movePreview(tripId, selection),
+    queryFn: ({ signal }) => previewActivityMove(tripId, selection, signal),
+    enabled: Boolean(selection.destinationDate && selection.activityIds.length),
+    staleTime: 0,
+    networkMode: 'always',
+    retry: false,
+  });
+}
+
+export function useMoveActivitiesMutation(tripId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (confirmation: ConfirmActivityMove) => moveActivities(tripId, confirmation),
+    onSuccess: async (activities) => {
+      for (const activity of activities) {
+        const key = tripKeys.activity(tripId, activity.id);
+        await queryClient.cancelQueries({ queryKey: key });
+        queryClient.setQueryData(key, activity);
+      }
       await queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) });
     },
   });

@@ -133,3 +133,43 @@ export async function deleteActivity(tripId: string, activityId: string): Promis
     `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityId)}`,
   );
 }
+
+export interface ActivityMoveSelection {
+  sourceDate: string;
+  destinationDate: string;
+  activityIds: string[];
+}
+
+export interface ActivityMovePreview {
+  previewToken: string;
+  destinationDay: ItineraryDayDto;
+}
+
+export interface ConfirmActivityMove extends ActivityMoveSelection {
+  previewToken: string;
+  acceptOverlaps: boolean;
+}
+
+export async function previewActivityMove(
+  tripId: string,
+  selection: ActivityMoveSelection,
+  signal?: AbortSignal,
+): Promise<ActivityMovePreview> {
+  const { data } = await apiClient.post<ActivityMovePreview>(
+    `/trips/${encodeURIComponent(tripId)}/activities/move/preview`,
+    selection,
+    { signal },
+  );
+  return data;
+}
+
+export async function moveActivities(
+  tripId: string,
+  confirmation: ConfirmActivityMove,
+): Promise<ActivityDto[]> {
+  const { data } = await apiClient.post<ActivityDto[]>(
+    `/trips/${encodeURIComponent(tripId)}/activities/move`,
+    confirmation,
+  );
+  return data;
+}

@@ -5,12 +5,14 @@ import com.poente.api.trips.application.CreateActivityUseCase;
 import com.poente.api.trips.application.DeleteActivityUseCase;
 import com.poente.api.trips.application.GetActivityUseCase;
 import com.poente.api.trips.application.GetTripItineraryUseCase;
+import com.poente.api.trips.application.MoveActivitiesUseCase;
 import com.poente.api.trips.application.UpdateActivityUseCase;
 import com.poente.api.trips.domain.Activity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,18 +36,21 @@ public class TripActivityController {
     private final UpdateActivityUseCase updateActivityUseCase;
     private final DeleteActivityUseCase deleteActivityUseCase;
     private final GetTripItineraryUseCase getTripItineraryUseCase;
+    private final MoveActivitiesUseCase moveActivitiesUseCase;
 
     public TripActivityController(
             CreateActivityUseCase createActivityUseCase,
             GetActivityUseCase getActivityUseCase,
             UpdateActivityUseCase updateActivityUseCase,
             DeleteActivityUseCase deleteActivityUseCase,
-            GetTripItineraryUseCase getTripItineraryUseCase) {
+            GetTripItineraryUseCase getTripItineraryUseCase,
+            MoveActivitiesUseCase moveActivitiesUseCase) {
         this.createActivityUseCase = createActivityUseCase;
         this.getActivityUseCase = getActivityUseCase;
         this.updateActivityUseCase = updateActivityUseCase;
         this.deleteActivityUseCase = deleteActivityUseCase;
         this.getTripItineraryUseCase = getTripItineraryUseCase;
+        this.moveActivitiesUseCase = moveActivitiesUseCase;
     }
 
     @PostMapping("/activities")
@@ -90,6 +95,30 @@ public class TripActivityController {
             @PathVariable UUID activityId) {
         deleteActivityUseCase.execute(principal, tripId, activityId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/activities/move/preview")
+    @Operation(summary = "Preview a move of activities to another day")
+    public ActivityMoveRequests.PreviewResponse previewMove(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID tripId,
+            @Valid @RequestBody ActivityMoveRequests.PreviewRequest request) {
+        var preview = moveActivitiesUseCase.preview(principal, tripId, request.selection());
+        return new ActivityMoveRequests.PreviewResponse(
+                preview.token(), TripItineraryResponse.ItineraryDayResponse.from(preview.destinationDay()));
+    }
+
+    @PostMapping("/activities/move")
+    @Operation(summary = "Move the confirmed selection of activities atomically")
+    public List<ActivityResponse> moveActivities(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID tripId,
+            @Valid @RequestBody ActivityMoveRequests.ConfirmRequest request) {
+        return moveActivitiesUseCase
+                .confirm(principal, tripId, request.selection(), request.previewToken(), request.acceptOverlaps())
+                .stream()
+                .map(ActivityResponse::from)
+                .toList();
     }
 
     @GetMapping("/itinerary")

@@ -1,3 +1,4 @@
+import type { ActivityMoveSelection } from '../api/activities-api';
 import type { TripFilter } from '../api/trips-api';
 
 export const tripKeys = {
@@ -9,6 +10,9 @@ export const tripKeys = {
   detail: (tripId: string, today: string) => [...tripKeys.details(), tripId, today] as const,
   itineraries: () => [...tripKeys.all, 'itinerary'] as const,
   itinerary: (tripId: string) => [...tripKeys.itineraries(), tripId] as const,
+  movePreviews: (tripId: string) => [...tripKeys.all, 'move-preview', tripId] as const,
+  movePreview: (tripId: string, selection: ActivityMoveSelection) =>
+    [...tripKeys.movePreviews(tripId), selection] as const,
   activities: (tripId: string) => [...tripKeys.all, 'activity', tripId] as const,
   activity: (tripId: string, activityId: string) =>
     [...tripKeys.activities(tripId), activityId] as const,

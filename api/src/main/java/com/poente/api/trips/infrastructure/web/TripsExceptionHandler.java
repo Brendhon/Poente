@@ -1,6 +1,7 @@
 package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.shared.web.ApiErrorResponse;
+import com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictException;
 import com.poente.api.trips.domain.ActivityNotFoundException;
 import com.poente.api.trips.domain.InvalidActivityException;
 import com.poente.api.trips.domain.InvalidTripException;
@@ -39,6 +40,12 @@ public class TripsExceptionHandler {
                         "TRIP_DATES_CONFLICT_WITH_ACTIVITIES",
                         ex.getMessage(),
                         Map.of("affectedActivitiesCount", ex.affectedActivitiesCount())));
+    }
+
+    @ExceptionHandler(MoveConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleMoveConflict(MoveConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse("Conflict", ex.reason().name(), ex.getMessage()));
     }
 
     @ExceptionHandler({InvalidTripException.class, InvalidActivityException.class})
