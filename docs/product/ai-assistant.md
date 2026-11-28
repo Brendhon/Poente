@@ -22,6 +22,9 @@ in natural language (`pt-BR`) like a real travel agent.
   combine with reliably.
 - Stay on travel and Poente topics: refuse unrelated requests in one sentence and, in mixed
   requests, answer only the travel part.
+- Offer per-conversation details on demand: models used, token consumption with an estimated cost,
+  latency per reply, and failures in plain language. Never expose raw logs, provider error messages,
+  or planner internals such as intents and stages.
 - Guide decision ordering (e.g., pick key tours/activities first, then choose a well-located hotel)
   and assemble day-by-day itineraries.
 - When asked where activities could fit, consult the itinerary, respect the commitments the
@@ -64,6 +67,9 @@ by `web/`:
    (select/skip), sending only compact chosen IDs/labels back to the model.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation.
+
+Replies grounded on a web search also carry their sources (title and link) so `web/` shows them next
+to the text and the traveler can verify time-sensitive facts.
 
 ## Non-negotiable product & security rules
 
