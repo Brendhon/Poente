@@ -53,6 +53,13 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void atlasUsesOnlyPublishedTripAndAuthDomains() {
+        noClasses().that().resideInAPackage("..assistant..").should().dependOnClassesThat()
+                .resideInAnyPackage("..auth.application..","..auth.infrastructure..","..trips.application..","..trips.infrastructure..","..places..")
+                .check(classes);
+    }
+
+    @Test
     void restControllersOnlyInInfrastructureWeb() {
         classes()
                 .that()

@@ -1,0 +1,151 @@
+package com.poente.api.assistant.infrastructure.web;
+
+import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.port.ConversationRepository;
+import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.security.AuthPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.io.*;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.ObjectMapper;
+
+@RestController
+@RequestMapping("/assistant/conversations")
+@Tag(name = "Atlas", description = "Private travel planning conversations")
+public class AtlasController {
+    private final ConversationRepository store;
+    private final AtlasChat chat;
+    private final ObjectMapper json;
+
+    public AtlasController(ConversationRepository store, AtlasChat chat, ObjectMapper json) {
+        this.store = store;
+        this.chat = chat;
+        this.json = json;
+    }
+
+    public record Start(UUID tripId) {}
+
+    public record Send(@NotNull UUID clientMessageId, @NotBlank @Size(max = 4000) String text) {}
+
+    public record Cursor(long compactedUntilMessageId) {}
+
+    @GetMapping("/active")
+    @Operation(summary = "Resume the active conversation in a scope")
+    public ResponseEntity<Conversation> active(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestParam(required = false) UUID tripId) {
+        return store.active(principal.userId(), tripId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Archive the previous conversation and start a new one")
+    public Conversation create(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestBody(required = false) Start start) {
+        return store.create(principal.userId(), start == null ? null : start.tripId());
+    }
+
+    @GetMapping
+    @Operation(summary = "List conversations in a scope")
+    public ConversationRepository.Page<Conversation> list(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestParam(required = false) UUID tripId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return store.list(principal.userId(), tripId, Math.max(0, page), Math.clamp(size, 1, 200));
+    }
+
+    @GetMapping("/{id}/messages")
+    @Operation(summary = "Read conversation turns newest first")
+    public ConversationRepository.History history(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return store.history(principal.userId(), id, Math.max(0, page), Math.clamp(size, 1, 200));
+    }
+
+    @PostMapping("/{id}/compact")
+    @Operation(summary = "Compact older turns and return the current history marker")
+    public Cursor compact(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable UUID id) {
+        return new Cursor(chat.compact(principal.userId(), id, true).compactedUntilMessageId());
+    }
+
+    @PostMapping(value = "/{id}/messages", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(
+            summary = "Stream a reply or replay a previously submitted turn",
+            description = """
+            Each SSE data payload is JSON. accepted contains id and status, delta contains text,
+            and done contains id and the full persisted text. error carries ATLAS_GENERATION_FAILED.
+            Replaying a pending clientMessageId returns accepted only; consult history for completion.
+            Retry a failed turn explicitly with a new clientMessageId. Before streaming, invalid input
+            returns 400, unknown or foreign resources 404, and conflicting operations 409.
+            """)
+    public void send(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody Send send,
+            HttpServletResponse response)
+            throws IOException {
+        var reservation =
+                store.reserve(principal.userId(), id, send.clientMessageId(), send.text());
+        response.setContentType("text/event-stream;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("X-Accel-Buffering", "no");
+        var stream = new Events(response, json);
+        var turn = reservation.turn();
+        stream.emit("accepted", Map.of("id", turn.id(), "status", turn.status()));
+        if (!reservation.fresh()) {
+            if (turn.status().equals("completed"))
+                stream.emit("done", Map.of("id", turn.id(), "text", turn.answer()));
+            if (turn.status().equals("failed"))
+                stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
+            return;
+        }
+        try {
+            String answer =
+                    chat.reply(
+                            principal.userId(),
+                            id,
+                            turn,
+                            chunk -> stream.emit("delta", Map.of("text", chunk)));
+            stream.emit("done", Map.of("id", turn.id(), "text", answer));
+        } catch (RuntimeException failure) {
+            stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
+        }
+    }
+
+    private static class Events {
+        private final HttpServletResponse response;
+        private final ObjectMapper json;
+        private boolean disconnected;
+
+        Events(HttpServletResponse response, ObjectMapper json) {
+            this.response = response;
+            this.json = json;
+        }
+
+        void emit(String event, Object data) {
+            if (disconnected) return;
+            try {
+                var out = response.getOutputStream();
+                out.write(
+                        ("event: " + event + "\ndata: " + json.writeValueAsString(data) + "\n\n")
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                response.flushBuffer();
+            } catch (IOException ex) {
+                disconnected = true;
+            }
+        }
+    }
+}

@@ -1,0 +1,284 @@
+package com.poente.api.assistant.infrastructure.persistence;
+
+import static com.poente.api.assistant.domain.ConversationFailure.Reason.*;
+
+import com.poente.api.assistant.application.port.ConversationRepository;
+import com.poente.api.assistant.domain.*;
+import com.poente.api.trips.domain.port.TripRepository;
+import java.util.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+@Repository
+public class ConversationStore implements ConversationRepository {
+    private static final String FIELDS =
+            "id, trip_id, archived, updated_at, compacted_until_message_id";
+    private static final String TURN_FIELDS =
+            "id, client_message_id, question, answer, case when status='pending' and"
+                    + " expires_at<=now() then 'failed' else status end as status, created_at";
+    private final JdbcClient db;
+    private final TripRepository trips;
+
+    public ConversationStore(JdbcClient db, TripRepository trips) {
+        this.db = db;
+        this.trips = trips;
+    }
+
+    private void scope(UUID owner, UUID trip) {
+        if (trip != null && trips.findByIdAndOwner(trip, owner).isEmpty())
+            throw new ConversationFailure(NOT_FOUND);
+    }
+
+    private String predicate(UUID trip) {
+        return trip == null
+                ? "owner_user_id=? and trip_id is null"
+                : "owner_user_id=? and trip_id=?";
+    }
+
+    private JdbcClient.StatementSpec scoped(String prefix, String suffix, UUID owner, UUID trip) {
+        var query = db.sql(prefix + predicate(trip) + suffix).param(owner);
+        return trip == null ? query : query.param(trip);
+    }
+
+    public Optional<Conversation> active(UUID owner, UUID trip) {
+        scope(owner, trip);
+        return scoped(
+                        "select " + FIELDS + " from assistant_conversations where ",
+                        " and not archived",
+                        owner,
+                        trip)
+                .query(Conversation.class)
+                .optional();
+    }
+
+    public Page<Conversation> list(UUID owner, UUID trip, int page, int size) {
+        scope(owner, trip);
+        var rows =
+                scoped(
+                                "select " + FIELDS + " from assistant_conversations where ",
+                                " order by updated_at desc,id limit ? offset ?",
+                                owner,
+                                trip)
+                        .param(size)
+                        .param((long) page * size)
+                        .query(Conversation.class)
+                        .list();
+        long total =
+                scoped("select count(*) from assistant_conversations where ", "", owner, trip)
+                        .query(Long.class)
+                        .single();
+        return new Page<>(rows, total, page, size);
+    }
+
+    @Transactional
+    public Conversation create(UUID owner, UUID trip) {
+        scope(owner, trip);
+        lockScope(owner);
+        scoped(
+                        "update assistant_conversations set archived=true where ",
+                        " and not archived",
+                        owner,
+                        trip)
+                .update();
+        return db.sql(
+                        "insert into assistant_conversations(id,owner_user_id,trip_id) values"
+                                + " (?,?,?) returning "
+                                + FIELDS)
+                .param(UUID.randomUUID())
+                .param(owner)
+                .param(trip)
+                .query(Conversation.class)
+                .single();
+    }
+
+    private void lockScope(UUID owner) {
+        db.sql("select pg_advisory_xact_lock(hashtextextended(?,0))")
+                .param(owner.toString())
+                .query((r, i) -> true)
+                .single();
+    }
+
+    @Transactional
+    public void linkCreatedTrip(UUID owner, UUID id, UUID trip) {
+        Objects.requireNonNull(trip);
+        lockScope(owner);
+        scope(owner, trip);
+        var c = owned(owner, id, true);
+        if (c.archived() || c.tripId() != null || active(owner, trip).isPresent())
+            throw new ConversationFailure(CONFLICT);
+        db.sql("update assistant_conversations set trip_id=? where id=?")
+                .param(trip)
+                .param(id)
+                .update();
+    }
+
+    public Conversation owned(UUID owner, UUID id, boolean lock) {
+        return db.sql(
+                        "select "
+                                + FIELDS
+                                + " from assistant_conversations where owner_user_id=? and id=?"
+                                + (lock ? " for update" : ""))
+                .param(owner)
+                .param(id)
+                .query(Conversation.class)
+                .optional()
+                .orElseThrow(() -> new ConversationFailure(NOT_FOUND));
+    }
+
+    public History history(UUID owner, UUID id, int page, int size) {
+        var c = owned(owner, id, false);
+        var rows =
+                db.sql(
+                                "select "
+                                        + TURN_FIELDS
+                                        + " from assistant_messages where conversation_id=? order"
+                                        + " by id desc limit ? offset ?")
+                        .param(id)
+                        .param(size)
+                        .param((long) page * size)
+                        .query(Turn.class)
+                        .list();
+        long total =
+                db.sql("select count(*) from assistant_messages where conversation_id=?")
+                        .param(id)
+                        .query(Long.class)
+                        .single();
+        return new History(rows, total, page, size, c.compactedUntilMessageId());
+    }
+
+    @Transactional
+    public Reservation reserve(UUID owner, UUID id, UUID key, String question) {
+        var c = owned(owner, id, true);
+        db.sql(
+                        "update assistant_messages set status='failed' where conversation_id=? and"
+                                + " status='pending' and expires_at<=now()")
+                .param(id)
+                .update();
+        var prior =
+                db.sql(
+                                "select "
+                                        + TURN_FIELDS
+                                        + " from assistant_messages where conversation_id=? and"
+                                        + " client_message_id=?")
+                        .param(id)
+                        .param(key)
+                        .query(Turn.class)
+                        .optional();
+        if (prior.isPresent()) {
+            if (!prior.get().question().equals(question)) throw new ConversationFailure(CONFLICT);
+            return new Reservation(prior.get(), false);
+        }
+        if (c.archived()
+                || hasPendingTurn(id)
+                || db.sql(
+                                "select compaction_lease is not null and"
+                                    + " compaction_expires_at>now() from assistant_conversations"
+                                    + " where id=?")
+                        .param(id)
+                        .query(Boolean.class)
+                        .single()) throw new ConversationFailure(CONFLICT);
+        var turn =
+                db.sql(
+                                "insert into"
+                                    + " assistant_messages(conversation_id,client_message_id,question,status,expires_at)"
+                                    + " values(?,?,?,'pending',now()+interval '120 seconds')"
+                                    + " returning "
+                                        + TURN_FIELDS)
+                        .param(id)
+                        .param(key)
+                        .param(question)
+                        .query(Turn.class)
+                        .single();
+        db.sql("update assistant_conversations set updated_at=now() where id=?").param(id).update();
+        return new Reservation(turn, true);
+    }
+
+    private boolean hasPendingTurn(UUID id) {
+        return db.sql(
+                        "select exists(select 1 from assistant_messages where conversation_id=? and"
+                            + " status='pending' and expires_at>now())")
+                .param(id)
+                .query(Boolean.class)
+                .single();
+    }
+
+    public boolean finish(long turn, String answer) {
+        return db.sql(
+                                "update assistant_messages set answer=?,status=? where id=? and"
+                                        + " status='pending' and expires_at>now()")
+                        .param(answer)
+                        .param(answer == null ? "failed" : "completed")
+                        .param(turn)
+                        .update()
+                == 1;
+    }
+
+    public Memory memory(UUID owner, UUID id) {
+        return db.sql(
+                        "select compacted_summary,compacted_until_message_id from"
+                                + " assistant_conversations where owner_user_id=? and id=?")
+                .param(owner)
+                .param(id)
+                .query(Memory.class)
+                .optional()
+                .orElseThrow(() -> new ConversationFailure(NOT_FOUND));
+    }
+
+    public List<Turn> recent(UUID id, long cursor, int limit) {
+        return db.sql(
+                        "select "
+                                + TURN_FIELDS
+                                + " from assistant_messages where conversation_id=? and id>? and"
+                                + " status='completed' order by id limit ?")
+                .param(id)
+                .param(cursor)
+                .param(limit)
+                .query(Turn.class)
+                .list();
+    }
+
+    @Transactional
+    public boolean claimCompaction(UUID owner, UUID id, long cursor, UUID lease, boolean manual) {
+        owned(owner, id, true);
+        if (manual && hasPendingTurn(id)) throw new ConversationFailure(CONFLICT);
+        return db.sql(
+                                """
+                                update assistant_conversations set compaction_lease=?,compaction_expires_at=now()+interval '55 seconds'
+                                where owner_user_id=? and id=? and compacted_until_message_id=?
+                                and (compaction_lease is null or compaction_expires_at<=now())
+                                """)
+                        .param(lease)
+                        .param(owner)
+                        .param(id)
+                        .param(cursor)
+                        .update()
+                == 1;
+    }
+
+    public void releaseCompaction(UUID id, UUID lease) {
+        db.sql(
+                        "update assistant_conversations set"
+                            + " compaction_lease=null,compaction_expires_at=null where id=? and"
+                            + " compaction_lease=?")
+                .param(id)
+                .param(lease)
+                .update();
+    }
+
+    public void updateMemory(UUID owner, UUID id, UUID lease, long cursor, String summary) {
+        if (db.sql(
+                                """
+                                update assistant_conversations set compacted_summary=?,compacted_until_message_id=?,
+                                       compaction_lease=null,compaction_expires_at=null
+                                where owner_user_id=? and id=? and compaction_lease=?
+                                """)
+                        .param(summary)
+                        .param(cursor)
+                        .param(owner)
+                        .param(id)
+                        .param(lease)
+                        .update()
+                != 1) throw new ConversationFailure(CONFLICT);
+    }
+}

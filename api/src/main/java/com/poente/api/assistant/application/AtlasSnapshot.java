@@ -1,0 +1,127 @@
+package com.poente.api.assistant.application;
+
+import com.poente.api.assistant.domain.ConversationFailure;
+import com.poente.api.auth.domain.MobilityAccessibility;
+import com.poente.api.auth.domain.port.UserProfileRepository;
+import com.poente.api.trips.domain.*;
+import com.poente.api.trips.domain.port.*;
+import java.time.*;
+import java.time.format.TextStyle;
+import java.util.*;
+import org.springframework.stereotype.Component;
+
+@Component
+public class AtlasSnapshot {
+    private final TripRepository trips;
+    private final ActivityRepository activities;
+    private final UserProfileRepository profiles;
+    private final Clock clock;
+
+    public AtlasSnapshot(
+            TripRepository trips,
+            ActivityRepository activities,
+            UserProfileRepository profiles,
+            Clock clock) {
+        this.trips = trips;
+        this.activities = activities;
+        this.profiles = profiles;
+        this.clock = clock;
+    }
+
+    private static void field(StringBuilder out, String name, Object value) {
+        if (value != null && !(value instanceof Collection<?> c && c.isEmpty()))
+            out.append(name).append('=').append(value).append('\n');
+    }
+
+    public String build(UUID owner, UUID tripId, String question) {
+        var out = new StringBuilder();
+        profiles.findByUserId(owner)
+                .ifPresent(
+                        p -> {
+                            if (p.birthDate() != null)
+                                field(
+                                        out,
+                                        "idade",
+                                        Period.between(p.birthDate(), LocalDate.now(clock))
+                                                .getYears());
+                            if (p.mobilityAccessibility() != MobilityAccessibility.NONE)
+                                field(out, "mobilidade", p.mobilityAccessibility());
+                            field(out, "acessibilidade", p.mobilityAccessibilityNote());
+                            field(out, "interesses", p.travelInterests());
+                            field(out, "ritmo", p.preferredPace());
+                        });
+        if (tripId == null) return out.toString();
+        var trip =
+                trips.findByIdAndOwner(tripId, owner)
+                        .orElseThrow(
+                                () ->
+                                        new ConversationFailure(
+                                                ConversationFailure.Reason.NOT_FOUND));
+        field(out, "viagem", trip.name());
+        field(out, "país", trip.country().name());
+        field(out, "destinos", trip.destinations());
+        field(out, "período", trip.startDate() + " / " + trip.endDate());
+        var profile = trip.profile();
+        field(out, "viajantes", profile.travelerCount());
+        field(out, "grupo", profile.groupComposition());
+        field(out, "orçamento", profile.budgetTier());
+        field(out, "ritmo do grupo", profile.pace());
+        field(out, "interesses do grupo", profile.tripInterests());
+        field(out, "restrições", profile.groupConstraints());
+        var locale = Locale.forLanguageTag("pt-BR");
+        String query = question.toLowerCase(locale);
+        Set<DayOfWeek> weekdays = EnumSet.noneOf(DayOfWeek.class);
+        for (var day : DayOfWeek.values())
+            if (query.contains(day.getDisplayName(TextStyle.FULL, locale).split("-")[0]))
+                weekdays.add(day);
+        var dates = new HashSet<LocalDate>();
+        var dateMatches =
+                java.util.regex.Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b").matcher(query);
+        while (dateMatches.find())
+            try {
+                dates.add(LocalDate.parse(dateMatches.group()));
+            } catch (DateTimeException ignored) {
+            }
+        var sorted = new ArrayList<>(activities.findAllByTripId(tripId));
+        sorted.sort(
+                Comparator.comparing(
+                                (Activity a) ->
+                                        dates.stream().noneMatch(a::coversDate)
+                                                && weekdays.stream()
+                                                        .noneMatch(
+                                                                day ->
+                                                                        a.coversDate(
+                                                                                a.startDate()
+                                                                                        .with(
+                                                                                                java
+                                                                                                        .time
+                                                                                                        .temporal
+                                                                                                        .TemporalAdjusters
+                                                                                                        .nextOrSame(
+                                                                                                                day)))))
+                        .thenComparing(Activity::startDate)
+                        .thenComparing(
+                                Activity::startTime,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Activity::id));
+        int agendaStart = out.length();
+        LocalDate previous = null;
+        for (var a : sorted) {
+            String row =
+                    (a.startDate().equals(previous) ? "" : a.startDate() + "\n")
+                            + (a.isMultiDay() ? "até " + a.endDate() + " " : "")
+                            + (a.startTime() == null ? "" : a.startTime() + " ")
+                            + (a.endTime() == null ? "" : a.endTime() + " ")
+                            + a.title()
+                            + "\n";
+            if (out.length() - agendaStart + row.length() > 2400) {
+                out.append(
+                        "Agenda parcial. Outros compromissos podem ocupar os horários omitidos.");
+                break;
+            }
+            out.append(row);
+            previous = a.startDate();
+        }
+        return out.toString();
+    }
+}
