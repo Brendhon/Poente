@@ -5,6 +5,7 @@ import { loadGoogleIdentityScript } from '../model/google-identity';
 export interface GoogleSignInButtonProps {
   clientId: string;
   disabled?: boolean;
+  nonce?: string;
   onCredential: (idToken: string) => void;
 }
 
@@ -13,6 +14,7 @@ type ScriptStatus = 'loading' | 'ready' | 'error';
 export function GoogleSignInButton({
   clientId,
   disabled = false,
+  nonce,
   onCredential,
 }: GoogleSignInButtonProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -41,8 +43,9 @@ export function GoogleSignInButton({
         googleId.initialize({
           client_id: clientId,
           ux_mode: 'popup',
+          ...(nonce ? { nonce, auto_select: false } : {}),
           callback: (response) => {
-            if (response.credential) {
+            if (active && response.credential) {
               onCredentialRef.current(response.credential);
             }
           },
@@ -73,7 +76,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [clientId, attempt]);
+  }, [clientId, nonce, attempt]);
 
   if (scriptStatus === 'error') {
     return (

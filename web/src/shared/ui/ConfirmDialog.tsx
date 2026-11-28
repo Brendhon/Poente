@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
 import { Button } from './Button';
 
 export interface ConfirmDialogProps {
@@ -7,10 +8,13 @@ export interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  trigger?: ReactElement;
+  children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: 'danger' | 'primary';
   isConfirming?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
 }
 
@@ -19,10 +23,13 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  trigger,
+  children,
   confirmLabel = 'Confirmar',
   cancelLabel = 'Cancelar',
   variant = 'danger',
   isConfirming = false,
+  confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   function handleOpenChange(nextOpen: boolean) {
@@ -34,6 +41,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
+      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
         <Dialog.Content
@@ -69,6 +77,7 @@ export function ConfirmDialog({
           <Dialog.Description className="mt-2 text-sm leading-relaxed text-text-secondary">
             {description}
           </Dialog.Description>
+          {children}
 
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Dialog.Close asChild>
@@ -78,6 +87,7 @@ export function ConfirmDialog({
             </Dialog.Close>
             <Button
               variant={variant}
+              disabled={confirmDisabled}
               isLoading={isConfirming}
               onClick={() => {
                 onConfirm();

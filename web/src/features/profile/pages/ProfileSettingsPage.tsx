@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Check } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
 import { useAuth } from '@/shared/session';
@@ -27,6 +27,7 @@ import {
   toUpdateProfilePayload,
   type ProfileFormValues,
 } from '../model/profile-form-schema';
+import { AccountSettings } from '../ui/AccountSettings';
 import {
   BirthAndMobilityFields,
   TravelInterestsFields,
@@ -46,9 +47,10 @@ function getInitials(name: string): string {
 
 interface ProfileSettingsFormProps {
   initialProfile: UserProfile;
+  resetNavigationGuard: RefObject<boolean>;
 }
 
-function ProfileSettingsForm({ initialProfile }: ProfileSettingsFormProps) {
+function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSettingsFormProps) {
   const updateMutation = useUpdateUserProfileMutation();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
@@ -69,7 +71,11 @@ function ProfileSettingsForm({ initialProfile }: ProfileSettingsFormProps) {
 
   const noteValue = useWatch({ control, name: 'mobilityAccessibilityNote' }) ?? '';
 
-  const { isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard({ isDirty });
+  const { isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard({
+    isDirty,
+    externalBypassRef: resetNavigationGuard,
+    allowHashChanges: true,
+  });
 
   async function onSubmit(values: ProfileFormValues) {
     setSubmitError(null);
@@ -201,44 +207,25 @@ function ProfileSettingsForm({ initialProfile }: ProfileSettingsFormProps) {
 }
 
 export function ProfileSettingsPage() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
   const profileQuery = useUserProfileQuery(Boolean(user));
   const [failedPictureUrl, setFailedPictureUrl] = useState<string | null>(null);
+  const resetNavigationGuard = useRef(false);
 
   const showAvatarImage = Boolean(user?.pictureUrl) && failedPictureUrl !== user?.pictureUrl;
 
-  if (profileQuery.isLoading) {
-    return (
-      <section
-        role="status"
-        aria-label="Carregando perfil"
-        className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
-      >
-        <Skeleton className="h-6 w-36" />
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-4 w-72" />
-        </div>
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-80 w-full rounded-xl" />
-      </section>
-    );
-  }
+  useEffect(() => {
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.();
+    }
+  }, [hash, profileQuery.isSuccess, user?.id]);
 
-  if (profileQuery.isError || !profileQuery.data) {
-    return (
-      <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <StateFeedback
-          variant="error"
-          title="Não foi possível carregar seu perfil"
-          description={getProfileLoadErrorMessage(profileQuery.error)}
-          actionLabel="Tentar novamente"
-          onAction={() => {
-            void profileQuery.refetch();
-          }}
-        />
-      </section>
-    );
+  function handleAccountDeleted() {
+    resetNavigationGuard.current = true;
+    signOut();
+    void navigate(ROUTES.login, { replace: true, flushSync: true });
   }
 
   return (
@@ -254,15 +241,15 @@ export function ProfileSettingsPage() {
 
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
-            Meu perfil
+            Configurações
           </h1>
           <p className="mt-1 text-sm text-text-secondary">
-            Gerencie suas preferências pessoais de viagem para seus próximos roteiros.
+            Gerencie suas preferências de viagem e sua conta.
           </p>
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-20">
           {user ? (
             <Card variant="elevated">
@@ -291,22 +278,50 @@ export function ProfileSettingsPage() {
             </Card>
           ) : null}
 
-          <nav aria-label="Seções do perfil" className="flex flex-wrap gap-2 lg:flex-col">
+          <nav aria-label="Seções de configurações" className="flex flex-wrap gap-2 lg:flex-col">
             {[
-              ['mobility', 'Dados e mobilidade'],
-              ['preferences', 'Interesses e ritmo'],
+              ...(profileQuery.isSuccess
+                ? [
+                    ['mobility', 'Dados e mobilidade'],
+                    ['preferences', 'Interesses e ritmo'],
+                  ]
+                : []),
+              ['account', 'Conta'],
             ].map(([id, label]) => (
-              <a
+              <Link
                 key={id}
-                href={`#${id}`}
+                to={{ hash: `#${id}` }}
                 className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-accent-text hover:bg-accent-soft"
               >
                 {label}
-              </a>
+              </Link>
             ))}
           </nav>
         </aside>
-        <ProfileSettingsForm initialProfile={profileQuery.data} />
+        <div className="min-w-0 space-y-6">
+          {profileQuery.isLoading ? (
+            <div role="status" aria-label="Carregando perfil" className="space-y-6">
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <Skeleton className="h-80 w-full rounded-xl" />
+            </div>
+          ) : profileQuery.isError || !profileQuery.data ? (
+            <StateFeedback
+              variant="error"
+              title="Não foi possível carregar seu perfil"
+              description={getProfileLoadErrorMessage(profileQuery.error)}
+              actionLabel="Tentar novamente"
+              onAction={() => void profileQuery.refetch()}
+            />
+          ) : (
+            <ProfileSettingsForm
+              initialProfile={profileQuery.data}
+              resetNavigationGuard={resetNavigationGuard}
+            />
+          )}
+          {user ? (
+            <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
+          ) : null}
+        </div>
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import { useBlocker } from 'react-router-dom';
 export interface UseUnsavedChangesGuardOptions {
   isDirty: boolean;
   externalBypassRef?: RefObject<boolean>;
+  allowHashChanges?: boolean;
 }
 
 export interface UnsavedChangesGuard {
@@ -16,6 +17,7 @@ export interface UnsavedChangesGuard {
 export function useUnsavedChangesGuard({
   isDirty,
   externalBypassRef,
+  allowHashChanges = false,
 }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard {
   const bypassRef = useRef(false);
 
@@ -29,7 +31,7 @@ export function useUnsavedChangesGuard({
     return (
       currentLocation.pathname !== nextLocation.pathname ||
       currentLocation.search !== nextLocation.search ||
-      currentLocation.hash !== nextLocation.hash
+      (!allowHashChanges && currentLocation.hash !== nextLocation.hash)
     );
   });
 

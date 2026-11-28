@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 import { Suspense, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { needsOnboarding, useUserProfileQuery } from '@/features/profile';
@@ -76,7 +76,7 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                 <Link
                   to={ROUTES.profile}
                   aria-current={isOnProfilePage ? 'page' : undefined}
-                  title={`${user.name} (${user.email}) — Meu perfil`}
+                  title={`${user.name} (${user.email}) — Configurações`}
                   className={cn(
                     'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 transition-colors duration-150 motion-reduce:transition-none',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
@@ -94,7 +94,7 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-text"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-text-primary"
                     >
                       {getUserInitials(user.name)}
                     </span>
@@ -110,7 +110,8 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                   <span className="max-w-[96px] truncate text-sm font-medium text-text-primary sm:hidden">
                     {user.name}
                   </span>
-                  <span className="sr-only">, Meu perfil</span>
+                  <Settings className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+                  <span className="sr-only">, Configurações</span>
                 </Link>
 
                 <Button

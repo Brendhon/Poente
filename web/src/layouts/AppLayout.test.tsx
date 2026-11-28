@@ -107,7 +107,7 @@ describe('AppLayout', () => {
     });
 
     expect(screen.getByRole('link', { name: 'Poente' })).toHaveAttribute('href', ROUTES.home);
-    expect(screen.getByRole('link', { name: /Meu perfil/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Configurações/i })).toHaveAttribute(
       'href',
       ROUTES.profile,
     );
@@ -115,7 +115,7 @@ describe('AppLayout', () => {
     expect(screen.getAllByText('Ana Silva').length).toBeGreaterThan(0);
     expect(screen.getByText('AS')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: /Meu perfil/i }));
+    await user.click(screen.getByRole('link', { name: /Configurações/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Tela de Perfil')).toBeInTheDocument();

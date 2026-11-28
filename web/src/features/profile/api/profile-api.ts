@@ -1,5 +1,20 @@
 import { apiClient } from '@/shared/api/http-client';
 
+export async function createAccountDeletionChallenge(signal: AbortSignal): Promise<string> {
+  const { data } = await apiClient.post<{ nonce: string }>(
+    '/auth/me/deletion/challenge',
+    undefined,
+    {
+      signal,
+    },
+  );
+  return data.nonce;
+}
+
+export async function deleteAccount(idToken: string): Promise<void> {
+  await apiClient.post('/auth/me/deletion', { idToken, confirmed: true });
+}
+
 export type MobilityAccessibility =
   'none' | 'limited_walking' | 'wheelchair' | 'stroller' | 'other';
 

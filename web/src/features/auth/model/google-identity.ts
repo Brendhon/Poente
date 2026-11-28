@@ -7,6 +7,7 @@ export interface GoogleIdConfiguration {
   callback: (response: GoogleCredentialResponse) => void;
   ux_mode?: 'popup' | 'redirect';
   auto_select?: boolean;
+  nonce?: string;
 }
 
 export interface GoogleButtonConfiguration {

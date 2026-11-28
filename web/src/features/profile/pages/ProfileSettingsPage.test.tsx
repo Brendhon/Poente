@@ -1,14 +1,23 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SignInPage } from '@/features/auth';
 import { apiClient } from '@/shared/api/http-client';
+import { loadRuntimeConfig } from '@/shared/environment/runtime-config';
 import { ROUTES } from '@/shared/routes/routes';
-import { AuthProvider, saveAuthSession } from '@/shared/session';
+import {
+  AuthProvider,
+  getAccessToken,
+  getCachedUser,
+  RequireAuth,
+  saveAuthSession,
+  setAccessToken,
+} from '@/shared/session';
 import type { UserProfile } from '../api/profile-api';
 import { ProfileSettingsPage } from './ProfileSettingsPage';
 
@@ -34,25 +43,95 @@ function setupAuthSession() {
   });
 }
 
-function renderProfileSettings() {
+function renderProfileSettings(guardProfile = false) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
+  const profileRoute = { path: ROUTES.profile, element: <ProfileSettingsPage /> };
   const router = createMemoryRouter(
     [
       { path: ROUTES.home, element: <div>Painel Principal</div> },
-      { path: ROUTES.profile, element: <ProfileSettingsPage /> },
+      { path: ROUTES.login, element: <SignInPage /> },
+      guardProfile ? { element: <RequireAuth />, children: [profileRoute] } : profileRoute,
     ],
     { initialEntries: [ROUTES.profile] },
   );
 
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <RouterProvider router={router} />
       </AuthProvider>
     </QueryClientProvider>,
   );
+  return { queryClient, router };
+}
+
+async function setupAccountDeletion({
+  wrongAccount = false,
+  unavailableProfile = false,
+}: { wrongAccount?: boolean; unavailableProfile?: boolean } = {}) {
+  setupAuthSession();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ apiBaseUrl: 'http://localhost:8080', googleClientId: 'test-client' }),
+    ),
+  );
+  await loadRuntimeConfig();
+  const initialize = vi.fn();
+  vi.stubGlobal('google', {
+    accounts: {
+      id: {
+        initialize,
+        renderButton(parent: HTMLElement) {
+          const button = document.createElement('button');
+          const { callback, nonce } = initialize.mock.lastCall![0];
+          button.textContent = 'Entrar com o Google';
+          button.onclick = () => callback({ credential: `token-${nonce}` });
+          parent.append(button);
+        },
+      },
+    },
+  });
+
+  const deletion = vi.fn();
+  let challengeCount = 0;
+  apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    function response(data: unknown, status = 200) {
+      return { data, status, statusText: String(status), headers: new AxiosHeaders(), config };
+    }
+    switch (config.url) {
+      case '/auth/me':
+        return response({
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        });
+      case '/profile':
+        if (unavailableProfile) throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+        return response(EXISTING_PROFILE);
+      case '/auth/me/deletion/challenge':
+        return response({ nonce: `challenge-${++challengeCount}` });
+      case '/auth/me/deletion':
+        deletion(JSON.parse(config.data as string), config.headers.get('Authorization'));
+        if (wrongAccount) {
+          wrongAccount = false;
+          throw new AxiosError(
+            'Forbidden',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            response({ code: 'GOOGLE_ACCOUNT_MISMATCH' }, 403),
+          );
+        }
+        return response(undefined, 204);
+      default:
+        throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    }
+  };
+  return { deletion, initialize, ...renderProfileSettings(true) };
 }
 
 beforeEach(() => {
@@ -121,11 +200,7 @@ describe('ProfileSettingsPage', () => {
     shouldFail = false;
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument();
-    });
-
-    expect(screen.getByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
+    expect(await screen.findByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
     expect(screen.getByRole('radio', { name: /Caminhadas curtas/i })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -183,11 +258,7 @@ describe('ProfileSettingsPage', () => {
 
     renderProfileSettings();
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Natureza' }));
+    await user.click(await screen.findByRole('button', { name: 'Natureza' }));
     await user.click(screen.getByRole('radio', { name: /Tranquilo/i }));
     await user.click(screen.getByRole('button', { name: 'Salvar preferências' }));
 
@@ -239,11 +310,7 @@ describe('ProfileSettingsPage', () => {
 
     renderProfileSettings();
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Praias' }));
+    await user.click(await screen.findByRole('button', { name: 'Praias' }));
     await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
 
     await waitFor(() => {
@@ -251,7 +318,7 @@ describe('ProfileSettingsPage', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
-    expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
     await waitFor(() => {
@@ -295,11 +362,7 @@ describe('ProfileSettingsPage', () => {
 
     renderProfileSettings();
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument();
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Limpar ritmo' }));
+    await user.click(await screen.findByRole('button', { name: 'Limpar ritmo' }));
     expect(screen.getByRole('radio', { name: /Equilibrado/i })).toHaveAttribute(
       'aria-checked',
       'false',
@@ -317,5 +380,80 @@ describe('ProfileSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor');
     });
+  });
+
+  it('shows affected data and keeps the account on cancellation before or after Google', async () => {
+    const user = userEvent.setup();
+    const { deletion, initialize } = await setupAccountDeletion();
+    const open = await screen.findByRole('button', { name: 'Excluir conta' });
+
+    await user.click(open);
+    expect(screen.getByRole('dialog', { name: 'Excluir conta' })).toHaveAccessibleDescription(
+      /perfil, suas viagens e suas atividades/,
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
+
+    await user.click(open);
+    const google = await screen.findByRole('button', { name: 'Entrar com o Google' });
+    const confirm = screen.getByRole('button', { name: 'Excluir conta definitivamente' });
+    expect(confirm).toBeDisabled();
+    expect(initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ nonce: 'challenge-2', auto_select: false }),
+    );
+    await user.click(google);
+    expect(confirm).toBeEnabled();
+    expect(deletion).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deletion).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('valid-jwt');
+  });
+
+  it('reports a different Google account and requires a new challenge before retrying', async () => {
+    const user = userEvent.setup();
+    const { deletion, initialize } = await setupAccountDeletion({
+      wrongAccount: true,
+      unavailableProfile: true,
+    });
+
+    expect(await screen.findByText('Não foi possível carregar seu perfil')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Excluir conta' }));
+    await user.click(await screen.findByRole('button', { name: 'Entrar com o Google' }));
+    await user.click(screen.getByRole('button', { name: 'Excluir conta definitivamente' }));
+
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/mesma conta Google/);
+    expect(getAccessToken()).toBe('valid-jwt');
+    expect(screen.getByRole('button', { name: 'Excluir conta definitivamente' })).toBeDisabled();
+    await user.click(dialog.getByRole('button', { name: 'Tentar novamente' }));
+    await screen.findByRole('button', { name: 'Entrar com o Google' });
+    expect(initialize).toHaveBeenLastCalledWith(expect.objectContaining({ nonce: 'challenge-2' }));
+    expect(deletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the session and query cache and returns to login after confirming deletion', async () => {
+    const user = userEvent.setup();
+    const { deletion, queryClient, router } = await setupAccountDeletion();
+    deletion.mockImplementationOnce(() => setAccessToken('new-jwt-for-the-same-account'));
+    await user.click(await screen.findByRole('button', { name: 'Praias' }));
+    await user.click(screen.getByRole('link', { name: 'Conta' }));
+    expect(router.state.location.hash).toBe('#account');
+    expect(screen.getByRole('button', { name: 'Praias' })).toHaveAttribute('aria-pressed', 'true');
+    queryClient.setQueryData(['owned-data'], ['viagem']);
+    await user.click(screen.getByRole('button', { name: 'Excluir conta' }));
+    await user.click(await screen.findByRole('button', { name: 'Entrar com o Google' }));
+    await user.click(screen.getByRole('button', { name: 'Excluir conta definitivamente' }));
+
+    expect(await screen.findByText('Bem-vindo ao Poente')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+    expect(deletion).toHaveBeenCalledExactlyOnceWith(
+      { idToken: 'token-challenge-1', confirmed: true },
+      'Bearer valid-jwt',
+    );
+    expect(getAccessToken()).toBeNull();
+    expect(getCachedUser()).toBeNull();
+    expect(queryClient.getQueryData(['owned-data'])).toBeUndefined();
   });
 });
