@@ -269,11 +269,12 @@ public class GeminiAdapter implements AiProvider {
             LoggerFactory.getLogger(GeminiAdapter.class)
                     .info(
                             "Atlas operation={} elapsedMs={} inputTokens={} outputTokens={}"
-                                    + " totalTokens={} finishReason={}",
+                                    + " thoughtTokens={} totalTokens={} finishReason={}",
                             operation,
                             (System.nanoTime() - start) / 1000000,
                             usage == null ? null : usage.promptTokenCount().orElse(null),
                             usage == null ? null : usage.candidatesTokenCount().orElse(null),
+                            usage == null ? null : usage.thoughtsTokenCount().orElse(null),
                             usage == null ? null : usage.totalTokenCount().orElse(null),
                             finishReason);
         }
