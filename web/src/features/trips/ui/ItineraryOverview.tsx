@@ -1,0 +1,82 @@
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
+import type { ItineraryDayDto } from '../api/activities-api';
+import { formatDurationMinutes, formatItineraryDayHeading } from '../model/itinerary-formatters';
+
+interface Props {
+  tripId: string;
+  days: readonly ItineraryDayDto[];
+  openDay: (date: string) => void;
+}
+
+export function ItineraryOverview({ tripId, days, openDay }: Props) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {days.map((day) => {
+        const items = [
+          ...day.timedItems.map((item) => item.activity),
+          ...day.untimedItems,
+          ...day.banners,
+        ];
+        return (
+          <article
+            key={day.date}
+            className="relative min-w-0 rounded-xl border border-border-subtle bg-bg-surface p-5 hover:border-border-strong"
+          >
+            <h2 className="font-display text-xl">
+              <button
+                id={`overview-${day.date}`}
+                type="button"
+                className="text-left after:absolute after:inset-0 after:rounded-xl"
+                onClick={() => openDay(day.date)}
+              >
+                Dia {day.dayNumber}{' '}
+                <span className="block font-sans text-sm capitalize text-text-secondary">
+                  {formatItineraryDayHeading(day.date).fullLabel}
+                </span>
+              </button>
+            </h2>
+            <div className="my-3 flex flex-wrap gap-2 text-xs">
+              {day.dailyDurationMinutes > 0 && (
+                <span>{formatDurationMinutes(day.dailyDurationMinutes)} planejadas</span>
+              )}
+              {day.hasTimeConflicts && (
+                <strong className="text-warning">Conflito de horário</strong>
+              )}
+            </div>
+            {items.length ? (
+              <ul className="space-y-2 border-t border-border-subtle pt-3 text-sm">
+                {items.slice(0, 2).map((item) => (
+                  <li key={item.id} className="truncate">
+                    {item.startTime && item.startDate === day.date && (
+                      <span className="mr-2 tabular-nums text-text-secondary">
+                        {item.startTime}
+                      </span>
+                    )}
+                    {item.title}
+                  </li>
+                ))}
+                {items.length > 2 && (
+                  <li className="text-xs text-text-secondary">
+                    Mais {items.length - 2} no roteiro
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <>
+                <p className="text-sm text-text-secondary">Dia livre</p>
+                <Link
+                  className="relative inline-flex min-h-11 items-center text-sm text-accent-text"
+                  to={ROUTES.activityNew(tripId, { date: day.date })}
+                  state={{ view: 'overview', day: day.date }}
+                >
+                  Adicionar atividade
+                </Link>
+              </>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}

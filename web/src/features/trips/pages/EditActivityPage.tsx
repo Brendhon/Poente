@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { buttonVariants, Card, CardContent, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityMutationPayload } from '../api/activities-api';
@@ -17,6 +17,8 @@ import { ActivityForm, type ActivityFormSubmitHelpers } from '../ui/ActivityForm
 
 export function EditActivityPage() {
   const { tripId = '', activityId = '' } = useParams();
+  const { state } = useLocation();
+  const context = { view: state?.view, day: state?.day };
   const navigate = useNavigate();
 
   const tripQuery = useTripQuery(tripId);
@@ -32,7 +34,7 @@ export function EditActivityPage() {
     try {
       await updateMutation.mutateAsync(payload);
       allowNextNavigation();
-      navigate(ROUTES.tripDetails(tripId, { activityId }));
+      navigate(ROUTES.tripDetails(tripId, { ...context, activityId }));
     } catch (error) {
       setSubmitError(getActivitySaveErrorMessage(error));
     }
@@ -43,7 +45,7 @@ export function EditActivityPage() {
       <section
         role="status"
         aria-label="Carregando atividade para edição"
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6"
+        className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
@@ -100,7 +102,7 @@ export function EditActivityPage() {
             description="Esta atividade não existe, foi removida ou não pertence a esta viagem."
             action={
               <Link
-                to={ROUTES.tripDetails(trip.id)}
+                to={ROUTES.tripDetails(trip.id, context)}
                 className={buttonVariants({ variant: 'primary' })}
               >
                 Voltar ao roteiro
@@ -125,10 +127,10 @@ export function EditActivityPage() {
   const activity = activityQuery.data;
 
   return (
-    <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <div className="space-y-3">
         <Link
-          to={ROUTES.tripDetails(trip.id, { activityId: activity.id })}
+          to={ROUTES.tripDetails(trip.id, { ...context, activityId: activity.id })}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -156,7 +158,9 @@ export function EditActivityPage() {
             isSubmitting={updateMutation.isPending}
             submitError={submitError}
             onSubmit={handleSubmit}
-            onCancel={() => navigate(ROUTES.tripDetails(trip.id, { activityId: activity.id }))}
+            onCancel={() =>
+              navigate(ROUTES.tripDetails(trip.id, { ...context, activityId: activity.id }))
+            }
           />
         </CardContent>
       </Card>

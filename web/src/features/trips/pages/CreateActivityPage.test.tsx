@@ -355,6 +355,31 @@ describe('CreateActivityPage', () => {
     let payload: unknown;
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       requests.push(String(config.url));
+      if (config.url === `/trips/${TRIP.id}/itinerary`)
+        return {
+          data: {
+            days: ['2027-03-11', TRIP.endDate].map((date) => ({
+              date,
+              timedItems: [],
+              untimedItems: [],
+              banners: [
+                {
+                  id: 'hotel',
+                  type: 'accommodation',
+                  title: 'Pousada',
+                  startDate: '2027-03-11',
+                  endDate: TRIP.endDate,
+                  startTime: '15:00',
+                  endTime: '11:00',
+                },
+              ],
+            })),
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
       if (config.method === 'get') {
         return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
       }
@@ -378,14 +403,17 @@ describe('CreateActivityPage', () => {
       'aria-expanded',
       'false',
     );
+    expect((await screen.findAllByText('Check-in · 15:00')).length).toBeGreaterThan(0);
     await user.type(title, 'Caminhada');
     fireEvent.change(screen.getByLabelText(/Data da atividade/i), {
       target: { value: TRIP.endDate },
     });
+    expect(screen.getAllByText('Check-out · 11:00').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
 
     expect(await screen.findByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
-    expect(requests).toEqual([`/trips/${TRIP.id}`, `/trips/${TRIP.id}/activities`]);
+    expect(requests).toContain(`/trips/${TRIP.id}/itinerary`);
+    expect(requests.some((url) => url.startsWith('/places'))).toBe(false);
     expect(payload).toEqual({
       type: 'leisure',
       title: 'Caminhada',
@@ -402,6 +430,14 @@ describe('CreateActivityPage', () => {
   it('retains a manual end date, reopens invalid details, and validates the trip bounds and times', async () => {
     const user = userEvent.setup();
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}/itinerary`)
+        return {
+          data: { days: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
       if (config.method === 'get')
         return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
       throw new Error('Invalid schedules should never be sent');
@@ -449,12 +485,20 @@ describe('CreateActivityPage', () => {
     await waitFor(() =>
       expect(endTime).toHaveAccessibleDescription(/horário de término deve ser posterior/i),
     );
-    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(adapter.mock.calls.map(([config]) => config.method)).toEqual(['get', 'get']);
   });
 
   it('retains edits and prevents accidental exit when creating the activity fails', async () => {
     const user = userEvent.setup();
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}/itinerary`)
+        return {
+          data: { days: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
       if (config.method === 'get') {
         return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
       }

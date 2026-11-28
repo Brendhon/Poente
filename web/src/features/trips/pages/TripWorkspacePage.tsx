@@ -1,5 +1,5 @@
 import { ArrowLeft, Calendar, MapPin, Plus, Settings } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
@@ -7,13 +7,19 @@ import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
 import { resolveConflictingTitles } from '../model/itinerary-formatters';
-import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
+import {
+  formatLocalIsoDate,
+  formatTripDateRange,
+  formatTripDuration,
+  getTripDurationDays,
+} from '../model/trip-dates';
 import {
   getItineraryLoadErrorMessage,
   getTripsLoadErrorMessage,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
 import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
+import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
@@ -68,28 +74,51 @@ export function TripWorkspacePage() {
     };
   }, [itinerary, selectedActivityId]);
 
-  const totalActivitiesCount = useMemo(() => {
-    if (!itinerary) {
-      return 0;
+  const [desktopQuery] = useState(() => window.matchMedia?.('(min-width: 1024px)'));
+  const [isDesktop, setIsDesktop] = useState(desktopQuery?.matches ?? false);
+  useEffect(() => {
+    function resize(event: MediaQueryListEvent) {
+      setIsDesktop(event.matches);
     }
-    const uniqueIds = new Set<string>();
-    for (const day of itinerary.days) {
-      for (const item of day.banners) {
-        uniqueIds.add(item.id);
-      }
-      for (const item of day.untimedItems) {
-        uniqueIds.add(item.id);
-      }
-      for (const item of day.timedItems) {
-        uniqueIds.add(item.activity.id);
-      }
+    desktopQuery?.addEventListener('change', resize);
+    return () => desktopQuery?.removeEventListener('change', resize);
+  }, [desktopQuery]);
+  const localDate = formatLocalIsoDate();
+  const today = itinerary?.days.find((day) => day.date === localDate);
+  const day =
+    itinerary?.days.find((item) => item.date === searchParams.get('day')) ??
+    today ??
+    itinerary?.days[0];
+  const requestedView = searchParams.get('view');
+  const view =
+    requestedView === 'overview' || requestedView === 'agenda'
+      ? requestedView
+      : today || !isDesktop
+        ? 'agenda'
+        : 'overview';
+  const focusDay = useRef(false);
+  useEffect(() => {
+    if (focusDay.current && day) {
+      const heading = document.getElementById(`day-heading-${day.date}`);
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'nearest' });
+      focusDay.current = false;
     }
-    return uniqueIds.size;
-  }, [itinerary]);
+  }, [day, view]);
+
+  function showView(nextView: string, date = day?.date) {
+    const next = new URLSearchParams(searchParams);
+    focusDay.current = view === 'overview' && nextView === 'agenda';
+    next.set('view', nextView);
+    if (date) next.set('day', date);
+    setSearchParams(next);
+  }
 
   function handleSelectActivity(activityId: string) {
     const next = new URLSearchParams(searchParams);
     next.set('activity', activityId);
+    next.set('view', view);
+    if (day) next.set('day', day.date);
     setSearchParams(next, { replace: false });
   }
 
@@ -194,21 +223,28 @@ export function TripWorkspacePage() {
               {trip.name}
             </h1>
 
-            {trip.description ? (
-              <p className="max-w-3xl break-words text-sm leading-relaxed text-text-secondary">
-                {trip.description}
-              </p>
-            ) : null}
+            {(trip.description || trip.destinations.length > 0) && (
+              <details>
+                <summary className="cursor-pointer text-sm text-text-secondary">
+                  Sobre a viagem
+                </summary>
+                {trip.description ? (
+                  <p className="max-w-3xl break-words text-sm leading-relaxed text-text-secondary">
+                    {trip.description}
+                  </p>
+                ) : null}
 
-            {trip.destinations.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {trip.destinations.map((destination) => (
-                  <Badge key={destination} variant="neutral" size="sm">
-                    {destination}
-                  </Badge>
-                ))}
-              </div>
-            ) : null}
+                {trip.destinations.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {trip.destinations.map((destination) => (
+                      <Badge key={destination} variant="neutral" size="sm">
+                        {destination}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+              </details>
+            )}
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -223,7 +259,8 @@ export function TripWorkspacePage() {
               <span>Configurações</span>
             </Link>
             <Link
-              to={ROUTES.activityNew(trip.id)}
+              to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
+              state={{ view, day: day?.date }}
               className={buttonVariants({
                 variant: 'primary',
                 className: 'w-full sm:w-auto',
@@ -248,35 +285,45 @@ export function TripWorkspacePage() {
         />
       ) : (
         <>
-          {totalActivitiesCount === 0 ? (
-            <StateFeedback
-              variant="empty"
-              title="Seu roteiro ainda está vazio"
-              description="Adicione sua hospedagem, voos ou os primeiros passeios para organizar cada dia da viagem."
-              action={
-                <Link
-                  to={ROUTES.activityNew(trip.id)}
-                  className={buttonVariants({ variant: 'primary' })}
-                >
-                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Adicionar primeira atividade</span>
-                </Link>
-              }
-            />
-          ) : null}
-
-          <DayJumpNav days={itinerary.days} />
-
-          <div className="space-y-5">
-            {itinerary.days.map((day) => (
-              <ItineraryDaySection
-                key={day.date}
-                tripId={trip.id}
-                day={day}
-                onSelectActivity={handleSelectActivity}
-              />
+          <div
+            role="group"
+            aria-label="Visualização do roteiro"
+            className="flex w-fit gap-1 rounded-xl border border-border-subtle bg-bg-surface p-1"
+          >
+            {(['overview', 'agenda'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                onClick={() => showView(mode)}
+                className="min-h-11 rounded-lg px-4 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+              >
+                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
+              </button>
             ))}
           </div>
+          {view === 'overview' ? (
+            <ItineraryOverview
+              tripId={trip.id}
+              days={itinerary.days}
+              openDay={(date) => showView('agenda', date)}
+            />
+          ) : (
+            day && (
+              <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
+                <DayJumpNav
+                  days={itinerary.days}
+                  selected={day.date}
+                  onSelect={(date) => showView('agenda', date)}
+                />
+                <ItineraryDaySection
+                  tripId={trip.id}
+                  day={day}
+                  onSelectActivity={handleSelectActivity}
+                />
+              </div>
+            )
+          )}
         </>
       )}
 

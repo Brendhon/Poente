@@ -1,3 +1,4 @@
+import { ActivityDayAgenda } from './ActivityDayAgenda';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -165,7 +166,7 @@ export function ActivityForm({
     <>
       <form
         noValidate
-        className="space-y-4"
+        className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-8"
         onSubmit={handleSubmit(
           async (values) => {
             if (!isSubmitting && !isResolvingPlace) {
@@ -184,136 +185,142 @@ export function ActivityForm({
           },
         )}
       >
-        {submitError ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
-          >
-            {submitError}
-          </div>
-        ) : null}
-        <FormValidationSummary
-          attempt={invalidAttempt}
-          issues={issues}
-          onRevealIssue={(id) => {
-            if (DETAIL_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setDetailsOpen(true);
-          }}
-        />
-
-        <Field
-          label="Título da atividade"
-          htmlFor={`${idPrefix}-title`}
-          required
-          error={errors.title?.message}
-        >
-          <Input
-            type="text"
-            autoFocus={mode === 'create'}
-            disabled={isSubmitting}
-            placeholder="Ex.: Museu do Prado"
-            {...register('title')}
-          />
-        </Field>
-        <FormDisclosure
-          id={`${idPrefix}-place`}
-          label={place ? `Local: ${place.displayName}` : 'Buscar local (opcional)'}
-          open={showPlaceSearch}
-          onToggle={() => {
-            if (showPlaceSearch) setIsResolvingPlace(false);
-            setShowPlaceSearch(!showPlaceSearch);
-          }}
-          keepMounted={false}
-          disabled={isSubmitting}
-        >
-          <ActivityPlaceSearch
-            activityType={type}
-            subType={subType}
-            selectedPlace={place}
-            tripCountryName={trip.country.name}
-            onSelectPlace={handleSelectPlace}
-            onClearPlace={() => setValue('place', null, { shouldDirty: true })}
-            onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}
-            onDetailsPendingChange={setIsResolvingPlace}
-            disabled={isSubmitting}
-          />
-        </FormDisclosure>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label="Categoria"
-            htmlFor={`${idPrefix}-type`}
-            required
-            error={errors.type?.message}
-          >
-            <Select
-              disabled={isSubmitting}
-              {...register('type', { onChange: handleCategoryChange })}
+        <div className="min-w-0 space-y-4">
+          {submitError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
             >
-              {ACTIVITY_CATEGORIES.map((category) => (
-                <option key={category.value} value={category.value}>
-                  {category.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+              {submitError}
+            </div>
+          ) : null}
+          <FormValidationSummary
+            attempt={invalidAttempt}
+            issues={issues}
+            onRevealIssue={(id) => {
+              if (DETAIL_FIELDS.some((name) => id === `${idPrefix}-${name}`)) setDetailsOpen(true);
+            }}
+          />
+
           <Field
-            label={showEndDate ? 'Data de início' : 'Data da atividade'}
-            htmlFor={`${idPrefix}-startDate`}
+            label="Título da atividade"
+            htmlFor={`${idPrefix}-title`}
             required
-            hint={`Período da viagem: ${formatTripDateRange(trip.startDate, trip.endDate)}`}
-            error={errors.startDate?.message}
+            error={errors.title?.message}
           >
             <Input
-              type="date"
-              min={trip.startDate}
-              max={trip.endDate}
+              type="text"
+              autoFocus={mode === 'create'}
               disabled={isSubmitting}
-              {...register('startDate', { onChange: handleStartDateChange })}
+              placeholder="Ex.: Museu do Prado"
+              {...register('title')}
             />
           </Field>
-        </div>
-
-        <FormDisclosure
-          label="Mais detalhes"
-          description="Subtipo, data de término, horários e notas."
-          open={detailsOpen}
-          onToggle={() => setDetailsOpen(!detailsOpen)}
-          disabled={isSubmitting}
-        >
-          <ActivityDetailsFields
-            register={register}
-            errors={errors}
-            idPrefix={idPrefix}
-            type={type}
-            startDate={startDate || trip.startDate}
-            tripEndDate={trip.endDate}
-            showEndDate={showEndDate}
-            onToggleEndDate={handleToggleEndDate}
-            onEndDateChange={() => {
-              endDateIsAutomatic.current = false;
-              validateSchedule();
+          <FormDisclosure
+            id={`${idPrefix}-place`}
+            label={place ? `Local: ${place.displayName}` : 'Buscar local (opcional)'}
+            open={showPlaceSearch}
+            onToggle={() => {
+              if (showPlaceSearch) setIsResolvingPlace(false);
+              setShowPlaceSearch(!showPlaceSearch);
             }}
-            onTimesChange={() => void trigger(['startTime', 'endTime'])}
-            onClearTimes={startTime || endTime ? handleClearTimes : undefined}
+            keepMounted={false}
             disabled={isSubmitting}
-          />
-        </FormDisclosure>
-        {hasDetailsErrors && !detailsOpen ? (
-          <p className="text-xs font-medium text-danger">Revise os campos em Mais detalhes.</p>
-        ) : null}
-
-        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={isSubmitting}
-            disabled={isResolvingPlace}
           >
-            {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
-          </Button>
-          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-            Cancelar
-          </Button>
+            <ActivityPlaceSearch
+              activityType={type}
+              subType={subType}
+              selectedPlace={place}
+              tripCountryName={trip.country.name}
+              onSelectPlace={handleSelectPlace}
+              onClearPlace={() => setValue('place', null, { shouldDirty: true })}
+              onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}
+              onDetailsPendingChange={setIsResolvingPlace}
+              disabled={isSubmitting}
+            />
+          </FormDisclosure>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="Categoria"
+              htmlFor={`${idPrefix}-type`}
+              required
+              error={errors.type?.message}
+            >
+              <Select
+                disabled={isSubmitting}
+                {...register('type', { onChange: handleCategoryChange })}
+              >
+                {ACTIVITY_CATEGORIES.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label={showEndDate ? 'Data de início' : 'Data da atividade'}
+              htmlFor={`${idPrefix}-startDate`}
+              required
+              hint={`Período da viagem: ${formatTripDateRange(trip.startDate, trip.endDate)}`}
+              error={errors.startDate?.message}
+            >
+              <Input
+                type="date"
+                min={trip.startDate}
+                max={trip.endDate}
+                disabled={isSubmitting}
+                {...register('startDate', { onChange: handleStartDateChange })}
+              />
+            </Field>
+          </div>
+        </div>
+        <div className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <ActivityDayAgenda tripId={trip.id} date={startDate} activityId={initialActivity?.id} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <FormDisclosure
+            label="Mais detalhes"
+            description="Subtipo, data de término, horários e notas."
+            open={detailsOpen}
+            onToggle={() => setDetailsOpen(!detailsOpen)}
+            disabled={isSubmitting}
+          >
+            <ActivityDetailsFields
+              register={register}
+              errors={errors}
+              idPrefix={idPrefix}
+              type={type}
+              startDate={startDate || trip.startDate}
+              tripEndDate={trip.endDate}
+              showEndDate={showEndDate}
+              onToggleEndDate={handleToggleEndDate}
+              onEndDateChange={() => {
+                endDateIsAutomatic.current = false;
+                validateSchedule();
+              }}
+              onTimesChange={() => void trigger(['startTime', 'endTime'])}
+              onClearTimes={startTime || endTime ? handleClearTimes : undefined}
+              disabled={isSubmitting}
+            />
+          </FormDisclosure>
+          {hasDetailsErrors && !detailsOpen ? (
+            <p className="text-xs font-medium text-danger">Revise os campos em Mais detalhes.</p>
+          ) : null}
+
+          <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={isSubmitting}
+              disabled={isResolvingPlace}
+            >
+              {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
+            </Button>
+            <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+              Cancelar
+            </Button>
+          </div>
         </div>
       </form>
       <UnsavedChangesDialog guard={guard} />

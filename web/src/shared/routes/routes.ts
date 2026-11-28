@@ -5,10 +5,13 @@ export const ROUTES = {
   profile: '/profile',
   tripNew: '/trips/new',
   tripDetailsPattern: '/trips/details/:tripId',
-  tripDetails: (tripId: string, options?: { activityId?: string }) =>
-    options?.activityId
-      ? `/trips/details/${encodeURIComponent(tripId)}?activity=${encodeURIComponent(options.activityId)}`
-      : `/trips/details/${encodeURIComponent(tripId)}`,
+  tripDetails: (tripId: string, options?: { activityId?: string; day?: string; view?: string }) => {
+    const query = new URLSearchParams();
+    if (options?.activityId) query.set('activity', options.activityId);
+    if (options?.view) query.set('view', options.view);
+    if (options?.day) query.set('day', options.day);
+    return `/trips/details/${encodeURIComponent(tripId)}${query.size ? `?${query}` : ''}`;
+  },
   tripEditPattern: '/trips/edit/:tripId',
   tripEdit: (tripId: string) => `/trips/edit/${encodeURIComponent(tripId)}`,
   activityNewPattern: '/trips/activities/new/:tripId',

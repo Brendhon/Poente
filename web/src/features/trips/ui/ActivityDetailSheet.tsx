@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Button, buttonVariants, ConfirmDialog, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
@@ -46,6 +46,7 @@ export function ActivityDetailSheet({
   conflictWarning,
   onClose,
 }: ActivityDetailSheetProps) {
+  const [params] = useSearchParams();
   const isOpen = Boolean(activityId);
   const deleteMutation = useDeleteActivityMutation(tripId);
   const activityQuery = useActivityQuery(
@@ -95,7 +96,20 @@ export function ActivityDetailSheet({
       <Dialog.Root open={isOpen} onOpenChange={handleOpenChange}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px]" />
-          <Dialog.Content className="fixed inset-x-0 bottom-0 z-30 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border-strong bg-bg-surface shadow-2xl focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:max-w-lg md:rounded-l-2xl md:rounded-tr-none">
+          <Dialog.Content
+            onCloseAutoFocus={(event) => {
+              const day = params.get('day');
+              const target =
+                document.getElementById(`activity-${activityId}`) ??
+                document.getElementById(`overview-${day}`) ??
+                document.getElementById(`day-heading-${day}`);
+              if (target) {
+                event.preventDefault();
+                target.focus();
+              }
+            }}
+            className="fixed inset-x-0 bottom-0 z-30 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border-strong bg-bg-surface shadow-2xl focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:max-w-lg md:rounded-l-2xl md:rounded-tr-none"
+          >
             <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
               <div className="min-w-0 flex-1 space-y-1">
                 {activity && category ? (
@@ -212,17 +226,6 @@ export function ActivityDetailSheet({
                     </div>
                   </div>
 
-                  {activity.notes ? (
-                    <div className="space-y-1.5">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                        Notas
-                      </h3>
-                      <p className="whitespace-pre-line break-words rounded-xl border border-border-subtle bg-bg-elevated/40 p-4 text-sm leading-relaxed text-text-primary">
-                        {activity.notes}
-                      </p>
-                    </div>
-                  ) : null}
-
                   {place ? (
                     <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-elevated/60 p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -315,6 +318,16 @@ export function ActivityDetailSheet({
                       ) : null}
                     </div>
                   ) : null}
+                  {activity.notes ? (
+                    <div className="space-y-1.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                        Notas
+                      </h3>
+                      <p className="whitespace-pre-line break-words rounded-xl border border-border-subtle bg-bg-elevated/40 p-4 text-sm leading-relaxed text-text-primary">
+                        {activity.notes}
+                      </p>
+                    </div>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -343,6 +356,7 @@ export function ActivityDetailSheet({
 
                   <Link
                     to={ROUTES.activityEdit(tripId, activity.id)}
+                    state={{ view: params.get('view'), day: params.get('day') }}
                     className={buttonVariants({ variant: 'primary' })}
                   >
                     <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />

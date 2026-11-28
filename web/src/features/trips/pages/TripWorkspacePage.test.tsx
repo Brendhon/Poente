@@ -224,7 +224,7 @@ afterEach(() => {
 });
 
 describe('TripWorkspacePage', () => {
-  it('renders loading skeleton, recovers from itinerary error on retry, and renders all days with banners, untimed items, duration, and conflicts', async () => {
+  it('renders loading skeleton, recovers from itinerary error on retry, and opens a day from the overview with focus on its heading', async () => {
     const user = userEvent.setup();
     let failItinerary = true;
 
@@ -272,16 +272,15 @@ describe('TripWorkspacePage', () => {
 
     expect(screen.getByRole('navigation', { name: 'Dias do roteiro' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dia 2' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dia 3' })).toBeInTheDocument();
-
     expect(screen.getByText('3h 15min planejadas')).toBeInTheDocument();
     expect(screen.getAllByText('Conflito de horário').length).toBeGreaterThan(0);
     expect(screen.getByText('Sobrepõe com: Café da Manhã Especial')).toBeInTheDocument();
     expect(screen.getByText('Check-in')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Visão geral' }));
+    await user.click(screen.getByRole('button', { name: /^Dia 2 / }));
+    expect(screen.getByRole('heading', { name: 'Dia 2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dia 2' })).toHaveFocus();
     expect(screen.getByText('Estadia')).toBeInTheDocument();
-    expect(screen.getByText('Check-out')).toBeInTheDocument();
-    expect(screen.getByText('Caminhada pelo Parque do Retiro')).toBeInTheDocument();
   });
 
   it('opens the activity detail sheet with Google Places metadata and confirms deletion', async () => {
@@ -411,8 +410,6 @@ describe('TripWorkspacePage', () => {
 
   it('handles missing activity deep link (?activity=) and DayJumpNav click cleanly', async () => {
     const user = userEvent.setup();
-    const scrollIntoViewMock = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoViewMock;
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       if (config.url === `/trips/${TRIP.id}`) {
@@ -466,10 +463,10 @@ describe('TripWorkspacePage', () => {
 
     const jumpNav = screen.getByRole('navigation', { name: 'Dias do roteiro' });
     await user.click(within(jumpNav).getByRole('button', { name: /Dia 2/i }));
-    expect(scrollIntoViewMock).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Dia 2' })).toBeInTheDocument();
   });
 
-  it('shows empty itinerary callout while still rendering every trip day', async () => {
+  it('shows an empty agenda for the selected day', async () => {
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       if (config.url === `/trips/${TRIP.id}`) {
         return {
@@ -510,7 +507,9 @@ describe('TripWorkspacePage', () => {
     renderWorkspace();
 
     await waitFor(() => {
-      expect(screen.getByText('Seu roteiro ainda está vazio')).toBeInTheDocument();
+      expect(
+        screen.getByText('Nenhuma atividade registrada para este dia ainda.'),
+      ).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
     });
   });

@@ -51,7 +51,8 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   id={`day-heading-${day.date}`}
-                  className="font-display text-lg font-semibold text-text-primary md:text-xl"
+                  tabIndex={-1}
+                  className="scroll-mt-24 font-display text-lg font-semibold text-text-primary md:text-xl"
                 >
                   Dia {day.dayNumber}
                 </h2>
@@ -77,6 +78,7 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
 
             <Link
               to={ROUTES.activityNew(tripId, { date: day.date })}
+              state={{ view: 'agenda', day: day.date }}
               className={buttonVariants({
                 variant: 'secondary',
                 size: 'sm',
@@ -95,13 +97,6 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
               <p className="text-sm text-text-secondary">
                 Nenhuma atividade registrada para este dia ainda.
               </p>
-              <Link
-                to={ROUTES.activityNew(tripId, { date: day.date })}
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Planejar Dia {day.dayNumber}</span>
-              </Link>
             </div>
           ) : null}
 
@@ -120,6 +115,7 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
                     <button
                       key={banner.id}
                       type="button"
+                      id={`activity-${banner.id}`}
                       onClick={() => onSelectActivity(banner.id)}
                       className={cn(
                         'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3.5 text-left',
@@ -174,6 +170,7 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
                     <button
                       key={item.id}
                       type="button"
+                      id={`activity-${item.id}`}
                       onClick={() => onSelectActivity(item.id)}
                       className={cn(
                         'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3.5 text-left',
@@ -226,6 +223,7 @@ export function ItineraryDaySection({ tripId, day, onSelectActivity }: Itinerary
                     <li key={activity.id}>
                       <button
                         type="button"
+                        id={`activity-${activity.id}`}
                         onClick={() => onSelectActivity(activity.id)}
                         className={cn(
                           'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3.5 text-left sm:flex-row sm:items-start sm:gap-4',
