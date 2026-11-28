@@ -275,6 +275,7 @@ export function ActivityForm({
 
         <FormDisclosure
           label="Mais detalhes"
+          description="Subtipo, data de término, horários e notas."
           open={detailsOpen}
           onToggle={() => setDetailsOpen(!detailsOpen)}
           disabled={isSubmitting}

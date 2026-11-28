@@ -410,7 +410,9 @@ describe('CreateActivityPage', () => {
 
     await user.type(await screen.findByLabelText(/Título da atividade/i), 'Passeio');
     const details = screen.getByRole('button', { name: 'Mais detalhes' });
+    expect(details).toHaveAccessibleDescription('Subtipo, data de término, horários e notas.');
     await user.click(details);
+    expect(details).not.toHaveAccessibleDescription();
     await user.click(screen.getByRole('button', { name: 'Adicionar data de término' }));
     const start = screen.getByLabelText(/Data de início/i);
     const end = screen.getByLabelText(/Data de término/i);
@@ -420,6 +422,7 @@ describe('CreateActivityPage', () => {
     expect(end).toHaveValue('2027-03-10');
     fireEvent.change(end, { target: { value: '2027-03-11' } });
     await user.click(details);
+    expect(details).toHaveAccessibleDescription('Subtipo, data de término, horários e notas.');
     fireEvent.change(start, { target: { value: '2027-03-12' } });
     expect(end).toHaveValue('2027-03-11');
     expect(end).toHaveAttribute('min', '2027-03-12');
