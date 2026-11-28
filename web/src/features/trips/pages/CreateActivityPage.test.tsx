@@ -176,6 +176,7 @@ describe('CreateActivityPage', () => {
     expect(screen.getByLabelText(/Categoria/i)).toHaveValue('leisure');
     expect(screen.getByLabelText(/Data da atividade/i)).toHaveValue('2027-03-11');
     await user.click(screen.getByRole('button', { name: 'Buscar local (opcional)' }));
+    expect(screen.queryByLabelText('Modo de busca')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/Pesquisar local/i), 'Prado');
 
     await waitFor(() => {

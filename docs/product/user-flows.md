@@ -70,9 +70,9 @@ overhead).
 - Multi-step activity creation and edit flow:
   1. Choose category (`Acomodação`, `Transporte`, `Alimentação`, `Lazer`, `Outro`) and optional
      place subtype.
-  2. Optionally search and pick a place via `api/`'s Places endpoints (Autocomplete + Details in
-     Phase 1; Text Search and Nearby recommendations anchored to an existing trip place such as the
-     hotel in Phase 2), or skip to create a manual activity without a Place ID.
+  2. Optionally pick a place with Google Places Autocomplete and Place Details, or create a
+     manual activity without a Place ID. Use [Atlas](./ai-assistant.md) to discover places by text
+     or near an existing trip location.
      In Phase 2, **Locais de viagens anteriores** lists [reusable places](./domain-model.md#reusing-a-place-phase-2)
      by name and address, with matching destinations first. Selecting one keeps the day already
      chosen in the form. Label any opening hours from the earlier lookup as historical.
