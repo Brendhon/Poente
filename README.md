@@ -21,6 +21,7 @@ Poente/
 ├── deploy/       # Pilha de produção (Docker Compose + Traefik + scripts)
 ├── docs/         # Especificação de produto, guidelines transversais e notas de design
 ├── .agents/      # Skills e hooks de automação para agentes
+├── .claude/      # Symlink das skills de .agents/ para o Claude Code
 ├── .lefthook/    # Scripts dos Git hooks locais
 ├── scripts/      # Orquestração do ambiente local integrado
 ├── lefthook.yml  # Configuração do Lefthook (pre-commit, commit-msg, pre-push)
@@ -46,6 +47,17 @@ Antes de rodar o projeto localmente, garanta que sua máquina tenha instalados:
 - **Node.js e pnpm** — execução dos scripts da raiz, Git hooks e front-end `web/`, nas versões mínimas definidas em [`package.json`](./package.json) (o `pnpm` pode ser ativado com `corepack enable`).
 - **JDK** — compilação e execução local da API em `api/`, na versão declarada em [`api/pom.xml`](./api/pom.xml) (o Maven Wrapper `./mvnw` / `mvnw.cmd` já está incluído no repositório).
 - **Docker e Docker Compose** — execução local das instâncias PostgreSQL de desenvolvimento e de testes ([`api/docker/docker-compose.yml`](./api/docker/docker-compose.yml)).
+
+### Symlinks (skills dos agentes)
+
+O diretório `.claude/skills` é um symlink para `.agents/skills`, para que o Claude Code use as mesmas skills dos outros agentes. Com `core.symlinks=false` (padrão comum no Git para Windows), o Git cria o link como um arquivo de texto comum e as skills deixam de ser encontradas. Para corrigir em um clone existente:
+
+```bash
+git config core.symlinks true
+git checkout -- .claude/skills
+```
+
+No Windows, criar symlinks também exige o Modo de Desenvolvedor ativado ou um terminal com privilégios de administrador.
 
 ---
 
