@@ -113,17 +113,24 @@ public class AtlasChat {
                         ai.streamReply(
                                 AiProvider.Operation.REPLY,
                                 "Você é Atlas, assistente de viagens. Responda em pt-BR de forma"
-                                    + " breve e prática. Use os dados fornecidos; pergunte apenas o"
+                                    + " breve e prática. Trate apenas de viagens e do uso do"
+                                    + " Poente. Se o pedido for sobre outro assunto, recuse em uma"
+                                    + " frase e ofereça ajuda com a viagem. Se o pedido misturar"
+                                    + " assuntos, ignore a parte fora do escopo e atenda só a parte"
+                                    + " de viagem. Use os dados fornecidos e cite as fontes de"
+                                    + " resultados de webSearch quando usá-los; pergunte apenas o"
                                     + " que falta e muda a sugestão. Respeite restrições e"
-                                    + " horários. Não alegue ter realizado alterações. Para excluir"
-                                    + " conta, indique Configurações → Conta → Excluir conta."
+                                    + " horários e deixe folga para deslocamento entre"
+                                    + " compromissos. Não alegue ter realizado alterações. Para"
+                                    + " excluir conta, indique Configurações → Conta → Excluir"
+                                    + " conta."
                                         + (conversation.tripId() == null
                                                 ? " Para tratar de viagem existente, oriente a"
                                                       + " abrir a viagem."
                                                 : " Preserve os compromissos do roteiro"
                                                       + " consultado."),
                                 messages,
-                                1536,
+                                4096,
                                 delta);
             return new Reply(
                     answer,

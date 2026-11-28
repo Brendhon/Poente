@@ -775,12 +775,22 @@ class AtlasIntegrationTest {
                                     .contains("itinerary", "activityIds", "UUIDs");
                             return step(
                                     "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-10\"}}");
-                        })
+                        });
+        // The re-read adds no unseen day, so the planner must resolve with the data it has.
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_RESOLUTION)))
                 .thenAnswer(
                         call -> {
                             List<AssistantMessage> context = call.getArgument(1);
-                            assertThat(context.getLast().content())
-                                    .contains(beach.id().toString(), "Praia");
+                            assertThat(context)
+                                    .anyMatch(
+                                            m ->
+                                                    m.content().contains(beach.id().toString())
+                                                            && m.content().contains("Praia"));
                             return new AiProvider.Step(
                                     "proposal",
                                     null,
@@ -805,7 +815,8 @@ class AtlasIntegrationTest {
         var reply = chat.reply(principal(), conversation, turn, ignored -> {});
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
         assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(date);
-        verify(provider).classify(anyList());
+        // One classification per turn: the Dashboard trip-creation turn and the move turn.
+        verify(provider, times(2)).classify(anyList());
 
         when(provider.plan(
                         anyString(),
@@ -908,7 +919,8 @@ class AtlasIntegrationTest {
                                 """));
         var repeated = store.reserve(owner.id(), c, UUID.randomUUID(), "Quais parques?").turn();
         assertThat(chat.reply(principal(), c, repeated, ignored -> {}).blocks()).isEmpty();
-        verify(places, times(3)).searchText(eq(principal()), any());
+        // An identical repeated read is not executed again; the reply uses the first result.
+        verify(places, times(1)).searchText(eq(principal()), any());
     }
 
     @Test
@@ -1287,5 +1299,264 @@ class AtlasIntegrationTest {
         assertThat(moved.startDate()).isEqualTo(day2);
         assertThat(moved.startTime()).isEqualTo(java.time.LocalTime.NOON);
         assertThat(moved.endTime()).isEqualTo(java.time.LocalTime.of(14, 0));
+    }
+
+    @Test
+    void tripChoicesRequireItineraryAndDuplicateCreateIsRedirectedUnlessExplicit() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        createActivity.execute(
+                principal(),
+                trip,
+                new ActivityDetails(
+                        ActivityType.LEISURE, null, "Mirante", null, day, day, null, null, null));
+        String question =
+                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual?\","
+                        + "\"choices\":[\"Mirante às 9h\",\"Mirante às 15h\"]}";
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL)))
+                .thenReturn(step(question))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content())
+                                    .contains("Consulte itinerary antes de oferecer opções");
+                            return step("{\"type\":\"read\",\"action\":\"itinerary\"}");
+                        })
+                .thenReturn(step(question));
+        var asked = store.reserve(owner.id(), c, UUID.randomUUID(), "Exclua o mirante").turn();
+        assertThat(chat.reply(principal(), c, asked, ignored -> {}).blocks().getFirst().toString())
+                .contains("question", "Mirante às 9h");
+
+        String create =
+                "{\"type\":\"proposal\",\"items\":[{\"action\":\"createActivity\",\"args\":"
+                        + "{\"title\":\" mirante \",\"type\":\"LEISURE\",\"startDate\":\"2027-03-10\","
+                        + "\"endDate\":\"2027-03-10\"%s}}]}";
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL)))
+                .thenReturn(step(create.formatted("")))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content())
+                                    .contains("Já existe a atividade", "updateActivity");
+                            return step(create.formatted(",\"allowDuplicate\":true"));
+                        });
+        var duplicate =
+                store.reserve(owner.id(), c, UUID.randomUUID(), "Crie outro Mirante no dia 10")
+                        .turn();
+        var card = chat.reply(principal(), c, duplicate, ignored -> {}).blocks().getFirst();
+        assertThat(card.at("/items/0/preview/command/action").asString())
+                .isEqualTo("createActivity");
+        assertThat(card.at("/items/0/preview/after/title").asString().strip()).isEqualTo("mirante");
+        assertThat(itinerary.execute(principal(), trip).days().getFirst().untimedItems())
+                .hasSize(1);
+    }
+
+    @Test
+    void webSearchFeedsReplyAndDegradesWhenSearchIsUnavailable() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"clima Recife abril\"}}"),
+                        step("{\"type\":\"text\"}"),
+                        step(
+                                "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"eventos Recife abril\"}}"),
+                        step("{\"type\":\"text\"}"));
+        when(provider.search(anyString()))
+                .thenReturn(new AiProvider.Search("Abril é chuvoso.", List.of("site-a.com")))
+                .thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
+        var contexts = new ArrayList<String>();
+        when(provider.streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(2);
+                            contexts.add(context.getLast().content());
+                            return "Resposta.";
+                        });
+        for (String question : List.of("Como é o clima em abril?", "Tem eventos em abril?")) {
+            var turn = store.reserve(owner.id(), c, UUID.randomUUID(), question).turn();
+            assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
+        }
+        assertThat(contexts.get(0)).contains("webSearch", "Abril é chuvoso.", "site-a.com");
+        assertThat(contexts.get(1)).contains("webSearch", "indisponível");
+        verify(provider).search("clima Recife abril");
+    }
+
+    @Test
+    void emptyEditProposalsAreRejected() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        for (var action :
+                List.of(AtlasActions.Capability.updateProfile, AtlasActions.Capability.updateTrip)) {
+            var command = new AtlasActions.Command(action, json.createObjectNode());
+            assertThatThrownBy(() -> actions.preview(principal(), trip, command))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void repeatedGeneralReadAnswersWithDataAlreadyRead() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"profile\",\"args\":{}}"));
+        when(provider.streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()))
+                .thenReturn("Abra a viagem para mover a atividade.");
+        var turn = store.reserve(owner.id(), c, UUID.randomUUID(), "Mova a Praia para amanhã").turn();
+        var reply = chat.reply(principal(), c, turn, ignored -> {});
+        assertThat(reply.text()).isEqualTo("Abra a viagem para mover a atividade.");
+        verify(provider, times(2))
+                .plan(anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class));
+    }
+
+    @Test
+    void destinationInfoIntentForcesWebSearchBeforeReplyEvenOnDashboard() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.classify(anyList())).thenReturn(Intent.DESTINATION_INFO);
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.WEB_LOOKUP)))
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"profile\",\"args\":{}}"))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"o que fazer em Triunfo\"}}"));
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL)))
+                .thenReturn(step("{\"type\":\"text\"}"));
+        when(provider.search(anyString()))
+                .thenReturn(new AiProvider.Search("Teleférico e Pico do Papagaio.", List.of()));
+        when(provider.streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(2);
+                            assertThat(context.getLast().content()).contains("Pico do Papagaio");
+                            return "Suba o teleférico.";
+                        });
+        var turn = store.reserve(owner.id(), c, UUID.randomUUID(), "O que fazer em Triunfo?").turn();
+        assertThat(chat.reply(principal(), c, turn, ignored -> {}).text())
+                .isEqualTo("Suba o teleférico.");
+        verify(provider).search("o que fazer em Triunfo");
+        verify(provider, times(2))
+                .plan(anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.WEB_LOOKUP));
+    }
+
+    @Test
+    void writeConfirmationQuestionsAreRedirectedButPlainYesNoQuestionsSurvive() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Tem certeza que deseja excluir?\",\"choices\":[\"Sim, excluir\",\"Cancelar\"]}"))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content())
+                                    .contains("cartão de proposta");
+                            return step(
+                                    "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Há crianças no grupo?\",\"choices\":[\"Sim\",\"Não\"]}");
+                        });
+        var turn = store.reserve(owner.id(), c, UUID.randomUUID(), "Apague tudo").turn();
+        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst().toString())
+                .contains("Há crianças no grupo?");
+    }
+
+    @Test
+    void overlappingItineraryReadsSendEachDayOnceAndResolveTheMove() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach =
+                createActivity.execute(
+                        principal(),
+                        trip,
+                        new ActivityDetails(
+                                ActivityType.LEISURE, null, "Praia", null, day, day, null, null,
+                                null));
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\"}"));
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-11\"}}"));
+        var contexts = new ArrayList<String>();
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_RESOLUTION)))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            context.forEach(m -> contexts.add(m.content()));
+                            return step(
+                                    "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual dia?\",\"choices\":[]}");
+                        });
+        var turn = store.reserve(owner.id(), c, UUID.randomUUID(), "Mova a Praia para o dia 11").turn();
+        chat.reply(principal(), c, turn, ignored -> {});
+        long praiaListings =
+                contexts.stream()
+                        .filter(m -> m.startsWith("Resultado de itinerary"))
+                        .mapToLong(m -> m.split(beach.id().toString(), -1).length - 1)
+                        .sum();
+        assertThat(praiaListings).isEqualTo(1);
+    }
+
+    @Test
+    void adviceRequestsNeverBecomeProposals() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach =
+                createActivity.execute(
+                        principal(),
+                        trip,
+                        new ActivityDetails(
+                                ActivityType.LEISURE, null, "Praia", null, day, day, null, null,
+                                null));
+        when(provider.classify(anyList())).thenReturn(Intent.ITINERARY_ADVICE);
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\"}"));
+        when(provider.plan(
+                        anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateActivity\",\"args\":{\"activityId\":\""
+                                        + beach.id()
+                                        + "\",\"startTime\":\"07:00\"}}]}"))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content()).contains("só uma sugestão");
+                            return step("{\"type\":\"text\"}");
+                        });
+        when(provider.streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()))
+                .thenReturn("Praia às 7h.");
+        var turn = store.reserve(owner.id(), c, UUID.randomUUID(), "Onde cabe a praia?").turn();
+        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
     }
 }

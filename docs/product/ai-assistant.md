@@ -15,6 +15,13 @@ in natural language (`pt-BR`) like a real travel agent.
   re-asking known fields such as dates or saved activities).
 - Search and suggest real places (text search and nearby search anchored to existing trip places)
   through the `places/` bounded context.
+- Answer general or time-sensitive destination questions (season, weather, events, tips, opening
+  hours) through a `webSearch` read grounded on Google Search, citing the source titles. Places
+  that can become activities still come from `places/`, whose IDs are verifiable. Grounding runs as
+  its own plain-text call because planning steps use a JSON schema, which grounding tools do not
+  combine with reliably.
+- Stay on travel and Poente topics: refuse unrelated requests in one sentence and, in mixed
+  requests, answer only the travel part.
 - Guide decision ordering (e.g., pick key tours/activities first, then choose a well-located hotel)
   and assemble day-by-day itineraries.
 - When asked where activities could fit, consult the itinerary, respect the commitments the
@@ -71,8 +78,10 @@ by `web/`:
 3. **Server-side only:** model calls live strictly in `api/` — API keys never reach `web/`.
 4. **Provider-agnostic port:** `assistant/application/port/AiProvider` isolates the model behind
    an outbound interface; the initial adapter in `assistant/infrastructure/` targets the configured
-   **Google Gemini API (`GEMINI_MODEL`, free tier)** so models or providers can be swapped without
-   touching domain or use cases.
+   **Google Gemini API** so models or providers can be swapped without touching domain or use
+   cases. `GEMINI_MODEL` serves classification, planning, compaction, and web search;
+   `GEMINI_REPLY_MODEL` serves prose replies, so structured decisions stay on a fast model while
+   prose uses a stronger one.
 5. **Token discipline & context compaction:**
    - Inject a compact structured snapshot (`UserProfile` + `Trip` metadata/`TripProfile` +
      lightweight activity summary without raw Google Places payloads).

@@ -12,18 +12,21 @@ public interface AiProvider {
         REPLY,
         CLASSIFY,
         PLAN,
-        COMPACT
+        COMPACT,
+        SEARCH
     }
 
     enum Intent {
         GENERAL,
         MOVE_ACTIVITY,
-        ITINERARY_ADVICE
+        ITINERARY_ADVICE,
+        DESTINATION_INFO
     }
 
     enum PlanningStage {
         GENERAL,
         ITINERARY_LOOKUP,
+        WEB_LOOKUP,
         MOVE_DECISION,
         MOVE_RESOLUTION
     }
@@ -38,7 +41,12 @@ public interface AiProvider {
             List<String> ids,
             List<com.poente.api.assistant.application.AtlasActions.Command> items) {}
 
+    /** Web-grounded summary for a destination question, with the titles of the cited pages. */
+    record Search(String text, List<String> sources) {}
+
     Intent classify(List<AssistantMessage> messages);
+
+    Search search(String query);
 
     Step plan(
             String instruction,

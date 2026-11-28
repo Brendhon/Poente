@@ -31,7 +31,9 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `conforme [application.yml](src/main/resources/application.yml)` | **Sim** | Chave e modelo do provedor Gemini (servidor) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `conforme [application.yml](src/main/resources/application.yml)` | **Sim** | Chave do Gemini e modelo de classificação, planejamento, compactação e busca na web (servidor) |
+| `GEMINI_REPLY_MODEL` | `conforme [application.yml](src/main/resources/application.yml)` | Não | Modelo das respostas em prosa do Atlas; vazio reutiliza `GEMINI_MODEL` |
+| `GEMINI_THINKING_LEVEL` / `GEMINI_REPLY_THINKING_LEVEL` | `MINIMAL` / `MEDIUM` | Não | Nível de raciocínio (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`) de cada modelo; vazio mantém o padrão do modelo, e o nível precisa ser suportado por ele (o `gemini-3.8-flash` rejeita `MINIMAL`) |
 | `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
 | `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
 

@@ -1,5 +1,6 @@
 package com.poente.api.assistant.application;
 
+import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.auth.application.*;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
@@ -27,6 +28,7 @@ public class AtlasActions {
     private final DeleteActivityUseCase deleteActivity;
     private final UpdateUserProfileUseCase updateProfile;
     private final MoveActivitiesUseCase move;
+    private final AiProvider ai;
     private final ObjectMapper json;
 
     public AtlasActions(
@@ -43,6 +45,7 @@ public class AtlasActions {
             DeleteActivityUseCase deleteActivity,
             UpdateUserProfileUseCase updateProfile,
             MoveActivitiesUseCase move,
+            AiProvider ai,
             ObjectMapper json) {
         this.profile = profile;
         this.trip = trip;
@@ -57,6 +60,7 @@ public class AtlasActions {
         this.deleteActivity = deleteActivity;
         this.updateProfile = updateProfile;
         this.move = move;
+        this.ai = ai;
         this.json = json;
     }
 
@@ -73,6 +77,10 @@ public class AtlasActions {
                 "args {} ou {date: AAAA-MM-DD}; devolve até 7 dias com IDs das atividades",
                 Scope.TRIP),
         placesText("textQuery", Scope.ANY),
+        webSearch(
+                "query: pergunta objetiva em pt-BR sobre o destino (clima, época, eventos, dicas,"
+                        + " funcionamento)",
+                Scope.ANY),
         placesNearby("activityId de local salvo, includedType", Scope.TRIP),
         createTrip("name,country:{code,name},startDate,endDate,destinations", Scope.DASHBOARD),
         updateTrip(
@@ -102,7 +110,10 @@ public class AtlasActions {
         }
 
         public boolean readOnly() {
-            return acceptsEmptyRead() || this == placesText || this == placesNearby;
+            return acceptsEmptyRead()
+                    || this == placesText
+                    || this == placesNearby
+                    || this == webSearch;
         }
 
         boolean acceptsEmptyRead() {
@@ -116,7 +127,17 @@ public class AtlasActions {
         }
     }
 
+    private static final Set<Capability> EDITS =
+            EnumSet.of(Capability.updateTrip, Capability.updateProfile, Capability.updateActivity);
+
     public record Command(Capability action, ObjectNode args) {}
+
+    /** A proposed activity repeats the title of one already scheduled on the same day. */
+    public static final class DuplicateActivityException extends IllegalArgumentException {
+        public DuplicateActivityException(String title) {
+            super(title);
+        }
+    }
 
     public record Preview(Command command, JsonNode before, JsonNode after) {}
 
@@ -170,6 +191,16 @@ public class AtlasActions {
                             p,
                             new PlaceTextSearchQuery(
                                     a.required("textQuery").asString(), null, null));
+            case webSearch -> {
+                String query = a.required("query").asString().strip();
+                if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
+                try {
+                    var found = ai.search(query);
+                    yield Map.of("summary", found.text(), "sources", found.sources());
+                } catch (com.poente.api.assistant.domain.ConversationFailure unavailable) {
+                    yield Map.of("summary", "A busca na web está indisponível agora.");
+                }
+            }
             case placesNearby -> {
                 var anchor = activity.execute(p, t, id(a)).place();
                 if (anchor == null || anchor.latitude() == null)
@@ -183,6 +214,21 @@ public class AtlasActions {
             }
             default -> throw new IllegalArgumentException();
         };
+    }
+
+    private boolean hasTitleOn(AuthPrincipal p, UUID t, LocalDate date, String title) {
+        String wanted = title.strip().toLowerCase(Locale.ROOT);
+        return itinerary.execute(p, t).days().stream()
+                .filter(d -> d.date().equals(date))
+                .flatMap(
+                        d ->
+                                java.util.stream.Stream.of(
+                                                d.banners().stream(),
+                                                d.untimedItems().stream(),
+                                                d.timedItems().stream()
+                                                        .map(ScheduledActivity::activity))
+                                        .flatMap(s -> s))
+                .anyMatch(v -> v.title().strip().toLowerCase(Locale.ROOT).equals(wanted));
     }
 
     private static void check(UUID t, Command c) {
@@ -231,6 +277,10 @@ public class AtlasActions {
     public Preview preview(AuthPrincipal p, UUID t, Command c) {
         check(t, c);
         var patch = c.args().deepCopy();
+        if (EDITS.contains(c.action())
+                && patch.propertyNames().stream()
+                        .allMatch(k -> k.equals("activityId") || k.equals("allowDuplicate")))
+            throw new IllegalArgumentException("Empty edit");
         ObjectNode before = json.createObjectNode();
         JsonNode after = json.createObjectNode();
         switch (c.action()) {
@@ -289,6 +339,8 @@ public class AtlasActions {
                 after = json.valueToTree(command);
             }
             case updateActivity, deleteActivity, createActivity -> {
+                boolean allowDuplicate = patch.path("allowDuplicate").asBoolean(false);
+                patch.remove("allowDuplicate");
                 if (c.action() != Capability.createActivity) {
                     before = editable(activity.execute(p, t, id(patch)), ActivityDetails.class);
                     patch.remove("activityId");
@@ -323,6 +375,10 @@ public class AtlasActions {
                                     Instant.EPOCH);
                     var scope = trip.execute(p, t);
                     checked.ensureWithinTripDates(scope.startDate(), scope.endDate());
+                    if (c.action() == Capability.createActivity
+                            && !allowDuplicate
+                            && hasTitleOn(p, t, v.startDate(), v.title()))
+                        throw new DuplicateActivityException(v.title());
                     after = editable(checked, ActivityDetails.class);
                 }
             }

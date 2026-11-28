@@ -57,6 +57,8 @@ public class AtlasPlanner {
             {"type":"options","text":"Escolha um local.","ids":["placeId"]} usa somente IDs retornados por uma busca deste turno.
             A confirmação acontece na interface. Nunca declare que já alterou dados.
             No Dashboard, oriente a abrir a viagem existente. Para excluir conta, indique Configurações → Conta → Excluir conta.
+            Informações gerais ou atuais sobre o destino (clima, época, eventos, dicas, funcionamento): consulte webSearch antes de responder.
+            Locais concretos que podem virar atividade: use placesText. Pedidos sem relação com viagens ou com o Poente: retorne {"type":"text"} sem consultar ferramentas.
             Capacidades nesta conversa:
             """;
 
@@ -66,6 +68,13 @@ public class AtlasPlanner {
             Retorne {"type":"read","action":"itinerary","args":{}} para ler a partir do início da viagem.
             Se o pedido indicar um dia para consultar ou a origem de um movimento, use args com
             date em AAAA-MM-DD para começar por ele.
+            """;
+
+    private static final String WEB_LOOKUP =
+            """
+            O viajante pediu informações gerais ou atuais sobre o destino. Retorne
+            {"type":"read","action":"webSearch","args":{"query":"..."}} com uma pergunta objetiva em
+            pt-BR que inclua o destino e o período da viagem quando forem conhecidos.
             """;
 
     private static final String MOVE_DECISION =
@@ -90,9 +99,12 @@ public class AtlasPlanner {
             instruction.append(cap.name()).append(": ").append(cap.description).append('\n');
         var places = new HashMap<String, PlaceSearchResult>();
         var consultedMoveDates = new HashSet<String>();
+        var generalReads = new HashSet<String>();
+        var sentDays = new HashSet<String>();
         var initialMessages = List.copyOf(messages);
-        Intent intent = trip == null ? Intent.GENERAL : null;
+        Intent intent = null;
         boolean itineraryRead = false;
+        boolean webSearched = false;
         boolean repeatedMoveRead = false;
         int reads = 0, errors = 0;
         while (true) {
@@ -104,6 +116,8 @@ public class AtlasPlanner {
                     phase = "classify";
                     intent = ai.classify(initialMessages);
                     if (intent == null) throw new IllegalArgumentException();
+                    // Without a trip there is no itinerary to move or fit activities in.
+                    if (trip == null && intent != Intent.DESTINATION_INFO) intent = Intent.GENERAL;
                 }
                 phase = "decode";
                 var stage =
@@ -119,11 +133,14 @@ public class AtlasPlanner {
                                     itineraryRead
                                             ? PlanningStage.GENERAL
                                             : PlanningStage.ITINERARY_LOOKUP;
+                            case DESTINATION_INFO ->
+                                    webSearched ? PlanningStage.GENERAL : PlanningStage.WEB_LOOKUP;
                         };
                 var policy =
                         switch (stage) {
                             case GENERAL -> instruction.toString();
                             case ITINERARY_LOOKUP -> ITINERARY_LOOKUP;
+                            case WEB_LOOKUP -> WEB_LOOKUP;
                             case MOVE_DECISION ->
                                     MOVE_DECISION
                                             + "Se precisar de outro trecho do roteiro, consulte"
@@ -138,6 +155,7 @@ public class AtlasPlanner {
                                 !places.isEmpty(),
                                 stage);
                 if (step == null || step.type() == null) throw new IllegalArgumentException();
+                log.info("Atlas plan intent={} stage={} step={}", intent, stage, step.type());
                 phase = "validate";
                 JsonNode n = json.valueToTree(step);
                 String type = step.type();
@@ -146,20 +164,24 @@ public class AtlasPlanner {
                 boolean allowed =
                         switch (stage) {
                             case GENERAL -> true;
-                            case ITINERARY_LOOKUP -> type.equals("read");
+                            case ITINERARY_LOOKUP, WEB_LOOKUP -> type.equals("read");
                             case MOVE_DECISION ->
                                     Set.of("read", "question", "proposal").contains(type);
                             case MOVE_RESOLUTION -> Set.of("question", "proposal").contains(type);
                         };
                 if (!allowed) throw new IllegalArgumentException();
+                if (intent == Intent.ITINERARY_ADVICE && type.equals("proposal"))
+                    throw new AdviceProposalException();
                 switch (type) {
                     case "text":
                         return new Result(List.of(), List.of(), null);
                     case "read":
                         {
                             capability = Capability.valueOf(Objects.toString(step.action(), ""));
-                            if (stage != PlanningStage.GENERAL
-                                    && capability != Capability.itinerary)
+                            if (stage == PlanningStage.WEB_LOOKUP
+                                    ? capability != Capability.webSearch
+                                    : stage != PlanningStage.GENERAL
+                                            && capability != Capability.itinerary)
                                 throw new IllegalArgumentException();
                             Command cmd =
                                     new Command(
@@ -174,13 +196,38 @@ public class AtlasPlanner {
                                 repeatedMoveRead = true;
                                 break;
                             }
+                            // A repeated read adds no data; answer with what was already read.
+                            if (stage == PlanningStage.GENERAL
+                                    && !generalReads.add(capability + " " + cmd.args()))
+                                return new Result(List.of(), List.of(), null);
                             if (++reads > 3) return clarify();
                             phase = "read";
-                            var data = tools.read(p, trip, cmd);
+                            Object data = tools.read(p, trip, cmd);
+                            if (capability == Capability.webSearch) webSearched = true;
                             if (data instanceof List<?> list)
                                 for (var row : list)
                                     if (row instanceof PlaceSearchResult place)
                                         places.put(place.placeId(), place);
+                            // Each itinerary day enters the context once per turn; repeated days
+                            // read as duplicate activities.
+                            if (capability == Capability.itinerary && data instanceof List<?> days) {
+                                var fresh =
+                                        days.stream()
+                                                .filter(
+                                                        d ->
+                                                                !(d instanceof Map<?, ?> day)
+                                                                        || sentDays.add(
+                                                                                String.valueOf(
+                                                                                        day.get(
+                                                                                                "date"))))
+                                                .toList();
+                                if (fresh.isEmpty()) {
+                                    itineraryRead = true;
+                                    if (stage == PlanningStage.MOVE_DECISION) repeatedMoveRead = true;
+                                    break;
+                                }
+                                data = fresh;
+                            }
                             String result = json.writeValueAsString(data);
                             if (result.length() > 16000)
                                 result = "Resultado extenso. Peça um intervalo mais específico.";
@@ -202,6 +249,14 @@ public class AtlasPlanner {
                         }
                     case "question":
                         {
+                            if (trip != null && !itineraryRead && n.path("choices").size() > 0)
+                                throw new UngroundedQuestionException();
+                            if (confirmationOnly(n.path("choices"))
+                                    && (stage != PlanningStage.GENERAL
+                                            || CONFIRMATION_TEXT
+                                                    .matcher(n.path("text").asString(""))
+                                                    .find()))
+                                throw new ConfirmationQuestionException();
                             String prompt = label(n.required("text"));
                             String mode = n.required("mode").asString();
                             if (!Set.of("single", "multi").contains(mode))
@@ -310,7 +365,25 @@ public class AtlasPlanner {
                         invalid.getClass().getSimpleName());
                 if (++errors > 1) return clarify();
                 String correction =
-                        capability == null
+                        invalid instanceof AdviceProposalException
+                                ? "O viajante pediu só uma sugestão, sem alterar o roteiro."
+                                        + " Retorne {\"type\":\"text\"}."
+                                : invalid instanceof ConfirmationQuestionException
+                                ? "A confirmação acontece no cartão de proposta. Se os dados da"
+                                        + " alteração estão completos, retorne proposal; senão,"
+                                        + " pergunte só o dado que falta."
+                                : invalid instanceof UngroundedQuestionException
+                                ? "Consulte itinerary antes de oferecer opções sobre a viagem. As"
+                                        + " opções devem vir do roteiro consultado."
+                                : invalid instanceof DuplicateActivityException duplicate
+                                        ? "Já existe a atividade \""
+                                                + duplicate.getMessage()
+                                                + "\" nesse dia. Para mudar a existente, use"
+                                                + " updateActivity com o activityId do roteiro."
+                                                + " Só repita createActivity com \"allowDuplicate\":"
+                                                + " true nos args se o viajante pediu"
+                                                + " explicitamente outra atividade com o mesmo nome."
+                                : capability == null
                                 ? "Retorne um passo no formato indicado, com todos os campos"
                                         + " obrigatórios."
                                 : capability == Capability.moveActivities
@@ -337,6 +410,31 @@ public class AtlasPlanner {
             }
         }
     }
+
+    private static final java.util.regex.Pattern CONFIRMATION_CHOICE =
+            java.util.regex.Pattern.compile(
+                    "(?iu)^\\s*(sim|n[ãa]o|confirmar|confirmo|cancelar|ok)\\b.*");
+    private static final java.util.regex.Pattern CONFIRMATION_TEXT =
+            java.util.regex.Pattern.compile(
+                    "(?iu)(tem certeza|confirma|posso (aplicar|salvar|mover|excluir)"
+                            + "|deseja (mesmo )?(mover|excluir|apagar|remover|criar|alterar|aplicar|salvar))");
+
+    /** Yes/no choices that confirm a write duplicate the proposal card's own confirmation. */
+    private static boolean confirmationOnly(JsonNode choices) {
+        if (choices.size() == 0) return false;
+        for (var choice : choices)
+            if (!CONFIRMATION_CHOICE.matcher(choice.asString("")).matches()) return false;
+        return true;
+    }
+
+    /** The planner proposed a change for a request that only asked for advice. */
+    private static final class AdviceProposalException extends IllegalArgumentException {}
+
+    /** The planner asked for a yes/no confirmation instead of returning the proposal. */
+    private static final class ConfirmationQuestionException extends IllegalArgumentException {}
+
+    /** The planner offered trip choices before reading the itinerary they should come from. */
+    private static final class UngroundedQuestionException extends IllegalArgumentException {}
 
     private static Iterable<JsonNode> array(JsonNode n, String key, int min, int max) {
         var a = n.required(key);

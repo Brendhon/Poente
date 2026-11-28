@@ -21,19 +21,34 @@ public class GeminiAdapter implements AiProvider {
             Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
             de um dia para outro, ou responder a uma pergunta sobre um movimento pendente.
             Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
-            compromissos da viagem, sem pedido de alteração. Use GENERAL para os demais pedidos,
+            compromissos da viagem, sem pedido de alteração. Use DESTINATION_INFO para perguntas gerais
+            ou atuais sobre o destino (clima, época, eventos, o que fazer, dicas, funcionamento),
+            sem pedido de alteração. Use GENERAL para os demais pedidos,
             inclusive alterações apenas de horário.
             """;
 
+    /** Model and optional thinking level (blank keeps the model default) for a set of calls. */
+    record Route(String model, String thinkingLevel) {}
+
+    private static final org.slf4j.Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
+    private static final int SEARCH_SOURCES = 5;
+
     private final Client client;
-    private final String model;
+    private final Route primary;
+    private final Route reply;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GeminiAdapter(
             @Value("${app.gemini.api-key}") String key,
-            @Value("${app.gemini.model}") String model) {
+            @Value("${app.gemini.model}") String model,
+            @Value("${app.gemini.thinking-level:}") String thinkingLevel,
+            @Value("${app.gemini.reply-model:}") String replyModel,
+            @Value("${app.gemini.reply-thinking-level:}") String replyThinkingLevel) {
         this(
-                model,
+                new Route(model, thinkingLevel),
+                replyModel.isBlank()
+                        ? new Route(model, thinkingLevel)
+                        : new Route(replyModel, replyThinkingLevel),
                 key.isBlank()
                         ? null
                         : Client.builder()
@@ -48,7 +63,13 @@ public class GeminiAdapter implements AiProvider {
     }
 
     GeminiAdapter(String model, Client client) {
-        this.model = model;
+        this(new Route(model, ""), new Route(model, ""), client);
+    }
+
+    /** {@code reply} serves REPLY; {@code primary} serves every other operation. */
+    GeminiAdapter(Route primary, Route reply, Client client) {
+        this.primary = primary;
+        this.reply = reply;
         this.client = client;
     }
 
@@ -103,7 +124,11 @@ public class GeminiAdapter implements AiProvider {
                                 .filter(Capability::readOnly)
                                 .map(Enum::name)
                                 .toList()
-                        : List.of(Capability.itinerary.name());
+                        : List.of(
+                                (stage == PlanningStage.WEB_LOOKUP
+                                                ? Capability.webSearch
+                                                : Capability.itinerary)
+                                        .name());
         var read =
                 objectSchema(
                         Map.of(
@@ -113,7 +138,8 @@ public class GeminiAdapter implements AiProvider {
                                 stringEnum(reads),
                                 "args",
                                 args));
-        if (stage == PlanningStage.ITINERARY_LOOKUP) return read;
+        if (stage == PlanningStage.ITINERARY_LOOKUP || stage == PlanningStage.WEB_LOOKUP)
+            return read;
 
         var writes =
                 capabilities.stream()
@@ -241,11 +267,14 @@ public class GeminiAdapter implements AiProvider {
                         .systemInstruction(Content.fromParts(Part.fromText(instruction)))
                         .maxOutputTokens(outputTokens);
         if (schema != null) config.responseMimeType("application/json").responseJsonSchema(schema);
+        var route = operation == Operation.REPLY ? reply : primary;
+        think(config, route);
         long start = System.nanoTime();
         var answer = new StringBuilder();
         FinishReason.Known finishReason = null;
         GenerateContentResponseUsageMetadata usage = null;
-        try (var stream = client.models.generateContentStream(model, contents, config.build())) {
+        try (var stream =
+                client.models.generateContentStream(route.model(), contents, config.build())) {
             for (var chunk : stream) {
                 if (chunk.usageMetadata().isPresent()) usage = chunk.usageMetadata().get();
                 var candidates = chunk.candidates().orElse(List.of());
@@ -264,22 +293,113 @@ public class GeminiAdapter implements AiProvider {
                     finishReason = candidate.finishReason().get().knownEnum();
             }
         } catch (RuntimeException ex) {
-            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+            throw unavailable(operation, route, ex);
         } finally {
-            LoggerFactory.getLogger(GeminiAdapter.class)
-                    .info(
-                            "Atlas operation={} elapsedMs={} inputTokens={} outputTokens={}"
-                                    + " thoughtTokens={} totalTokens={} finishReason={}",
-                            operation,
-                            (System.nanoTime() - start) / 1000000,
-                            usage == null ? null : usage.promptTokenCount().orElse(null),
-                            usage == null ? null : usage.candidatesTokenCount().orElse(null),
-                            usage == null ? null : usage.thoughtsTokenCount().orElse(null),
-                            usage == null ? null : usage.totalTokenCount().orElse(null),
-                            finishReason);
+            logUsage(operation, route, start, usage, finishReason, "");
         }
-        if (finishReason != FinishReason.Known.STOP || answer.toString().isBlank())
+        if (finishReason != FinishReason.Known.STOP || answer.toString().isBlank()) {
+            log.warn(
+                    "Atlas response rejected operation={} model={} finishReason={} blank={}",
+                    operation,
+                    route.model(),
+                    finishReason,
+                    answer.toString().isBlank());
             throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        }
         return answer.toString();
+    }
+
+    @Override
+    public Search search(String query) {
+        if (client == null)
+            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        var config =
+                GenerateContentConfig.builder()
+                        .systemInstruction(
+                                Content.fromParts(
+                                        Part.fromText(
+                                                "Pesquise na web e resuma em pt-BR, em até 8"
+                                                        + " tópicos curtos, só fatos úteis para"
+                                                        + " planejar a viagem. Diga quando não"
+                                                        + " encontrar a informação.")))
+                        .tools(Tool.builder().googleSearch(GoogleSearch.builder()))
+                        .maxOutputTokens(2048);
+        think(config, primary);
+        long start = System.nanoTime();
+        GenerateContentResponse response = null;
+        try {
+            response = client.models.generateContent(primary.model(), query, config.build());
+        } catch (RuntimeException ex) {
+            throw unavailable(Operation.SEARCH, primary, ex);
+        } finally {
+            var candidate =
+                    response == null
+                            ? Optional.<Candidate>empty()
+                            : response.candidates().flatMap(c -> c.stream().findFirst());
+            logUsage(
+                    Operation.SEARCH,
+                    primary,
+                    start,
+                    response == null ? null : response.usageMetadata().orElse(null),
+                    candidate.flatMap(Candidate::finishReason).map(f -> f.knownEnum()).orElse(null),
+                    " searchQueries="
+                            + candidate.flatMap(Candidate::groundingMetadata)
+                                    .flatMap(GroundingMetadata::webSearchQueries)
+                                    .map(List::size)
+                                    .orElse(0));
+        }
+        String text = Objects.toString(response.text(), "");
+        if (text.isBlank())
+            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        var sources =
+                response.candidates().flatMap(c -> c.stream().findFirst())
+                        .flatMap(Candidate::groundingMetadata)
+                        .flatMap(GroundingMetadata::groundingChunks)
+                        .orElse(List.of())
+                        .stream()
+                        .map(chunk -> chunk.web().flatMap(GroundingChunkWeb::title).orElse(""))
+                        .filter(title -> !title.isBlank())
+                        .distinct()
+                        .limit(SEARCH_SOURCES)
+                        .toList();
+        return new Search(text, sources);
+    }
+
+    private static void think(GenerateContentConfig.Builder config, Route route) {
+        if (!route.thinkingLevel().isBlank())
+            config.thinkingConfig(ThinkingConfig.builder().thinkingLevel(route.thinkingLevel()));
+    }
+
+    private static ConversationFailure unavailable(
+            Operation operation, Route route, RuntimeException ex) {
+        String message = Objects.toString(ex.getMessage(), "").replace('\n', ' ');
+        log.warn(
+                "Atlas provider call failed operation={} model={} error={}: {}",
+                operation,
+                route.model(),
+                ex.getClass().getSimpleName(),
+                message.substring(0, Math.min(300, message.length())));
+        return new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+    }
+
+    private static void logUsage(
+            Operation operation,
+            Route route,
+            long start,
+            GenerateContentResponseUsageMetadata usage,
+            FinishReason.Known finishReason,
+            String extra) {
+        log.info(
+                "Atlas operation={} elapsedMs={} inputTokens={} outputTokens={}"
+                        + " thoughtTokens={} totalTokens={} finishReason={} model={}{}",
+                operation,
+                (System.nanoTime() - start) / 1000000,
+                usage == null ? null : usage.promptTokenCount().orElse(null),
+                usage == null ? null : usage.candidatesTokenCount().orElse(null),
+                usage == null ? null : usage.thoughtsTokenCount().orElse(null),
+                usage == null ? null : usage.totalTokenCount().orElse(null),
+                finishReason,
+                route.model(),
+                extra);
     }
 }

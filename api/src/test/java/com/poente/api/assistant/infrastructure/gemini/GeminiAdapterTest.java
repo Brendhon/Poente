@@ -104,7 +104,8 @@ class GeminiAdapterTest {
             server.stop(0);
         }
         assertThat(schemas.remove().at("/properties/intent/enum").toString())
-                .isEqualTo("[\"GENERAL\",\"MOVE_ACTIVITY\",\"ITINERARY_ADVICE\"]");
+                .isEqualTo(
+                        "[\"GENERAL\",\"MOVE_ACTIVITY\",\"ITINERARY_ADVICE\",\"DESTINATION_INFO\"]");
         var lookup = schemas.remove();
         assertThat(lookup.at("/properties/type/enum").toString()).isEqualTo("[\"read\"]");
         assertThat(lookup.at("/properties/action/enum").toString()).isEqualTo("[\"itinerary\"]");
@@ -167,5 +168,104 @@ class GeminiAdapterTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void routesReplyToReplyModelWithItsOwnThinkingLevel() throws Exception {
+        var json = JsonMapper.shared();
+        var requests = new LinkedBlockingQueue<String>();
+        var replies = new LinkedBlockingQueue<>(List.of("{\"intent\":\"GENERAL\"}", "Oi", "Oi"));
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    var request = json.readTree(exchange.getRequestBody());
+                    requests.add(
+                            exchange.getRequestURI().getPath()
+                                    + " "
+                                    + request.at("/generationConfig/thinkingConfig/thinkingLevel")
+                                            .asString("none"));
+                    String frame =
+                            """
+                            data: {"candidates":[{"content":{"parts":[{"text":%s}]},"finishReason":"STOP"}]}
+
+                            """
+                                    .formatted(json.writeValueAsString(replies.remove()));
+                    exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+                    exchange.sendResponseHeaders(200, 0);
+                    try (var body = exchange.getResponseBody()) {
+                        body.write(frame.getBytes(StandardCharsets.UTF_8));
+                    }
+                });
+        server.start();
+        try (var sdk =
+                Client.builder()
+                        .apiKey("local-test-key")
+                        .httpOptions(
+                                HttpOptions.builder()
+                                        .baseUrl(
+                                                "http://127.0.0.1:" + server.getAddress().getPort())
+                                        .build())
+                        .build()) {
+            var messages =
+                    List.of(new AssistantMessage(AssistantMessage.Role.USER, "Oi", Instant.now()));
+            var routed =
+                    new GeminiAdapter(
+                            new GeminiAdapter.Route("gemini-plan", "MINIMAL"),
+                            new GeminiAdapter.Route("gemini-reply", "LOW"),
+                            sdk);
+            routed.classify(messages);
+            routed.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+            new GeminiAdapter("gemini-plan", sdk)
+                    .streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+        } finally {
+            server.stop(0);
+        }
+        assertThat(requests.remove()).contains("gemini-plan").endsWith(" MINIMAL");
+        assertThat(requests.remove()).contains("gemini-reply").endsWith(" LOW");
+        assertThat(requests.remove()).contains("gemini-plan").endsWith(" none");
+    }
+
+    @Test
+    void searchSendsGoogleSearchToolAndReturnsSummaryWithSourceTitles() throws Exception {
+        var json = JsonMapper.shared();
+        var requests = new LinkedBlockingQueue<JsonNode>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    requests.add(json.readTree(exchange.getRequestBody()));
+                    byte[] body =
+                            """
+                            {"candidates":[{"content":{"parts":[{"text":"Abril tem chuvas."}]},"finishReason":"STOP",
+                             "groundingMetadata":{"webSearchQueries":["clima Recife abril"],
+                              "groundingChunks":[{"web":{"title":"site-a.com","uri":"https://a"}},{"web":{"title":"site-a.com","uri":"https://b"}},{"web":{"title":"site-b.com","uri":"https://c"}}]}}]}
+                            """
+                                    .getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, body.length);
+                    try (var out = exchange.getResponseBody()) {
+                        out.write(body);
+                    }
+                });
+        server.start();
+        try (var sdk =
+                Client.builder()
+                        .apiKey("local-test-key")
+                        .httpOptions(
+                                HttpOptions.builder()
+                                        .baseUrl(
+                                                "http://127.0.0.1:" + server.getAddress().getPort())
+                                        .build())
+                        .build()) {
+            var found = new GeminiAdapter("gemini-plan", sdk).search("Como é o clima em abril?");
+            assertThat(found.text()).isEqualTo("Abril tem chuvas.");
+            assertThat(found.sources()).containsExactly("site-a.com", "site-b.com");
+        } finally {
+            server.stop(0);
+        }
+        var request = requests.remove();
+        assertThat(request.at("/tools/0/googleSearch").isObject()).isTrue();
+        assertThat(request.at("/generationConfig/responseJsonSchema").isMissingNode()).isTrue();
     }
 }

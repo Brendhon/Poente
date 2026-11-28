@@ -29,7 +29,13 @@ GOOGLE_CLIENT_ID=CHANGE_ME_GOOGLE_CLIENT_ID
 
 # Google Gemini API key (free tier, server-side only).
 GEMINI_API_KEY=CHANGE_ME_GEMINI_API_KEY
-GEMINI_MODEL=gemini-3.8-flash
+# Classification, planning, compaction and web search use GEMINI_MODEL; prose replies use
+# GEMINI_REPLY_MODEL. Each thinking level must be supported by its model (gemini-3.8-flash rejects
+# MINIMAL); blank keeps the model default.
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_THINKING_LEVEL=MINIMAL
+GEMINI_REPLY_MODEL=gemini-3.8-flash
+GEMINI_REPLY_THINKING_LEVEL=MEDIUM
 
 # Google Places API v1 key (server-side only).
 GOOGLE_PLACES_API_KEY=CHANGE_ME_GOOGLE_PLACES_API_KEY
