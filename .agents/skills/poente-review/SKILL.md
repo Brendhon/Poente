@@ -1,13 +1,13 @@
 ---
-name: code-review
+name: poente-review
 description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
   frontend layer boundaries, and acceptance criteria. Use when asked to review changes, invoke
-  the code-review skill, or during ship-task.
+  the poente-review skill, or during ship-task.
 ---
 
-# Poente — Code & Security Review (`code-review`)
+# Poente — Code & Security Review (`poente-review`)
 
 Review the current changes objectively without editing any files. Present findings in **pt-BR**.
 

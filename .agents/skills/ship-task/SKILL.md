@@ -82,10 +82,10 @@ rules:
 
 ## 6. Self-check & independent code review
 
-- Load [../code-review/SKILL.md](../code-review/SKILL.md). Self-inspect your diff against its
+- Load [../poente-review/SKILL.md](../poente-review/SKILL.md). Self-inspect your diff against its
   checklist first so obvious defects, missing list states, or ownership gaps are fixed before
   delegating, then run the independent read-only review pass defined in
-  [../code-review/SKILL.md](../code-review/SKILL.md) (delegating to a read-only subagent if your
+  [../poente-review/SKILL.md](../poente-review/SKILL.md) (delegating to a read-only subagent if your
   client supports it, and cleaning it up when done).
 - Fix every **Crítico** and **Importante** finding before advancing; state explicitly if any
   **Sugestão** is deferred and why.
