@@ -57,20 +57,31 @@ public class ConversationStore implements ConversationRepository {
                 .optional();
     }
 
-    public Page<Conversation> list(UUID owner, UUID trip, int page, int size) {
+    public Page<ArchivedConversation> archived(UUID owner, UUID trip, int page, int size) {
         scope(owner, trip);
         var rows =
                 scoped(
-                                "select " + FIELDS + " from assistant_conversations where ",
-                                " order by updated_at desc,id limit ? offset ?",
+                                "select c.id, c.trip_id, c.updated_at, f.preview, n.message_count"
+                                        + " from assistant_conversations c join lateral (select"
+                                        + " left(question,200) as preview from assistant_messages"
+                                        + " where conversation_id=c.id order by id limit 1) f on"
+                                        + " true cross join lateral (select count(*) as"
+                                        + " message_count from assistant_messages where"
+                                        + " conversation_id=c.id) n where ",
+                                " and c.archived order by c.updated_at desc,c.id limit ? offset ?",
                                 owner,
                                 trip)
                         .param(size)
                         .param((long) page * size)
-                        .query(Conversation.class)
+                        .query(ArchivedConversation.class)
                         .list();
         long total =
-                scoped("select count(*) from assistant_conversations where ", "", owner, trip)
+                scoped(
+                                "select count(*) from assistant_conversations c where ",
+                                " and c.archived and exists (select 1 from assistant_messages m"
+                                        + " where m.conversation_id=c.id)",
+                                owner,
+                                trip)
                         .query(Long.class)
                         .single();
         return new Page<>(rows, total, page, size);

@@ -214,6 +214,79 @@ class AtlasConversationTest extends AtlasTestSupport {
     }
 
     @Test
+    void archivedListingShowsOnlyArchivedTurnsOfTheScopeNewestFirst() throws Exception {
+        UUID trip = UUID.randomUUID();
+        db.sql(
+                        "insert into"
+                            + " trips(id,owner_user_id,name,country_code,country_name,start_date,end_date,created_at,updated_at)"
+                            + " values(?,?,'Viagem','BR','Brasil',current_date,current_date,now(),now())")
+                .param(trip)
+                .param(owner.id())
+                .update();
+        var older = store.create(owner.id(), null).id();
+        store.finish(turn(older, "Praias no Nordeste").id(), "Boa ideia");
+        store.finish(turn(older, "E em julho?").id(), "Ótimo mês");
+        var newer = store.create(owner.id(), null).id();
+        store.finish(turn(newer, "x".repeat(300)).id(), "Certo");
+        db.sql("update assistant_conversations set updated_at=now()-interval '1 day' where id=?")
+                .param(older)
+                .update();
+        store.create(owner.id(), null); // archives newer, and is archived empty below
+        var active = store.create(owner.id(), null).id();
+        store.finish(turn(active, "Conversa ativa").id(), "Ok");
+        var inTrip = store.create(owner.id(), trip).id();
+        store.finish(turn(inTrip, "Roteiro da viagem").id(), "Ok");
+        store.create(owner.id(), trip);
+        var foreign = user();
+        var foreignArchived = store.create(foreign.id(), null).id();
+        store.reserve(foreign.id(), foreignArchived, UUID.randomUUID(), "Alheia");
+        store.create(foreign.id(), null);
+
+        var dashboard =
+                json.readTree(
+                        client.send(
+                                        request("?size=1").GET().build(),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .body());
+        assertThat(dashboard.path("total").asLong()).isEqualTo(2);
+        var first = dashboard.path("items").get(0);
+        assertThat(dashboard.path("items")).hasSize(1);
+        assertThat(first.path("id").asString()).isEqualTo(newer.toString());
+        assertThat(first.path("preview").asString()).isEqualTo("x".repeat(200));
+        assertThat(first.path("messageCount").asLong()).isEqualTo(1);
+        var second =
+                json.readTree(
+                                client.send(
+                                                request("?size=1&page=1").GET().build(),
+                                                HttpResponse.BodyHandlers.ofString())
+                                        .body())
+                        .path("items")
+                        .get(0);
+        assertThat(second.path("id").asString()).isEqualTo(older.toString());
+        assertThat(second.path("preview").asString()).isEqualTo("Praias no Nordeste");
+        assertThat(second.path("messageCount").asLong()).isEqualTo(2);
+
+        assertThat(store.archived(owner.id(), trip, 0, 20).items())
+                .singleElement()
+                .satisfies(
+                        c -> {
+                            assertThat(c.id()).isEqualTo(inTrip);
+                            assertThat(c.tripId()).isEqualTo(trip);
+                            assertThat(c.preview()).isEqualTo("Roteiro da viagem");
+                        });
+        assertThat(store.archived(foreign.id(), null, 0, 20).items())
+                .extracting(ConversationRepository.ArchivedConversation::id)
+                .containsExactly(foreignArchived);
+        owner = foreign;
+        assertThat(
+                        client.send(
+                                        request("?tripId=" + trip).GET().build(),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .statusCode())
+                .isEqualTo(404);
+    }
+
+    @Test
     void archiveLinkIsolationAndAccountCascade() throws Exception {
         UUID other = user().id();
         UUID trip = UUID.randomUUID();
@@ -235,7 +308,9 @@ class AtlasConversationTest extends AtlasTestSupport {
         store.finish(previous, "sim");
         var draft = store.create(owner.id(), null);
         var pending = store.reserve(owner.id(), draft.id(), UUID.randomUUID(), "pendente").turn();
-        assertThat(store.list(owner.id(), null, 0, 20).items()).hasSize(2);
+        assertThat(store.archived(owner.id(), null, 0, 20).items())
+                .extracting(ConversationRepository.ArchivedConversation::id)
+                .containsExactly(archived.id());
         assertThat(store.history(owner.id(), archived.id(), 0, 20).items()).hasSize(1);
         var otherDraft = store.create(other, null);
         assertThat(

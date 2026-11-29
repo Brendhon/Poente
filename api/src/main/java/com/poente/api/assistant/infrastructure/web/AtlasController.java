@@ -117,13 +117,23 @@ public class AtlasController {
     }
 
     @GetMapping
-    @Operation(summary = "List conversations in a scope")
-    public ConversationRepository.Page<Conversation> list(
+    @Operation(
+            summary = "List the archived conversations of a scope",
+            description =
+                    """
+                    Lists archived conversations that have at least one message, most recently updated
+                    first. The active conversation is read with /active instead. preview is the first
+                    traveler message, cut to 200 characters; messageCount counts every turn. Archived
+                    conversations are read-only: sending to them or deciding their proposals returns 409.
+                    A foreign or unknown tripId returns 404.
+                    """)
+    public ConversationRepository.Page<ConversationRepository.ArchivedConversation> list(
             @AuthenticationPrincipal AuthPrincipal principal,
             @RequestParam(required = false) UUID tripId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return store.list(principal.userId(), tripId, Math.max(0, page), Math.clamp(size, 1, 200));
+        return store.archived(
+                principal.userId(), tripId, Math.max(0, page), Math.clamp(size, 1, 200));
     }
 
     @GetMapping("/{id}/messages")

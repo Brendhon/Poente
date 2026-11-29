@@ -24,6 +24,14 @@ public interface ConversationRepository {
 
     record Reservation(Turn turn, boolean fresh) {}
 
+    /** An archived conversation with its first traveler question as {@code preview}. */
+    record ArchivedConversation(
+            UUID id,
+            UUID tripId,
+            java.time.OffsetDateTime updatedAt,
+            String preview,
+            long messageCount) {}
+
     record Memory(String compactedSummary, long compactedUntilMessageId) {}
 
     /**
@@ -38,7 +46,8 @@ public interface ConversationRepository {
 
     Optional<Conversation> active(UUID owner, UUID trip);
 
-    Page<Conversation> list(UUID owner, UUID trip, int page, int size);
+    /** Archived conversations of a scope that have at least one message, newest first. */
+    Page<ArchivedConversation> archived(UUID owner, UUID trip, int page, int size);
 
     Conversation create(UUID owner, UUID trip);
 
