@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { StreamHttpError, StreamNetworkError } from './sse-stream';
 
 export interface ParsedApiError {
   kind: 'api' | 'network' | 'unknown';
@@ -14,6 +15,12 @@ interface RawApiErrorBody {
 
 /** Extracts HTTP status, machine code, and structured details; backend prose `message` is never parsed or shown. */
 export function readApiError(error: unknown): ParsedApiError {
+  if (error instanceof StreamHttpError) {
+    return { kind: 'api', status: error.status, code: error.code };
+  }
+  if (error instanceof StreamNetworkError) {
+    return { kind: 'network' };
+  }
   if (!axios.isAxiosError(error)) {
     return { kind: 'unknown' };
   }

@@ -34,7 +34,9 @@ app | layouts -> features | pages -> shared
 
 - **`shared/api`** owns the single HTTP client configured once at bootstrap from
   `/environment.json` (`apiBaseUrl`). Features define requests in `features/<feature>/api/` over
-  this client — never call raw `fetch` or `axios` directly. Use `import.meta.env` only for
+  this client — never call raw `fetch` or `axios` directly. Streaming responses (SSE) go through
+  `shared/api/sse-stream.ts`, the one `fetch` wrapper, because axios cannot stream a response body
+  in the browser; it reuses the client's base URL, bearer token and 401 handling. Use `import.meta.env` only for
   build-time flags (`DEV`, `PROD`), never for environment URLs. When adding a new field to
   `/environment.json`, update `shared/environment/runtime-config.ts`,
   `web/public/environment.json.example`, `web/docker/environment.json.example`,

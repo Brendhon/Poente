@@ -32,6 +32,11 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
+/** Lets the streaming client reuse the session-expiry handling of `apiClient`. */
+export function notifyUnauthorized(): void {
+  unauthorizedHandler?.();
+}
+
 apiClient.interceptors.request.use((config) => {
   if (!isPublicAuthRequest(config.url)) {
     // Read token per request so sign-in or sign-out in another tab takes effect immediately.
