@@ -325,7 +325,7 @@ public class AtlasPlanner {
                                         turn.trip,
                                         new Command(Capability.itinerary, source)),
                                 cmd);
-                if (ask != null) return question(ask.text(), "single", ask.choices());
+                if (ask != null) return question(ask.text(), "multi", ask.choices());
             }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));

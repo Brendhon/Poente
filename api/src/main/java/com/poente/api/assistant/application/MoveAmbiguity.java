@@ -7,49 +7,110 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Server-side check that a move names which of several same-titled activities on its source day
- * it means, so the planner never picks one for the traveler: moving every twin needs a plural
- * request, moving some needs the request to name their times.
+ * Server-side check that a move says which of several same-titled activities on its source day it
+ * means, so the planner never picks one for the traveler.
+ *
+ * <p>An activity counts as identified when the traveler's words name its time next to its title
+ * ("o Passeio das 9h", "o das 9h"), or repeat the label of a choice the server offered ("Passeio
+ * sem horário"). Moving every twin is also clear when the title is in the plural ("os passeios").
+ * Words in an answer to an Atlas question count together with the message that question answered.
  */
 final class MoveAmbiguity {
-    private static final Pattern TIME =
-            Pattern.compile("(?<!\\d)([01]?\\d|2[0-3])\\s*(?:h|:|horas?)\\s*([0-5]\\d)?");
+    /** Earlier traveler messages that still belong to the move, each answered with a question. */
+    private static final int ANSWERED_QUESTIONS = 2;
 
-    /** The question the server asks instead of the move. */
+    private static final String NEAR_TIME = "\\s+(?:(?:das|de|da|do|as|a)\\s+)?";
+
+    /** The question the server asks instead of the move; several choices may be picked. */
     record Question(String text, List<String> choices) {}
 
-    private record SameDayActivity(String id, String title, LocalTime start) {}
+    private record SameDayActivity(String id, String title, LocalTime start) {
+        String label() {
+            return title + (start == null ? " sem horário" : " às " + start);
+        }
+    }
 
     private final String request;
-    private final Set<LocalTime> times = new HashSet<>();
 
-    /** Reads the traveler's own words from the turn's last message, after the context data. */
     MoveAmbiguity(List<AssistantMessage> messages) {
-        String words = "";
-        if (!messages.isEmpty() && messages.getLast().role() == AssistantMessage.Role.USER) {
-            String content = messages.getLast().content();
-            int start = content.lastIndexOf(AtlasPlanner.TRAVELER_MESSAGE);
-            words =
-                    start < 0
-                            ? content
-                            : content.substring(start + AtlasPlanner.TRAVELER_MESSAGE.length());
+        var words = new ArrayDeque<String>();
+        int last = messages.size() - 1;
+        if (last >= 0 && messages.get(last).role() == AssistantMessage.Role.USER) {
+            words.addFirst(travelerWords(messages.get(last).content()));
+            for (int i = last - 1;
+                    words.size() <= ANSWERED_QUESTIONS
+                            && i >= 1
+                            && messages.get(i).role() == AssistantMessage.Role.ASSISTANT
+                            && Objects.toString(messages.get(i).content(), "").strip().endsWith("?")
+                            && messages.get(i - 1).role() == AssistantMessage.Role.USER;
+                    i -= 2) words.addFirst(messages.get(i - 1).content());
         }
-        request = normalize(words);
-        for (var time = TIME.matcher(request); time.find(); )
-            times.add(
-                    LocalTime.of(
-                            Integer.parseInt(time.group(1)),
-                            time.group(2) == null ? 0 : Integer.parseInt(time.group(2))));
+        request = normalize(String.join("\n", words));
     }
 
     /**
      * The question to ask instead of {@code move}, given the itinerary read from its source day,
-     * or null when the request tells the activities apart.
+     * or null when the traveler's words tell the activities apart.
      */
     Question check(Object itinerary, Command move) {
         var moved = new HashSet<String>();
         for (var id : move.args().path("activityIds")) moved.add(id.asString(""));
         String source = move.args().path("sourceDate").asString("");
+        for (var same : twinsOn(itinerary, source).values()) {
+            var chosen = same.stream().filter(a -> moved.contains(a.id())).toList();
+            if (same.size() < 2 || chosen.isEmpty()) continue;
+            var labels = same.stream().map(SameDayActivity::label).toList();
+            // Twins with the same label cannot be told apart, so asking would never end.
+            if (labels.stream().map(MoveAmbiguity::normalize).distinct().count() < same.size())
+                continue;
+            boolean clear =
+                    chosen.stream().allMatch(this::identified)
+                            || chosen.size() == same.size() && plural(same.getFirst().title());
+            if (!clear) {
+                String title = same.getFirst().title();
+                return new Question("Qual " + title + " você quer mover?", labels);
+            }
+        }
+        return null;
+    }
+
+    private boolean identified(SameDayActivity a) {
+        String title = Pattern.quote(normalize(a.title()));
+        String subject = "(?:" + title + "|\\b(?:o|a|aquele|aquela)(?=" + NEAR_TIME + "\\d))";
+        String when =
+                a.start() == null
+                        ? "sem horario"
+                        : "0?"
+                                + a.start().getHour()
+                                + "\\s*(?:h|:|horas?)\\s*"
+                                + (a.start().getMinute() == 0
+                                        ? "(?:00)?"
+                                        : "%02d".formatted(a.start().getMinute()))
+                                + "(?!\\d)";
+        return Pattern.compile("(?U)\\b" + subject + NEAR_TIME + when).matcher(request).find();
+    }
+
+    /** The title in the plural, e.g. "passeios de barco", "jantares", "paes". */
+    private boolean plural(String title) {
+        var words = normalize(title).split("\\s+", 2);
+        String first = words[0];
+        var forms = new ArrayList<>(List.of(first + "s"));
+        if (first.matches(".*[rzs]")) forms.add(first + "es");
+        if (first.endsWith("ao"))
+            forms.addAll(
+                    List.of(first.replaceFirst("ao$", "oes"), first.replaceFirst("ao$", "aes")));
+        if (first.endsWith("l")) forms.add(first.replaceFirst("l$", "is"));
+        String rest = words.length > 1 ? "\\s+" + Pattern.quote(words[1]) : "";
+        return forms.stream()
+                .anyMatch(
+                        form ->
+                                Pattern.compile("(?U)\\b" + Pattern.quote(form) + rest + "\\b")
+                                        .matcher(request)
+                                        .find());
+    }
+
+    /** The source day's activities grouped by normalized title. */
+    private static Map<String, List<SameDayActivity>> twinsOn(Object itinerary, String source) {
         var twins = new LinkedHashMap<String, List<SameDayActivity>>();
         if (itinerary instanceof List<?> days)
             for (var d : days)
@@ -66,26 +127,15 @@ final class MoveAmbiguity {
                                                     String.valueOf(r.get(0)),
                                                     String.valueOf(r.get(1)),
                                                     r.get(2) instanceof LocalTime t ? t : null));
-        for (var group : twins.entrySet()) {
-            var same = group.getValue();
-            var chosen = same.stream().filter(a -> moved.contains(a.id())).toList();
-            if (same.size() < 2 || chosen.isEmpty()) continue;
-            boolean clear =
-                    chosen.size() == same.size()
-                            ? Pattern.compile(
-                                            "(?U)\\b(tod[oa]s|amb[oa]s|os dois|as duas|"
-                                                    + Pattern.quote(group.getKey())
-                                                    + "s)\\b")
-                                    .matcher(request)
-                                    .find()
-                            : chosen.stream().allMatch(a -> times.contains(a.start()));
-            if (clear) continue;
-            var choices = new ArrayList<String>();
-            for (var a : same)
-                choices.add(a.title() + (a.start() == null ? " sem horário" : " às " + a.start()));
-            return new Question("Qual " + same.getFirst().title() + " você quer mover?", choices);
-        }
-        return null;
+        return twins;
+    }
+
+    /** The traveler's own words, after the context data the chat puts before them. */
+    private static String travelerWords(String content) {
+        int start = content.lastIndexOf(AtlasPlanner.TRAVELER_MESSAGE);
+        return start < 0
+                ? content
+                : content.substring(start + AtlasPlanner.TRAVELER_MESSAGE.length());
     }
 
     private static String normalize(String text) {

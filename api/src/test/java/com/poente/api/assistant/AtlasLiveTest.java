@@ -692,8 +692,7 @@ class AtlasLiveTest {
                                                                                     match.group(1))))
                                                     .collect(Collectors.joining(",")));
                                 }
-                                yield question.path("mode").asString().equals("single")
-                                        && question.path("choices").size() == 2
+                                yield question.path("choices").size() == 2
                                         && hours.equals(Set.of("9", "15"));
                             }
                             case "dashboard" ->
