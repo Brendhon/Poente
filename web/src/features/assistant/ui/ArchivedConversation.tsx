@@ -53,7 +53,10 @@ export function ArchivedConversation({
         </div>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+      >
         <div className={cn(column, 'space-y-6')}>
           {historyQuery.isPending ? (
             <div className="space-y-4" role="status" aria-label="Carregando conversa">

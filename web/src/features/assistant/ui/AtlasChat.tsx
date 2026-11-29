@@ -147,7 +147,7 @@ export function AtlasChat({
                 element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX,
               );
             }}
-            className="h-full overflow-y-auto overscroll-contain px-4 py-4"
+            className="relative h-full overflow-y-auto overscroll-contain px-4 py-4"
           >
             <div className={cn(column, 'space-y-6')}>
               {activeQuery.isLoading || historyQuery.isLoading ? (

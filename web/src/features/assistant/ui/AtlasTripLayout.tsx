@@ -100,7 +100,7 @@ export function AtlasTripLayout() {
         <div
           className={cn(
             'flex min-w-0 flex-1 flex-col',
-            docked && 'overflow-y-auto overscroll-contain pr-2',
+            docked && 'relative overflow-y-auto overscroll-contain pr-2',
           )}
         >
           <Outlet />
