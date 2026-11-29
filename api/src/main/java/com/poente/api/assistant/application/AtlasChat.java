@@ -100,7 +100,7 @@ public class AtlasChat {
             if (!context.isBlank()) question.append("Dados atuais:\n").append(context).append('\n');
             if (!memory.compactedSummary().isEmpty())
                 question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
-            if (!question.isEmpty()) question.append("Mensagem do viajante:\n");
+            if (!question.isEmpty()) question.append(AtlasPlanner.TRAVELER_MESSAGE);
             messages.add(
                     message(
                             AssistantMessage.Role.USER,

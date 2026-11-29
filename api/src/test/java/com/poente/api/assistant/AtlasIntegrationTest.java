@@ -1521,6 +1521,100 @@ class AtlasIntegrationTest {
     }
 
     @Test
+    void ambiguousMovesBecomeServerQuestionsAndDegenerateQuestionsAreRejected() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var ids = new ArrayList<UUID>();
+        for (var start :
+                new java.time.LocalTime[] {
+                    java.time.LocalTime.of(9, 0), java.time.LocalTime.of(15, 0)
+                })
+            ids.add(
+                    createActivity.execute(
+                                    principal(),
+                                    trip,
+                                    new ActivityDetails(
+                                            ActivityType.LEISURE, null, "Passeio", null, day, day,
+                                            start, null, null))
+                            .id());
+        String move =
+                "{\"type\":\"proposal\",\"items\":[{\"action\":\"moveActivities\",\"args\":"
+                        + "{\"sourceDate\":\"2027-03-10\",\"destinationDate\":\"2027-03-11\","
+                        + "\"activityIds\":[%s]}}]}";
+        String one = "\"" + ids.getFirst() + "\"";
+        String both = one + ",\"" + ids.getLast() + "\"";
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        // Reading from the destination day leaves the source day out of the context; the server
+        // still checks the owner's real itinerary.
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.ITINERARY_LOOKUP)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{\"date\":\"2027-03-11\"}}"));
+        var decision = new java.util.concurrent.atomic.AtomicReference<String>();
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenAnswer(call -> step(decision.get()));
+
+        // Picking one twin, or moving both for a singular request, becomes the server's question.
+        for (var pick : List.of(one, both)) {
+            decision.set(move.formatted(pick));
+            var turn =
+                    store.reserve(owner.id(), c, UUID.randomUUID(), "Mova o Passeio para o dia 11")
+                            .turn();
+            var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+            assertThat(block.path("type").asString()).isEqualTo("question");
+            assertThat(block.toString()).contains("Passeio às 09:00", "Passeio às 15:00");
+        }
+        // A time or a plural tells the twins apart, so the same picks are accepted.
+        for (var accepted :
+                Map.of(
+                                one, "Mova o Passeio das 9h para o dia 11",
+                                both, "Mova os passeios para o dia 11")
+                        .entrySet()) {
+            decision.set(move.formatted(accepted.getKey()));
+            var turn = store.reserve(owner.id(), c, UUID.randomUUID(), accepted.getValue()).turn();
+            assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst().toString())
+                    .contains("proposal", ids.getFirst().toString());
+        }
+
+        when(provider.plan(
+                        anyString(),
+                        anyList(),
+                        anyList(),
+                        anyBoolean(),
+                        eq(PlanningStage.MOVE_DECISION)))
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
+                                        + " atividade?\",\"choices\":[\"Passeio\"]}"))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.getLast().content()).contains("pergunta real");
+                            return step(
+                                    "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Forneça"
+                                            + " o JSON.\",\"choices\":[]}");
+                        });
+        var degenerate =
+                store.reserve(owner.id(), c, UUID.randomUUID(), "Mova a atividade para o dia 11")
+                        .turn();
+        // Two rejected steps end the turn without a question block or a proposal.
+        assertThat(chat.reply(principal(), c, degenerate, ignored -> {}).blocks()).isEmpty();
+        assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
+                .isEqualTo(day);
+    }
+
+    @Test
     void adviceRequestsNeverBecomeProposals() {
         var c = store.create(owner.id(), null).id();
         var trip = proposeTrip(c);

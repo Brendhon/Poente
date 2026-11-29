@@ -13,7 +13,9 @@ import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.*;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,9 @@ public class AtlasPlanner {
         this.tools = tools;
         this.json = json;
     }
+
+    /** Marks where the traveler's own words start inside the turn's context message. */
+    static final String TRAVELER_MESSAGE = "Mensagem do viajante:\n";
 
     public record Result(List<JsonNode> blocks, List<Preview> proposals, String answer) {}
 
@@ -102,6 +107,23 @@ public class AtlasPlanner {
         var generalReads = new HashSet<String>();
         var sentDays = new HashSet<String>();
         var initialMessages = List.copyOf(messages);
+        String request = "";
+        if (!initialMessages.isEmpty()
+                && initialMessages.getLast().role() == AssistantMessage.Role.USER) {
+            String content = initialMessages.getLast().content();
+            int words = content.lastIndexOf(TRAVELER_MESSAGE);
+            request =
+                    normalize(
+                            words < 0
+                                    ? content
+                                    : content.substring(words + TRAVELER_MESSAGE.length()));
+        }
+        var requestTimes = new HashSet<LocalTime>();
+        for (var time = TIME.matcher(request); time.find(); )
+            requestTimes.add(
+                    LocalTime.of(
+                            Integer.parseInt(time.group(1)),
+                            time.group(2) == null ? 0 : Integer.parseInt(time.group(2))));
         Intent intent = null;
         boolean itineraryRead = false;
         boolean webSearched = false;
@@ -257,31 +279,17 @@ public class AtlasPlanner {
                                                     .matcher(n.path("text").asString(""))
                                                     .find()))
                                 throw new ConfirmationQuestionException();
+                            int offered = n.path("choices").size();
+                            if (offered == 1
+                                    || offered == 0 && !n.path("text").asString("").contains("?"))
+                                throw new DegenerateQuestionException();
                             String prompt = label(n.required("text"));
                             String mode = n.required("mode").asString();
                             if (!Set.of("single", "multi").contains(mode))
                                 throw new IllegalArgumentException();
-                            var choices = new ArrayList<Map<String, String>>();
-                            for (var v : array(n, "choices", 0, 8))
-                                choices.add(
-                                        Map.of(
-                                                "id",
-                                                Integer.toString(choices.size() + 1),
-                                                "label",
-                                                label(v)));
-                            var block =
-                                    Map.of(
-                                            "type",
-                                            type,
-                                            "text",
-                                            prompt,
-                                            "mode",
-                                            mode,
-                                            "choices",
-                                            choices,
-                                            "allowFreeText",
-                                            true);
-                            return new Result(List.of(json.valueToTree(block)), List.of(), prompt);
+                            var labels = new ArrayList<String>();
+                            for (var v : array(n, "choices", 0, 8)) labels.add(label(v));
+                            return question(prompt, mode, labels);
                         }
                     case "options":
                         {
@@ -327,6 +335,10 @@ public class AtlasPlanner {
                                             default -> cmd.action().name();
                                         };
                                 if (!targets.add(target)) throw new IllegalArgumentException();
+                                if (cmd.action() == Capability.moveActivities) {
+                                    var ambiguous = ambiguity(p, trip, cmd, request, requestTimes);
+                                    if (ambiguous != null) return ambiguous;
+                                }
                                 phase = "preview";
                                 items.add(tools.preview(p, trip, cmd));
                             }
@@ -375,6 +387,10 @@ public class AtlasPlanner {
                                 : invalid instanceof UngroundedQuestionException
                                 ? "Consulte itinerary antes de oferecer opções sobre a viagem. As"
                                         + " opções devem vir do roteiro consultado."
+                                : invalid instanceof DegenerateQuestionException
+                                ? "Uma question traz uma pergunta real e nenhuma ou pelo menos"
+                                        + " duas opções. Se os dados estão completos, retorne"
+                                        + " proposal; senão, pergunte só o dado que falta."
                                 : invalid instanceof DuplicateActivityException duplicate
                                         ? "Já existe a atividade \""
                                                 + duplicate.getMessage()
@@ -435,6 +451,83 @@ public class AtlasPlanner {
 
     /** The planner offered trip choices before reading the itinerary they should come from. */
     private static final class UngroundedQuestionException extends IllegalArgumentException {}
+
+    /** A question with a single option, or with no options and no actual question. */
+    private static final class DegenerateQuestionException extends IllegalArgumentException {}
+
+    private record SameDayActivity(String id, String title, LocalTime start) {}
+
+    private static final Pattern TIME =
+            Pattern.compile("(?<!\\d)([01]?\\d|2[0-3])\\s*(?:h|:|horas?)\\s*([0-5]\\d)?");
+
+    /**
+     * The server's own question when a move picks among same-titled activities on its source day
+     * that the request does not tell apart: moving every twin needs a plural request, moving some
+     * needs the request to name their times. Returns null when the pick is clear.
+     */
+    private Result ambiguity(
+            AuthPrincipal p, UUID trip, Command cmd, String request, Set<LocalTime> times) {
+        var moved = new HashSet<String>();
+        for (var id : cmd.args().path("activityIds")) moved.add(id.asString(""));
+        String source = cmd.args().path("sourceDate").asString("");
+        var twins = new LinkedHashMap<String, List<SameDayActivity>>();
+        var args = json.createObjectNode().put("date", source);
+        if (tools.read(p, trip, new Command(Capability.itinerary, args)) instanceof List<?> days)
+            for (var d : days)
+                if (d instanceof Map<?, ?> day
+                        && String.valueOf(day.get("date")).equals(source)
+                        && day.get("activities") instanceof List<?> rows)
+                    for (var row : rows)
+                        if (row instanceof List<?> r && r.size() > 2)
+                            twins.computeIfAbsent(
+                                            normalize(String.valueOf(r.get(1))),
+                                            ignored -> new ArrayList<>())
+                                    .add(
+                                            new SameDayActivity(
+                                                    String.valueOf(r.get(0)),
+                                                    String.valueOf(r.get(1)),
+                                                    r.get(2) instanceof LocalTime t ? t : null));
+        for (var group : twins.entrySet()) {
+            var same = group.getValue();
+            var chosen = same.stream().filter(a -> moved.contains(a.id())).toList();
+            if (same.size() < 2 || chosen.isEmpty()) continue;
+            boolean clear =
+                    chosen.size() == same.size()
+                            ? Pattern.compile(
+                                            "(?U)\\b(tod[oa]s|amb[oa]s|os dois|as duas|"
+                                                    + Pattern.quote(group.getKey())
+                                                    + "s)\\b")
+                                    .matcher(request)
+                                    .find()
+                            : chosen.stream().allMatch(a -> times.contains(a.start()));
+            if (clear) continue;
+            var labels = new ArrayList<String>();
+            for (var a : same)
+                labels.add(a.title() + (a.start() == null ? " sem horário" : " às " + a.start()));
+            return question("Qual " + same.getFirst().title() + " você quer mover?", "single", labels);
+        }
+        return null;
+    }
+
+    private Result question(String prompt, String mode, List<String> labels) {
+        var choices = new ArrayList<Map<String, String>>();
+        for (var label : labels)
+            choices.add(Map.of("id", Integer.toString(choices.size() + 1), "label", label));
+        var block =
+                Map.of(
+                        "type", "question",
+                        "text", prompt,
+                        "mode", mode,
+                        "choices", choices,
+                        "allowFreeText", true);
+        return new Result(List.of(json.valueToTree(block)), List.of(), prompt);
+    }
+
+    private static String normalize(String text) {
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+    }
 
     private static Iterable<JsonNode> array(JsonNode n, String key, int min, int max) {
         var a = n.required(key);
