@@ -52,24 +52,35 @@ public class AtlasController {
         var choice = send.choice();
         if (new HashSet<>(choice.ids()).size() != choice.ids().size())
             throw new IllegalArgumentException();
-        var labels = new ArrayList<String>();
+        var labelById = new HashMap<String, String>();
         for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
             if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
                 throw new IllegalArgumentException();
             boolean question = block.path("type").asString("").equals("question");
             for (var option : block.path(question ? "choices" : "options")) {
-                if (choice.ids().contains(option.path(question ? "id" : "placeId").asString()))
-                    labels.add(option.path(question ? "label" : "displayName").asString());
+                String id = option.path(question ? "id" : "placeId").asString();
+                if (choice.ids().contains(id))
+                    labelById.put(id, option.path(question ? "label" : "displayName").asString());
             }
         }
-        if (labels.size() != choice.ids().size()) throw new IllegalArgumentException();
+        if (labelById.size() != choice.ids().size()) throw new IllegalArgumentException();
+        // Each label follows its ID, in the order the traveler sent them.
+        var labels = choice.ids().stream().map(labelById::get).toList();
+        return choiceMessage(choice.turnId(), choice.ids(), labels, send.text());
+    }
+
+    /**
+     * The traveler message stored for picked choices; the live evaluation sends the same text.
+     */
+    public static String choiceMessage(
+            long turnId, List<String> ids, List<String> labels, String text) {
         return "Escolha do turno "
-                + choice.turnId()
+                + turnId
                 + " "
-                + choice.ids()
+                + ids
                 + ": "
                 + String.join(", ", labels)
-                + (send.text() == null ? "" : " — " + send.text());
+                + (text == null ? "" : " — " + text);
     }
 
     public record Cursor(long compactedUntilMessageId) {}

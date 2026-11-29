@@ -170,6 +170,35 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void pickedLabelsFollowTheirIdsInTheOrderSent() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"question","mode":"multi","text":"Quais ritmos?","choices":["Leve","Intenso"]}
+                                """),
+                        textStep());
+        replyWith().thenReturn("Anotado.");
+        client.send(send(c, UUID.randomUUID()), HttpResponse.BodyHandlers.ofString()).body();
+        long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
+        var req =
+                request("/" + c + "/messages")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.writeValueAsString(
+                                                Map.of(
+                                                        "clientMessageId",
+                                                        UUID.randomUUID(),
+                                                        "choice",
+                                                        Map.of("turnId", turn, "ids", List.of("2", "1"))))))
+                        .build();
+        client.send(req, HttpResponse.BodyHandlers.ofString()).body();
+        assertThat(store.history(owner.id(), c, 0, 1).items().getFirst().question())
+                .isEqualTo("Escolha do turno " + turn + " [2, 1]: Intenso, Leve");
+    }
+
+    @Test
     void reducedMoveRechecksConflictsAndAppliesOnlySelectedActivity() {
         var c = store.create(owner.id(), null).id();
         var trip = proposeTrip(c);
