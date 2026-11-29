@@ -111,6 +111,7 @@ export function useAtlasSend(tripId: string | null, conversation: AtlasConversat
             prependTurn(data, turn),
           );
           streamingIn.current = null;
+          void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(target.id) });
           setLive(null);
           return;
         } else if (event.type === 'error') {
@@ -119,10 +120,14 @@ export function useAtlasSend(tripId: string | null, conversation: AtlasConversat
       }
       // The stream ended without a reply (e.g. a replayed pending turn): read the history.
       streamingIn.current = null;
+      void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(target.id) });
       await queryClient.invalidateQueries({ queryKey: atlasKeys.history(target.id) });
       setLive(null);
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (streamingIn.current) {
+        void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(streamingIn.current) });
+      }
       streamingIn.current = null;
       const code = (error as { atlasCode?: string }).atlasCode;
       setLive((current) =>

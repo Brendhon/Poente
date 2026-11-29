@@ -85,6 +85,7 @@ export function AtlasChat({
           {subtitle ? <p className="truncate text-xs text-text-secondary">{subtitle}</p> : null}
         </div>
         <AtlasHeaderMenu
+          conversationId={conversation?.id ?? null}
           canCompact={Boolean(conversation) && turns.length > 0 && !busy && !compact.isPending}
           canRestart={Boolean(conversation) && !busy}
           isRestarting={restart.isPending}

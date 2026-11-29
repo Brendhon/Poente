@@ -3,6 +3,7 @@ import { apiClient } from '@/shared/api/http-client';
 import type {
   AtlasConversation,
   AtlasHistoryPage,
+  ConversationUsage,
   ProposalBlock,
   ProposalDecisionBody,
 } from '../model/atlas-types';
@@ -46,6 +47,17 @@ export async function compactConversation(
   const response = await apiClient.post<{ compactedUntilMessageId: number }>(
     `${BASE}/${conversationId}/compact`,
   );
+  return response.data;
+}
+
+/** Models, tokens, latency and estimated cost of a conversation, newest turn first. */
+export async function getConversationUsage(
+  conversationId: string,
+  signal?: AbortSignal,
+): Promise<ConversationUsage> {
+  const response = await apiClient.get<ConversationUsage>(`${BASE}/${conversationId}/usage`, {
+    signal,
+  });
   return response.data;
 }
 

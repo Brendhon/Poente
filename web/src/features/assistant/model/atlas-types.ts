@@ -106,3 +106,48 @@ export interface ProposalDecisionBody {
   itemIds: string[];
   acceptOverlaps: boolean;
 }
+
+export type UsageOperation = 'CLASSIFY' | 'PLAN' | 'SEARCH' | 'REPLY' | 'COMPACT';
+
+/** A failure category only; the API never sends provider text. */
+export type UsageFailure = 'TRUNCATED' | 'TIMEOUT' | 'PROVIDER' | 'INVALID_PLAN';
+
+/** `estimatedCostUsd` is an estimate from configured rates, null when a call has no rate. */
+export interface OperationUsage {
+  operation: UsageOperation;
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  latencyMs: number;
+  searches: number;
+  failure: UsageFailure | null;
+  estimatedCostUsd: number | null;
+}
+
+/** One turn, or one manual compaction (`messageId` and `status` null). */
+export interface TurnUsage {
+  messageId: number | null;
+  status: 'pending' | 'completed' | 'failed' | null;
+  createdAt: string;
+  failure: UsageFailure | null;
+  latencyMs: number;
+  estimatedCostUsd: number | null;
+  operations: OperationUsage[];
+}
+
+export interface UsageTotals {
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  searches: number;
+  latencyMs: number;
+  estimatedCostUsd: number | null;
+  models: string[];
+}
+
+/** `turns` come newest first. */
+export interface ConversationUsage {
+  totals: UsageTotals;
+  turns: TurnUsage[];
+}

@@ -35,3 +35,11 @@ Screen-specific rules extending [../MASTER.md](../MASTER.md) for `features/assis
 - **Assistant text** keeps line breaks (`whitespace-pre-line`) and renders only `**bold**` and
   `*italic*` runs as React elements (`model/inline-emphasis.ts`), never as HTML. Traveler messages
   sit right on `bg-elevated`; Atlas replies sit unboxed on the left, followed by blocks.
+- **Conversation details:** the `⋯` menu opens a dialog over either shape of the chat (`z-40`,
+  above the overlay's `z-30`). It shows models by role (planning = classify/plan/search, reply,
+  compaction), token totals, the cost labeled as an estimate, and latency per reply. Operations are
+  never listed, since they would expose planner stages; failures appear only as plain pt-BR copy per
+  category (`model/usage-view.ts`). A failed reply is explained by its last failed call, because a
+  failed web search is absorbed and can precede the real cause; a completed reply that absorbed a
+  failed step gets a neutral note, never the danger style. Closing returns focus to the `⋯` trigger, because the menu item
+  that opened it has unmounted.

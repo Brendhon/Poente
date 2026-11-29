@@ -9,6 +9,7 @@ import {
   compactConversation,
   getActiveConversation,
   getConversationHistory,
+  getConversationUsage,
   startConversation,
 } from '../api/atlas-api';
 import type { AtlasConversation, AtlasHistoryPage, AtlasTurn } from '../model/atlas-types';
@@ -60,6 +61,7 @@ export function useConversationControls(tripId: string | null, conversationId: s
   const compact = useMutation({
     mutationFn: () => compactConversation(conversationId!),
     onSuccess: ({ compactedUntilMessageId }) => {
+      void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(conversationId!) });
       queryClient.setQueryData<AtlasConversation | null>(atlasKeys.active(tripId), (current) =>
         current ? { ...current, compactedUntilMessageId } : current,
       );
@@ -74,4 +76,14 @@ export function useConversationControls(tripId: string | null, conversationId: s
   });
 
   return { compact, restart };
+}
+
+/** Usage details, read only while the dialog is open and again on every opening. */
+export function useConversationUsage(conversationId: string, open: boolean) {
+  return useQuery({
+    queryKey: atlasKeys.usage(conversationId),
+    queryFn: ({ signal }) => getConversationUsage(conversationId, signal),
+    enabled: open,
+    staleTime: 0,
+  });
 }

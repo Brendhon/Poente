@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
@@ -13,6 +13,7 @@ import {
   sseResponse,
   stubRequestWithoutSignal,
   turn,
+  USAGE,
 } from '../atlas-test-utils';
 import { AtlasPage } from './AtlasPage';
 
@@ -190,5 +191,103 @@ describe('AtlasPage', () => {
       id: 'c1',
       tripId: 't9',
     });
+  });
+
+  async function openDetails() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Opções da conversa' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Detalhes da conversa' }));
+    return screen.findByRole('dialog', { name: 'Detalhes da conversa' });
+  }
+
+  it('shows models by role, tokens, estimated cost, latency and friendly failures', async () => {
+    mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url === '/assistant/conversations/c1/usage') return [200, USAGE];
+      return [200, history([turn({ id: 1 })])];
+    });
+    renderPage();
+
+    const dialog = await openDetails();
+    expect(await within(dialog).findByText('Modelo de planejamento')).toBeInTheDocument();
+    expect(within(dialog).getByText('gemini-lite')).toBeInTheDocument();
+    expect(within(dialog).getByText('Modelo de resposta')).toBeInTheDocument();
+    expect(within(dialog).getByText('gemini-flash')).toBeInTheDocument();
+    expect(within(dialog).getByText('1.500')).toBeInTheDocument();
+    expect(within(dialog).getByText('Custo estimado')).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Estimativa indisponível/)).toHaveLength(3);
+    expect(within(dialog).getByText(/3,2 s/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/2,2 s/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('A resposta foi interrompida. Tente de novo.'),
+    ).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent(/TRUNCATED|PLAN|REPLY|CLASSIFY/);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Opções da conversa' })).toHaveFocus();
+  });
+
+  it('shows the empty and error states and retries the details', async () => {
+    let usageCalls = 0;
+    mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url === '/assistant/conversations/c1/usage') {
+        usageCalls += 1;
+        return usageCalls === 1 ? [500, {}] : [200, { totals: USAGE.totals, turns: [] }];
+      }
+      return [200, history([])];
+    });
+    renderPage();
+
+    const dialog = await openDetails();
+    expect(
+      await within(dialog).findByText('Não foi possível carregar os detalhes'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
+    expect(await within(dialog).findByText('Nenhum uso registrado ainda')).toBeInTheDocument();
+  });
+
+  it('disables the details before the first message', async () => {
+    mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [204, ''];
+      return [200, history([])];
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Opções da conversa' }));
+    expect(await screen.findByRole('menuitem', { name: 'Detalhes da conversa' })).toHaveAttribute(
+      'data-disabled',
+    );
+  });
+
+  it('reads the details again after a new reply', async () => {
+    let usage = { totals: USAGE.totals, turns: [USAGE.turns[1]] };
+    const calls = mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url === '/assistant/conversations/c1/usage') return [200, usage];
+      return [200, history([turn({ id: 1 })])];
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        sseResponse([
+          ['accepted', { id: 2, status: 'pending' }],
+          ['done', { id: 2, text: 'Feito.', blocks: [] }],
+        ]),
+      ),
+    );
+    renderPage();
+
+    let dialog = await openDetails();
+    expect(await within(dialog).findAllByRole('listitem')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    usage = USAGE;
+    await userEvent.type(screen.getByRole('textbox'), 'E agora?{Enter}');
+    expect(await screen.findByText('Feito.')).toBeInTheDocument();
+    dialog = await openDetails();
+    await waitFor(() => expect(within(dialog).getAllByRole('listitem')).toHaveLength(2));
+    expect(calls.filter((call) => call.url.endsWith('/usage'))).toHaveLength(2);
   });
 });

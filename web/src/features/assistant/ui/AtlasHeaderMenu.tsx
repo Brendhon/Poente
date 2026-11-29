@@ -1,12 +1,15 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Archive, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { Archive, Info, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Button, ConfirmDialog } from '@/shared/ui';
+import { ConversationDetailsDialog } from './ConversationDetailsDialog';
 
 const itemClass =
   'flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-bg-elevated data-highlighted:ring-2 data-highlighted:ring-inset data-highlighted:ring-accent-text';
 
 export interface AtlasHeaderMenuProps {
+  /** Null before the first message: there is nothing to detail yet. */
+  conversationId: string | null;
   canCompact: boolean;
   canRestart: boolean;
   isRestarting: boolean;
@@ -15,6 +18,7 @@ export interface AtlasHeaderMenuProps {
 }
 
 export function AtlasHeaderMenu({
+  conversationId,
   canCompact,
   canRestart,
   isRestarting,
@@ -22,11 +26,13 @@ export function AtlasHeaderMenu({
   onRestart,
 }: AtlasHeaderMenuProps) {
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Opções da conversa">
+          <Button ref={triggerRef} variant="ghost" size="icon" aria-label="Opções da conversa">
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </Button>
         </DropdownMenu.Trigger>
@@ -49,9 +55,25 @@ export function AtlasHeaderMenu({
               <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
               Nova conversa
             </DropdownMenu.Item>
+            <DropdownMenu.Item
+              className={itemClass}
+              disabled={!conversationId}
+              onSelect={() => setDetailsOpen(true)}
+            >
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Detalhes da conversa
+            </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
+      {conversationId ? (
+        <ConversationDetailsDialog
+          conversationId={conversationId}
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+          returnFocusTo={triggerRef}
+        />
+      ) : null}
       <ConfirmDialog
         open={confirmRestart}
         onOpenChange={setConfirmRestart}

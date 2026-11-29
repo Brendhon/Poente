@@ -5,7 +5,12 @@ import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router-dom';
 import { apiClient } from '@/shared/api/http-client';
-import type { AtlasConversation, AtlasHistoryPage, AtlasTurn } from './model/atlas-types';
+import type {
+  AtlasConversation,
+  AtlasHistoryPage,
+  AtlasTurn,
+  ConversationUsage,
+} from './model/atlas-types';
 
 export interface Call {
   method: string;
@@ -116,3 +121,71 @@ export function stubRequestWithoutSignal() {
     },
   );
 }
+
+/** Usage of two turns, newest first: a failed reply after a completed one. */
+export const USAGE: ConversationUsage = {
+  totals: {
+    inputTokens: 1200,
+    outputTokens: 300,
+    reasoningTokens: 0,
+    searches: 0,
+    latencyMs: 5440,
+    estimatedCostUsd: null,
+    models: ['gemini-lite', 'gemini-flash'],
+  },
+  turns: [
+    {
+      messageId: 2,
+      status: 'failed',
+      createdAt: '2026-11-29T14:40:00Z',
+      failure: 'TRUNCATED',
+      latencyMs: 2200,
+      estimatedCostUsd: null,
+      operations: [
+        {
+          operation: 'REPLY',
+          model: 'gemini-flash',
+          inputTokens: 500,
+          outputTokens: 100,
+          reasoningTokens: null,
+          latencyMs: 2200,
+          searches: 0,
+          failure: 'TRUNCATED',
+          estimatedCostUsd: null,
+        },
+      ],
+    },
+    {
+      messageId: 1,
+      status: 'completed',
+      createdAt: '2026-11-29T14:32:00Z',
+      failure: null,
+      latencyMs: 3240,
+      estimatedCostUsd: null,
+      operations: [
+        {
+          operation: 'PLAN',
+          model: 'gemini-lite',
+          inputTokens: 400,
+          outputTokens: 50,
+          reasoningTokens: null,
+          latencyMs: 900,
+          searches: 0,
+          failure: null,
+          estimatedCostUsd: null,
+        },
+        {
+          operation: 'REPLY',
+          model: 'gemini-flash',
+          inputTokens: 300,
+          outputTokens: 150,
+          reasoningTokens: null,
+          latencyMs: 2340,
+          searches: 0,
+          failure: null,
+          estimatedCostUsd: null,
+        },
+      ],
+    },
+  ],
+};
