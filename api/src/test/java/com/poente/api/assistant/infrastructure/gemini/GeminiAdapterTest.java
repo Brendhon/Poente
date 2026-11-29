@@ -117,9 +117,22 @@ class GeminiAdapterTest {
                 .isEqualTo("[\"itinerary\"]");
         assertThat(decision.get(0).at("/properties/items/items/properties/action/enum").toString())
                 .isEqualTo("[\"moveActivities\"]");
-        assertThat(schemas.remove().path("anyOf"))
+        var resolution = schemas.remove().path("anyOf");
+        assertThat(resolution)
                 .extracting(variant -> variant.at("/properties/type/enum/0").asString())
                 .containsExactly("proposal", "question");
+        // The discriminator leads every variant, so the first key written never picks one.
+        for (var variants : List.of(decision, resolution))
+            assertThat(variants)
+                    .allSatisfy(
+                            variant ->
+                                    assertThat(
+                                                    variant.path("properties")
+                                                            .properties()
+                                                            .iterator()
+                                                            .next()
+                                                            .getKey())
+                                            .isEqualTo("type"));
     }
 
     @Test

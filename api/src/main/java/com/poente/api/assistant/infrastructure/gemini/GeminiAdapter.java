@@ -82,7 +82,7 @@ public class GeminiAdapter implements AiProvider {
     public Intent classify(List<AssistantMessage> messages) {
         var schema =
                 objectSchema(
-                        Map.of(
+                        ordered(
                                 "intent",
                                 stringEnum(
                                         Arrays.stream(Intent.values()).map(Enum::name).toList())));
@@ -115,9 +115,9 @@ public class GeminiAdapter implements AiProvider {
 
     private static Map<String, ?> planningSchema(
             List<Capability> capabilities, boolean hasPlaceOptions, PlanningStage stage) {
-        var string = Map.of("type", "string");
-        var strings = Map.of("type", "array", "items", string);
-        var args = Map.of("type", "object", "additionalProperties", true);
+        var string = ordered("type", "string");
+        var strings = ordered("type", "array", "items", string);
+        var args = ordered("type", "object", "additionalProperties", true);
         var reads =
                 stage == PlanningStage.GENERAL
                         ? capabilities.stream()
@@ -131,7 +131,7 @@ public class GeminiAdapter implements AiProvider {
                                         .name());
         var read =
                 objectSchema(
-                        Map.of(
+                        ordered(
                                 "type",
                                 stringEnum(List.of("read")),
                                 "action",
@@ -148,21 +148,21 @@ public class GeminiAdapter implements AiProvider {
                         .toList();
         var proposalActions = new ArrayList<Map<String, ?>>();
         if (stage == PlanningStage.GENERAL && !writes.isEmpty())
-            proposalActions.add(objectSchema(Map.of("action", stringEnum(writes), "args", args)));
+            proposalActions.add(objectSchema(ordered("action", stringEnum(writes), "args", args)));
         if (capabilities.contains(Capability.moveActivities)) {
-            var date = Map.of("type", "string", "format", "date");
+            var date = ordered("type", "string", "format", "date");
             var moveArgs =
                     objectSchema(
-                            Map.of(
+                            ordered(
                                     "sourceDate",
                                     date,
                                     "destinationDate",
                                     date,
                                     "activityIds",
-                                    Map.of("type", "array", "items", string, "minItems", 1)));
+                                    ordered("type", "array", "items", string, "minItems", 1)));
             proposalActions.add(
                     objectSchema(
-                            Map.of(
+                            ordered(
                                     "action",
                                     stringEnum(List.of("moveActivities")),
                                     "args",
@@ -174,14 +174,14 @@ public class GeminiAdapter implements AiProvider {
             var proposalItem =
                     proposalActions.size() == 1
                             ? proposalActions.getFirst()
-                            : Map.of("anyOf", proposalActions);
+                            : ordered("anyOf", proposalActions);
             variants.add(
                     objectSchema(
-                            Map.of(
+                            ordered(
                                     "type",
                                     stringEnum(List.of("proposal")),
                                     "items",
-                                    Map.of(
+                                    ordered(
                                             "type",
                                             "array",
                                             "items",
@@ -191,7 +191,7 @@ public class GeminiAdapter implements AiProvider {
         }
         variants.add(
                 objectSchema(
-                        Map.of(
+                        ordered(
                                 "type",
                                 stringEnum(List.of("question")),
                                 "text",
@@ -204,20 +204,20 @@ public class GeminiAdapter implements AiProvider {
         if (stage == PlanningStage.GENERAL && hasPlaceOptions)
             variants.add(
                     objectSchema(
-                            Map.of(
+                            ordered(
                                     "type",
                                     stringEnum(List.of("options")),
                                     "text",
                                     string,
                                     "ids",
-                                    Map.of("type", "array", "items", string, "minItems", 1))));
+                                    ordered("type", "array", "items", string, "minItems", 1))));
         if (stage == PlanningStage.GENERAL)
-            variants.add(objectSchema(Map.of("type", stringEnum(List.of("text")))));
-        return Map.of("type", "object", "anyOf", variants);
+            variants.add(objectSchema(ordered("type", stringEnum(List.of("text")))));
+        return ordered("type", "object", "anyOf", variants);
     }
 
     private static Map<String, ?> objectSchema(Map<String, ?> properties) {
-        return Map.of(
+        return ordered(
                 "type",
                 "object",
                 "properties",
@@ -228,8 +228,20 @@ public class GeminiAdapter implements AiProvider {
                 false);
     }
 
+    /**
+     * Schema maps keep their written order. Constrained decoding writes properties in schema order,
+     * and {@code Map.of} reshuffles keys per JVM, which flipped the chosen {@code anyOf} variant
+     * from one process to the next; every variant therefore starts with its {@code type}.
+     */
+    private static Map<String, ?> ordered(Object... keysAndValues) {
+        var map = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < keysAndValues.length; i += 2)
+            map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        return map;
+    }
+
     private static Map<String, ?> stringEnum(List<String> values) {
-        return Map.of("type", "string", "enum", values);
+        return ordered("type", "string", "enum", values);
     }
 
     public String streamReply(

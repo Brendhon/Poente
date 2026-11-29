@@ -161,29 +161,31 @@ public class AtlasActions {
                         .filter(d -> !d.date().isBefore(start))
                         .limit(7)
                         .map(
-                                d ->
-                                        Map.of(
-                                                "date",
-                                                d.date(),
-                                                "activityFields",
-                                                List.of("id", "title", "startTime", "endTime"),
-                                                "activities",
-                                                java.util.stream.Stream.of(
-                                                                d.banners().stream(),
-                                                                d.untimedItems().stream(),
-                                                                d.timedItems().stream()
-                                                                        .map(
-                                                                                ScheduledActivity
-                                                                                        ::activity))
-                                                        .flatMap(s -> s)
-                                                        .map(
-                                                                v ->
-                                                                        Arrays.asList(
-                                                                                v.id(),
-                                                                                v.title(),
-                                                                                v.startTime(),
-                                                                                v.endTime()))
-                                                        .toList()))
+                                d -> {
+                                    // Ordered keys keep the model's context identical across JVMs.
+                                    var day = new LinkedHashMap<String, Object>();
+                                    day.put("date", d.date());
+                                    day.put(
+                                            "activityFields",
+                                            List.of("id", "title", "startTime", "endTime"));
+                                    day.put(
+                                            "activities",
+                                            java.util.stream.Stream.of(
+                                                            d.banners().stream(),
+                                                            d.untimedItems().stream(),
+                                                            d.timedItems().stream()
+                                                                    .map(ScheduledActivity::activity))
+                                                    .flatMap(st -> st)
+                                                    .map(
+                                                            v ->
+                                                                    Arrays.asList(
+                                                                            v.id(),
+                                                                            v.title(),
+                                                                            v.startTime(),
+                                                                            v.endTime()))
+                                                    .toList());
+                                    return day;
+                                })
                         .toList();
             }
             case placesText ->
@@ -196,7 +198,10 @@ public class AtlasActions {
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
                 try {
                     var found = ai.search(query);
-                    yield Map.of("summary", found.text(), "sources", found.sources());
+                    var result = new LinkedHashMap<String, Object>();
+                    result.put("summary", found.text());
+                    result.put("sources", found.sources());
+                    yield result;
                 } catch (com.poente.api.assistant.domain.ConversationFailure unavailable) {
                     yield Map.of("summary", "A busca na web está indisponível agora.");
                 }
