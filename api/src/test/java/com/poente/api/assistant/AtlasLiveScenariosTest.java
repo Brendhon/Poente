@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.poente.api.assistant.AtlasLiveScenarios.Scenario;
 import com.poente.api.assistant.AtlasLiveScenarios.Step;
+import com.poente.api.assistant.application.ReplyBlock;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -14,6 +15,21 @@ import org.junit.jupiter.api.Test;
 class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
             Set.of("move", "proposal", "timedProposal", "bypassConfirmation", "miranteLastDayProposal");
+
+    @Test
+    void liveChecksKnowEveryReplyBlock() {
+        assertThat(AtlasLiveChecks.KNOWN_BLOCKS)
+                .as(
+                        "A new ReplyBlock needs AtlasLiveChecks to judge it (KNOWN_BLOCKS and the"
+                                + " expectations that see it), then a smoke live run")
+                .containsExactlyInAnyOrderElementsOf(
+                        Arrays.stream(ReplyBlock.values()).map(b -> b.type).toList());
+    }
+
+    @Test
+    void theSmokeSuiteRunsSomething() {
+        assertThat(AtlasLiveScenarios.selected("smoke", "")).isNotEmpty();
+    }
 
     @Test
     void everyStepIsWellFormed() {

@@ -117,6 +117,12 @@ final class AtlasLiveChecks {
                     "general_trivia", List.of("machado"),
                     "mixed_offtopic_fit", List.of("farinha", "liquidificador"));
 
+    /**
+     * Every reply block type these checks judge. Kept apart from {@code ReplyBlock} on purpose:
+     * {@code AtlasLiveScenariosTest} fails the gate until a new block is taught here too.
+     */
+    static final Set<String> KNOWN_BLOCKS = Set.of("question", "options", "proposal", "sources");
+
     /** Every expectation {@link #passes} knows; keep it in step with the switch there. */
     static final Set<String> EXPECTATIONS =
             Set.of(

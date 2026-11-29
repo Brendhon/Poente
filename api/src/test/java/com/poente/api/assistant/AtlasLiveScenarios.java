@@ -58,12 +58,14 @@ final class AtlasLiveScenarios {
             String suite,
             String category,
             boolean critical,
+            Boolean smoke,
             Scope scope,
             String trip,
             String prompt,
             String expectation,
             List<Step> turns) {
         Scenario {
+            smoke = Boolean.TRUE.equals(smoke);
             if (turns == null || turns.isEmpty())
                 turns =
                         List.of(
@@ -124,6 +126,8 @@ final class AtlasLiveScenarios {
         return switch (suite) {
             case "all" -> true;
             case "critical" -> scenario.critical();
+            // One scenario per Atlas feature, for any change that keeps the model's bytes.
+            case "smoke" -> scenario.smoke();
             default -> scenario.suite().equals(suite);
         };
     }

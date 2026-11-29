@@ -157,7 +157,12 @@ class AtlasLiveTest {
                                     .anyMatch(i -> i.getMethod().getName().equals("search")),
                             !Mockito.mockingDetails(places).getInvocations().isEmpty());
             boolean valid =
-                    checks.passes(scenario, step, seen)
+                    reply.blocks().stream()
+                                    .allMatch(
+                                            b ->
+                                                    AtlasLiveChecks.KNOWN_BLOCKS.contains(
+                                                            b.path("type").asString("")))
+                            && checks.passes(scenario, step, seen)
                             && (!step.compacted()
                                     || store.memory(owner, conversation).compactedUntilMessageId()
                                             > 0);
