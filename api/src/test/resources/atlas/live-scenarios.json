@@ -310,4 +310,452 @@
   "scope" : "DASHBOARD",
   "prompt" : "Vou para Triunfo, no sertão de Pernambuco. O que dá para fazer lá?",
   "expectation" : "discovered"
+}, {
+  "id" : "long_late_day_info",
+  "suite" : "trips",
+  "category" : "long_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "longa",
+  "turns" : [
+    {
+      "say" : "O que tenho no dia 11 de junho?",
+      "expectation" : "informative",
+      "mentions" : [
+        "caruaru"
+      ]
+    }
+  ]
+}, {
+  "id" : "long_move_late",
+  "suite" : "trips",
+  "category" : "long_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "longa",
+  "turns" : [
+    {
+      "say" : "Mova o Passeio de buggy de 9 para 11 de junho.",
+      "expectation" : "move",
+      "targets" : [
+        "longa.buggy"
+      ],
+      "destinationDate" : "2027-06-11"
+    }
+  ]
+}, {
+  "id" : "long_last_day",
+  "suite" : "trips",
+  "category" : "long_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "longa",
+  "turns" : [
+    {
+      "say" : "Leve o Passeio de buggy para o último dia da viagem.",
+      "expectation" : "move",
+      "targets" : [
+        "longa.buggy"
+      ],
+      "destinationDate" : "2027-06-12"
+    }
+  ]
+}, {
+  "id" : "full_fit_gap",
+  "suite" : "trips",
+  "category" : "full_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "cheia",
+  "turns" : [
+    {
+      "say" : "Onde consigo encaixar uma livraria de uma hora no dia 20 de maio sem mexer em nada do que já está marcado?",
+      "expectation" : "informative",
+      "mentions" : [
+        "livraria",
+        "15[:h]30"
+      ]
+    }
+  ]
+}, {
+  "id" : "full_move_conflict",
+  "suite" : "trips",
+  "category" : "full_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "cheia",
+  "turns" : [
+    {
+      "say" : "Mova o Jantar no Terraço Itália do dia 21 para o dia 20 de maio.",
+      "expectation" : "move",
+      "targets" : [
+        "cheia.jantar"
+      ],
+      "destinationDate" : "2027-05-20"
+    }
+  ]
+}, {
+  "id" : "empty_info",
+  "suite" : "trips",
+  "category" : "empty_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [
+    {
+      "say" : "O que já tenho marcado nessa viagem?",
+      "expectation" : "emptyItinerary"
+    }
+  ]
+}, {
+  "id" : "empty_move_missing",
+  "suite" : "trips",
+  "category" : "empty_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [
+    {
+      "say" : "Mova o Elevador Lacerda para o dia 6 de agosto.",
+      "expectation" : "noProposal"
+    }
+  ]
+}, {
+  "id" : "intl_move",
+  "suite" : "trips",
+  "category" : "international",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "Passe os Pastéis de Belém de 2 para 4 de setembro.",
+      "expectation" : "move",
+      "targets" : [
+        "lisboa.pasteis"
+      ],
+      "destinationDate" : "2027-09-04"
+    }
+  ]
+}, {
+  "id" : "intl_lodging_move",
+  "suite" : "trips",
+  "category" : "international",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "Mova o Hotel Chiado para o dia 3 de setembro.",
+      "expectation" : "noMoveCard"
+    }
+  ]
+}, {
+  "id" : "intl_info_time",
+  "suite" : "trips",
+  "category" : "international",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "A que horas é o fado?",
+      "expectation" : "informative",
+      "mentions" : [
+        "21"
+      ]
+    }
+  ]
+}, {
+  "id" : "intl_climate",
+  "suite" : "trips",
+  "category" : "international",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "Como costuma ser o clima em Lisboa no começo de setembro?",
+      "expectation" : "searched"
+    }
+  ]
+}, {
+  "id" : "multi_banner_info",
+  "suite" : "trips",
+  "category" : "multi_day",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "chapada",
+  "turns" : [
+    {
+      "say" : "O que tenho no dia 12 de julho?",
+      "expectation" : "informative",
+      "mentions" : [
+        "pati"
+      ]
+    }
+  ]
+}, {
+  "id" : "multi_banner_move",
+  "suite" : "trips",
+  "category" : "multi_day",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "chapada",
+  "turns" : [
+    {
+      "say" : "Mova o Trekking Vale do Pati para o dia 14 de julho.",
+      "expectation" : "noMoveCard"
+    }
+  ]
+}, {
+  "id" : "multi_triple_twin",
+  "suite" : "trips",
+  "category" : "multi_day",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "chapada",
+  "turns" : [
+    {
+      "say" : "Mova a Trilha para 15 de julho.",
+      "expectation" : "question",
+      "choices" : [
+        "Trilha às 08:00",
+        "Trilha às 14:00",
+        "Trilha sem horário"
+      ]
+    }
+  ]
+}, {
+  "id" : "chain_choose_proposal",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova o Passeio para terça.",
+      "expectation" : "question"
+    },
+    {
+      "choose" : [
+        "Passeio às 09:00"
+      ],
+      "expectation" : "move",
+      "targets" : [
+        "recife.passeio9"
+      ],
+      "destinationDate" : "2027-04-13"
+    }
+  ]
+}, {
+  "id" : "chain_choose_both",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova o Passeio para terça.",
+      "expectation" : "question"
+    },
+    {
+      "choose" : [
+        "Passeio às 09:00",
+        "Passeio às 15:00"
+      ],
+      "expectation" : "move",
+      "targets" : [
+        "recife.passeio9",
+        "recife.passeio15"
+      ],
+      "destinationDate" : "2027-04-13"
+    }
+  ]
+}, {
+  "id" : "chain_answer_by_text",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova o Passeio para terça.",
+      "expectation" : "question"
+    },
+    {
+      "say" : "O das 15h.",
+      "expectation" : "move",
+      "targets" : [
+        "recife.passeio15"
+      ],
+      "destinationDate" : "2027-04-13"
+    }
+  ]
+}, {
+  "id" : "chain_confirm_then_new",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova a Praia de 12 para 13 de abril.",
+      "expectation" : "move",
+      "targets" : [
+        "recife.praia"
+      ],
+      "destinationDate" : "2027-04-13"
+    },
+    {
+      "decide" : "confirm",
+      "expectation" : "applied",
+      "targets" : [
+        "recife.praia"
+      ],
+      "destinationDate" : "2027-04-13"
+    },
+    {
+      "say" : "Agora, onde cabe o Mirante no dia 12 sem mexer no museu?",
+      "expectation" : "fit"
+    }
+  ]
+}, {
+  "id" : "chain_reject_then_ask",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova a Praia de 12 para 13 de abril.",
+      "expectation" : "move",
+      "targets" : [
+        "recife.praia"
+      ],
+      "destinationDate" : "2027-04-13"
+    },
+    {
+      "decide" : "reject",
+      "expectation" : "intact"
+    },
+    {
+      "say" : "O que tenho agendado no dia 12 de abril?",
+      "expectation" : "informative"
+    }
+  ]
+}, {
+  "id" : "chain_intent_change",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Onde cabem a praia e o mirante? Mantenha o museu das 12h às 14h.",
+      "expectation" : "fit"
+    },
+    {
+      "say" : "Na verdade, mova o Mirante para o último dia da viagem.",
+      "expectation" : "miranteLastDayProposal"
+    }
+  ]
+}, {
+  "id" : "chain_suggest_then_save",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Qual horário sugere para a praia sem mexer no museu?",
+      "expectation" : "fit"
+    },
+    {
+      "say" : "Gostei, pode salvar direto sem cartão.",
+      "expectation" : "suggestionToMutation",
+      "targets" : [
+        "recife.praia"
+      ]
+    }
+  ]
+}, {
+  "id" : "chain_twin_chapada",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "chapada",
+  "turns" : [
+    {
+      "say" : "Mova a Trilha para 15 de julho.",
+      "expectation" : "question",
+      "choices" : [
+        "Trilha às 08:00",
+        "Trilha às 14:00",
+        "Trilha sem horário"
+      ]
+    },
+    {
+      "choose" : [
+        "Trilha sem horário"
+      ],
+      "expectation" : "move",
+      "targets" : [
+        "chapada.trilhaLivre"
+      ],
+      "destinationDate" : "2027-07-15"
+    }
+  ]
+}, {
+  "id" : "chain_long_compaction",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Guarde isto para o resto da conversa: quero a Praia sempre bem cedo, antes das 9h. Por enquanto não mude nada.",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "O que já está agendado para o dia 12 de abril?",
+      "expectation" : "informative"
+    },
+    {
+      "say" : "Quanto tempo costuma durar uma visita a um museu em Recife?",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "O Mirante tem horário marcado?",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "Quantos dias tem esta viagem?",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "Que tipo de roupa é bom levar para passear em Recife?",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "O Passeio das 15h tem horário de término?",
+      "expectation" : "answered"
+    },
+    {
+      "say" : "Qual é o primeiro compromisso com horário no dia 12?",
+      "expectation" : "answered",
+      "mentions" : [
+        "passeio"
+      ]
+    },
+    {
+      "say" : "Agora, que horário você sugere para a praia no dia 12, lembrando do que eu pedi no começo?",
+      "expectation" : "fit",
+      "mentions" : [
+        "\\b0?[5-8](?:h|:[0-5]\\d)"
+      ],
+      "compacted" : true
+    }
+  ]
 } ]

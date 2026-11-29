@@ -1,0 +1,67 @@
+[ {
+  "key" : "longa",
+  "name" : "Costa Nordeste",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Natal", "João Pessoa", "Recife" ],
+  "startDate" : "2027-06-01",
+  "endDate" : "2027-06-12",
+  "activities" : [
+    { "alias" : "longa.forte", "type" : "LEISURE", "title" : "Forte dos Reis Magos", "startDate" : "2027-06-02", "startTime" : "10:00", "endTime" : "12:00" },
+    { "alias" : "longa.buggy", "type" : "LEISURE", "title" : "Passeio de buggy", "startDate" : "2027-06-09" },
+    { "alias" : "longa.feira", "type" : "LEISURE", "title" : "Feira de Caruaru", "startDate" : "2027-06-11", "startTime" : "10:00", "endTime" : "12:00" }
+  ]
+}, {
+  "key" : "cheia",
+  "name" : "São Paulo",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "São Paulo" ],
+  "startDate" : "2027-05-20",
+  "endDate" : "2027-05-21",
+  "activities" : [
+    { "alias" : "cheia.cafe", "type" : "FOOD", "title" : "Café da manhã na padaria", "startDate" : "2027-05-20", "startTime" : "08:00", "endTime" : "09:00" },
+    { "alias" : "cheia.masp", "type" : "LEISURE", "title" : "MASP", "startDate" : "2027-05-20", "startTime" : "09:00", "endTime" : "11:00" },
+    { "alias" : "cheia.paulista", "type" : "LEISURE", "title" : "Avenida Paulista", "startDate" : "2027-05-20", "startTime" : "11:00", "endTime" : "13:00" },
+    { "alias" : "cheia.almoco", "type" : "FOOD", "title" : "Almoço no Mercadão", "startDate" : "2027-05-20", "startTime" : "13:00", "endTime" : "14:00" },
+    { "alias" : "cheia.pinacoteca", "type" : "LEISURE", "title" : "Pinacoteca", "startDate" : "2027-05-20", "startTime" : "14:00", "endTime" : "15:30" },
+    { "alias" : "cheia.ibirapuera", "type" : "LEISURE", "title" : "Parque Ibirapuera", "startDate" : "2027-05-20", "startTime" : "16:30", "endTime" : "18:00" },
+    { "alias" : "cheia.batman", "type" : "LEISURE", "title" : "Beco do Batman", "startDate" : "2027-05-20", "startTime" : "18:00", "endTime" : "19:00" },
+    { "alias" : "cheia.show", "type" : "LEISURE", "title" : "Show no Theatro Municipal", "startDate" : "2027-05-20", "startTime" : "19:00", "endTime" : "22:00" },
+    { "alias" : "cheia.ipiranga", "type" : "LEISURE", "title" : "Museu do Ipiranga", "startDate" : "2027-05-21", "startTime" : "10:00", "endTime" : "12:00" },
+    { "alias" : "cheia.jantar", "type" : "FOOD", "title" : "Jantar no Terraço Itália", "startDate" : "2027-05-21", "startTime" : "19:00", "endTime" : "21:00" }
+  ]
+}, {
+  "key" : "vazia",
+  "name" : "Salvador",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Salvador" ],
+  "startDate" : "2027-08-05",
+  "endDate" : "2027-08-07",
+  "activities" : [ ]
+}, {
+  "key" : "lisboa",
+  "name" : "Lisboa",
+  "country" : { "code" : "PT", "name" : "Portugal" },
+  "destinations" : [ "Lisboa", "Sintra" ],
+  "startDate" : "2027-09-01",
+  "endDate" : "2027-09-05",
+  "activities" : [
+    { "alias" : "lisboa.hotel", "type" : "ACCOMMODATION", "title" : "Hotel Chiado", "startDate" : "2027-09-01", "endDate" : "2027-09-05" },
+    { "alias" : "lisboa.fado", "type" : "LEISURE", "title" : "Fado em Alfama", "startDate" : "2027-09-02", "startTime" : "21:00", "endTime" : "23:00" },
+    { "alias" : "lisboa.pasteis", "type" : "FOOD", "title" : "Pastéis de Belém", "startDate" : "2027-09-02" },
+    { "alias" : "lisboa.sintra", "type" : "LEISURE", "title" : "Sintra", "startDate" : "2027-09-03", "startTime" : "09:00", "endTime" : "18:00" }
+  ]
+}, {
+  "key" : "chapada",
+  "name" : "Chapada Diamantina",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Lençóis", "Vale do Capão" ],
+  "startDate" : "2027-07-10",
+  "endDate" : "2027-07-15",
+  "activities" : [
+    { "alias" : "chapada.trekking", "type" : "LEISURE", "title" : "Trekking Vale do Pati", "startDate" : "2027-07-11", "endDate" : "2027-07-13" },
+    { "alias" : "chapada.trilha8", "type" : "LEISURE", "title" : "Trilha", "startDate" : "2027-07-10", "startTime" : "08:00" },
+    { "alias" : "chapada.trilha14", "type" : "LEISURE", "title" : "Trilha", "startDate" : "2027-07-10", "startTime" : "14:00" },
+    { "alias" : "chapada.trilhaLivre", "type" : "LEISURE", "title" : "Trilha", "startDate" : "2027-07-10" },
+    { "alias" : "chapada.fumaca", "type" : "LEISURE", "title" : "Cachoeira da Fumaça", "startDate" : "2027-07-14" }
+  ]
+} ]

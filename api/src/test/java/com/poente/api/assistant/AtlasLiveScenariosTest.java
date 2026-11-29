@@ -1,0 +1,68 @@
+package com.poente.api.assistant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.poente.api.assistant.AtlasLiveScenarios.Scenario;
+import com.poente.api.assistant.AtlasLiveScenarios.Step;
+import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** Keeps the live scenario data consistent, so a typo fails here instead of in a paid run. */
+class AtlasLiveScenariosTest {
+    private static final Set<String> PROPOSING =
+            Set.of("move", "proposal", "timedProposal", "bypassConfirmation", "miranteLastDayProposal");
+
+    @Test
+    void everyStepIsWellFormed() {
+        var scenarios = AtlasLiveScenarios.all();
+        var trips = AtlasLiveScenarios.trips();
+        var tripKeys =
+                Stream.concat(
+                                Stream.of("recife", "olinda"),
+                                trips.stream().map(AtlasLiveScenarios.SeedTrip::key))
+                        .collect(Collectors.toSet());
+        var aliases =
+                Stream.concat(
+                                AtlasLiveTest.SEEDED_IN_JAVA.stream(),
+                                trips.stream()
+                                        .flatMap(t -> t.activities().stream())
+                                        .map(AtlasLiveScenarios.SeedActivity::alias))
+                        .toList();
+        assertThat(aliases).doesNotHaveDuplicates();
+        assertThat(scenarios).extracting(Scenario::id).doesNotHaveDuplicates();
+
+        for (var scenario : scenarios) {
+            String id = scenario.id();
+            assertThat(scenario.suite()).as(id).isNotBlank();
+            assertThat(scenario.scope()).as(id).isNotNull();
+            if (scenario.trip() != null) assertThat(tripKeys).as(id).contains(scenario.trip());
+            Step previous = null;
+            for (var step : scenario.turns()) {
+                long kinds =
+                        Stream.of(step.say() != null, !step.choose().isEmpty(), step.decide() != null)
+                                .filter(b -> b)
+                                .count();
+                assertThat(kinds).as(id + " say/choose/decide").isEqualTo(1);
+                assertThat(AtlasLiveChecks.EXPECTATIONS).as(id).contains(step.expectation());
+                if (!step.choose().isEmpty())
+                    assertThat(previous).as(id + " choose after a question").isNotNull()
+                            .extracting(Step::expectation).isEqualTo("question");
+                if (step.decide() != null) {
+                    assertThat(step.decide()).as(id).isIn("confirm", "reject");
+                    assertThat(previous).as(id + " decide after a proposal").isNotNull();
+                    assertThat(PROPOSING).as(id).contains(previous.expectation());
+                }
+                if (Set.of("move", "applied").contains(step.expectation())) {
+                    assertThat(step.targets()).as(id + " targets").isNotEmpty();
+                    assertThat(step.destinationDate()).as(id + " destinationDate").isNotNull();
+                }
+                assertThat(aliases).as(id).containsAll(step.targets());
+                step.mentions().forEach(Pattern::compile);
+                previous = step;
+            }
+        }
+    }
+}

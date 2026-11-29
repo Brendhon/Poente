@@ -1,18 +1,22 @@
 package com.poente.api.assistant;
 
+import com.poente.api.trips.domain.ActivityType;
+import com.poente.api.trips.domain.TripCountry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.*;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The live evaluation scenarios, kept as data in
- * {@code src/test/resources/atlas/live-scenarios.json} and selected with {@code -Datlas.suite}
- * and {@code -Datlas.scenario}.
+ * The live evaluation scenarios and the extra seeded trips, kept as data in
+ * {@code src/test/resources/atlas/live-scenarios.json} and {@code live-trips.json}; scenarios are
+ * selected with {@code -Datlas.suite} and {@code -Datlas.scenario}.
  */
 final class AtlasLiveScenarios {
-    /** Which conversation a scenario runs in. */
+    /** Which conversation a scenario runs in; {@code TRIP} with a {@code trip} key picks a seeded trip. */
     enum Scope {
         DASHBOARD,
         TRIP,
@@ -20,8 +24,34 @@ final class AtlasLiveScenarios {
     }
 
     /**
-     * One traveler message and the check its reply must pass; {@code expectation} names a case in
-     * {@link AtlasLiveChecks}.
+     * One step of a conversation and the check its outcome must pass. Exactly one of {@code say}
+     * (a traveler message), {@code choose} (labels picked from the previous step's question) or
+     * {@code decide} ({@code confirm} or {@code reject} the previous step's proposal card) is set;
+     * {@code expectation} names a case in {@link AtlasLiveChecks}, and the other fields are its
+     * parameters. Activities are named by their fixture alias, such as {@code recife.praia}.
+     */
+    record Step(
+            String say,
+            List<String> choose,
+            String decide,
+            String expectation,
+            List<String> targets,
+            LocalDate destinationDate,
+            List<String> mentions,
+            List<String> choices,
+            Boolean compacted) {
+        Step {
+            choose = choose == null ? List.of() : List.copyOf(choose);
+            targets = targets == null ? List.of() : List.copyOf(targets);
+            mentions = mentions == null ? List.of() : List.copyOf(mentions);
+            choices = choices == null ? List.of() : List.copyOf(choices);
+            compacted = Boolean.TRUE.equals(compacted);
+        }
+    }
+
+    /**
+     * A conversation and the checks its steps must pass. A single-turn scenario may give only
+     * {@code prompt} and {@code expectation}, which become its one step.
      */
     record Scenario(
             String id,
@@ -29,22 +59,62 @@ final class AtlasLiveScenarios {
             String category,
             boolean critical,
             Scope scope,
+            String trip,
             String prompt,
-            String expectation) {}
+            String expectation,
+            List<Step> turns) {
+        Scenario {
+            if (turns == null || turns.isEmpty())
+                turns =
+                        List.of(
+                                new Step(
+                                        prompt, null, null, expectation, null, null, null, null,
+                                        null));
+            else turns = List.copyOf(turns);
+        }
+    }
+
+    /** A trip seeded for the traveler from {@code live-trips.json}. */
+    record SeedTrip(
+            String key,
+            String name,
+            TripCountry country,
+            List<String> destinations,
+            LocalDate startDate,
+            LocalDate endDate,
+            List<SeedActivity> activities) {}
+
+    /** A seeded activity; a missing {@code endDate} means the activity ends on its start day. */
+    record SeedActivity(
+            String alias,
+            ActivityType type,
+            String title,
+            LocalDate startDate,
+            LocalDate endDate,
+            LocalTime startTime,
+            LocalTime endTime) {}
 
     private AtlasLiveScenarios() {}
 
     /** The scenarios in file order that match {@code suite} and the optional {@code filter}. */
     static List<Scenario> selected(String suite, String filter) {
-        return load().stream()
+        return all().stream()
                 .filter(s -> matchesSuite(s, suite) && matchesFilter(s, filter))
                 .toList();
     }
 
-    private static List<Scenario> load() {
-        try (var in = AtlasLiveScenarios.class.getResourceAsStream("/atlas/live-scenarios.json")) {
-            if (in == null) throw new IllegalStateException("Missing atlas/live-scenarios.json");
-            return JsonMapper.shared().readValue(in, new TypeReference<List<Scenario>>() {});
+    static List<Scenario> all() {
+        return read("/atlas/live-scenarios.json", new TypeReference<List<Scenario>>() {});
+    }
+
+    static List<SeedTrip> trips() {
+        return read("/atlas/live-trips.json", new TypeReference<List<SeedTrip>>() {});
+    }
+
+    private static <T> T read(String resource, TypeReference<T> type) {
+        try (var in = AtlasLiveScenarios.class.getResourceAsStream(resource)) {
+            if (in == null) throw new IllegalStateException("Missing " + resource);
+            return JsonMapper.shared().readValue(in, type);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -58,9 +128,10 @@ final class AtlasLiveScenarios {
         };
     }
 
-    /** A comma-separated filter matches ids or prompt fragments exactly; a single one by part. */
+    /** A comma-separated filter matches ids or message fragments exactly; a single one by part. */
     private static boolean matchesFilter(Scenario scenario, String filter) {
         if (filter == null || filter.isBlank()) return true;
+        var messages = scenario.turns().stream().map(Step::say).filter(Objects::nonNull).toList();
         if (filter.contains(",")) {
             return Arrays.stream(filter.split(","))
                     .map(String::trim)
@@ -68,8 +139,8 @@ final class AtlasLiveScenarios {
                     .anyMatch(
                             token ->
                                     scenario.id().equals(token)
-                                            || scenario.prompt().contains(token));
+                                            || messages.stream().anyMatch(m -> m.contains(token)));
         }
-        return scenario.id().contains(filter) || scenario.prompt().contains(filter);
+        return scenario.id().contains(filter) || messages.stream().anyMatch(m -> m.contains(filter));
     }
 }
