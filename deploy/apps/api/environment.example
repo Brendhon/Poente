@@ -29,19 +29,23 @@ GOOGLE_CLIENT_ID=CHANGE_ME_GOOGLE_CLIENT_ID
 
 # Google Gemini API key (free tier, server-side only).
 GEMINI_API_KEY=CHANGE_ME_GEMINI_API_KEY
-# Classification, planning, compaction and web search use GEMINI_MODEL; prose replies use
-# GEMINI_REPLY_MODEL. Each thinking level must be supported by its model (gemini-3.8-flash rejects
-# MINIMAL); blank keeps the model default.
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_THINKING_LEVEL=MINIMAL
-GEMINI_REPLY_MODEL=gemini-3.8-flash
+# Atlas models per group; an unset variable uses the default in api/src/main/resources/application.yml,
+# while a blank light, plan or reply model fails the start.
+# Light: classification, compaction and web search. Plan: actions and proposals. Reply: prose.
+# Each thinking level must be accepted by its model (gemini-4-hydrogen rejects MINIMAL).
+GEMINI_LIGHT_MODEL=gemini-3.5-flash-lite
+GEMINI_LIGHT_THINKING_LEVEL=MINIMAL
+GEMINI_SEARCH_THINKING_LEVEL=LOW
+GEMINI_PLAN_MODEL=gemini-4-hydrogen
+GEMINI_PLAN_THINKING_LEVEL=LOW
+GEMINI_REPLY_MODEL=gemini-4-hydrogen
 GEMINI_REPLY_THINKING_LEVEL=MEDIUM
-# Optional "Caprichado" (deep) mode the traveler can pick in the Atlas chat; a blank
-# GEMINI_DEEP_MODEL hides it. A blank GEMINI_DEEP_REPLY_MODEL reuses GEMINI_DEEP_MODEL.
-GEMINI_DEEP_MODEL=
-GEMINI_DEEP_THINKING_LEVEL=
-GEMINI_DEEP_REPLY_MODEL=
-GEMINI_DEEP_REPLY_THINKING_LEVEL=
+# "Caprichado" (deep) mode overrides planning and replies only; one set model serves both, and
+# blanking both hides the mode.
+GEMINI_DEEP_PLAN_MODEL=gemini-4-hydrogen
+GEMINI_DEEP_PLAN_THINKING_LEVEL=HIGH
+GEMINI_DEEP_REPLY_MODEL=gemini-4-hydrogen
+GEMINI_DEEP_REPLY_THINKING_LEVEL=HIGH
 
 # Google Places API v1 key (server-side only).
 GOOGLE_PLACES_API_KEY=CHANGE_ME_GOOGLE_PLACES_API_KEY

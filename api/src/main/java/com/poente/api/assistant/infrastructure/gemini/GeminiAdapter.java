@@ -9,6 +9,7 @@ import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.application.port.UsageMeter.Failure;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.assistant.infrastructure.gemini.GeminiRoutes.Route;
 import jakarta.annotation.PreDestroy;
 import java.io.InterruptedIOException;
 import java.net.http.HttpTimeoutException;
@@ -16,52 +17,28 @@ import java.util.*;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 @Component
+@EnableConfigurationProperties(GeminiRoutes.class)
 public class GeminiAdapter implements AiProvider {
-    /** Model and optional thinking level (blank keeps the model default) for a set of calls. */
-    record Route(String model, String thinkingLevel) {}
-
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
     private static final int SEARCH_SOURCES = 5;
-    private static final int DEEP_THINKING_TOKENS = 16384;
+    private static final int THINKING_TOKENS = 16384;
 
     private final Client client;
-    private final Route primary;
-    private final Route reply;
-    /** The DEEP mode's routes; null when no deep model is configured. */
-    private final Route deepPrimary, deepReply;
+    private final GeminiRoutes routes;
     private final UsageMeter meter;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public GeminiAdapter(
-            @Value("${app.gemini.api-key}") String key,
-            @Value("${app.gemini.model}") String model,
-            @Value("${app.gemini.thinking-level:}") String thinkingLevel,
-            @Value("${app.gemini.reply-model:}") String replyModel,
-            @Value("${app.gemini.reply-thinking-level:}") String replyThinkingLevel,
-            @Value("${app.gemini.deep-model:}") String deepModel,
-            @Value("${app.gemini.deep-thinking-level:}") String deepThinkingLevel,
-            @Value("${app.gemini.deep-reply-model:}") String deepReplyModel,
-            @Value("${app.gemini.deep-reply-thinking-level:}") String deepReplyThinkingLevel,
-            UsageMeter meter) {
+    public GeminiAdapter(GeminiRoutes routes, UsageMeter meter) {
         this(
-                new Route(model, thinkingLevel),
-                replyModel.isBlank()
-                        ? new Route(model, thinkingLevel)
-                        : new Route(replyModel, replyThinkingLevel),
-                deepModel.isBlank() ? null : new Route(deepModel, deepThinkingLevel),
-                deepModel.isBlank()
-                        ? null
-                        : deepReplyModel.isBlank()
-                                ? new Route(deepModel, deepThinkingLevel)
-                                : new Route(deepReplyModel, deepReplyThinkingLevel),
-                key.isBlank()
+                routes,
+                routes.apiKey().isBlank()
                         ? null
                         : Client.builder()
-                                .apiKey(key)
+                                .apiKey(routes.apiKey())
                                 .httpOptions(
                                         HttpOptions.builder()
                                                 .timeout(50000)
@@ -73,49 +50,33 @@ public class GeminiAdapter implements AiProvider {
     }
 
     GeminiAdapter(String model, Client client, UsageMeter meter) {
-        this(new Route(model, ""), new Route(model, ""), client, meter);
+        this(GeminiRoutes.uniform(model), client, meter);
     }
 
-    GeminiAdapter(Route primary, Route reply, Client client, UsageMeter meter) {
-        this(primary, reply, null, null, client, meter);
-    }
-
-    /**
-     * {@code reply} serves REPLY; {@code primary} serves every other operation. The deep pair
-     * replaces them for a DEEP turn.
-     */
-    GeminiAdapter(
-            Route primary,
-            Route reply,
-            Route deepPrimary,
-            Route deepReply,
-            Client client,
-            UsageMeter meter) {
-        this.primary = primary;
-        this.reply = reply;
-        this.deepPrimary = deepPrimary;
-        this.deepReply = deepReply;
+    GeminiAdapter(GeminiRoutes routes, Client client, UsageMeter meter) {
+        this.routes = routes;
         this.client = client;
         this.meter = meter;
     }
 
     @Override
     public boolean supports(AiMode mode) {
-        return mode == AiMode.FAST || deepPrimary != null;
+        return mode == AiMode.FAST || routes.deepAvailable();
     }
 
     /**
-     * Thinking tokens count against the output cap, so a deep route gets room to reason on top of
-     * the answer's own budget; without it a high thinking level truncates searches and plans.
+     * Thinking tokens count against the output cap, so any route that reasons gets room for it on
+     * top of the answer's own budget; a blank level is the model's default, which may be high.
+     * Only the tokens used are billed, so the room costs nothing when unused.
      */
-    private int budget(Route route, int tokens) {
-        return route == deepPrimary || route == deepReply ? tokens + DEEP_THINKING_TOKENS : tokens;
+    private static int budget(Route route, int tokens) {
+        return route.thinkingLevel().equalsIgnoreCase("MINIMAL")
+                ? tokens
+                : tokens + THINKING_TOKENS;
     }
 
     private Route route(Operation operation) {
-        boolean deep = AiMode.current() == AiMode.DEEP && deepPrimary != null;
-        if (operation == Operation.REPLY) return deep ? deepReply : reply;
-        return deep ? deepPrimary : primary;
+        return routes.route(operation, AiMode.current());
     }
 
     @PreDestroy

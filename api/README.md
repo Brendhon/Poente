@@ -31,12 +31,16 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `conforme [application.yml](src/main/resources/application.yml)` | **Sim** | Chave do Gemini e modelo de classificação, planejamento, compactação e busca na web (servidor) |
-| `GEMINI_REPLY_MODEL` | `conforme [application.yml](src/main/resources/application.yml)` | Não | Modelo das respostas em prosa do Atlas; vazio reutiliza `GEMINI_MODEL` |
-| `GEMINI_THINKING_LEVEL` / `GEMINI_REPLY_THINKING_LEVEL` | `MINIMAL` / `MEDIUM` | Não | Nível de raciocínio (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`) de cada modelo; vazio mantém o padrão do modelo, e o nível precisa ser suportado por ele (o `gemini-3.8-flash` rejeita `MINIMAL`) |
-| `GEMINI_DEEP_MODEL` / `GEMINI_DEEP_THINKING_LEVEL` / `GEMINI_DEEP_REPLY_MODEL` / `GEMINI_DEEP_REPLY_THINKING_LEVEL` | vazio | Não | Modelos e níveis do modo **Caprichado** do Atlas (as variáveis acima formam o modo **Rápido**); `GEMINI_DEEP_MODEL` vazio esconde o modo, e `GEMINI_DEEP_REPLY_MODEL` vazio reutiliza `GEMINI_DEEP_MODEL` |
+| `GEMINI_API_KEY` | vazio | **Sim** | Chave do Gemini (servidor) |
+| `GEMINI_LIGHT_MODEL` / `GEMINI_LIGHT_THINKING_LEVEL` / `GEMINI_SEARCH_THINKING_LEVEL` | `gemini-3.5-flash-lite` / `MINIMAL` / `LOW` | Não | Modelo das tarefas leves do Atlas (classificação, compactação e busca na web); a busca tem nível próprio |
+| `GEMINI_PLAN_MODEL` / `GEMINI_PLAN_THINKING_LEVEL` | `gemini-4-hydrogen` / `LOW` | Não | Modelo do planejamento (decide ações, propostas e perguntas) |
+| `GEMINI_REPLY_MODEL` / `GEMINI_REPLY_THINKING_LEVEL` | `gemini-4-hydrogen` / `MEDIUM` | Não | Modelo das respostas em prosa |
+| `GEMINI_DEEP_PLAN_MODEL` / `GEMINI_DEEP_PLAN_THINKING_LEVEL` / `GEMINI_DEEP_REPLY_MODEL` / `GEMINI_DEEP_REPLY_THINKING_LEVEL` | `gemini-4-hydrogen` / `HIGH` | Não | Modo **Caprichado**: substitui só o planejamento e a resposta; se só um for definido, ele serve aos dois; os dois vazios escondem o modo |
+
 | `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
 | `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
+
+Cada nível (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`, `XHIGH`) precisa ser aceito pelo seu modelo (o `gemini-4-hydrogen` rejeita `MINIMAL`); vazio mantém o padrão do modelo. As rotas por operação ficam em `app.gemini.routes` no [application.yml](src/main/resources/application.yml).
 
 ## Imagem Docker
 

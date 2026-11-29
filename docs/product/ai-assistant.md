@@ -97,9 +97,9 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
 4. **Provider-agnostic port:** `assistant/application/port/AiProvider` isolates the model behind
    an outbound interface; the initial adapter in `assistant/infrastructure/` targets the configured
    **Google Gemini API** so models or providers can be swapped without touching domain or use
-   cases. `GEMINI_MODEL` serves classification, planning, compaction, and web search;
-   `GEMINI_REPLY_MODEL` serves prose replies, so structured decisions stay on a fast model while
-   prose uses a stronger one.
+   cases. Each operation has its own model and thinking level (`app.gemini.routes`):
+   classification, compaction, and web search run on a light model, planning and prose replies on
+   a stronger one. The traveler's "Caprichado" mode overrides only planning and replies.
 5. **Token discipline & context compaction:**
    - Inject a compact structured snapshot (`UserProfile` + `Trip` metadata/`TripProfile` +
      lightweight activity summary without raw Google Places payloads).

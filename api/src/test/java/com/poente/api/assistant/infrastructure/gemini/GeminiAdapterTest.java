@@ -188,18 +188,19 @@ class GeminiAdapterTest {
     }
 
     @Test
-    void routesReplyToReplyModelWithItsOwnThinkingLevel() throws Exception {
+    void routesEachOperationAndLetsDeepOverrideOnlyPlanAndReply() throws Exception {
         var json = JsonMapper.shared();
         var requests = new LinkedBlockingQueue<String>();
         var replies =
                 new LinkedBlockingQueue<>(
                         List.of(
                                 "{\"intent\":\"GENERAL\"}",
-                                "Oi",
+                                "Plano",
                                 "Oi",
                                 "{\"intent\":\"GENERAL\"}",
+                                "Plano",
                                 "Oi",
-                                "{\"intent\":\"GENERAL\"}"));
+                                "Plano"));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/",
@@ -236,45 +237,87 @@ class GeminiAdapterTest {
                         .build()) {
             var messages =
                     List.of(new AssistantMessage(AssistantMessage.Role.USER, "Oi", Instant.now()));
-            var routed =
+            var routes = new EnumMap<Operation, GeminiRoutes.Route>(Operation.class);
+            routes.put(Operation.CLASSIFY, new GeminiRoutes.Route("gemini-light", "MINIMAL"));
+            routes.put(Operation.COMPACT, new GeminiRoutes.Route("gemini-light", "MINIMAL"));
+            routes.put(Operation.SEARCH, new GeminiRoutes.Route("gemini-light", "LOW"));
+            routes.put(Operation.PLAN, new GeminiRoutes.Route("gemini-plan", "LOW"));
+            routes.put(Operation.REPLY, new GeminiRoutes.Route("gemini-reply", "MEDIUM"));
+            var adapter =
                     new GeminiAdapter(
-                            new GeminiAdapter.Route("gemini-plan", "MINIMAL"),
-                            new GeminiAdapter.Route("gemini-reply", "LOW"),
+                            new GeminiRoutes(
+                                    "",
+                                    routes,
+                                    Map.of(
+                                            Operation.PLAN,
+                                            new GeminiRoutes.Route("gemini-deep-plan", "HIGH"),
+                                            Operation.REPLY,
+                                            new GeminiRoutes.Route("gemini-deep-reply", "XHIGH"))),
                             sdk,
                             ignored -> {});
-            routed.classify(messages);
-            routed.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
-            new GeminiAdapter("gemini-plan", sdk, ignored -> {})
-                    .streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
-            var deep =
-                    new GeminiAdapter(
-                            new GeminiAdapter.Route("gemini-plan", "MINIMAL"),
-                            new GeminiAdapter.Route("gemini-reply", "LOW"),
-                            new GeminiAdapter.Route("gemini-deep", "HIGH"),
-                            new GeminiAdapter.Route("gemini-deep-reply", "MEDIUM"),
-                            sdk,
-                            ignored -> {});
+            Runnable turn =
+                    () -> {
+                        adapter.classify(messages);
+                        adapter.streamReply(Operation.PLAN, "Pt-BR", messages, 100, ignored -> {});
+                        adapter.streamReply(
+                                Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+                    };
+            turn.run();
             AiMode.using(
                     AiMode.DEEP,
                     () -> {
-                        deep.classify(messages);
-                        return deep.streamReply(
-                                Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+                        turn.run();
+                        return null;
                     });
-            deep.classify(messages);
-            assertThat(deep.supports(AiMode.DEEP)).isTrue();
-            assertThat(routed.supports(AiMode.DEEP)).isFalse();
+            adapter.streamReply(Operation.PLAN, "Pt-BR", messages, 100, ignored -> {});
+            assertThat(adapter.supports(AiMode.DEEP)).isTrue();
+            assertThat(new GeminiAdapter("gemini-test", sdk, ignored -> {}).supports(AiMode.DEEP))
+                    .isFalse();
         } finally {
             server.stop(0);
         }
-        assertThat(requests.remove()).contains("gemini-plan").endsWith(" MINIMAL");
-        assertThat(requests.remove()).contains("gemini-reply").endsWith(" LOW");
-        assertThat(requests.remove()).contains("gemini-plan").endsWith(" none");
-        // A deep route adds room for its reasoning to the answer's own budget.
-        assertThat(requests.remove()).contains("gemini-deep:").endsWith(" 20480 HIGH");
-        assertThat(requests.remove()).contains("gemini-deep-reply").endsWith(" 16484 MEDIUM");
-        // Outside the DEEP turn the adapter is back on its fast routes.
-        assertThat(requests.remove()).contains("gemini-plan").endsWith(" MINIMAL");
+        // A route that reasons gets room for its thinking on top of the answer's own budget.
+        assertThat(requests.remove()).contains("gemini-light:").endsWith(" 4096 MINIMAL");
+        assertThat(requests.remove()).contains("gemini-plan:").endsWith(" 16484 LOW");
+        assertThat(requests.remove()).contains("gemini-reply:").endsWith(" 16484 MEDIUM");
+        // DEEP leaves classification on its light model and moves planning and replies.
+        assertThat(requests.remove()).contains("gemini-light:").endsWith(" 4096 MINIMAL");
+        assertThat(requests.remove()).contains("gemini-deep-plan:").endsWith(" 16484 HIGH");
+        assertThat(requests.remove()).contains("gemini-deep-reply:").endsWith(" 16484 XHIGH");
+        // Once the DEEP turn ends, the thread is back on the fast routes.
+        assertThat(requests.remove()).contains("gemini-plan:").endsWith(" 16484 LOW");
+    }
+
+    @Test
+    void routesNeedEveryOperationAndDeepOverridesOnlyPlanAndReply() {
+        var routes = new EnumMap<Operation, GeminiRoutes.Route>(Operation.class);
+        for (var operation : Operation.values())
+            routes.put(operation, new GeminiRoutes.Route("gemini-test", ""));
+        var partial = new EnumMap<>(routes);
+        partial.remove(Operation.SEARCH);
+        assertThatThrownBy(() -> new GeminiRoutes("", partial, Map.of()))
+                .hasMessageContaining("SEARCH");
+        assertThatThrownBy(
+                        () ->
+                                new GeminiRoutes(
+                                        "",
+                                        routes,
+                                        Map.of(
+                                                Operation.CLASSIFY,
+                                                new GeminiRoutes.Route("gemini-deep", "HIGH"))))
+                .hasMessageContaining("CLASSIFY");
+        // One deep override serves both deep operations.
+        var half =
+                new GeminiRoutes(
+                        "",
+                        routes,
+                        Map.of(Operation.PLAN, new GeminiRoutes.Route("gemini-deep", "HIGH")));
+        assertThat(half.route(Operation.REPLY, AiMode.DEEP).model()).isEqualTo("gemini-deep");
+        // A blank deep model turns the mode off.
+        var off =
+                new GeminiRoutes(
+                        "", routes, Map.of(Operation.PLAN, new GeminiRoutes.Route(" ", "HIGH")));
+        assertThat(off.deepAvailable()).isFalse();
     }
 
     @Test
