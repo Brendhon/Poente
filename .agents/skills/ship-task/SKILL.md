@@ -85,8 +85,8 @@ rules:
 - Load [../poente-review/SKILL.md](../poente-review/SKILL.md). Self-inspect your diff against its
   checklist first so obvious defects, missing list states, or ownership gaps are fixed before
   delegating, then run the independent read-only review pass defined in
-  [../poente-review/SKILL.md](../poente-review/SKILL.md) (delegating to a read-only subagent if your
-  client supports it, and cleaning it up when done).
+  [../poente-review/SKILL.md](../poente-review/SKILL.md) (its native review when your client has
+  one, otherwise a read-only subagent or self-review, plus its Poente checklist either way).
 - Fix every **Crítico** and **Importante** finding before advancing; state explicitly if any
   **Sugestão** is deferred and why.
 

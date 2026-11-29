@@ -3,8 +3,9 @@ name: poente-review
 description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
-  frontend layer boundaries, and acceptance criteria. Use when asked to review changes, invoke
-  the poente-review skill, or during ship-task.
+  frontend layer boundaries, and acceptance criteria, running the client's native code review
+  first when one exists. Use when asked to review changes, invoke the poente-review skill, or
+  during ship-task.
 ---
 
 # Poente — Code & Security Review (`poente-review`)
@@ -25,11 +26,24 @@ review to that target.
 
 ## 2. Independent review pass
 
-When reviewing changes written in the same session, if your client supports read-only subagents,
-delegate the review with the diff/file list and the checklist below so the reviewer has fresh eyes
-and cannot alter files (clean up the subagent once it returns its final report if your client
-requires explicit termination). If subagents are unavailable, perform a strict read-only
-self-review pass against the same diff and checklist.
+Run two layers. The first finds generic correctness bugs; the second applies Poente's invariants,
+which no generic reviewer knows.
+
+1. **Correctness pass.**
+   - **Native review available** (e.g. Claude Code's `code-review` skill): run it on the same
+     scope at `medium` effort unless the user names another level, and never at `max`/`ultra`
+     unless the user explicitly asks — those are the costliest levels. Keep it read-only: no
+     `--fix`, no `--comment`; fixes happen after the report, in the main session.
+   - **No native review:** when reviewing changes written in the same session and your client
+     supports read-only subagents, delegate the review with the diff/file list and the checklist
+     below so the reviewer has fresh eyes and cannot alter files (clean up the subagent once it
+     returns its final report if your client requires explicit termination). Otherwise perform a
+     strict read-only self-review pass against the same diff and checklist.
+2. **Poente checklist — always.** Even after a native review, check every touched area against the
+   invariants below.
+3. **Merge.** Fold the native findings into the report in section 3: keep only findings you
+   verified against source, re-rank them with Poente's severities, and list a defect both layers
+   found once.
 
 Check every touched area against Poente's invariants:
 
