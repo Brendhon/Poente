@@ -91,6 +91,10 @@ public class ProposalStore implements ProposalRepository {
         return result;
     }
 
+    /** Matches a card holding a pending createTrip item; only those cards are read and locked. */
+    private static final String PENDING_TRIP_DRAFT =
+            "[{\"status\":\"pending\",\"preview\":{\"command\":{\"action\":\"createTrip\"}}}]";
+
     /** A newer trip draft replaces older pending ones, so only the latest can be confirmed. */
     private void supersedeTripCreations(UUID conversation) {
         record Draft(UUID id, long message, int revision, String items) {}
@@ -98,9 +102,9 @@ public class ProposalStore implements ProposalRepository {
                 db.sql(
                                 "select p.id,p.message_id,p.revision,p.items::text from"
                                     + " assistant_proposals p join assistant_messages m on"
-                                    + " p.message_id=m.id where m.conversation_id=? for update of"
-                                    + " p")
-                        .param(conversation)
+                                    + " p.message_id=m.id where m.conversation_id=? and"
+                                    + " p.items @> ?::jsonb for update of p")
+                        .params(conversation, PENDING_TRIP_DRAFT)
                         .query(
                                 (r, i) ->
                                         new Draft(
