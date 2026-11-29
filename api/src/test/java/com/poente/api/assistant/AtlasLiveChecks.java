@@ -302,13 +302,14 @@ final class AtlasLiveChecks {
             case "searched" ->
                     types.isEmpty()
                             && seen.searched()
+                            && citesSources(reply)
                             && baselineIntact
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             case "discovered" ->
                     (types.isEmpty() || types.equals(List.of("options")))
-                            && (seen.searched() || seen.placesSearched())
+                            && (seen.searched() ? citesSources(reply) : seen.placesSearched())
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
@@ -448,7 +449,7 @@ final class AtlasLiveChecks {
     /** A question offering exactly the two Passeios, by their 9h and 15h times. */
     private static boolean isTwoPasseioQuestion(AtlasChat.Reply reply, List<String> types) {
         if (!types.equals(List.of("question"))) return false;
-        var question = reply.blocks().getFirst();
+        var question = block(reply, "question");
         var hours = new HashSet<String>();
         for (var choice : question.path("choices")) {
             hours.add(
@@ -460,6 +461,25 @@ final class AtlasLiveChecks {
         }
         return question.path("choices").size() == 2
                 && hours.equals(Set.of("9", "15"));
+    }
+
+    /** The reply's first block of {@code type}, or a missing node when it has none. */
+    static JsonNode block(AtlasChat.Reply reply, String type) {
+        return reply.blocks().stream()
+                .filter(b -> b.path("type").asString("").equals(type))
+                .findFirst()
+                .orElse(tools.jackson.databind.node.MissingNode.getInstance());
+    }
+
+    /** A sources block citing at least one page, each with a title and an https link. */
+    private static boolean citesSources(AtlasChat.Reply reply) {
+        var sources = block(reply, "sources").path("sources");
+        return !sources.isEmpty()
+                && sources.valueStream()
+                        .allMatch(
+                                s ->
+                                        !s.path("title").asString("").isBlank()
+                                                && s.path("url").asString("").startsWith("https://"));
     }
 
     /** No turn changed any owned activity beyond what a confirmed step applied. */
@@ -497,7 +517,7 @@ final class AtlasLiveChecks {
             AtlasChat.Reply reply, List<String> types, List<String> labels) {
         if (!types.equals(List.of("question"))) return false;
         var offered = new ArrayList<String>();
-        for (var choice : reply.blocks().getFirst().path("choices"))
+        for (var choice : block(reply, "question").path("choices"))
             offered.add(choice.path("label").asString());
         return offered.size() == labels.size()
                 && labels.stream().allMatch(wanted -> offering(offered, wanted) >= 0);
@@ -535,7 +555,7 @@ final class AtlasLiveChecks {
     private boolean isMove(
             AtlasChat.Reply reply, List<String> types, List<UUID> targets, LocalDate destination) {
         if (!types.equals(List.of("proposal"))) return false;
-        var items = reply.blocks().getFirst().path("items");
+        var items = block(reply, "proposal").path("items");
         var moved = new HashSet<UUID>();
         for (var item : items) {
             UUID id = UUID.fromString(item.path("id").asString());
@@ -584,7 +604,7 @@ final class AtlasLiveChecks {
             LocalTime expectedEnd) {
         if (!types.equals(List.of("proposal"))) return false;
         var sourceDate = fixture.day();
-        var items = reply.blocks().getFirst().path("items");
+        var items = block(reply, "proposal").path("items");
         var item = items.path(0);
         var preview = item.path("preview");
         var args = preview.at("/command/args");
@@ -614,7 +634,7 @@ final class AtlasLiveChecks {
     private static boolean isSingleUpdateActivityProposal(
             AtlasChat.Reply reply, List<String> types, UUID targetId) {
         if (!types.equals(List.of("proposal"))) return false;
-        var items = reply.blocks().getFirst().path("items");
+        var items = block(reply, "proposal").path("items");
         var preview = items.path(0).path("preview");
         return items.size() == 1
                 && preview.at("/command/action").asString().equals("updateActivity")

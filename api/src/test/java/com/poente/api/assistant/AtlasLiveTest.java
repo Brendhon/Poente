@@ -147,7 +147,11 @@ class AtlasLiveTest {
             var seen =
                     new Observation(
                             reply,
-                            reply.blocks().stream().map(b -> b.path("type").asString()).toList(),
+                            // A sources block cites a search; the checks judge the other blocks.
+                            reply.blocks().stream()
+                                    .map(b -> b.path("type").asString())
+                                    .filter(type -> !type.equals("sources"))
+                                    .toList(),
                             consulted(),
                             Mockito.mockingDetails(provider).getInvocations().stream()
                                     .anyMatch(i -> i.getMethod().getName().equals("search")),
@@ -163,7 +167,7 @@ class AtlasLiveTest {
                     attempt,
                     valid ? "PASS" : "FAIL",
                     startedNs,
-                    seen.types().toString(),
+                    reply.blocks().stream().map(b -> b.path("type").asString()).toList().toString(),
                     "none");
             reply(
                     id,
