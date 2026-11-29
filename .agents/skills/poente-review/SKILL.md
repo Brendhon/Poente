@@ -3,8 +3,8 @@ name: poente-review
 description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
-  frontend layer boundaries, and acceptance criteria, running the client's native code review
-  first when one exists. Use when asked to review changes, invoke the poente-review skill, or
+  frontend layer boundaries, acceptance criteria, and the maintainability of touched code, running
+  the client's native code review first when one exists. Use when asked to review changes, invoke the poente-review skill, or
   during ship-task.
 ---
 
@@ -73,7 +73,30 @@ Check every touched area against Poente's invariants:
   `shared/storage` wrappers, `isDirty` read during render when using `useBlocker`, all 4 list
   states (loading, error, empty, no filter matches), zero mobile horizontal overflow.
 - **Simplicity & AI-first docs:** no unjustified abstraction (< 3 call sites), no stale state or
-  narrated comments.
+  narrated comments. Extracting a cohesive rule into its own class or method is justified below
+  three call sites when it makes that rule testable without Spring, HTTP, or the database; the
+  change states that reason in two sentences.
+
+### Maintainability (touched code only)
+Judge only code the diff touches, never the rest of the repository. Report what these signals
+find; do not refactor during the review.
+- A method that mixes several responsibilities, or nests loops and `switch` deeply enough that one
+  flow cannot be read at once.
+- Text sent to a model (prompts, corrections, instructions) written inline in code instead of the
+  module's prompt resources.
+- The same stub, fixture, or hand-escaped JSON repeated three or more times in tests, where a
+  helper or builder would remove it.
+- A test file that mixes unrelated areas, or test data (scenarios, tables of cases) written as
+  code.
+- A cohesive rule buried in a larger flow, reachable only through an integration test.
+
+Severity: **Importante** when the touched code is harder to change safely than before the diff;
+otherwise **Sugestão**. Each finding names the split or helper that fixes it. An approved
+refactor is its own task, outside the reviewed change: it must keep behavior, and when it touches
+anything sent to a model (prompts, schemas, tool results) it proves those bytes unchanged and
+re-runs the live evaluation. A client's native simplification tool (e.g. Claude Code's
+`simplify` skill) edits files, so it never runs during the review; use it afterwards, in the main
+session, once the refactor is approved.
 
 ## 3. Report format (in pt-BR)
 
