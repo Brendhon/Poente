@@ -41,7 +41,7 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 
 - Ship the simplest version that satisfies the requirement. If extra complexity is genuinely required, state why in two sentences before writing it.
 - Prefer CSS/flex/grid over JS layout measurement unless flex/grid cannot express it.
-- No abstraction with fewer than three call sites.
+- No abstraction with fewer than three call sites, except extracting a cohesive rule so it can be tested without Spring, HTTP, or the database; that reason goes in the two sentences above.
 - Docs and comments are written for the agent doing the next task (no state, dates, owners, version numbers outside config files, or copied counts) -> skill `ai-first-writing`.
 
 ## Contract-first and done gate
