@@ -2,8 +2,9 @@ import { ExternalLink } from 'lucide-react';
 import type { SourcesBlock as SourcesBlockData } from '../model/atlas-types';
 
 function suggestionsDocument(html: string): string {
-  // The provider HTML goes in unmodified; the wrapper only opens its links outside the frame.
-  return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body style="margin:0">${html}</body></html>`;
+  // The provider HTML goes in unmodified; the wrapper only opens its links outside the frame and
+  // declares the dark scheme, so the frame stays transparent and the provider's own dark styles apply.
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><base target="_blank"></head><body style="margin:0">${html}</body></html>`;
 }
 
 /** Cited pages next to the reply, plus the live Google Search Suggestions in an isolated frame. */
@@ -34,7 +35,7 @@ export function SourcesBlock({ block }: { block: SourcesBlockData }) {
         </div>
       ) : null}
       {block.searchSuggestions?.map((html, index) => (
-        <div key={index} className="overflow-hidden rounded-lg" style={{ colorScheme: 'light' }}>
+        <div key={index} className="overflow-hidden rounded-lg" style={{ colorScheme: 'dark' }}>
           <iframe
             title="Sugestões de pesquisa do Google"
             sandbox="allow-popups allow-popups-to-escape-sandbox"

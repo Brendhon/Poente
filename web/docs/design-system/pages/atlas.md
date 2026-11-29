@@ -29,7 +29,9 @@ Screen-specific rules extending [../MASTER.md](../MASTER.md) for `features/assis
   `translateX` only) re-run per card through a `key`; the global reduced-motion rule disables them.
 - **Search Suggestions:** rendered only from a live reply, unmodified, in a sandboxed `srcdoc`
   iframe (`allow-popups allow-popups-to-escape-sandbox`) with a fixed height and
-  `colorScheme: 'light'`. They are never written to storage.
+  `colorScheme: 'dark'` on the wrapper plus a `color-scheme: dark` meta in the frame document: the
+  provider HTML ships its own `prefers-color-scheme: dark` styles, and matching schemes keep the frame
+  transparent instead of painting a white canvas. They are never written to storage.
 - **Assistant text** keeps line breaks (`whitespace-pre-line`) and renders only `**bold**` and
   `*italic*` runs as React elements (`model/inline-emphasis.ts`), never as HTML. Traveler messages
   sit right on `bg-elevated`; Atlas replies sit unboxed on the left, followed by blocks.
