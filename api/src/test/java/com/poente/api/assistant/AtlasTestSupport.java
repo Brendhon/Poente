@@ -134,7 +134,20 @@ abstract class AtlasTestSupport {
         assertThat(result.stale()).isFalse();
         assertThat(json.valueToTree(result.result()).toString()).isNotEmpty();
         assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
-        return store.owned(owner.id(), c, false).tripId();
+        UUID trip = store.owned(owner.id(), c, false).tripId();
+        // The confirmed item names the created trip, live and in the stored history.
+        var confirmed = json.treeToValue(json.valueToTree(result.result()), Card.class);
+        assertThat(confirmed.items().getFirst().tripId()).isEqualTo(trip);
+        String stored =
+                db.sql(
+                                "select m.blocks::text from assistant_messages m join"
+                                        + " assistant_proposals p on p.message_id=m.id where p.id=?")
+                        .param(card.id())
+                        .query(String.class)
+                        .single();
+        assertThat(json.readTree(stored).get(0).at("/items/0/tripId").asString())
+                .isEqualTo(trip.toString());
+        return trip;
     }
 
     /** Stubs the planner's step for one stage. */

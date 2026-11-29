@@ -66,7 +66,8 @@ by `web/`:
    Google Places metadata) for `web/` to present **one option at a time** in an animated card deck
    (select/skip), sending only compact chosen IDs/labels back to the model.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
-   for explicit confirmation.
+   for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
+   history, so `web/` can open that trip's workspace.
 4. **`sources`:** attached when the turn's `webSearch` reads cited pages, so `web/` shows them next
    to the text and the traveler can verify time-sensitive facts. It lists up to 5 pages with
    distinct titles as `{title, url}`, with the `url` kept exactly as the provider returns it (a

@@ -274,13 +274,15 @@ public class ProposalStore implements ProposalRepository {
             actions.apply(p, c.tripId(), movePreview, d.acceptOverlaps());
         if (!stale)
             for (var i : selection) {
+                UUID created = null;
                 if (confirm && !moving) {
-                    var created = actions.apply(p, c.tripId(), i.preview(), d.acceptOverlaps());
+                    created = actions.apply(p, c.tripId(), i.preview(), d.acceptOverlaps());
                     if (created != null) conversations.linkCreatedTrip(p.userId(), c.id(), created);
                 }
                 items.set(
                         items.indexOf(i),
-                        new Item(i.id(), confirm ? "confirmed" : "rejected", i.preview()));
+                        new Item(
+                                i.id(), confirm ? "confirmed" : "rejected", i.preview(), created));
             }
         var card = new Card(ReplyBlock.PROPOSAL.type, id, s.revision() + 1, items);
         if (!deleting || !confirm || stale) {
