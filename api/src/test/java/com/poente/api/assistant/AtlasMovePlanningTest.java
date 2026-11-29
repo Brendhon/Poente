@@ -1,0 +1,279 @@
+package com.poente.api.assistant;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.poente.api.assistant.application.*;
+import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Intent;
+import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
+import com.poente.api.assistant.application.port.ProposalRepository.*;
+import com.poente.api.assistant.domain.*;
+import com.poente.api.auth.domain.*;
+import com.poente.api.auth.domain.port.*;
+import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.application.*;
+import com.poente.api.trips.domain.*;
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.*;
+
+/** Move planning stages: itinerary lookup, retries, repeated reads and ambiguous targets. */
+class AtlasMovePlanningTest extends AtlasTestSupport {
+    @Test
+    void retriesInvalidMoveWithTargetedFeedbackAndAcceptsArgumentlessItinerary() {
+        var conversation = store.create(owner.id(), null).id();
+        var trip = proposeTrip(conversation);
+        var date = java.time.LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", date);
+        var arguments =
+                json.createObjectNode()
+                        .put("sourceDate", date.toString())
+                        .put("destinationDate", date.plusDays(1).toString());
+        arguments.putArray("activityIds").add("Praia");
+        var invalidMove =
+                proposalStep(
+                        new AtlasActions.Command(
+                                AtlasActions.Capability.moveActivities, arguments));
+        var corrected = arguments.deepCopy();
+        corrected.putArray("activityIds").add(beach.id().toString());
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(invalidMove)
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call))
+                                    .contains("itinerary", "activityIds", "UUIDs");
+                            return readStepFrom("2027-03-10");
+                        });
+        // The re-read adds no unseen day, so the planner must resolve with the data it has.
+        planAt(PlanningStage.MOVE_RESOLUTION)
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context)
+                                    .anyMatch(
+                                            m ->
+                                                    m.content().contains(beach.id().toString())
+                                                            && m.content().contains("Praia"));
+                            return proposalStep(
+                                    new AtlasActions.Command(
+                                            AtlasActions.Capability.moveActivities,
+                                            corrected));
+                        });
+
+        var turn = turn(conversation, "Mova a Praia para amanhã");
+        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
+        assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(date);
+        // One classification per turn: the Dashboard trip-creation turn and the move turn.
+        verify(provider, times(2)).classify(anyList());
+
+        planAt(PlanningStage.MOVE_DECISION).thenReturn(textStep());
+        var retry = turn(conversation, "Passe a Praia para amanhã");
+        assertThat(chat.reply(principal(), conversation, retry, ignored -> {}).blocks()).isEmpty();
+        verify(provider, never())
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void repeatedMoveLookupRequiresAStructuredDecision() {
+        var conversation = store.create(owner.id(), null).id();
+        proposeTrip(conversation);
+        var read = readStepFrom("2027-03-10");
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(read);
+        planAt(PlanningStage.MOVE_DECISION).thenReturn(read);
+        planAt(PlanningStage.MOVE_RESOLUTION)
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
+                                    + " atividade?\",\"choices\":[]}"));
+
+        var turn = turn(conversation, "Mova a atividade para amanhã");
+        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("question");
+        verifyPlan(times(1), PlanningStage.MOVE_DECISION);
+        verifyPlan(times(1), PlanningStage.MOVE_RESOLUTION);
+    }
+
+    @Test
+    void outOfTripDateAndMissingActivityEndWithoutProposalOrDbChanges() {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", day);
+        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                json.writeValueAsString(
+                                        Map.of(
+                                                "type",
+                                                "proposal",
+                                                "items",
+                                                List.of(
+                                                        Map.of(
+                                                                "action",
+                                                                "moveActivities",
+                                                                "args",
+                                                                Map.of(
+                                                                        "activityIds",
+                                                                        List.of(beach.id()),
+                                                                        "sourceDate",
+                                                                        day,
+                                                                        "destinationDate",
+                                                                        "2027-03-20")))))));
+
+        var outTurn = turn(c, "Mova a Praia para 2027-03-20");
+        assertThat(chat.reply(principal(), c, outTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(
+                        db.sql("select count(*) from assistant_proposals where message_id=?")
+                                .param(outTurn.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+        assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(day);
+
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                json.writeValueAsString(
+                                        Map.of(
+                                                "type",
+                                                "proposal",
+                                                "items",
+                                                List.of(
+                                                        Map.of(
+                                                                "action",
+                                                                "deleteActivity",
+                                                                "args",
+                                                                Map.of(
+                                                                        "activityId",
+                                                                        UUID.randomUUID())))))));
+        var missingTurn = turn(c, "Remova atividade inexistente");
+        assertThat(chat.reply(principal(), c, missingTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(
+                        db.sql("select count(*) from assistant_proposals where message_id=?")
+                                .param(missingTurn.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+        assertThat(getActivity.execute(principal(), trip, beach.id()).title()).isEqualTo("Praia");
+    }
+
+    @Test
+    void overlappingItineraryReadsSendEachDayOnceAndResolveTheMove() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", day);
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(
+                        readStepFrom("2027-03-11"));
+        var contexts = new ArrayList<String>();
+        planAt(PlanningStage.MOVE_RESOLUTION)
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            context.forEach(m -> contexts.add(m.content()));
+                            return step(
+                                    "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual dia?\",\"choices\":[]}");
+                        });
+        var turn = turn(c, "Mova a Praia para o dia 11");
+        chat.reply(principal(), c, turn, ignored -> {});
+        long praiaListings =
+                contexts.stream()
+                        .filter(m -> m.startsWith("Resultado de itinerary"))
+                        .mapToLong(m -> m.split(beach.id().toString(), -1).length - 1)
+                        .sum();
+        assertThat(praiaListings).isEqualTo(1);
+    }
+
+    @Test
+    void ambiguousMovesBecomeServerQuestionsAndDegenerateQuestionsAreRejected() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var ids = new ArrayList<UUID>();
+        for (var start :
+                new java.time.LocalTime[] {
+                    java.time.LocalTime.of(9, 0), java.time.LocalTime.of(15, 0)
+                })
+            ids.add(
+                    activity(trip, "Passeio", day, start, null)
+                            .id());
+        String move =
+                "{\"type\":\"proposal\",\"items\":[{\"action\":\"moveActivities\",\"args\":"
+                        + "{\"sourceDate\":\"2027-03-10\",\"destinationDate\":\"2027-03-11\","
+                        + "\"activityIds\":[%s]}}]}";
+        String one = "\"" + ids.getFirst() + "\"";
+        String both = one + ",\"" + ids.getLast() + "\"";
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        // Reading from the destination day leaves the source day out of the context; the server
+        // still checks the owner's real itinerary.
+        planAt(PlanningStage.ITINERARY_LOOKUP)
+                .thenReturn(
+                        readStepFrom("2027-03-11"));
+        var decision = new java.util.concurrent.atomic.AtomicReference<String>();
+        planAt(PlanningStage.MOVE_DECISION).thenAnswer(call -> step(decision.get()));
+
+        // Picking one twin, or moving both for a singular request, becomes the server's question.
+        for (var pick : List.of(one, both)) {
+            decision.set(move.formatted(pick));
+            var turn = turn(c, "Mova o Passeio para o dia 11");
+            var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+            assertThat(block.path("type").asString()).isEqualTo("question");
+            assertThat(block.toString()).contains("Passeio às 09:00", "Passeio às 15:00");
+        }
+        // A time or a plural tells the twins apart, so the same picks are accepted.
+        for (var accepted :
+                Map.of(
+                                one, "Mova o Passeio das 9h para o dia 11",
+                                both, "Mova os passeios para o dia 11")
+                        .entrySet()) {
+            decision.set(move.formatted(accepted.getKey()));
+            var turn = store.reserve(owner.id(), c, UUID.randomUUID(), accepted.getValue()).turn();
+            assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst().toString())
+                    .contains("proposal", ids.getFirst().toString());
+        }
+
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
+                                        + " atividade?\",\"choices\":[\"Passeio\"]}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("pergunta real");
+                            return step(
+                                    "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Forneça"
+                                            + " o JSON.\",\"choices\":[]}");
+                        });
+        var degenerate = turn(c, "Mova a atividade para o dia 11");
+        // Two rejected steps end the turn without a question block or a proposal.
+        assertThat(chat.reply(principal(), c, degenerate, ignored -> {}).blocks()).isEmpty();
+        assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
+                .isEqualTo(day);
+    }
+}

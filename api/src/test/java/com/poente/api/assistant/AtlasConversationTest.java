@@ -1,0 +1,268 @@
+package com.poente.api.assistant;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.poente.api.assistant.application.*;
+import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Intent;
+import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
+import com.poente.api.assistant.application.port.ProposalRepository.*;
+import com.poente.api.assistant.domain.*;
+import com.poente.api.auth.domain.*;
+import com.poente.api.auth.domain.port.*;
+import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.application.*;
+import com.poente.api.trips.domain.*;
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.*;
+
+/** Chat streaming, replay, compaction, conversation isolation and account cascade. */
+class AtlasConversationTest extends AtlasTestSupport {
+    @Test
+    void manualCompactionIsExclusiveAndFailureKeepsHistory() throws Exception {
+        UUID id = store.create(owner.id(), null).id();
+        for (int i = 0; i < 5; i++)
+            store.finish(
+                    store.reserve(owner.id(), id, UUID.randomUUID(), "Destino " + i).turn().id(),
+                    "Entendido");
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            entered.countDown();
+                            release.await(5, TimeUnit.SECONDS);
+                            throw new ConversationFailure(
+                                    ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                        })
+                .thenReturn("Destinos registrados.");
+        var first = CompletableFuture.runAsync(() -> chat.compact(owner.id(), id, true));
+        try {
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> chat.compact(owner.id(), id, true))
+                    .isInstanceOf(ConversationFailure.class);
+            assertThatThrownBy(() -> store.reserve(owner.id(), id, UUID.randomUUID(), "nova"))
+                    .isInstanceOf(ConversationFailure.class);
+        } finally {
+            release.countDown();
+        }
+        assertThatThrownBy(first::join).hasCauseInstanceOf(ConversationFailure.class);
+        assertThat(store.memory(owner.id(), id).compactedUntilMessageId()).isZero();
+        assertThat(chat.compact(owner.id(), id, true).compactedUntilMessageId()).isPositive();
+        verify(provider, times(2)).streamReply(any(), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void invalidMessageBeforeStreamingHasJsonError() throws Exception {
+        var id = store.create(owner.id(), null).id();
+        var req =
+                request("/" + id + "/messages")
+                        .header("Accept", "text/event-stream")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                        .build();
+        var response = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("VALIDATION_ERROR");
+        assertThat(response.headers().firstValue("Content-Type").orElse(""))
+                .startsWith("application/json");
+    }
+
+    @Test
+    void flushesFirstChunkThenFinishesAfterDisconnectAndReplays() throws Exception {
+        var id = store.create(owner.id(), null).id();
+        UUID key = UUID.randomUUID();
+        var release = new CountDownLatch(1);
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            Consumer<String> delta = call.getArgument(4);
+                            delta.accept("Bom ");
+                            if (!release.await(8, TimeUnit.SECONDS))
+                                throw new IllegalStateException();
+                            delta.accept("dia");
+                            return "Bom dia";
+                        });
+        var res = client.send(send(id, key), HttpResponse.BodyHandlers.ofInputStream());
+        assertThat(res.statusCode()).isEqualTo(200);
+        try (var reader =
+                new BufferedReader(new InputStreamReader(res.body(), StandardCharsets.UTF_8))) {
+            assertThat(reader.readLine()).isEqualTo("event: accepted");
+            reader.readLine();
+            reader.readLine();
+            assertThat(reader.readLine()).isEqualTo("event: delta");
+            assertThat(reader.readLine()).contains("Bom ");
+            assertThat(
+                            client.send(
+                                            send(id, UUID.randomUUID()),
+                                            HttpResponse.BodyHandlers.ofString())
+                                    .statusCode())
+                    .isEqualTo(409);
+        } finally {
+            release.countDown();
+        }
+        for (int i = 0;
+                i < 100
+                        && store.history(owner.id(), id, 0, 20)
+                                .items()
+                                .getFirst()
+                                .status()
+                                .equals("pending");
+                i++) Thread.sleep(30);
+        assertThat(client.send(send(id, key), HttpResponse.BodyHandlers.ofString()).body())
+                .contains("event: done", "Bom dia");
+        verify(provider, times(1)).streamReply(any(), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void partialFailureIsSanitizedAndExpiredReservationCanBeRetried() throws Exception {
+        var id = store.create(owner.id(), null).id();
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            Consumer<String> delta = call.getArgument(4);
+                            delta.accept("Parte");
+                            throw new IllegalStateException("private upstream");
+                        });
+        String events =
+                client.send(send(id, UUID.randomUUID()), HttpResponse.BodyHandlers.ofString())
+                        .body();
+        assertThat(events)
+                .contains("event: error", "Parte")
+                .doesNotContain("private upstream", "event: done");
+        var failed = store.history(owner.id(), id, 0, 20).items().getFirst();
+        assertThat(failed.status()).isEqualTo("failed");
+        assertThat(failed.answer()).isNull();
+        var expired = turn(id, "expira");
+        db.sql("update assistant_messages set expires_at=now() where id=?")
+                .param(expired.id())
+                .update();
+        assertThat(store.finish(expired.id(), "tarde")).isFalse();
+        assertThat(store.reserve(owner.id(), id, UUID.randomUUID(), "tentar novamente").fresh())
+                .isTrue();
+    }
+
+    @Test
+    void archiveLinkIsolationAndAccountCascade() throws Exception {
+        UUID other = user().id();
+        UUID trip = UUID.randomUUID();
+        db.sql(
+                        "insert into"
+                            + " trips(id,owner_user_id,name,country_code,country_name,start_date,end_date,created_at,updated_at)"
+                            + " values(?,?,'Viagem','BR','Brasil',current_date,current_date,now(),now())")
+                .param(trip)
+                .param(owner.id())
+                .update();
+        var linked = store.create(owner.id(), null);
+        store.linkCreatedTrip(owner.id(), linked.id(), trip);
+        assertThat(store.active(owner.id(), trip).orElseThrow().id()).isEqualTo(linked.id());
+        var archived = store.create(owner.id(), null);
+        long previous =
+                store.reserve(owner.id(), archived.id(), UUID.randomUUID(), "arquivada")
+                        .turn()
+                        .id();
+        store.finish(previous, "sim");
+        var draft = store.create(owner.id(), null);
+        var pending = store.reserve(owner.id(), draft.id(), UUID.randomUUID(), "pendente").turn();
+        assertThat(store.list(owner.id(), null, 0, 20).items()).hasSize(2);
+        assertThat(store.history(owner.id(), archived.id(), 0, 20).items()).hasSize(1);
+        var otherDraft = store.create(other, null);
+        assertThat(
+                        client.send(
+                                        request("/" + otherDraft.id() + "/messages").GET().build(),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .statusCode())
+                .isEqualTo(404);
+        assertThat(
+                        client.send(
+                                        send(otherDraft.id(), UUID.randomUUID()),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .statusCode())
+                .isEqualTo(404);
+        assertThat(
+                        client.send(
+                                        request("/" + otherDraft.id() + "/compact")
+                                                .POST(HttpRequest.BodyPublishers.noBody())
+                                                .build(),
+                                        HttpResponse.BodyHandlers.ofString())
+                                .statusCode())
+                .isEqualTo(404);
+        assertThatThrownBy(() -> store.create(other, trip)).isInstanceOf(ConversationFailure.class);
+        assertThat(users.saveDeletionChallenge(owner.id(), "nonce")).isTrue();
+        assertThat(users.deleteWithChallenge(owner.id(), owner.googleSub(), "nonce")).isTrue();
+        assertThat(store.finish(pending.id(), "tarde")).isFalse();
+        assertThat(
+                        db.sql("select count(*) from assistant_conversations where owner_user_id=?")
+                                .param(owner.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+        assertThat(
+                        db.sql("select count(*) from assistant_messages where id in (?,?)")
+                                .param(previous)
+                                .param(pending.id())
+                                .query(Long.class)
+                                .single())
+                .isZero();
+        assertThat(store.active(other, null)).isPresent();
+    }
+
+    @Test
+    void boundsLongChatPreservesHistoryAndDoesNotPayForNoOpCompaction() {
+        var id = store.create(owner.id(), null).id();
+        var calls = new AtomicInteger();
+        var maxSize = new AtomicInteger();
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> messages = call.getArgument(2);
+                            maxSize.accumulateAndGet(
+                                    messages.stream().mapToInt(m -> m.content().length()).sum(),
+                                    Math::max);
+                            if (call.getArgument(0) == AiProvider.Operation.COMPACT) {
+                                calls.incrementAndGet();
+                                return "Decisão: viajar com criança.";
+                            }
+                            return "Entendido.";
+                        });
+        for (int i = 0; i < 100; i++) {
+            var turn =
+                    store.reserve(
+                                    owner.id(),
+                                    id,
+                                    UUID.randomUUID(),
+                                    "Agora vamos com criança. Mensagem " + i)
+                            .turn();
+            chat.reply(
+                    new com.poente.api.shared.security.AuthPrincipal(owner.id(), null, null),
+                    id,
+                    turn,
+                    s -> {});
+        }
+        assertThat(store.history(owner.id(), id, 0, 1).total()).isEqualTo(100);
+        assertThat(calls.get()).isBetween(1, 25);
+        assertThat(maxSize.get()).isLessThan(1000);
+        var mem = chat.compact(owner.id(), id, true);
+        int before = calls.get();
+        assertThat(chat.compact(owner.id(), id, true)).isEqualTo(mem);
+        assertThat(calls.get()).isEqualTo(before);
+        assertThat(mem.compactedSummary()).contains("criança");
+    }
+}
