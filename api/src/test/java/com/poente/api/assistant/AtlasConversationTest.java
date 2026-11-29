@@ -133,7 +133,10 @@ class AtlasConversationTest extends AtlasTestSupport {
                                 (List<AssistantMessage> messages) ->
                                         messages.getLast()
                                                 .content()
-                                                .contains("foco=dia 2027-03-11")),
+                                                .contains("foco=dia 2027-03-11")
+                                                && messages.getLast()
+                                                        .content()
+                                                        .contains("hoje=")),
                         anyList(),
                         anyBoolean(),
                         any(PlanningStage.class));

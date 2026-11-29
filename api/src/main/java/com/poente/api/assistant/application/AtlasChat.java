@@ -3,7 +3,9 @@ package com.poente.api.assistant.application;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.application.TripCalendar;
 import java.time.Instant;
+import java.time.format.TextStyle;
 import java.util.*;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -21,6 +23,7 @@ public class AtlasChat {
     private final ProposalRepository proposals;
     private final AtlasSnapshot snapshot;
     private final AtlasMeter meter;
+    private final TripCalendar calendar;
     private final int maxTurns, historyTokens;
 
     public AtlasChat(
@@ -30,6 +33,7 @@ public class AtlasChat {
             AtlasPlanner planner,
             ProposalRepository proposals,
             AtlasMeter meter,
+            TripCalendar calendar,
             @Value("${app.atlas.compact-turns:8}") int maxTurns,
             @Value("${app.atlas.history-tokens:3000}") int historyTokens) {
         if (maxTurns < 4 || maxTurns > 32 || historyTokens < 256 || historyTokens > 16000)
@@ -40,12 +44,23 @@ public class AtlasChat {
         this.proposals = proposals;
         this.snapshot = snapshot;
         this.meter = meter;
+        this.calendar = calendar;
         this.maxTurns = maxTurns;
         this.historyTokens = historyTokens;
     }
 
     private static AssistantMessage message(AssistantMessage.Role role, String content) {
         return new AssistantMessage(role, content, Instant.now());
+    }
+
+    /** Today in the app time zone; without it the model resolves "julho" to a past year. */
+    private String today() {
+        var day = calendar.resolve(null);
+        return "hoje="
+                + day
+                + " ("
+                + day.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.forLanguageTag("pt-BR"))
+                + ")\n";
     }
 
     private static int length(Turn t) {
@@ -132,11 +147,11 @@ public class AtlasChat {
                 messages.add(message(AssistantMessage.Role.USER, t.question()));
                 messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));
             }
-            var question = new StringBuilder();
-            if (!context.isBlank()) question.append("Dados atuais:\n").append(context).append('\n');
+            var question = new StringBuilder("Dados atuais:\n").append(today()).append(context);
+            question.append('\n');
             if (!memory.compactedSummary().isEmpty())
                 question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
-            if (!question.isEmpty()) question.append(AtlasPlanner.TRAVELER_MESSAGE);
+            question.append(AtlasPlanner.TRAVELER_MESSAGE);
             messages.add(
                     message(
                             AssistantMessage.Role.USER,

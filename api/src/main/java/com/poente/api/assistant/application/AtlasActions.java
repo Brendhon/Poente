@@ -9,6 +9,7 @@ import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
 import java.time.*;
 import java.util.*;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
@@ -82,9 +83,13 @@ public class AtlasActions {
                         + " funcionamento)",
                 Scope.ANY),
         placesNearby("activityId de local salvo, includedType", Scope.TRIP),
-        createTrip("name,country:{code,name},startDate,endDate,destinations", Scope.DASHBOARD),
+        createTrip(
+                "name,country:{code,name},startDate,endDate,destinations,"
+                        + TripFields.DETAILS,
+                Scope.DASHBOARD),
         updateTrip(
-                "campos alterados: name,description,country,destinations,startDate,endDate,profile",
+                "campos alterados: name,country,destinations,startDate,endDate,"
+                        + TripFields.DETAILS,
                 Scope.TRIP),
         deleteTrip("exclusão dedicada", Scope.TRIP),
         updateProfile(
@@ -124,6 +129,26 @@ public class AtlasActions {
             return scope == Scope.ANY
                     || (scope == Scope.TRIP && trip != null)
                     || (scope == Scope.DASHBOARD && trip == null);
+        }
+    }
+
+    /**
+     * Trip fields spelled for the planner. A holder class because Capability constants cannot read
+     * AtlasActions statics: EDITS initializes Capability from AtlasActions.
+     */
+    private static final class TripFields {
+        static final String DETAILS =
+                "description (10 a 1000 caracteres),profile:{travelerCount (1-99),groupComposition ("
+                        + names(GroupComposition.values())
+                        + "),budgetTier ("
+                        + names(BudgetTier.values())
+                        + "),pace ("
+                        + names(TripPace.values())
+                        + "),tripInterests (lista),groupConstraints (texto livre: alergias,"
+                        + " restrições)}";
+
+        private static String names(Enum<?>[] values) {
+            return Arrays.stream(values).map(Enum::name).collect(Collectors.joining(","));
         }
     }
 

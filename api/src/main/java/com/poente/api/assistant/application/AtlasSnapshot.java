@@ -89,6 +89,7 @@ public class AtlasSnapshot {
                                         new ConversationFailure(
                                                 ConversationFailure.Reason.NOT_FOUND));
         field(out, "viagem", trip.name());
+        field(out, "descrição", trip.description());
         field(out, "país", trip.country().name());
         field(out, "destinos", trip.destinations());
         field(out, "período", trip.startDate() + " / " + trip.endDate());

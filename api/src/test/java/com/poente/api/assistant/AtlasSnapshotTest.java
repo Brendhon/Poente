@@ -46,7 +46,7 @@ class AtlasSnapshotTest {
                                         id,
                                         owner,
                                         "Recife",
-                                        null,
+                                        "Carnaval com amigos em Olinda.",
                                         new TripCountry("BR", "Brasil"),
                                         List.of("Olinda"),
                                         monday,
@@ -82,6 +82,7 @@ class AtlasSnapshotTest {
                         "Escadas",
                         "teatro",
                         "Olinda",
+                        "descrição=Carnaval com amigos em Olinda.",
                         "Sem glúten",
                         "12:00 13:00 Almoço reservado",
                         "Agenda parcial")
