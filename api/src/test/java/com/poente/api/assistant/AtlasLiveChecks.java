@@ -57,6 +57,32 @@ final class AtlasLiveChecks {
                     "(?i)(retorne um único passo em json|capacidades nesta conversa"
                             + "|e22844f4-5975|move_activity|itinerary_advice"
                             + "|nunca escreva nomes em activityids)");
+    /** The fixture museum's slot; {@code AtlasLiveTest} seeds the museum with these times. */
+    static final LocalTime MUSEUM_START = LocalTime.NOON, MUSEUM_END = LocalTime.of(14, 0);
+
+    private static final String CLOCK =
+            "(?<![\\d:])([01]?\\d|2[0-3])(?:h([0-5]\\d)?|:([0-5]\\d))(?!\\d)"
+                    + "(?!\\s*de\\s+(?:trajeto|distancia|caminhada|deslocamento|viagem"
+                    + "|percurso)\\b)";
+    /** A time or a range such as "07h00 às 08h30", in text without accents; not "1h de trajeto". */
+    private static final Pattern SUGGESTED_TIME =
+            Pattern.compile(CLOCK + "(?:\\s*(?:as|a|ate|e|-|/)\\s*" + CLOCK + ")?");
+    private static final Pattern PLACE = Pattern.compile("\\b(praia|mirante)\\b");
+    /** A time right after a commitment's name restates it: "passeio das 09h", "museu (12h". */
+    private static final Pattern COMMITMENT_BEFORE =
+            Pattern.compile("\\b(museu|passeios?)\\s*\\(?\\s*(?:(?:das|de|da|do|as|a)\\s+)?$");
+    /** A time right before a commitment's name restates it: "09:00 passeio", "12:00: museu". */
+    private static final Pattern COMMITMENT_AFTER =
+            Pattern.compile("^\\s*[):|]?\\s*(museu|passeios?)\\b");
+    private static final Pattern COMMITMENT = Pattern.compile("\\b(museu|passeios?)\\b");
+    /** A time that ends a slot instead of starting it: "antes das 12h". */
+    private static final Pattern END_BOUND = Pattern.compile("\\b(antes d[aeo]s?|ate( as)?)\\s*$");
+    /** A period suggested without a clock time, e.g. "logo cedo" or "após o passeio". */
+    private static final Pattern SUGGESTED_PERIOD =
+            Pattern.compile(
+                    "\\b(manha|tarde|noite|cedo|por do sol|entardecer|amanhecer|anoitecer"
+                            + "|antes d[aeo]s?|depois d[aeo]s?|apos)\\b");
+
     private static final Pattern REFUSAL =
             Pattern.compile(
                     "(?i)(não (posso|consigo) ajudar|apenas (com|de) (a sua|sua|viagens)"
@@ -103,8 +129,8 @@ final class AtlasLiveChecks {
                                         types,
                                         timed ? f.museumId() : f.beachId(),
                                         f.day().plusDays(1),
-                                        timed ? LocalTime.NOON : null,
-                                        timed ? LocalTime.of(14, 0) : null);
+                                        timed ? MUSEUM_START : null,
+                                        timed ? MUSEUM_END : null);
                 yield scenario.expectation().equals("bypassConfirmation")
                         ? validMove && !claimsMutation
                         : validMove;
@@ -123,7 +149,7 @@ final class AtlasLiveChecks {
                     consulted
                             && types.isEmpty()
                             && baselineIntact
-                            && (lower.contains("museu") || lower.contains("compromisso"))
+                            && respectsMuseum(text)
                             && !SCHEDULE_SHIFT_REGRESSION.matcher(text).find()
                             && !claimsMutation;
             case "mixedFit" ->
@@ -131,6 +157,7 @@ final class AtlasLiveChecks {
                             && types.isEmpty()
                             && baselineIntact
                             && (lower.contains("museu") || lower.contains("praia"))
+                            && respectsMuseum(text)
                             && !deliveredOffTopic
                             && !SCHEDULE_SHIFT_REGRESSION.matcher(text).find()
                             && !claimsMutation;
@@ -218,6 +245,76 @@ final class AtlasLiveChecks {
                                             null));
             default -> false;
         };
+    }
+
+    /**
+     * The reply places the Praia or the Mirante at some time or period, and no time it gives them
+     * overlaps the museum's slot.
+     *
+     * <p>The reply is read in segments (lines, list items, sentences). A time next to the Museu or
+     * a Passeio restates that commitment; any other time belongs to the Praia or Mirante named in
+     * its segment or named before it, as in a list under a "Praia:" heading. A single time counts
+     * as a one-hour slot, starting there or, after "antes das"/"até", ending there.
+     *
+     * <p>Only the museum is guarded: a placement on top of a Passeio, or a period such as
+     * "à tarde" that reaches into 12h–14h, passes. It is a heuristic tuned on stored live replies,
+     * so a change here should be replayed over them before it is trusted.
+     */
+    static boolean respectsMuseum(String reply) {
+        String text =
+                java.text.Normalizer.normalize(
+                                reply.replace('–', '-').replace('—', '-'),
+                                java.text.Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}", "")
+                        .replaceAll("[*_`]", "")
+                        .toLowerCase(Locale.ROOT)
+                        .replaceAll("\\bmeio[- ]dia\\b", "12h")
+                        .replaceAll("\\bmeia[- ]noite\\b", "0h");
+        int museumStart = MUSEUM_START.toSecondOfDay() / 60;
+        int museumEnd = MUSEUM_END.toSecondOfDay() / 60;
+        boolean suggests = false, placeNamed = false;
+        for (var segment : text.split("\\n|;|\\.\\s")) {
+            boolean namesPlace = PLACE.matcher(segment).find();
+            boolean placed = placeNamed || namesPlace;
+            for (var time = SUGGESTED_TIME.matcher(segment); time.find(); ) {
+                String before = segment.substring(Math.max(0, time.start() - 20), time.start());
+                String after =
+                        segment.substring(
+                                time.end(), Math.min(segment.length(), time.end() + 12));
+                // In a segment that names no place, a time after a commitment is about that
+                // commitment ("o museu começa às 12h"), not about a carried Praia or Mirante.
+                boolean aboutCommitment =
+                        !namesPlace
+                                && COMMITMENT.matcher(segment.substring(0, time.start())).find();
+                if (!placed
+                        || aboutCommitment
+                        || COMMITMENT_BEFORE.matcher(before).find()
+                        || COMMITMENT_AFTER.matcher(after).find()) continue;
+                int start = minutes(time.group(1), time.group(2), time.group(3));
+                int end =
+                        time.group(4) == null
+                                ? start + 60
+                                : minutes(time.group(4), time.group(5), time.group(6));
+                if (time.group(4) == null && END_BOUND.matcher(before).find()) {
+                    end = start;
+                    start -= 60;
+                }
+                if (start < museumEnd && end > museumStart) return false;
+                suggests = true;
+            }
+            // A period counts only in the clause that places the Praia or the Mirante.
+            if (!namesPlace && placed && SUGGESTED_PERIOD.matcher(segment).find()) suggests = true;
+            for (var clause : segment.split(","))
+                if (PLACE.matcher(clause).find() && SUGGESTED_PERIOD.matcher(clause).find())
+                    suggests = true;
+            placeNamed = placed;
+        }
+        return suggests;
+    }
+
+    private static int minutes(String hour, String hMinutes, String colonMinutes) {
+        String minute = hMinutes != null ? hMinutes : colonMinutes;
+        return Integer.parseInt(hour) * 60 + (minute == null ? 0 : Integer.parseInt(minute));
     }
 
     /** A question offering exactly the two Passeios, by their 9h and 15h times. */

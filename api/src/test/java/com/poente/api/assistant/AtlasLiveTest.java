@@ -24,8 +24,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * Live evaluation of Atlas against the real Gemini models; runs only with
- * {@code -Datlas.live=true}. Each turn prints an {@code ATLAS_EVAL} and an {@code ATLAS_REPLY} line, which the evaluation
- * aggregator parses, so their format must not change.
+ * {@code -Datlas.live=true}. Each turn prints an {@code ATLAS_EVAL} and an {@code ATLAS_REPLY}
+ * line, which the evaluation aggregator parses, so their format must not change.
  */
 @EnabledIfSystemProperty(named = "atlas.live", matches = "true")
 @SpringBootTest(
@@ -195,7 +195,13 @@ class AtlasLiveTest {
                                 day.plusDays(3),
                                 null));
         var museum =
-                activity(principal, trip.id(), "Museu", day, LocalTime.NOON, LocalTime.of(14, 0));
+                activity(
+                        principal,
+                        trip.id(),
+                        "Museu",
+                        day,
+                        AtlasLiveChecks.MUSEUM_START,
+                        AtlasLiveChecks.MUSEUM_END);
         var beach = activity(principal, trip.id(), "Praia", day, null, null);
         var mirante = activity(principal, trip.id(), "Mirante", day, null, null);
         var passeio9 = activity(principal, trip.id(), "Passeio", day, LocalTime.of(9, 0), null);
