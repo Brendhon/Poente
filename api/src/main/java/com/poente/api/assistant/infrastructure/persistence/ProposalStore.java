@@ -4,6 +4,7 @@ import static com.poente.api.assistant.domain.ConversationFailure.Reason.*;
 
 import com.poente.api.assistant.application.AtlasActions;
 import com.poente.api.assistant.application.AtlasActions.*;
+import com.poente.api.assistant.application.AtlasPlanner;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -64,8 +65,19 @@ public class ProposalStore implements ProposalRepository {
             result.add(json.valueToTree(card));
         }
         if (!conversations.finish(turn, answer)) throw new ConversationFailure(CONFLICT);
+        var stored = new ArrayList<JsonNode>();
+        for (var block : result) {
+            if (block.path("type").asString("").equals("sources")) {
+                // A block that only carried suggestions has nothing left to keep.
+                if (block.path("sources").isEmpty()) continue;
+                block = block.deepCopy();
+                ((tools.jackson.databind.node.ObjectNode) block)
+                        .remove(AtlasPlanner.SEARCH_SUGGESTIONS);
+            }
+            stored.add(block);
+        }
         if (db.sql("update assistant_messages set blocks=?::jsonb where id=? and conversation_id=?")
-                        .params(json.writeValueAsString(result), turn, conversation)
+                        .params(json.writeValueAsString(stored), turn, conversation)
                         .update()
                 != 1) throw new ConversationFailure(CONFLICT);
         return result;
@@ -283,7 +295,11 @@ public class ProposalStore implements ProposalRepository {
         db.sql("update assistant_proposals set revision=?,items=?::jsonb where id=?")
                 .params(card.revision(), json.writeValueAsString(card.items()), card.id())
                 .update();
-        db.sql("update assistant_messages set blocks=jsonb_build_array(?::jsonb) where id=?")
+        // Replaces the proposal block only, so the turn's other blocks stay.
+        db.sql(
+                        "update assistant_messages set blocks=(select jsonb_agg(case when"
+                                + " b->>'type'='proposal' then ?::jsonb else b end order by i) from"
+                                + " jsonb_array_elements(blocks) with ordinality e(b,i)) where id=?")
                 .params(json.writeValueAsString(card), message)
                 .update();
     }

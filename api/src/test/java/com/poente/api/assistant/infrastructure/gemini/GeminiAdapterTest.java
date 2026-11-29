@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
 import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.Operation;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
@@ -241,7 +242,7 @@ class GeminiAdapterTest {
     }
 
     @Test
-    void searchSendsGoogleSearchToolAndReturnsSummaryWithSourceTitles() throws Exception {
+    void searchSendsGoogleSearchToolAndReturnsSummaryWithSourcesAndSuggestions() throws Exception {
         var json = JsonMapper.shared();
         var requests = new LinkedBlockingQueue<JsonNode>();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -253,7 +254,10 @@ class GeminiAdapterTest {
                             """
                             {"candidates":[{"content":{"parts":[{"text":"Abril tem chuvas."}]},"finishReason":"STOP",
                              "groundingMetadata":{"webSearchQueries":["clima Recife abril"],
-                              "groundingChunks":[{"web":{"title":"site-a.com","uri":"https://a"}},{"web":{"title":"site-a.com","uri":"https://b"}},{"web":{"title":"site-b.com","uri":"https://c"}}]}}]}
+                              "searchEntryPoint":{"renderedContent":"<div>sugestões</div>"},
+                              "groundingChunks":[{"web":{"title":"site-a.com","uri":"https://a"}},{"web":{"title":"site-a.com","uri":"https://b"}},{"web":{"title":"sem-link.com"}},{"web":{"title":"http.com","uri":"http://h"}},
+                               {"web":{"title":"site-b.com","uri":"https://c"}},{"web":{"title":"site-c.com","uri":"https://d"}},{"web":{"title":"site-d.com","uri":"https://e"}},
+                               {"web":{"title":"site-e.com","uri":"https://f"}},{"web":{"title":"site-f.com","uri":"https://g"}}]}}]}
                             """
                                     .getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -274,7 +278,14 @@ class GeminiAdapterTest {
                         .build()) {
             var found = new GeminiAdapter("gemini-plan", sdk).search("Como é o clima em abril?");
             assertThat(found.text()).isEqualTo("Abril tem chuvas.");
-            assertThat(found.sources()).containsExactly("site-a.com", "site-b.com");
+            assertThat(found.sources())
+                    .containsExactly(
+                            new AiProvider.Source("site-a.com", "https://a"),
+                            new AiProvider.Source("site-b.com", "https://c"),
+                            new AiProvider.Source("site-c.com", "https://d"),
+                            new AiProvider.Source("site-d.com", "https://e"),
+                            new AiProvider.Source("site-e.com", "https://f"));
+            assertThat(found.suggestions()).isEqualTo("<div>sugestões</div>");
         } finally {
             server.stop(0);
         }

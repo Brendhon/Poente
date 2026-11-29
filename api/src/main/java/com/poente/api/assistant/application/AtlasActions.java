@@ -197,11 +197,7 @@ public class AtlasActions {
                 String query = a.required("query").asString().strip();
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
                 try {
-                    var found = ai.search(query);
-                    var result = new LinkedHashMap<String, Object>();
-                    result.put("summary", found.text());
-                    result.put("sources", found.sources());
-                    yield result;
+                    yield ai.search(query);
                 } catch (com.poente.api.assistant.domain.ConversationFailure unavailable) {
                     yield Map.of("summary", "A busca na web está indisponível agora.");
                 }

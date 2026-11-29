@@ -216,18 +216,28 @@ public class GeminiAdapter implements AiProvider {
         String text = Objects.toString(response.text(), "");
         if (text.isBlank())
             throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        var grounding =
+                response.candidates()
+                        .flatMap(c -> c.stream().findFirst())
+                        .flatMap(Candidate::groundingMetadata);
+        var titles = new HashSet<String>();
         var sources =
-                response.candidates().flatMap(c -> c.stream().findFirst())
-                        .flatMap(Candidate::groundingMetadata)
+                grounding
                         .flatMap(GroundingMetadata::groundingChunks)
                         .orElse(List.of())
                         .stream()
-                        .map(chunk -> chunk.web().flatMap(GroundingChunkWeb::title).orElse(""))
-                        .filter(title -> !title.isBlank())
-                        .distinct()
+                        .flatMap(chunk -> chunk.web().stream())
+                        .map(web -> new Source(web.title().orElse("").strip(), web.uri().orElse("")))
+                        .filter(s -> !s.title().isBlank() && s.url().startsWith("https://"))
+                        .filter(s -> titles.add(s.title()))
                         .limit(SEARCH_SOURCES)
                         .toList();
-        return new Search(text, sources);
+        String suggestions =
+                grounding
+                        .flatMap(GroundingMetadata::searchEntryPoint)
+                        .flatMap(SearchEntryPoint::renderedContent)
+                        .orElse("");
+        return new Search(text, sources, suggestions);
     }
 
     private static void think(GenerateContentConfig.Builder config, Route route) {

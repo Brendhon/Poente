@@ -211,14 +211,12 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var c = store.create(owner.id(), null).id();
         planAnyStage()
                 .thenReturn(
-                        step(
-                                "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"clima Recife abril\"}}"),
+                        searchStep("clima Recife abril"),
                         textStep(),
-                        step(
-                                "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"eventos Recife abril\"}}"),
+                        searchStep("eventos Recife abril"),
                         textStep());
         when(provider.search(anyString()))
-                .thenReturn(new AiProvider.Search("Abril é chuvoso.", List.of("site-a.com")))
+                .thenReturn(search("Abril é chuvoso.", "", "site-a.com"))
                 .thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
         var contexts = new ArrayList<String>();
         replyWith()
@@ -228,13 +226,119 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             contexts.add(context.getLast().content());
                             return "Resposta.";
                         });
-        for (String question : List.of("Como é o clima em abril?", "Tem eventos em abril?")) {
-            var turn = store.reserve(owner.id(), c, UUID.randomUUID(), question).turn();
-            assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
-        }
-        assertThat(contexts.get(0)).contains("webSearch", "Abril é chuvoso.", "site-a.com");
+        var found = chat.reply(principal(), c, turn(c, "Como é o clima em abril?"), ignored -> {});
+        assertThat(found.blocks()).singleElement().satisfies(b -> assertThat(type(b)).isEqualTo("sources"));
+        var failed = turn(c, "Tem eventos em abril?");
+        var unavailable = chat.reply(principal(), c, failed, ignored -> {});
+        assertThat(unavailable.text()).isEqualTo("Resposta.");
+        assertThat(unavailable.blocks()).isEmpty();
+        assertThat(historyBlocks(c, failed.id())).isEmpty();
+        assertThat(contexts.get(0))
+                .contains("webSearch", "Abril é chuvoso.", "site-a.com")
+                .doesNotContain("https://");
         assertThat(contexts.get(1)).contains("webSearch", "indisponível");
         verify(provider).search("clima Recife abril");
+    }
+
+    @Test
+    void webSearchSourcesAreCappedPersistedAndReplayedWithoutSuggestions() {
+        var c = store.create(owner.id(), null).id();
+        planAnyStage()
+                .thenReturn(searchStep("eventos Recife abril"), searchStep("clima Recife abril"), textStep());
+        when(provider.search(anyString()))
+                .thenReturn(search("Festival em abril.", "<div>sugestões</div>", "a.com", "b.com", "a.com", "c.com"))
+                .thenReturn(search("Chuvoso.", "", "c.com", "d.com", "e.com", "f.com"));
+        replyWith().thenReturn("Há um festival.");
+        var turn = turn(c, "Tem eventos em abril?");
+        var live = chat.reply(principal(), c, turn, ignored -> {}).blocks();
+        assertThat(live).singleElement();
+        var block = live.getFirst();
+        assertThat(type(block)).isEqualTo("sources");
+        assertThat(block.path("sources").valueStream().map(s -> s.path("title").asString()))
+                .containsExactly("a.com", "b.com", "c.com", "d.com", "e.com");
+        assertThat(block.at("/sources/0/url").asString()).isEqualTo("https://redirect/a.com/0");
+        assertThat(block.path("searchSuggestions").valueStream().map(JsonNode::asString))
+                .containsExactly("<div>sugestões</div>");
+        var stored = block.deepCopy();
+        ((tools.jackson.databind.node.ObjectNode) stored).remove("searchSuggestions");
+        assertThat(historyBlocks(c, turn.id())).containsExactly(stored);
+        assertThat(proposals.blocks(owner.id(), c, turn.id())).containsExactly(stored);
+    }
+
+    @Test
+    void webSearchWithoutSourcesShowsOnlyLiveSuggestionsAndPersistsNoBlock() {
+        var c = store.create(owner.id(), null).id();
+        planAnyStage()
+                .thenReturn(searchStep("clima Recife abril"), textStep())
+                .thenReturn(searchStep("chuva Recife abril"), textStep());
+        when(provider.search(anyString()))
+                .thenReturn(search("Abril é chuvoso.", "<div>s</div>"))
+                .thenReturn(search("Chove em abril.", ""));
+        replyWith().thenReturn("Abril é chuvoso.");
+        var suggested = turn(c, "Como é o clima em abril?");
+        var live = chat.reply(principal(), c, suggested, ignored -> {}).blocks();
+        assertThat(live).singleElement();
+        assertThat(live.getFirst().path("sources").isEmpty()).isTrue();
+        assertThat(live.getFirst().at("/searchSuggestions/0").asString()).isEqualTo("<div>s</div>");
+        assertThat(historyBlocks(c, suggested.id())).isEmpty();
+        var plain = turn(c, "Chove em abril?");
+        assertThat(chat.reply(principal(), c, plain, ignored -> {}).blocks()).isEmpty();
+        assertThat(historyBlocks(c, plain.id())).isEmpty();
+    }
+
+    @Test
+    void decidingAProposalKeepsTheTurnsSourcesBlock() {
+        var c = store.create(owner.id(), null).id();
+        planAnyStage()
+                .thenReturn(
+                        searchStep("melhor época Recife"),
+                        step(
+                                """
+                                {"type":"proposal","items":[{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12"}}]}
+                                """));
+        when(provider.search(anyString())).thenReturn(search("Março é seco.", "", "a.com"));
+        var turn = turn(c, "Crie uma viagem para Recife na melhor época");
+        var blocks = chat.reply(principal(), c, turn, ignored -> {}).blocks();
+        assertThat(blocks).extracting(AtlasPlannerGuardsTest::type).containsExactly("sources", "proposal");
+        var card = json.treeToValue(blocks.get(1), Card.class);
+        assertThat(
+                        proposals.decide(
+                                        principal(),
+                                        card.id(),
+                                        decision(card, "confirm", card.items().getFirst()),
+                                        false)
+                                .stale())
+                .isFalse();
+        var stored = historyBlocks(c, turn.id());
+        assertThat(stored).extracting(AtlasPlannerGuardsTest::type).containsExactly("sources", "proposal");
+        assertThat(stored.get(0)).isEqualTo(blocks.get(0));
+        assertThat(stored.get(1).path("revision").asInt()).isGreaterThan(card.revision());
+    }
+
+    AiProvider.Step searchStep(String query) {
+        var step = json.createObjectNode().put("type", "read").put("action", "webSearch");
+        step.putObject("args").put("query", query);
+        return step(step.toString());
+    }
+
+    /** A search citing {@code titles} in order, each through its own redirect link. */
+    static AiProvider.Search search(String text, String suggestions, String... titles) {
+        var sources = new ArrayList<AiProvider.Source>();
+        for (var title : titles)
+            sources.add(new AiProvider.Source(title, "https://redirect/" + title + "/" + sources.size()));
+        return new AiProvider.Search(text, sources, suggestions);
+    }
+
+    static String type(JsonNode block) {
+        return block.path("type").asString();
+    }
+
+    List<JsonNode> historyBlocks(UUID conversation, long turn) {
+        return store.history(owner.id(), conversation, 0, 20).items().stream()
+                .filter(t -> t.id() == turn)
+                .findFirst()
+                .orElseThrow()
+                .blocks();
     }
 
     @Test
@@ -260,7 +364,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"o que fazer em Triunfo\"}}"));
         planAt(PlanningStage.GENERAL).thenReturn(textStep());
         when(provider.search(anyString()))
-                .thenReturn(new AiProvider.Search("Teleférico e Pico do Papagaio.", List.of()));
+                .thenReturn(search("Teleférico e Pico do Papagaio.", ""));
         replyWith()
                 .thenAnswer(
                         call -> {

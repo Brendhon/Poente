@@ -136,7 +136,9 @@ public class AtlasController {
             description =
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
-                    and done contains id, persisted text and typed blocks (question, options, proposal). error carries ATLAS_GENERATION_FAILED.
+                    and done contains id, persisted text and typed blocks (question, options, proposal, sources).
+                    A sources block lists the pages a web search cited; its searchSuggestions HTML comes only in a live done.
+                    error carries ATLAS_GENERATION_FAILED.
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
                     Retry a failed turn explicitly with a new clientMessageId. Before streaming, invalid input
                     returns 400, unknown or foreign resources 404, and conflicting operations 409.

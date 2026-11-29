@@ -41,8 +41,15 @@ public interface AiProvider {
             List<String> ids,
             List<com.poente.api.assistant.application.AtlasActions.Command> items) {}
 
-    /** Web-grounded summary for a destination question, with the titles of the cited pages. */
-    record Search(String text, List<String> sources) {}
+    /**
+     * Web-grounded summary for a destination question, with the cited pages and the provider's
+     * search suggestions HTML ({@code ""} when absent), which the provider's terms require to be
+     * shown with the grounded reply.
+     */
+    record Search(String text, List<Source> sources, String suggestions) {}
+
+    /** A cited page; {@code url} is the provider's https link, kept exactly as returned. */
+    record Source(String title, String url) {}
 
     Intent classify(List<AssistantMessage> messages);
 

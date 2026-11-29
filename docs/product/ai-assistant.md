@@ -67,9 +67,16 @@ by `web/`:
    (select/skip), sending only compact chosen IDs/labels back to the model.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation.
-
-Replies grounded on a web search also carry their sources (title and link) so `web/` shows them next
-to the text and the traveler can verify time-sensitive facts.
+4. **`sources`:** attached when the turn's `webSearch` reads cited pages, so `web/` shows them next
+   to the text and the traveler can verify time-sensitive facts. It lists up to 5 pages with
+   distinct titles as `{title, url}`, with the `url` kept exactly as the provider returns it (a
+   grounding redirect that may expire, so the title still identifies the page); only `https`
+   links are kept. The live `done` event also carries `searchSuggestions`, the provider's Search
+   Suggestions HTML, which its terms require to be shown unmodified with the grounded reply; `web/`
+   renders it isolated from the app DOM (e.g. a sandboxed iframe or shadow root). Those terms bar
+   storing the suggestions, so the persisted block, history and replays omit them, and a live block
+   with suggestions but no pages is not persisted at all. A turn without a search, whose search
+   failed, or whose search returned neither pages nor suggestions has no `sources` block.
 
 ## Non-negotiable product & security rules
 

@@ -57,6 +57,7 @@ public class AtlasPlanner {
         final Set<String> sentDays = new HashSet<>();
         /** Itinerary days already in the context, as the itinerary read returns them. */
         final List<Object> readDays = new ArrayList<>();
+        final List<AiProvider.Search> searches = new ArrayList<>();
         Intent intent;
         boolean itineraryRead, webSearched, repeatedMoveRead;
         /**
@@ -94,7 +95,7 @@ public class AtlasPlanner {
             var attempt = new Attempt();
             try {
                 var result = step(turn, attempt);
-                if (result != null) return result;
+                if (result != null) return withSources(turn, result);
             } catch (tools.jackson.core.JacksonException
                     | IllegalArgumentException
                     | DateTimeException
@@ -115,7 +116,7 @@ public class AtlasPlanner {
                 boolean free = turn.dayAdded && !turn.freeRetryUsed;
                 turn.dayAdded = false;
                 if (free) turn.freeRetryUsed = true;
-                else if (++turn.errors > 1) return clarify();
+                else if (++turn.errors > 1) return withSources(turn, clarify());
                 messages.add(
                         new AssistantMessage(
                                 AssistantMessage.Role.USER,
@@ -234,6 +235,16 @@ public class AtlasPlanner {
         attempt.phase = "read";
         Object data = tools.read(turn.principal, turn.trip, cmd);
         if (capability == Capability.webSearch) turn.webSearched = true;
+        // The planner reads the source titles only; the links go to the traveler in the sources
+        // block.
+        if (data instanceof AiProvider.Search found) {
+            turn.searches.add(found);
+            var result = new LinkedHashMap<String, Object>();
+            result.put("summary", found.text());
+            result.put(
+                    "sources", found.sources().stream().map(AiProvider.Source::title).toList());
+            data = result;
+        }
         if (data instanceof List<?> list)
             for (var row : list)
                 if (row instanceof PlaceSearchResult place) turn.places.put(place.placeId(), place);
@@ -530,6 +541,38 @@ public class AtlasPlanner {
         return new Result(List.of(json.valueToTree(block)), List.of(), prompt);
     }
 
+    /**
+     * The result with a sources block listing the distinct pages the turn's web searches cited and
+     * their search suggestions for the live reply, when they returned either. A clarification
+     * states no searched facts, so it carries none.
+     */
+    private Result withSources(PlanningTurn turn, Result result) {
+        if (result == CLARIFY) return result;
+        var titles = new HashSet<String>();
+        var sources =
+                turn.searches.stream()
+                        .flatMap(search -> search.sources().stream())
+                        .filter(source -> titles.add(source.title()))
+                        .limit(5)
+                        .toList();
+        var suggestions =
+                turn.searches.stream()
+                        .map(AiProvider.Search::suggestions)
+                        .filter(html -> !html.isBlank())
+                        .toList();
+        if (sources.isEmpty() && suggestions.isEmpty()) return result;
+        var block = new LinkedHashMap<String, Object>();
+        block.put("type", "sources");
+        block.put("sources", sources);
+        if (!suggestions.isEmpty()) block.put(SEARCH_SUGGESTIONS, suggestions);
+        var blocks = new ArrayList<>(result.blocks());
+        blocks.add(json.valueToTree(block));
+        return new Result(blocks, result.proposals(), result.answer());
+    }
+
+    /** Sources block field shown only in the live reply; the provider's terms bar storing it. */
+    public static final String SEARCH_SUGGESTIONS = "searchSuggestions";
+
     private static Iterable<JsonNode> array(JsonNode n, String key, int min, int max) {
         var a = n.required(key);
         if (!a.isArray() || a.size() < min || a.size() > max) throw new IllegalArgumentException();
@@ -542,10 +585,13 @@ public class AtlasPlanner {
         return n.asString();
     }
 
+    private static final Result CLARIFY =
+            new Result(
+                    List.of(),
+                    List.of(),
+                    "Não consegui validar os dados para este pedido. Você pode tentar novamente.");
+
     private static Result clarify() {
-        return new Result(
-                List.of(),
-                List.of(),
-                "Não consegui validar os dados para este pedido. Você pode tentar novamente.");
+        return CLARIFY;
     }
 }
