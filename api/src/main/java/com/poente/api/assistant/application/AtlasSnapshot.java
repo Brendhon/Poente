@@ -33,7 +33,38 @@ public class AtlasSnapshot {
             out.append(name).append('=').append(value).append('\n');
     }
 
+    /** The day or activity the traveler asked from, as live context for one turn. */
+    public record Focus(LocalDate date, UUID activityId) {}
+
+    /**
+     * Checks a focus before its turn is stored: it needs a trip, a date inside the trip and an
+     * activity of that trip.
+     */
+    public void check(UUID owner, UUID tripId, Focus focus) {
+        if (focus == null) return;
+        if (tripId == null || focus.date() == null && focus.activityId() == null)
+            throw new IllegalArgumentException("Invalid focus");
+        var trip =
+                trips.findByIdAndOwner(tripId, owner)
+                        .orElseThrow(
+                                () ->
+                                        new ConversationFailure(
+                                                ConversationFailure.Reason.NOT_FOUND));
+        if (focus.date() != null
+                && (focus.date().isBefore(trip.startDate())
+                        || focus.date().isAfter(trip.endDate())))
+            throw new IllegalArgumentException("Invalid focus");
+        if (focus.activityId() != null
+                && activities.findAllByTripId(tripId).stream()
+                        .noneMatch(a -> a.id().equals(focus.activityId())))
+            throw new ConversationFailure(ConversationFailure.Reason.NOT_FOUND);
+    }
+
     public String build(UUID owner, UUID tripId, String question) {
+        return build(owner, tripId, question, null);
+    }
+
+    public String build(UUID owner, UUID tripId, String question, Focus focus) {
         var out = new StringBuilder();
         profiles.findByUserId(owner)
                 .ifPresent(
@@ -82,7 +113,26 @@ public class AtlasSnapshot {
                 dates.add(LocalDate.parse(dateMatches.group()));
             } catch (DateTimeException ignored) {
             }
-        var sorted = new ArrayList<>(activities.findAllByTripId(tripId));
+        var all = activities.findAllByTripId(tripId);
+        if (focus != null) {
+            if (focus.date() != null) {
+                field(out, "foco", "dia " + focus.date());
+                dates.add(focus.date());
+            }
+            for (var a : all)
+                if (a.id().equals(focus.activityId())) {
+                    field(
+                            out,
+                            "foco",
+                            "atividade "
+                                    + a.title()
+                                    + " "
+                                    + a.startDate()
+                                    + (a.startTime() == null ? "" : " " + a.startTime()));
+                    dates.add(a.startDate());
+                }
+        }
+        var sorted = new ArrayList<>(all);
         sorted.sort(
                 Comparator.comparing(
                                 (Activity a) ->

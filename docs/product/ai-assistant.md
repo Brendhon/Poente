@@ -79,6 +79,10 @@ by `web/`:
    with suggestions but no pages is not persisted at all. A turn without a search, whose search
    failed, or whose search returned neither pages nor suggestions has no `sources` block.
 
+A traveler message may carry an optional `focus` (`date` and/or `activityId`) naming the trip day or
+activity the traveler asked from (**Pedir ao Atlas**). It is valid only in a trip conversation, for a
+date inside the trip and an activity of that trip; it shapes that turn's snapshot and is not stored.
+
 ## Non-negotiable product & security rules
 
 1. **Confirmation before writes:** reads run automatically. Every write requires a persisted

@@ -1,6 +1,7 @@
 package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.AtlasSnapshot;
 import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
@@ -26,13 +27,16 @@ public class AtlasController {
     private final AtlasChat chat;
     private final ObjectMapper json;
     private final ProposalRepository proposals;
+    private final AtlasSnapshot snapshot;
 
     public AtlasController(
             ConversationRepository store,
             AtlasChat chat,
             ObjectMapper json,
-            ProposalRepository proposals) {
+            ProposalRepository proposals,
+            AtlasSnapshot snapshot) {
         this.store = store;
+        this.snapshot = snapshot;
         this.chat = chat;
         this.proposals = proposals;
         this.json = json;
@@ -43,7 +47,10 @@ public class AtlasController {
     public record Choice(long turnId, @NotEmpty @Size(max = 8) List<@NotBlank String> ids) {}
 
     public record Send(
-            @NotNull UUID clientMessageId, @Size(max = 4000) String text, @Valid Choice choice) {}
+            @NotNull UUID clientMessageId,
+            @Size(max = 4000) String text,
+            @Valid Choice choice,
+            AtlasSnapshot.Focus focus) {}
 
     private String travelerMessage(UUID owner, UUID conversation, Send send) {
         if (send.choice() == null) {
@@ -141,7 +148,9 @@ public class AtlasController {
                     A sources block lists the pages a web search cited; its searchSuggestions HTML comes only in a live done.
                     error carries ATLAS_GENERATION_FAILED.
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
-                    Retry a failed turn explicitly with a new clientMessageId. Before streaming, invalid input
+                    Retry a failed turn explicitly with a new clientMessageId. An optional focus {date, activityId}
+                    names the trip day or activity the traveler asked from; it is live context for that turn only.
+                    Before streaming, invalid input
                     returns 400, unknown or foreign resources 404, and conflicting operations 409.
                     """)
     public void send(
@@ -156,6 +165,18 @@ public class AtlasController {
                         id,
                         send.clientMessageId(),
                         travelerMessage(principal.userId(), id, send));
+        // Only a new turn reads the focus; a replay answers from what was stored.
+        if (reservation.fresh() && send.focus() != null) {
+            try {
+                snapshot.check(
+                        principal.userId(),
+                        store.owned(principal.userId(), id, false).tripId(),
+                        send.focus());
+            } catch (RuntimeException invalid) {
+                store.finish(reservation.turn().id(), null);
+                throw invalid;
+            }
+        }
         response.setContentType("text/event-stream;charset=UTF-8");
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("X-Accel-Buffering", "no");
@@ -183,6 +204,7 @@ public class AtlasController {
                             principal,
                             id,
                             turn,
+                            send.focus(),
                             chunk -> stream.emit("delta", Map.of("text", chunk)));
             stream.emit(
                     "done",

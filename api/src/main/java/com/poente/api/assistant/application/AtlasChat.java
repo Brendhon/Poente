@@ -84,12 +84,21 @@ public class AtlasChat {
     public record Reply(String text, List<JsonNode> blocks) {}
 
     public Reply reply(AuthPrincipal principal, UUID id, Turn turn, Consumer<String> delta) {
+        return reply(principal, id, turn, null, delta);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta) {
         UUID owner = principal.userId();
         try {
             var conversation = store.owned(owner, id, false);
             var memory = compact(owner, id, false);
             var messages = new ArrayList<AssistantMessage>();
-            var context = snapshot.build(owner, conversation.tripId(), turn.question());
+            var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
             for (var t : store.recent(id, memory.compactedUntilMessageId(), maxTurns)) {
                 messages.add(message(AssistantMessage.Role.USER, t.question()));
                 messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));

@@ -89,4 +89,91 @@ class AtlasSnapshotTest {
         assertThat(result.indexOf("Almoço reservado"))
                 .isLessThan(result.indexOf("Outro compromisso"));
     }
+
+    @Test
+    void focusLeadsTheAgendaAndIsCheckedAgainstTheTrip() {
+        var activities = mock(ActivityRepository.class);
+        var trips = mock(TripRepository.class);
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        var day = LocalDate.of(2030, 6, 3);
+        var now = Instant.parse("2030-06-01T12:00:00Z");
+        var snapshot =
+                new AtlasSnapshot(
+                        trips,
+                        activities,
+                        mock(UserProfileRepository.class),
+                        Clock.fixed(now, ZoneOffset.UTC));
+        when(trips.findByIdAndOwner(id, owner))
+                .thenReturn(
+                        Optional.of(
+                                new Trip(
+                                        id,
+                                        owner,
+                                        "Recife",
+                                        null,
+                                        new TripCountry("BR", "Brasil"),
+                                        List.of(),
+                                        day,
+                                        day.plusDays(2),
+                                        new TripProfile(null, null, null, null, List.of(), null),
+                                        now,
+                                        now)));
+        var first = activity(id, "Praia", day, now);
+        var museum = activity(id, "Museu", day.plusDays(2), now);
+        when(activities.findAllByTripId(id)).thenReturn(List.of(first, museum));
+
+        String result =
+                snapshot.build(owner, id, "Sugira algo", new AtlasSnapshot.Focus(null, museum.id()));
+        assertThat(result).contains("foco=atividade Museu 2030-06-05 12:00");
+        assertThat(result.indexOf("Museu")).isLessThan(result.indexOf("Praia"));
+        assertThat(snapshot.build(owner, id, "Sugira algo", new AtlasSnapshot.Focus(day, null)))
+                .contains("foco=dia 2030-06-03");
+
+        assertThatNoException()
+                .isThrownBy(() -> snapshot.check(owner, id, new AtlasSnapshot.Focus(day, null)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(
+                        () -> snapshot.check(owner, null, new AtlasSnapshot.Focus(day, null)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> snapshot.check(owner, id, new AtlasSnapshot.Focus(null, null)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(
+                        () ->
+                                snapshot.check(
+                                        owner, id, new AtlasSnapshot.Focus(day.plusDays(3), null)));
+        assertThatExceptionOfType(
+                        com.poente.api.assistant.domain.ConversationFailure.class)
+                .isThrownBy(
+                        () ->
+                                snapshot.check(
+                                        owner,
+                                        id,
+                                        new AtlasSnapshot.Focus(null, UUID.randomUUID())));
+        assertThatExceptionOfType(
+                        com.poente.api.assistant.domain.ConversationFailure.class)
+                .isThrownBy(
+                        () ->
+                                snapshot.check(
+                                        UUID.randomUUID(),
+                                        id,
+                                        new AtlasSnapshot.Focus(day, null)));
+    }
+
+    private static Activity activity(UUID trip, String title, LocalDate date, Instant now) {
+        return new Activity(
+                UUID.randomUUID(),
+                trip,
+                ActivityType.LEISURE,
+                null,
+                title,
+                null,
+                date,
+                date,
+                LocalTime.NOON,
+                LocalTime.of(13, 0),
+                null,
+                now,
+                now);
+    }
 }

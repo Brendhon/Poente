@@ -86,6 +86,60 @@ class AtlasConversationTest extends AtlasTestSupport {
     }
 
     @Test
+    void focusNeedsTheConversationTripAndReachesTheContext() throws Exception {
+        var dashboard = store.create(owner.id(), null).id();
+        java.util.function.BiFunction<UUID, String, HttpRequest> focused =
+                (conversation, focus) ->
+                        request("/" + conversation + "/messages")
+                                .POST(
+                                        HttpRequest.BodyPublishers.ofString(
+                                                "{\"clientMessageId\":\""
+                                                        + UUID.randomUUID()
+                                                        + "\",\"text\":\"Sugira algo\",\"focus\":"
+                                                        + focus
+                                                        + "}"))
+                                .build();
+        var noTrip =
+                client.send(
+                        focused.apply(dashboard, "{\"date\":\"2027-03-11\"}"),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(noTrip.statusCode()).isEqualTo(400);
+        assertThat(noTrip.body()).contains("VALIDATION_ERROR");
+
+        var c = store.create(owner.id(), null).id();
+        proposeTrip(c);
+        var outside =
+                client.send(
+                        focused.apply(c, "{\"date\":\"2027-04-01\"}"),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(outside.statusCode()).isEqualTo(400);
+        var foreign =
+                client.send(
+                        focused.apply(c, "{\"activityId\":\"" + UUID.randomUUID() + "\"}"),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(foreign.statusCode()).isEqualTo(404);
+        assertThat(foreign.body()).contains("ATLAS_NOT_FOUND");
+
+        var ok =
+                client.send(
+                        focused.apply(c, "{\"date\":\"2027-03-11\"}"),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(ok.statusCode()).isEqualTo(200);
+        assertThat(ok.body()).contains("event: done");
+        verify(provider, atLeastOnce())
+                .plan(
+                        anyString(),
+                        argThat(
+                                (List<AssistantMessage> messages) ->
+                                        messages.getLast()
+                                                .content()
+                                                .contains("foco=dia 2027-03-11")),
+                        anyList(),
+                        anyBoolean(),
+                        any(PlanningStage.class));
+    }
+
+    @Test
     void flushesFirstChunkThenFinishesAfterDisconnectAndReplays() throws Exception {
         var id = store.create(owner.id(), null).id();
         UUID key = UUID.randomUUID();
