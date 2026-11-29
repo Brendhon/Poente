@@ -6,17 +6,21 @@ import com.poente.api.shared.security.AuthPrincipal;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 @Service
 public class AtlasChat {
+    private static final Logger log = LoggerFactory.getLogger(AtlasChat.class);
     private final ConversationRepository store;
     private final AiProvider ai;
     private final AtlasPlanner planner;
     private final ProposalRepository proposals;
     private final AtlasSnapshot snapshot;
+    private final AtlasMeter meter;
     private final int maxTurns, historyTokens;
 
     public AtlasChat(
@@ -25,6 +29,7 @@ public class AtlasChat {
             AtlasSnapshot snapshot,
             AtlasPlanner planner,
             ProposalRepository proposals,
+            AtlasMeter meter,
             @Value("${app.atlas.compact-turns:8}") int maxTurns,
             @Value("${app.atlas.history-tokens:3000}") int historyTokens) {
         if (maxTurns < 4 || maxTurns > 32 || historyTokens < 256 || historyTokens > 16000)
@@ -34,6 +39,7 @@ public class AtlasChat {
         this.planner = planner;
         this.proposals = proposals;
         this.snapshot = snapshot;
+        this.meter = meter;
         this.maxTurns = maxTurns;
         this.historyTokens = historyTokens;
     }
@@ -46,7 +52,29 @@ public class AtlasChat {
         return t.question().length() + t.answer().length();
     }
 
-    public ConversationRepository.Memory compact(UUID owner, UUID id, boolean manual) {
+    /** Compacts on the traveler's request, recording the call as usage without a turn. */
+    public ConversationRepository.Memory compact(UUID owner, UUID id) {
+        meter.start();
+        try {
+            return compactHistory(owner, id, true);
+        } finally {
+            recordUsage(id, null);
+        }
+    }
+
+    /** Stores what the provider calls since {@link AtlasMeter#start()} consumed. */
+    private void recordUsage(UUID id, Long turn) {
+        var calls = meter.drain();
+        if (calls.isEmpty()) return;
+        try {
+            store.recordUsage(id, turn, calls);
+        } catch (RuntimeException failure) {
+            // Usage is a report; losing it must not change the outcome the traveler sees.
+            log.warn("Atlas usage not recorded error={}", failure.getClass().getSimpleName());
+        }
+    }
+
+    private ConversationRepository.Memory compactHistory(UUID owner, UUID id, boolean manual) {
         var memory = store.memory(owner, id);
         var turns = store.recent(id, memory.compactedUntilMessageId(), maxTurns + 1);
         int chars = turns.stream().mapToInt(AtlasChat::length).sum();
@@ -94,9 +122,10 @@ public class AtlasChat {
             AtlasSnapshot.Focus focus,
             Consumer<String> delta) {
         UUID owner = principal.userId();
+        meter.start();
         try {
             var conversation = store.owned(owner, id, false);
-            var memory = compact(owner, id, false);
+            var memory = compactHistory(owner, id, false);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
             for (var t : store.recent(id, memory.compactedUntilMessageId(), maxTurns)) {
@@ -134,6 +163,8 @@ public class AtlasChat {
         } catch (RuntimeException failure) {
             store.finish(turn.id(), null);
             throw failure;
+        } finally {
+            recordUsage(id, turn.id());
         }
     }
 }

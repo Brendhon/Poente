@@ -52,6 +52,13 @@ app:
     thinking-level: ${GEMINI_THINKING_LEVEL:MINIMAL}
     reply-model: ${GEMINI_REPLY_MODEL:gemini-3.8-flash}
     reply-thinking-level: ${GEMINI_REPLY_THINKING_LEVEL:MEDIUM}
+  atlas:
+    # USD prices for the usage estimate, each valid from its effectiveFrom date (UTC), e.g.
+    # models: [{model: gemini-x, effectiveFrom: 2026-01-01, inputPerMillion: 0.1, outputPerMillion: 0.4}]
+    # searches: [{effectiveFrom: 2026-01-01, perThousand: 14}]
+    rates:
+      models: []
+      searches: []
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
     base-url: ${GOOGLE_PLACES_BASE_URL:https://places.googleapis.com/v1}

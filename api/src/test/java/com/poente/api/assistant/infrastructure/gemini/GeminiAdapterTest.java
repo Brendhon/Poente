@@ -9,6 +9,7 @@ import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.Operation;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
+import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -66,7 +67,7 @@ class GeminiAdapterTest {
                                                 "http://127.0.0.1:" + server.getAddress().getPort())
                                         .build())
                         .build()) {
-            var adapter = new GeminiAdapter("gemini-test", sdk);
+            var adapter = new GeminiAdapter("gemini-test", sdk, ignored -> {});
             var messages =
                     List.of(
                             new AssistantMessage(
@@ -167,7 +168,7 @@ class GeminiAdapterTest {
                                                 "http://127.0.0.1:" + server.getAddress().getPort())
                                         .build())
                         .build()) {
-            var adapter = new GeminiAdapter("gemini-test", sdk);
+            var adapter = new GeminiAdapter("gemini-test", sdk, ignored -> {});
             var chunks = new ArrayList<String>();
             var text =
                     adapter.streamReply(
@@ -228,10 +229,11 @@ class GeminiAdapterTest {
                     new GeminiAdapter(
                             new GeminiAdapter.Route("gemini-plan", "MINIMAL"),
                             new GeminiAdapter.Route("gemini-reply", "LOW"),
-                            sdk);
+                            sdk,
+                            ignored -> {});
             routed.classify(messages);
             routed.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
-            new GeminiAdapter("gemini-plan", sdk)
+            new GeminiAdapter("gemini-plan", sdk, ignored -> {})
                     .streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
         } finally {
             server.stop(0);
@@ -257,7 +259,8 @@ class GeminiAdapterTest {
                               "searchEntryPoint":{"renderedContent":"<div>sugestões</div>"},
                               "groundingChunks":[{"web":{"title":"site-a.com","uri":"https://a"}},{"web":{"title":"site-a.com","uri":"https://b"}},{"web":{"title":"sem-link.com"}},{"web":{"title":"http.com","uri":"http://h"}},
                                {"web":{"title":"site-b.com","uri":"https://c"}},{"web":{"title":"site-c.com","uri":"https://d"}},{"web":{"title":"site-d.com","uri":"https://e"}},
-                               {"web":{"title":"site-e.com","uri":"https://f"}},{"web":{"title":"site-f.com","uri":"https://g"}}]}}]}
+                               {"web":{"title":"site-e.com","uri":"https://f"}},{"web":{"title":"site-f.com","uri":"https://g"}}]}}],
+                             "usageMetadata":{"promptTokenCount":12,"toolUsePromptTokenCount":800,"candidatesTokenCount":5}}
                             """
                                     .getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -267,6 +270,7 @@ class GeminiAdapterTest {
                     }
                 });
         server.start();
+        var calls = new ArrayList<UsageMeter.Usage>();
         try (var sdk =
                 Client.builder()
                         .apiKey("local-test-key")
@@ -276,7 +280,9 @@ class GeminiAdapterTest {
                                                 "http://127.0.0.1:" + server.getAddress().getPort())
                                         .build())
                         .build()) {
-            var found = new GeminiAdapter("gemini-plan", sdk).search("Como é o clima em abril?");
+            var found =
+                    new GeminiAdapter("gemini-plan", sdk, calls::add)
+                            .search("Como é o clima em abril?");
             assertThat(found.text()).isEqualTo("Abril tem chuvas.");
             assertThat(found.sources())
                     .containsExactly(
@@ -292,5 +298,114 @@ class GeminiAdapterTest {
         var request = requests.remove();
         assertThat(request.at("/tools/0/googleSearch").isObject()).isTrue();
         assertThat(request.at("/generationConfig/responseJsonSchema").isMissingNode()).isTrue();
+        assertThat(calls)
+                .singleElement()
+                .satisfies(
+                        u -> {
+                            assertThat(u.operation()).isEqualTo(Operation.SEARCH);
+                            assertThat(u.model()).isEqualTo("gemini-plan");
+                            assertThat(u.inputTokens()).isEqualTo(812);
+                            assertThat(u.outputTokens()).isEqualTo(5);
+                            assertThat(u.reasoningTokens()).isNull();
+                            assertThat(u.searches()).isEqualTo(1);
+                            assertThat(u.failure()).isNull();
+                        });
+    }
+
+    @Test
+    void recordsTokensModelAndLatencyOfAStreamedCall() throws Exception {
+        var calls =
+                callWith(
+                        200,
+                        0,
+                        """
+                        data: {"candidates":[{"content":{"parts":[{"text":"Oi"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":4,"thoughtsTokenCount":9}}
+
+                        """);
+        assertThat(calls)
+                .singleElement()
+                .isEqualTo(new UsageMeter.Usage(Operation.REPLY, "gemini-test", 30, 4, 9, calls.getFirst().latencyMs(), 0, null));
+        assertThat(calls.getFirst().latencyMs()).isNotNegative();
+    }
+
+    @Test
+    void recordsOnlyAFailureCategoryWhenACallFails() throws Exception {
+        assertThat(
+                        callWith(
+                                200,
+                                0,
+                                """
+                                data: {"candidates":[{"content":{"parts":[{"text":"Corta"}]},"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":100}}
+
+                                """))
+                .singleElement()
+                .satisfies(
+                        u -> {
+                            assertThat(u.failure()).isEqualTo(UsageMeter.Failure.TRUNCATED);
+                            assertThat(u.outputTokens()).isEqualTo(100);
+                        });
+        assertThat(callWith(500, 0, "{\"error\":{\"code\":500,\"message\":\"secret detail\"}}"))
+                .singleElement()
+                .extracting(UsageMeter.Usage::failure)
+                .isEqualTo(UsageMeter.Failure.PROVIDER);
+        assertThat(callWith(200, 3000, ""))
+                .singleElement()
+                .extracting(UsageMeter.Usage::failure)
+                .isEqualTo(UsageMeter.Failure.TIMEOUT);
+    }
+
+    /**
+     * Streams one REPLY against a server answering {@code status} with {@code body} after {@code
+     * delayMs}, through a client that times out after 500 ms, and returns the recorded calls.
+     */
+    private static List<UsageMeter.Usage> callWith(int status, long delayMs, String body)
+            throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    try {
+                        Thread.sleep(delayMs);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders()
+                            .set("Content-Type", status == 200 ? "text/event-stream" : "application/json");
+                    exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+                    try (var out = exchange.getResponseBody()) {
+                        out.write(bytes);
+                    } catch (java.io.IOException closed) {
+                        // The client gave up first.
+                    }
+                });
+        server.start();
+        var calls = new ArrayList<UsageMeter.Usage>();
+        try (var sdk =
+                Client.builder()
+                        .apiKey("local-test-key")
+                        .httpOptions(
+                                HttpOptions.builder()
+                                        .baseUrl(
+                                                "http://127.0.0.1:" + server.getAddress().getPort())
+                                        .timeout(500)
+                                        .retryOptions(
+                                                com.google.genai.types.HttpRetryOptions.builder()
+                                                        .attempts(1))
+                                        .build())
+                        .build()) {
+            var adapter = new GeminiAdapter("gemini-test", sdk, calls::add);
+            var messages =
+                    List.of(new AssistantMessage(AssistantMessage.Role.USER, "Oi", Instant.now()));
+            try {
+                adapter.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+            } catch (ConversationFailure expected) {
+                assertThat(expected.reason())
+                        .isEqualTo(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+            }
+        } finally {
+            server.stop(0);
+        }
+        return calls;
     }
 }

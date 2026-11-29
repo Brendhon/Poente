@@ -5,9 +5,14 @@ import com.google.genai.types.*;
 import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.application.AtlasPrompts;
 import com.poente.api.assistant.application.port.AiProvider;
+import com.poente.api.assistant.application.port.UsageMeter;
+import com.poente.api.assistant.application.port.UsageMeter.Failure;
 import com.poente.api.assistant.domain.*;
 import jakarta.annotation.PreDestroy;
+import java.io.InterruptedIOException;
+import java.net.http.HttpTimeoutException;
 import java.util.*;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +29,7 @@ public class GeminiAdapter implements AiProvider {
     private final Client client;
     private final Route primary;
     private final Route reply;
+    private final UsageMeter meter;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GeminiAdapter(
@@ -31,7 +37,8 @@ public class GeminiAdapter implements AiProvider {
             @Value("${app.gemini.model}") String model,
             @Value("${app.gemini.thinking-level:}") String thinkingLevel,
             @Value("${app.gemini.reply-model:}") String replyModel,
-            @Value("${app.gemini.reply-thinking-level:}") String replyThinkingLevel) {
+            @Value("${app.gemini.reply-thinking-level:}") String replyThinkingLevel,
+            UsageMeter meter) {
         this(
                 new Route(model, thinkingLevel),
                 replyModel.isBlank()
@@ -47,18 +54,20 @@ public class GeminiAdapter implements AiProvider {
                                                 .retryOptions(
                                                         HttpRetryOptions.builder().attempts(1))
                                                 .build())
-                                .build());
+                                .build(),
+                meter);
     }
 
-    GeminiAdapter(String model, Client client) {
-        this(new Route(model, ""), new Route(model, ""), client);
+    GeminiAdapter(String model, Client client, UsageMeter meter) {
+        this(new Route(model, ""), new Route(model, ""), client, meter);
     }
 
     /** {@code reply} serves REPLY; {@code primary} serves every other operation. */
-    GeminiAdapter(Route primary, Route reply, Client client) {
+    GeminiAdapter(Route primary, Route reply, Client client, UsageMeter meter) {
         this.primary = primary;
         this.reply = reply;
         this.client = client;
+        this.meter = meter;
     }
 
     @PreDestroy
@@ -117,8 +126,8 @@ public class GeminiAdapter implements AiProvider {
             int outputTokens,
             Consumer<String> onToken,
             Map<String, ?> schema) {
-        if (client == null)
-            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        var route = operation == Operation.REPLY ? reply : primary;
+        if (client == null) throw unconfigured(operation, route);
         var contents =
                 messages.stream()
                         .map(
@@ -136,12 +145,12 @@ public class GeminiAdapter implements AiProvider {
                         .systemInstruction(Content.fromParts(Part.fromText(instruction)))
                         .maxOutputTokens(outputTokens);
         if (schema != null) config.responseMimeType("application/json").responseJsonSchema(schema);
-        var route = operation == Operation.REPLY ? reply : primary;
         think(config, route);
         long start = System.nanoTime();
         var answer = new StringBuilder();
         FinishReason.Known finishReason = null;
         GenerateContentResponseUsageMetadata usage = null;
+        Failure failure = null;
         try (var stream =
                 client.models.generateContentStream(route.model(), contents, config.build())) {
             for (var chunk : stream) {
@@ -162,11 +171,19 @@ public class GeminiAdapter implements AiProvider {
                     finishReason = candidate.finishReason().get().knownEnum();
             }
         } catch (RuntimeException ex) {
+            failure = category(ex);
             throw unavailable(operation, route, ex);
         } finally {
+            if (failure == null
+                    && (finishReason != FinishReason.Known.STOP || answer.toString().isBlank()))
+                failure =
+                        finishReason == FinishReason.Known.MAX_TOKENS
+                                ? Failure.TRUNCATED
+                                : Failure.PROVIDER;
             logUsage(operation, route, start, usage, finishReason, "");
+            record(operation, route, start, usage, 0, failure);
         }
-        if (finishReason != FinishReason.Known.STOP || answer.toString().isBlank()) {
+        if (failure != null) {
             log.warn(
                     "Atlas response rejected operation={} model={} finishReason={} blank={}",
                     operation,
@@ -180,8 +197,7 @@ public class GeminiAdapter implements AiProvider {
 
     @Override
     public Search search(String query) {
-        if (client == null)
-            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        if (client == null) throw unconfigured(Operation.SEARCH, primary);
         var config =
                 GenerateContentConfig.builder()
                         .systemInstruction(
@@ -192,29 +208,42 @@ public class GeminiAdapter implements AiProvider {
         think(config, primary);
         long start = System.nanoTime();
         GenerateContentResponse response = null;
+        Failure failure = null;
+        String text = "";
         try {
             response = client.models.generateContent(primary.model(), query, config.build());
+            text = Objects.toString(response.text(), "");
         } catch (RuntimeException ex) {
+            failure = category(ex);
             throw unavailable(Operation.SEARCH, primary, ex);
         } finally {
             var candidate =
                     response == null
                             ? Optional.<Candidate>empty()
                             : response.candidates().flatMap(c -> c.stream().findFirst());
+            var finishReason =
+                    candidate.flatMap(Candidate::finishReason).map(f -> f.knownEnum()).orElse(null);
+            int searches =
+                    candidate.flatMap(Candidate::groundingMetadata)
+                            .flatMap(GroundingMetadata::webSearchQueries)
+                            .map(List::size)
+                            .orElse(0);
+            if (failure == null && text.isBlank())
+                failure =
+                        finishReason == FinishReason.Known.MAX_TOKENS
+                                ? Failure.TRUNCATED
+                                : Failure.PROVIDER;
+            var usage = response == null ? null : response.usageMetadata().orElse(null);
             logUsage(
                     Operation.SEARCH,
                     primary,
                     start,
-                    response == null ? null : response.usageMetadata().orElse(null),
-                    candidate.flatMap(Candidate::finishReason).map(f -> f.knownEnum()).orElse(null),
-                    " searchQueries="
-                            + candidate.flatMap(Candidate::groundingMetadata)
-                                    .flatMap(GroundingMetadata::webSearchQueries)
-                                    .map(List::size)
-                                    .orElse(0));
+                    usage,
+                    finishReason,
+                    " searchQueries=" + searches);
+            record(Operation.SEARCH, primary, start, usage, searches, failure);
         }
-        String text = Objects.toString(response.text(), "");
-        if (text.isBlank())
+        if (failure != null)
             throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
         var grounding =
                 response.candidates()
@@ -243,6 +272,47 @@ public class GeminiAdapter implements AiProvider {
     private static void think(GenerateContentConfig.Builder config, Route route) {
         if (!route.thinkingLevel().isBlank())
             config.thinkingConfig(ThinkingConfig.builder().thinkingLevel(route.thinkingLevel()));
+    }
+
+    /** A missing API key fails the call before it reaches the provider. */
+    private ConversationFailure unconfigured(Operation operation, Route route) {
+        meter.record(
+                new UsageMeter.Usage(
+                        operation, route.model(), null, null, null, 0, 0, Failure.PROVIDER));
+        return new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+    }
+
+    private static Failure category(Throwable ex) {
+        for (var cursor = ex; cursor != null; cursor = cursor.getCause())
+            if (cursor instanceof InterruptedIOException
+                    || cursor instanceof HttpTimeoutException
+                    || cursor instanceof TimeoutException) return Failure.TIMEOUT;
+        return Failure.PROVIDER;
+    }
+
+    private void record(
+            Operation operation,
+            Route route,
+            long start,
+            GenerateContentResponseUsageMetadata usage,
+            int searches,
+            Failure failure) {
+        meter.record(
+                new UsageMeter.Usage(
+                        operation,
+                        route.model(),
+                        input(usage),
+                        usage == null ? null : usage.candidatesTokenCount().orElse(null),
+                        usage == null ? null : usage.thoughtsTokenCount().orElse(null),
+                        (System.nanoTime() - start) / 1000000,
+                        searches,
+                        failure));
+    }
+
+    /** Billed input: the prompt plus what a tool such as web search added to it. */
+    private static Integer input(GenerateContentResponseUsageMetadata usage) {
+        if (usage == null || usage.promptTokenCount().isEmpty()) return null;
+        return usage.promptTokenCount().get() + usage.toolUsePromptTokenCount().orElse(0);
     }
 
     private static ConversationFailure unavailable(

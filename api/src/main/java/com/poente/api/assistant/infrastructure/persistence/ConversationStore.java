@@ -2,7 +2,9 @@ package com.poente.api.assistant.infrastructure.persistence;
 
 import static com.poente.api.assistant.domain.ConversationFailure.Reason.*;
 
+import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
+import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.trips.domain.port.TripRepository;
 import java.util.*;
@@ -296,5 +298,60 @@ public class ConversationStore implements ConversationRepository {
                         .param(lease)
                         .update()
                 != 1) throw new ConversationFailure(CONFLICT);
+    }
+
+    @Transactional
+    public void recordUsage(UUID id, Long turn, List<UsageMeter.Usage> calls) {
+        for (var u : calls)
+            db.sql(
+                            """
+                            insert into assistant_usage(conversation_id,message_id,operation,model,input_tokens,
+                                   output_tokens,reasoning_tokens,latency_ms,searches,failure)
+                            values (?,?,?,?,?,?,?,?,?,?)
+                            """)
+                    .param(id)
+                    .param(turn)
+                    .param(u.operation().name())
+                    .param(u.model())
+                    .param(u.inputTokens())
+                    .param(u.outputTokens())
+                    .param(u.reasoningTokens())
+                    .param((int) Math.min(u.latencyMs(), Integer.MAX_VALUE))
+                    .param(u.searches())
+                    .param(u.failure() == null ? null : u.failure().name())
+                    .update();
+    }
+
+    public List<UsageRow> usage(UUID owner, UUID id) {
+        owned(owner, id, false);
+        return db.sql(
+                        """
+                        select u.message_id, case when m.status='pending' and m.expires_at<=now()
+                               then 'failed' else m.status end, u.created_at, u.operation, u.model,
+                               u.input_tokens, u.output_tokens, u.reasoning_tokens, u.latency_ms,
+                               u.searches, u.failure
+                        from assistant_usage u left join assistant_messages m on m.id=u.message_id
+                        where u.conversation_id=? order by u.id
+                        """)
+                .param(id)
+                .query(
+                        (r, i) ->
+                                new UsageRow(
+                                        r.getObject(1, Long.class),
+                                        r.getString(2),
+                                        r.getObject(3, java.time.OffsetDateTime.class),
+                                        new UsageMeter.Usage(
+                                                AiProvider.Operation.valueOf(r.getString(4)),
+                                                r.getString(5),
+                                                r.getObject(6, Integer.class),
+                                                r.getObject(7, Integer.class),
+                                                r.getObject(8, Integer.class),
+                                                r.getLong(9),
+                                                r.getInt(10),
+                                                r.getString(11) == null
+                                                        ? null
+                                                        : UsageMeter.Failure.valueOf(
+                                                                r.getString(11)))))
+                .list();
     }
 }

@@ -54,10 +54,10 @@ class AtlasConversationTest extends AtlasTestSupport {
                                     ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
                         })
                 .thenReturn("Destinos registrados.");
-        var first = CompletableFuture.runAsync(() -> chat.compact(owner.id(), id, true));
+        var first = CompletableFuture.runAsync(() -> chat.compact(owner.id(), id));
         try {
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-            assertThatThrownBy(() -> chat.compact(owner.id(), id, true))
+            assertThatThrownBy(() -> chat.compact(owner.id(), id))
                     .isInstanceOf(ConversationFailure.class);
             assertThatThrownBy(() -> store.reserve(owner.id(), id, UUID.randomUUID(), "nova"))
                     .isInstanceOf(ConversationFailure.class);
@@ -66,7 +66,7 @@ class AtlasConversationTest extends AtlasTestSupport {
         }
         assertThatThrownBy(first::join).hasCauseInstanceOf(ConversationFailure.class);
         assertThat(store.memory(owner.id(), id).compactedUntilMessageId()).isZero();
-        assertThat(chat.compact(owner.id(), id, true).compactedUntilMessageId()).isPositive();
+        assertThat(chat.compact(owner.id(), id).compactedUntilMessageId()).isPositive();
         verify(provider, times(2)).streamReply(any(), anyString(), anyList(), anyInt(), any());
     }
 
@@ -313,9 +313,9 @@ class AtlasConversationTest extends AtlasTestSupport {
         assertThat(store.history(owner.id(), id, 0, 1).total()).isEqualTo(100);
         assertThat(calls.get()).isBetween(1, 25);
         assertThat(maxSize.get()).isLessThan(1000);
-        var mem = chat.compact(owner.id(), id, true);
+        var mem = chat.compact(owner.id(), id);
         int before = calls.get();
-        assertThat(chat.compact(owner.id(), id, true)).isEqualTo(mem);
+        assertThat(chat.compact(owner.id(), id)).isEqualTo(mem);
         assertThat(calls.get()).isEqualTo(before);
         assertThat(mem.compactedSummary()).contains("criança");
     }

@@ -14,5 +14,11 @@ app:
     client-id: test-google-client-id
   gemini:
     api-key: test-gemini-api-key
+  atlas:
+    rates:
+      models:
+        - {model: test-model, effectiveFrom: 2020-01-01, inputPerMillion: 1, outputPerMillion: 2}
+      searches:
+        - {effectiveFrom: 2020-01-01, perThousand: 10}
   places:
     api-key: test-places-api-key

@@ -27,8 +27,10 @@ public class AtlasPlanner {
     private final AiProvider ai;
     private final AtlasActions tools;
     private final ObjectMapper json;
+    private final AtlasMeter meter;
 
-    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json) {
+    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json, AtlasMeter meter) {
+        this.meter = meter;
         this.ai = ai;
         this.tools = tools;
         this.json = json;
@@ -116,7 +118,10 @@ public class AtlasPlanner {
                 boolean free = turn.dayAdded && !turn.freeRetryUsed;
                 turn.dayAdded = false;
                 if (free) turn.freeRetryUsed = true;
-                else if (++turn.errors > 1) return withSources(turn, clarify());
+                else if (++turn.errors > 1) {
+                    meter.flagInvalidPlan();
+                    return withSources(turn, clarify());
+                }
                 messages.add(
                         new AssistantMessage(
                                 AssistantMessage.Role.USER,

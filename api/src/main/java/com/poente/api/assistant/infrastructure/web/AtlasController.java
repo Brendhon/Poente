@@ -2,6 +2,7 @@ package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.application.AtlasChat;
 import com.poente.api.assistant.application.AtlasSnapshot;
+import com.poente.api.assistant.application.AtlasUsageReport;
 import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
@@ -28,14 +29,17 @@ public class AtlasController {
     private final ObjectMapper json;
     private final ProposalRepository proposals;
     private final AtlasSnapshot snapshot;
+    private final AtlasUsageReport usage;
 
     public AtlasController(
             ConversationRepository store,
             AtlasChat chat,
             ObjectMapper json,
             ProposalRepository proposals,
-            AtlasSnapshot snapshot) {
+            AtlasSnapshot snapshot,
+            AtlasUsageReport usage) {
         this.store = store;
+        this.usage = usage;
         this.snapshot = snapshot;
         this.chat = chat;
         this.proposals = proposals;
@@ -135,7 +139,26 @@ public class AtlasController {
     @PostMapping("/{id}/compact")
     @Operation(summary = "Compact older turns and return the current history marker")
     public Cursor compact(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable UUID id) {
-        return new Cursor(chat.compact(principal.userId(), id, true).compactedUntilMessageId());
+        return new Cursor(chat.compact(principal.userId(), id).compactedUntilMessageId());
+    }
+
+    @GetMapping("/{id}/usage")
+    @Operation(
+            summary = "Show the models, tokens, latency and estimated cost of a conversation",
+            description =
+                    """
+                    totals sums every recorded provider call; turns lists them newest first, one entry per
+                    turn or per manual compaction (messageId and status null). Each operation is one call:
+                    CLASSIFY, PLAN, SEARCH, REPLY or COMPACT, with input, output and reasoning tokens (null
+                    when the provider sent none), latencyMs and web searches. failure is a category only:
+                    TRUNCATED, TIMEOUT, PROVIDER or INVALID_PLAN; a completed turn can carry INVALID_PLAN
+                    or a failed search. estimatedCostUsd is an estimate from configured, dated rates, not
+                    an invoice, and is null when a call has no rate. Foreign or unknown conversations
+                    return 404.
+                    """)
+    public AtlasUsageReport.ConversationUsage usage(
+            @AuthenticationPrincipal AuthPrincipal principal, @PathVariable UUID id) {
+        return usage.report(principal.userId(), id);
     }
 
     @PostMapping(value = "/{id}/messages", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

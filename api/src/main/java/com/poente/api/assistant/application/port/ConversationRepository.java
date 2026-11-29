@@ -26,6 +26,16 @@ public interface ConversationRepository {
 
     record Memory(String compactedSummary, long compactedUntilMessageId) {}
 
+    /**
+     * A recorded provider call with its turn: {@code messageId} and {@code status} are {@code null}
+     * for a manual compaction, which belongs to no turn.
+     */
+    record UsageRow(
+            Long messageId,
+            String status,
+            java.time.OffsetDateTime createdAt,
+            UsageMeter.Usage usage) {}
+
     Optional<Conversation> active(UUID owner, UUID trip);
 
     Page<Conversation> list(UUID owner, UUID trip, int page, int size);
@@ -51,4 +61,10 @@ public interface ConversationRepository {
     void releaseCompaction(UUID id, UUID lease);
 
     void updateMemory(UUID owner, UUID id, UUID lease, long newCursor, String summary);
+
+    /** Stores the calls of one turn, or of a manual compaction when {@code turn} is null. */
+    void recordUsage(UUID id, Long turn, List<UsageMeter.Usage> calls);
+
+    /** Every recorded call of an owned conversation, newest turn first. */
+    List<UsageRow> usage(UUID owner, UUID id);
 }
