@@ -3,7 +3,7 @@ import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { ReplyBlock } from '../model/atlas-types';
 import { readChoiceMessage } from '../model/choice-message';
-import { splitEmphasis } from '../model/inline-emphasis';
+import { AtlasMarkdown } from './AtlasMarkdown';
 import { OptionsDeck } from './OptionsDeck';
 import { ProposalCard } from './ProposalCard';
 import { QuestionBlock } from './QuestionBlock';
@@ -59,25 +59,15 @@ export function AtlasReply({
   return (
     <div className="space-y-3">
       {text ? (
-        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-text-primary">
-          {splitEmphasis(text).map((run, index) =>
-            run.emphasis === 'strong' ? (
-              <strong key={index} className="font-semibold">
-                {run.text}
-              </strong>
-            ) : run.emphasis === 'em' ? (
-              <em key={index}>{run.text}</em>
-            ) : (
-              run.text
-            ),
-          )}
+        <div className="break-words text-sm leading-relaxed text-text-primary">
+          <AtlasMarkdown text={text} />
           {streaming ? (
             <span
               aria-hidden="true"
-              className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-accent-text motion-reduce:animate-none"
+              className="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-accent-text motion-reduce:animate-none"
             />
           ) : null}
-        </p>
+        </div>
       ) : streaming ? (
         <p className="flex items-center gap-2 text-sm text-text-secondary">
           <span

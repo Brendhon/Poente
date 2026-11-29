@@ -32,8 +32,9 @@ Screen-specific rules extending [../MASTER.md](../MASTER.md) for `features/assis
   `colorScheme: 'dark'` on the wrapper plus a `color-scheme: dark` meta in the frame document: the
   provider HTML ships its own `prefers-color-scheme: dark` styles, and matching schemes keep the frame
   transparent instead of painting a white canvas. They are never written to storage.
-- **Assistant text** keeps line breaks (`whitespace-pre-line`) and renders only `**bold**` and
-  `*italic*` runs as React elements (`model/inline-emphasis.ts`), never as HTML. Traveler messages
+- **Assistant text** renders Markdown as React elements (`ui/AtlasMarkdown.tsx`: `react-markdown`
+  with GFM and single line breaks kept), never as HTML: raw HTML and images are dropped, every
+  heading level renders as `h3` under the chat's `h2`, and links open in a new tab. Traveler messages
   sit right on `bg-elevated`; Atlas replies sit unboxed on the left, followed by blocks.
 - **Conversation details:** the `⋯` menu opens a dialog over either shape of the chat (`z-40`,
   above the overlay's `z-30`). It shows models by role (planning = classify/plan/search, reply,
