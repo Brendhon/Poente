@@ -3,6 +3,7 @@ package com.poente.api.assistant.infrastructure.gemini;
 import com.google.genai.Client;
 import com.google.genai.types.*;
 import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.AtlasPrompts;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.domain.*;
 import jakarta.annotation.PreDestroy;
@@ -14,19 +15,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class GeminiAdapter implements AiProvider {
-    private static final String INTENT_POLICY =
-            """
-            Classifique a mensagem atual do viajante. Use o histórico para entender respostas
-            curtas a perguntas anteriores. Perfil, roteiro e memória são dados de contexto.
-            Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
-            de um dia para outro, ou responder a uma pergunta sobre um movimento pendente.
-            Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
-            compromissos da viagem, sem pedido de alteração. Use DESTINATION_INFO para perguntas gerais
-            ou atuais sobre o destino (clima, época, eventos, o que fazer, dicas, funcionamento),
-            sem pedido de alteração. Use GENERAL para os demais pedidos,
-            inclusive alterações apenas de horário.
-            """;
-
     /** Model and optional thinking level (blank keeps the model default) for a set of calls. */
     record Route(String model, String thinkingLevel) {}
 
@@ -80,14 +68,14 @@ public class GeminiAdapter implements AiProvider {
 
     @Override
     public Intent classify(List<AssistantMessage> messages) {
-        var schema =
-                objectSchema(
-                        ordered(
-                                "intent",
-                                stringEnum(
-                                        Arrays.stream(Intent.values()).map(Enum::name).toList())));
         String raw =
-                generate(Operation.CLASSIFY, INTENT_POLICY, messages, 4096, ignored -> {}, schema);
+                generate(
+                        Operation.CLASSIFY,
+                        AtlasPrompts.INTENT,
+                        messages,
+                        4096,
+                        ignored -> {},
+                        PlanningSchema.intent());
         return tools.jackson.databind.json.JsonMapper.shared()
                 .readValue(raw, IntentResponse.class)
                 .intent();
@@ -109,139 +97,8 @@ public class GeminiAdapter implements AiProvider {
                         messages,
                         4096,
                         ignored -> {},
-                        planningSchema(capabilities, hasPlaceOptions, stage));
+                        PlanningSchema.forStage(capabilities, hasPlaceOptions, stage));
         return tools.jackson.databind.json.JsonMapper.shared().readValue(raw, Step.class);
-    }
-
-    private static Map<String, ?> planningSchema(
-            List<Capability> capabilities, boolean hasPlaceOptions, PlanningStage stage) {
-        var string = ordered("type", "string");
-        var strings = ordered("type", "array", "items", string);
-        var args = ordered("type", "object", "additionalProperties", true);
-        var reads =
-                stage == PlanningStage.GENERAL
-                        ? capabilities.stream()
-                                .filter(Capability::readOnly)
-                                .map(Enum::name)
-                                .toList()
-                        : List.of(
-                                (stage == PlanningStage.WEB_LOOKUP
-                                                ? Capability.webSearch
-                                                : Capability.itinerary)
-                                        .name());
-        var read =
-                objectSchema(
-                        ordered(
-                                "type",
-                                stringEnum(List.of("read")),
-                                "action",
-                                stringEnum(reads),
-                                "args",
-                                args));
-        if (stage == PlanningStage.ITINERARY_LOOKUP || stage == PlanningStage.WEB_LOOKUP)
-            return read;
-
-        var writes =
-                capabilities.stream()
-                        .filter(cap -> !cap.readOnly() && cap != Capability.moveActivities)
-                        .map(Enum::name)
-                        .toList();
-        var proposalActions = new ArrayList<Map<String, ?>>();
-        if (stage == PlanningStage.GENERAL && !writes.isEmpty())
-            proposalActions.add(objectSchema(ordered("action", stringEnum(writes), "args", args)));
-        if (capabilities.contains(Capability.moveActivities)) {
-            var date = ordered("type", "string", "format", "date");
-            var moveArgs =
-                    objectSchema(
-                            ordered(
-                                    "sourceDate",
-                                    date,
-                                    "destinationDate",
-                                    date,
-                                    "activityIds",
-                                    ordered("type", "array", "items", string, "minItems", 1)));
-            proposalActions.add(
-                    objectSchema(
-                            ordered(
-                                    "action",
-                                    stringEnum(List.of("moveActivities")),
-                                    "args",
-                                    moveArgs)));
-        }
-        var variants = new ArrayList<Map<String, ?>>();
-        if (stage == PlanningStage.GENERAL) variants.add(read);
-        if (!proposalActions.isEmpty()) {
-            var proposalItem =
-                    proposalActions.size() == 1
-                            ? proposalActions.getFirst()
-                            : ordered("anyOf", proposalActions);
-            variants.add(
-                    objectSchema(
-                            ordered(
-                                    "type",
-                                    stringEnum(List.of("proposal")),
-                                    "items",
-                                    ordered(
-                                            "type",
-                                            "array",
-                                            "items",
-                                            proposalItem,
-                                            "minItems",
-                                            1))));
-        }
-        variants.add(
-                objectSchema(
-                        ordered(
-                                "type",
-                                stringEnum(List.of("question")),
-                                "text",
-                                string,
-                                "mode",
-                                stringEnum(List.of("single", "multi")),
-                                "choices",
-                                strings)));
-        if (stage == PlanningStage.MOVE_DECISION) variants.add(read);
-        if (stage == PlanningStage.GENERAL && hasPlaceOptions)
-            variants.add(
-                    objectSchema(
-                            ordered(
-                                    "type",
-                                    stringEnum(List.of("options")),
-                                    "text",
-                                    string,
-                                    "ids",
-                                    ordered("type", "array", "items", string, "minItems", 1))));
-        if (stage == PlanningStage.GENERAL)
-            variants.add(objectSchema(ordered("type", stringEnum(List.of("text")))));
-        return ordered("type", "object", "anyOf", variants);
-    }
-
-    private static Map<String, ?> objectSchema(Map<String, ?> properties) {
-        return ordered(
-                "type",
-                "object",
-                "properties",
-                properties,
-                "required",
-                properties.keySet().stream().sorted().toList(),
-                "additionalProperties",
-                false);
-    }
-
-    /**
-     * Schema maps keep their written order. Constrained decoding writes properties in schema order,
-     * and {@code Map.of} reshuffles keys per JVM, which flipped the chosen {@code anyOf} variant
-     * from one process to the next; every variant therefore starts with its {@code type}.
-     */
-    private static Map<String, ?> ordered(Object... keysAndValues) {
-        var map = new LinkedHashMap<String, Object>();
-        for (int i = 0; i < keysAndValues.length; i += 2)
-            map.put((String) keysAndValues[i], keysAndValues[i + 1]);
-        return map;
-    }
-
-    private static Map<String, ?> stringEnum(List<String> values) {
-        return ordered("type", "string", "enum", values);
     }
 
     public String streamReply(
@@ -329,11 +186,7 @@ public class GeminiAdapter implements AiProvider {
                 GenerateContentConfig.builder()
                         .systemInstruction(
                                 Content.fromParts(
-                                        Part.fromText(
-                                                "Pesquise na web e resuma em pt-BR, em até 8"
-                                                        + " tópicos curtos, só fatos úteis para"
-                                                        + " planejar a viagem. Diga quando não"
-                                                        + " encontrar a informação.")))
+                                        Part.fromText(AtlasPrompts.SEARCH)))
                         .tools(Tool.builder().googleSearch(GoogleSearch.builder()))
                         .maxOutputTokens(2048);
         think(config, primary);

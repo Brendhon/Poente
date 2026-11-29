@@ -23,6 +23,12 @@ class GeminiAdapterTest {
     @Test
     void sendsSeparateSchemasForIntentAndMovePlanningStages() throws Exception {
         var json = JsonMapper.shared();
+        var capabilities =
+                List.of(
+                        Capability.itinerary,
+                        Capability.placesText,
+                        Capability.updateActivity,
+                        Capability.moveActivities);
         var schemas = new LinkedBlockingQueue<JsonNode>();
         var replies =
                 new LinkedBlockingQueue<>(
@@ -66,12 +72,6 @@ class GeminiAdapterTest {
                                     AssistantMessage.Role.USER,
                                     "Mova o passeio para terça.",
                                     Instant.now()));
-            var capabilities =
-                    List.of(
-                            Capability.itinerary,
-                            Capability.placesText,
-                            Capability.updateActivity,
-                            Capability.moveActivities);
             assertThat(adapter.classify(messages)).isEqualTo(Intent.MOVE_ACTIVITY);
             assertThat(
                             adapter.plan(
@@ -103,26 +103,19 @@ class GeminiAdapterTest {
         } finally {
             server.stop(0);
         }
-        assertThat(schemas.remove().at("/properties/intent/enum").toString())
-                .isEqualTo(
-                        "[\"GENERAL\",\"MOVE_ACTIVITY\",\"ITINERARY_ADVICE\",\"DESTINATION_INFO\"]");
-        var lookup = schemas.remove();
-        assertThat(lookup.at("/properties/type/enum").toString()).isEqualTo("[\"read\"]");
-        assertThat(lookup.at("/properties/action/enum").toString()).isEqualTo("[\"itinerary\"]");
-        var decision = schemas.remove().path("anyOf");
-        assertThat(decision)
-                .extracting(variant -> variant.at("/properties/type/enum/0").asString())
-                .containsExactly("proposal", "question", "read");
-        assertThat(decision.get(2).at("/properties/action/enum").toString())
-                .isEqualTo("[\"itinerary\"]");
-        assertThat(decision.get(0).at("/properties/items/items/properties/action/enum").toString())
-                .isEqualTo("[\"moveActivities\"]");
-        var resolution = schemas.remove().path("anyOf");
-        assertThat(resolution)
-                .extracting(variant -> variant.at("/properties/type/enum/0").asString())
-                .containsExactly("proposal", "question");
-        // The discriminator leads every variant, so the first key written never picks one.
-        for (var variants : List.of(decision, resolution))
+        // Each call carries its own schema; their structure is covered by PlanningSchemaTest.
+        // JsonNode equality ignores key order, so the order sent on the wire is checked apart.
+        assertThat(schemas.peek().path("properties").properties().iterator().next().getKey())
+                .isEqualTo("intent");
+        assertThat(schemas.remove()).isEqualTo(json.valueToTree(PlanningSchema.intent()));
+        for (var stage :
+                List.of(
+                        PlanningStage.ITINERARY_LOOKUP,
+                        PlanningStage.MOVE_DECISION,
+                        PlanningStage.MOVE_RESOLUTION)) {
+            var sent = schemas.peek();
+            var variants =
+                    sent.has("anyOf") ? sent.path("anyOf").valueStream().toList() : List.of(sent);
             assertThat(variants)
                     .allSatisfy(
                             variant ->
@@ -133,6 +126,14 @@ class GeminiAdapterTest {
                                                             .next()
                                                             .getKey())
                                             .isEqualTo("type"));
+            assertThat(schemas.remove())
+                    .isEqualTo(
+                            json.valueToTree(
+                                    PlanningSchema.forStage(
+                                            capabilities,
+                                            stage != PlanningStage.ITINERARY_LOOKUP,
+                                            stage)));
+        }
     }
 
     @Test

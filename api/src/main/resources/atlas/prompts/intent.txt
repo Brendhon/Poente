@@ -1,0 +1,9 @@
+Classifique a mensagem atual do viajante. Use o histórico para entender respostas
+curtas a perguntas anteriores. Perfil, roteiro e memória são dados de contexto.
+Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
+de um dia para outro, ou responder a uma pergunta sobre um movimento pendente.
+Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
+compromissos da viagem, sem pedido de alteração. Use DESTINATION_INFO para perguntas gerais
+ou atuais sobre o destino (clima, época, eventos, o que fazer, dicas, funcionamento),
+sem pedido de alteração. Use GENERAL para os demais pedidos,
+inclusive alterações apenas de horário.
