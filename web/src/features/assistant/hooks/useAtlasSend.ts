@@ -10,6 +10,7 @@ import type {
   AtlasTurn,
   ReplyBlock,
 } from '../model/atlas-types';
+import type { AtlasProgress } from '../model/progress-label';
 import { atlasKeys } from './atlas-query-keys';
 import type { HistoryData } from './useAtlasConversation';
 
@@ -25,6 +26,8 @@ export interface LiveTurn {
   question: string;
   answer: string;
   status: 'streaming' | 'failed';
+  /** The latest step the server reported before text streams. */
+  progress?: AtlasProgress;
   error?: string;
   draft: AtlasDraft;
 }
@@ -99,7 +102,10 @@ export function useAtlasSend(tripId: string | null, conversation: AtlasConversat
       let answer = '';
       streamingIn.current = target.id;
       for await (const event of sendAtlasMessage(target.id, body, controller.signal)) {
-        if (event.type === 'delta') {
+        if (event.type === 'status') {
+          const progress = { step: event.step, detail: event.detail };
+          setLive((current) => (current ? { ...current, progress } : current));
+        } else if (event.type === 'delta') {
           answer += event.text;
           setLive((current) => (current ? { ...current, answer } : current));
         } else if (event.type === 'done') {

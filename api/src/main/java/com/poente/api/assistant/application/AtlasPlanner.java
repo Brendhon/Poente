@@ -53,6 +53,7 @@ public class AtlasPlanner {
         final List<Capability> capabilities;
         final String generalPolicy;
         final MoveAmbiguity ambiguity;
+        final AtlasProgress progress;
         final Map<String, PlaceSearchResult> places = new HashMap<>();
         final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
@@ -69,8 +70,13 @@ public class AtlasPlanner {
         boolean dayAdded, freeRetryUsed;
         int reads, errors;
 
-        PlanningTurn(AuthPrincipal principal, UUID trip, List<AssistantMessage> messages) {
+        PlanningTurn(
+                AuthPrincipal principal,
+                UUID trip,
+                List<AssistantMessage> messages,
+                AtlasProgress progress) {
             this.principal = principal;
+            this.progress = progress;
             this.trip = trip;
             this.messages = messages;
             this.initialMessages = List.copyOf(messages);
@@ -92,7 +98,12 @@ public class AtlasPlanner {
     }
 
     public Result plan(AuthPrincipal p, UUID trip, List<AssistantMessage> messages) {
-        var turn = new PlanningTurn(p, trip, messages);
+        return plan(p, trip, messages, AtlasProgress.NONE);
+    }
+
+    public Result plan(
+            AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress) {
+        var turn = new PlanningTurn(p, trip, messages, progress);
         while (true) {
             var attempt = new Attempt();
             try {
@@ -144,6 +155,7 @@ public class AtlasPlanner {
     private Result step(PlanningTurn turn, Attempt attempt) {
         if (turn.intent == null) {
             attempt.phase = "classify";
+            turn.progress.report(AtlasProgress.Step.UNDERSTANDING, null);
             turn.intent = ai.classify(turn.initialMessages);
             if (turn.intent == null) throw new IllegalArgumentException();
             // Without a trip there is no itinerary to move or fit activities in.
@@ -152,6 +164,7 @@ public class AtlasPlanner {
         }
         attempt.phase = "decode";
         var stage = stageFor(turn);
+        turn.progress.report(AtlasProgress.Step.THINKING, null);
         var step =
                 ai.plan(
                         policyFor(stage, turn),
@@ -214,6 +227,21 @@ public class AtlasPlanner {
         };
     }
 
+    private static void reportRead(AtlasProgress progress, Command cmd) {
+        switch (cmd.action()) {
+            case webSearch -> progress.report(AtlasProgress.Step.WEB, text(cmd, "query"));
+            case placesText -> progress.report(AtlasProgress.Step.PLACES, text(cmd, "textQuery"));
+            case placesNearby -> progress.report(AtlasProgress.Step.PLACES, null);
+            default -> progress.report(AtlasProgress.Step.TRIP, null);
+        }
+    }
+
+    private static String text(Command cmd, String field) {
+        var value = cmd.args() == null ? "" : cmd.args().path(field).asString("").strip();
+        if (value.isEmpty()) return null;
+        return value.length() > 120 ? value.substring(0, 119) + "…" : value;
+    }
+
     private Result onRead(
             PlanningTurn turn, Attempt attempt, PlanningStage stage, AiProvider.Step step) {
         var capability = Capability.valueOf(Objects.toString(step.action(), ""));
@@ -238,6 +266,7 @@ public class AtlasPlanner {
             return new Result(List.of(), List.of(), null);
         if (++turn.reads > 3) return clarify();
         attempt.phase = "read";
+        reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
         if (capability == Capability.webSearch) turn.webSearched = true;
         // The planner reads the source titles only; the links go to the traveler in the sources

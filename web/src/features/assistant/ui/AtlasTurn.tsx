@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { ReplyBlock } from '../model/atlas-types';
 import { readChoiceMessage } from '../model/choice-message';
+import { type AtlasProgress, progressLabel } from '../model/progress-label';
 import { AtlasMarkdown } from './AtlasMarkdown';
 import { OptionsDeck } from './OptionsDeck';
 import { ProposalCard } from './ProposalCard';
@@ -32,6 +33,8 @@ export interface AtlasReplyProps {
   text: string | null;
   blocks: ReplyBlock[];
   streaming?: boolean;
+  /** What the server reported it is doing while no text has streamed yet. */
+  progress?: AtlasProgress;
   /** Only the latest reply's question and options still accept an answer. */
   interactive: boolean;
   /** An archived conversation: proposals show their final state and take no decision. */
@@ -48,6 +51,7 @@ export function AtlasReply({
   text,
   blocks,
   streaming = false,
+  progress,
   interactive,
   readOnly = false,
   conversationId,
@@ -74,7 +78,7 @@ export function AtlasReply({
             className="h-2 w-2 animate-pulse rounded-full bg-accent-text motion-reduce:animate-none"
             aria-hidden="true"
           />
-          Atlas está pensando…
+          {progressLabel(progress)}
         </p>
       ) : null}
       {blocks.map((block, index) => {

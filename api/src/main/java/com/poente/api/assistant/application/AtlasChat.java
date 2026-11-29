@@ -136,6 +136,16 @@ public class AtlasChat {
             Turn turn,
             AtlasSnapshot.Focus focus,
             Consumer<String> delta) {
+        return reply(principal, id, turn, focus, delta, AtlasProgress.NONE);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta,
+            AtlasProgress progress) {
         UUID owner = principal.userId();
         meter.start();
         try {
@@ -156,10 +166,11 @@ public class AtlasChat {
                     message(
                             AssistantMessage.Role.USER,
                             question.append(turn.question()).toString()));
-            var plan = planner.plan(principal, conversation.tripId(), messages);
+            var plan = planner.plan(principal, conversation.tripId(), messages, progress);
             String answer = plan.answer();
             if (answer != null) delta.accept(answer);
-            else
+            else {
+                progress.report(AtlasProgress.Step.WRITING, null);
                 answer =
                         ai.streamReply(
                                 AiProvider.Operation.REPLY,
@@ -171,6 +182,7 @@ public class AtlasChat {
                                 messages,
                                 4096,
                                 delta);
+            }
             return new Reply(
                     answer,
                     proposals.complete(

@@ -1,6 +1,7 @@
 package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.AtlasProgress;
 import com.poente.api.assistant.application.AtlasSnapshot;
 import com.poente.api.assistant.application.AtlasUsageReport;
 import com.poente.api.assistant.application.ReplyBlock;
@@ -178,6 +179,8 @@ public class AtlasController {
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
                     and done contains id, persisted text and typed blocks (question, options, proposal, sources).
+                    status reports work before text streams: step (understanding, thinking, trip, places, web, writing)
+                    and an optional detail with the search it runs; clients ignore unknown steps.
                     A sources block lists the pages a web search cited; its searchSuggestions HTML comes only in a live done.
                     error carries ATLAS_GENERATION_FAILED.
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
@@ -234,11 +237,7 @@ public class AtlasController {
         try {
             var answer =
                     chat.reply(
-                            principal,
-                            id,
-                            turn,
-                            send.focus(),
-                            chunk -> stream.emit("delta", Map.of("text", chunk)));
+                            principal, id, turn, send.focus(), stream::delta, stream::status);
             stream.emit(
                     "done",
                     Map.of("id", turn.id(), "text", answer.text(), "blocks", answer.blocks()));
@@ -255,6 +254,18 @@ public class AtlasController {
         Events(HttpServletResponse response, ObjectMapper json) {
             this.response = response;
             this.json = json;
+        }
+
+        void delta(String chunk) {
+            emit("delta", Map.of("text", chunk));
+        }
+
+        void status(AtlasProgress.Step step, String detail) {
+            emit(
+                    "status",
+                    detail == null
+                            ? Map.of("step", step.code())
+                            : Map.of("step", step.code(), "detail", detail));
         }
 
         void emit(String event, Object data) {

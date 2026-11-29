@@ -126,6 +126,10 @@ class AtlasConversationTest extends AtlasTestSupport {
                         HttpResponse.BodyHandlers.ofString());
         assertThat(ok.statusCode()).isEqualTo(200);
         assertThat(ok.body()).contains("event: done");
+        // Progress precedes the reply: the planner reports before any text streams.
+        assertThat(ok.body().indexOf("event: status\ndata: {\"step\":\"understanding\"}"))
+                .isNotNegative()
+                .isLessThan(ok.body().indexOf("event: done"));
         verify(provider, atLeastOnce())
                 .plan(
                         anyString(),
@@ -164,7 +168,13 @@ class AtlasConversationTest extends AtlasTestSupport {
             assertThat(reader.readLine()).isEqualTo("event: accepted");
             reader.readLine();
             reader.readLine();
-            assertThat(reader.readLine()).isEqualTo("event: delta");
+            // Progress events come first; the first text chunk is flushed after them.
+            String event;
+            while ((event = reader.readLine()).equals("event: status")) {
+                reader.readLine();
+                reader.readLine();
+            }
+            assertThat(event).isEqualTo("event: delta");
             assertThat(reader.readLine()).contains("Bom ");
             assertThat(
                             client.send(

@@ -221,6 +221,7 @@ export function AtlasChat({
                       text={live.answer}
                       blocks={[]}
                       streaming
+                      progress={live.progress}
                       interactive={false}
                       conversationId={conversation?.id ?? ''}
                       tripId={tripId}

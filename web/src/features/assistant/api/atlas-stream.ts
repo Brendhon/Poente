@@ -1,9 +1,11 @@
 import { streamSse } from '@/shared/api/sse-stream';
 import type { AtlasSendBody, ReplyBlock } from '../model/atlas-types';
+import type { AtlasProgress } from '../model/progress-label';
 
 export type AtlasStreamEvent =
   | { type: 'accepted'; id: number; status: string }
   | { type: 'delta'; text: string }
+  | ({ type: 'status' } & AtlasProgress)
   | { type: 'done'; id: number; text: string; blocks: ReplyBlock[] }
   | { type: 'error'; code: string };
 
@@ -18,7 +20,7 @@ export async function* sendAtlasMessage(
     body,
     signal,
   )) {
-    if (!['accepted', 'delta', 'done', 'error'].includes(event.event)) continue;
+    if (!['accepted', 'status', 'delta', 'done', 'error'].includes(event.event)) continue;
     yield { type: event.event, ...(JSON.parse(event.data) as object) } as AtlasStreamEvent;
   }
 }
