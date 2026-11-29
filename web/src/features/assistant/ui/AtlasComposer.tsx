@@ -1,6 +1,8 @@
 import { ArrowUp, Crosshair, X } from 'lucide-react';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Button } from '@/shared/ui';
+import type { AtlasMode } from '../model/atlas-types';
+import { AtlasModePicker } from './AtlasModePicker';
 
 export interface AtlasComposerProps {
   disabled: boolean;
@@ -8,6 +10,8 @@ export interface AtlasComposerProps {
   focusLabel?: string;
   onClearFocus?: () => void;
   onSend: (text: string) => void;
+  /** Shown only when the server can run the deep mode. */
+  modePicker?: { mode: AtlasMode; onChange: (mode: AtlasMode) => void };
 }
 
 export const MAX_MESSAGE_LENGTH = 4000;
@@ -18,6 +22,7 @@ export function AtlasComposer({
   focusLabel,
   onClearFocus,
   onSend,
+  modePicker,
 }: AtlasComposerProps) {
   const [text, setText] = useState('');
   const trimmed = text.trim();
@@ -78,6 +83,13 @@ export function AtlasComposer({
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
         </Button>
       </div>
+      {modePicker ? (
+        <AtlasModePicker
+          mode={modePicker.mode}
+          disabled={disabled}
+          onChange={modePicker.onChange}
+        />
+      ) : null}
     </form>
   );
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
 import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.Operation;
@@ -190,7 +191,15 @@ class GeminiAdapterTest {
     void routesReplyToReplyModelWithItsOwnThinkingLevel() throws Exception {
         var json = JsonMapper.shared();
         var requests = new LinkedBlockingQueue<String>();
-        var replies = new LinkedBlockingQueue<>(List.of("{\"intent\":\"GENERAL\"}", "Oi", "Oi"));
+        var replies =
+                new LinkedBlockingQueue<>(
+                        List.of(
+                                "{\"intent\":\"GENERAL\"}",
+                                "Oi",
+                                "Oi",
+                                "{\"intent\":\"GENERAL\"}",
+                                "Oi",
+                                "{\"intent\":\"GENERAL\"}"));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/",
@@ -198,6 +207,8 @@ class GeminiAdapterTest {
                     var request = json.readTree(exchange.getRequestBody());
                     requests.add(
                             exchange.getRequestURI().getPath()
+                                    + " "
+                                    + request.at("/generationConfig/maxOutputTokens").asInt()
                                     + " "
                                     + request.at("/generationConfig/thinkingConfig/thinkingLevel")
                                             .asString("none"));
@@ -235,12 +246,35 @@ class GeminiAdapterTest {
             routed.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
             new GeminiAdapter("gemini-plan", sdk, ignored -> {})
                     .streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+            var deep =
+                    new GeminiAdapter(
+                            new GeminiAdapter.Route("gemini-plan", "MINIMAL"),
+                            new GeminiAdapter.Route("gemini-reply", "LOW"),
+                            new GeminiAdapter.Route("gemini-deep", "HIGH"),
+                            new GeminiAdapter.Route("gemini-deep-reply", "MEDIUM"),
+                            sdk,
+                            ignored -> {});
+            AiMode.using(
+                    AiMode.DEEP,
+                    () -> {
+                        deep.classify(messages);
+                        return deep.streamReply(
+                                Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+                    });
+            deep.classify(messages);
+            assertThat(deep.supports(AiMode.DEEP)).isTrue();
+            assertThat(routed.supports(AiMode.DEEP)).isFalse();
         } finally {
             server.stop(0);
         }
         assertThat(requests.remove()).contains("gemini-plan").endsWith(" MINIMAL");
         assertThat(requests.remove()).contains("gemini-reply").endsWith(" LOW");
         assertThat(requests.remove()).contains("gemini-plan").endsWith(" none");
+        // A deep route adds room for its reasoning to the answer's own budget.
+        assertThat(requests.remove()).contains("gemini-deep:").endsWith(" 20480 HIGH");
+        assertThat(requests.remove()).contains("gemini-deep-reply").endsWith(" 16484 MEDIUM");
+        // Outside the DEEP turn the adapter is back on its fast routes.
+        assertThat(requests.remove()).contains("gemini-plan").endsWith(" MINIMAL");
     }
 
     @Test

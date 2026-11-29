@@ -4,6 +4,7 @@ import com.google.genai.Client;
 import com.google.genai.types.*;
 import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.application.AtlasPrompts;
+import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.application.port.UsageMeter.Failure;
@@ -25,10 +26,13 @@ public class GeminiAdapter implements AiProvider {
 
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
     private static final int SEARCH_SOURCES = 5;
+    private static final int DEEP_THINKING_TOKENS = 16384;
 
     private final Client client;
     private final Route primary;
     private final Route reply;
+    /** The DEEP mode's routes; null when no deep model is configured. */
+    private final Route deepPrimary, deepReply;
     private final UsageMeter meter;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -38,12 +42,22 @@ public class GeminiAdapter implements AiProvider {
             @Value("${app.gemini.thinking-level:}") String thinkingLevel,
             @Value("${app.gemini.reply-model:}") String replyModel,
             @Value("${app.gemini.reply-thinking-level:}") String replyThinkingLevel,
+            @Value("${app.gemini.deep-model:}") String deepModel,
+            @Value("${app.gemini.deep-thinking-level:}") String deepThinkingLevel,
+            @Value("${app.gemini.deep-reply-model:}") String deepReplyModel,
+            @Value("${app.gemini.deep-reply-thinking-level:}") String deepReplyThinkingLevel,
             UsageMeter meter) {
         this(
                 new Route(model, thinkingLevel),
                 replyModel.isBlank()
                         ? new Route(model, thinkingLevel)
                         : new Route(replyModel, replyThinkingLevel),
+                deepModel.isBlank() ? null : new Route(deepModel, deepThinkingLevel),
+                deepModel.isBlank()
+                        ? null
+                        : deepReplyModel.isBlank()
+                                ? new Route(deepModel, deepThinkingLevel)
+                                : new Route(deepReplyModel, deepReplyThinkingLevel),
                 key.isBlank()
                         ? null
                         : Client.builder()
@@ -62,12 +76,46 @@ public class GeminiAdapter implements AiProvider {
         this(new Route(model, ""), new Route(model, ""), client, meter);
     }
 
-    /** {@code reply} serves REPLY; {@code primary} serves every other operation. */
     GeminiAdapter(Route primary, Route reply, Client client, UsageMeter meter) {
+        this(primary, reply, null, null, client, meter);
+    }
+
+    /**
+     * {@code reply} serves REPLY; {@code primary} serves every other operation. The deep pair
+     * replaces them for a DEEP turn.
+     */
+    GeminiAdapter(
+            Route primary,
+            Route reply,
+            Route deepPrimary,
+            Route deepReply,
+            Client client,
+            UsageMeter meter) {
         this.primary = primary;
         this.reply = reply;
+        this.deepPrimary = deepPrimary;
+        this.deepReply = deepReply;
         this.client = client;
         this.meter = meter;
+    }
+
+    @Override
+    public boolean supports(AiMode mode) {
+        return mode == AiMode.FAST || deepPrimary != null;
+    }
+
+    /**
+     * Thinking tokens count against the output cap, so a deep route gets room to reason on top of
+     * the answer's own budget; without it a high thinking level truncates searches and plans.
+     */
+    private int budget(Route route, int tokens) {
+        return route == deepPrimary || route == deepReply ? tokens + DEEP_THINKING_TOKENS : tokens;
+    }
+
+    private Route route(Operation operation) {
+        boolean deep = AiMode.current() == AiMode.DEEP && deepPrimary != null;
+        if (operation == Operation.REPLY) return deep ? deepReply : reply;
+        return deep ? deepPrimary : primary;
     }
 
     @PreDestroy
@@ -126,7 +174,7 @@ public class GeminiAdapter implements AiProvider {
             int outputTokens,
             Consumer<String> onToken,
             Map<String, ?> schema) {
-        var route = operation == Operation.REPLY ? reply : primary;
+        var route = route(operation);
         if (client == null) throw unconfigured(operation, route);
         var contents =
                 messages.stream()
@@ -143,7 +191,7 @@ public class GeminiAdapter implements AiProvider {
         var config =
                 GenerateContentConfig.builder()
                         .systemInstruction(Content.fromParts(Part.fromText(instruction)))
-                        .maxOutputTokens(outputTokens);
+                        .maxOutputTokens(budget(route, outputTokens));
         if (schema != null) config.responseMimeType("application/json").responseJsonSchema(schema);
         think(config, route);
         long start = System.nanoTime();
@@ -197,25 +245,26 @@ public class GeminiAdapter implements AiProvider {
 
     @Override
     public Search search(String query) {
-        if (client == null) throw unconfigured(Operation.SEARCH, primary);
+        var route = route(Operation.SEARCH);
+        if (client == null) throw unconfigured(Operation.SEARCH, route);
         var config =
                 GenerateContentConfig.builder()
                         .systemInstruction(
                                 Content.fromParts(
                                         Part.fromText(AtlasPrompts.SEARCH)))
                         .tools(Tool.builder().googleSearch(GoogleSearch.builder()))
-                        .maxOutputTokens(2048);
-        think(config, primary);
+                        .maxOutputTokens(budget(route, 2048));
+        think(config, route);
         long start = System.nanoTime();
         GenerateContentResponse response = null;
         Failure failure = null;
         String text = "";
         try {
-            response = client.models.generateContent(primary.model(), query, config.build());
+            response = client.models.generateContent(route.model(), query, config.build());
             text = Objects.toString(response.text(), "");
         } catch (RuntimeException ex) {
             failure = category(ex);
-            throw unavailable(Operation.SEARCH, primary, ex);
+            throw unavailable(Operation.SEARCH, route, ex);
         } finally {
             var candidate =
                     response == null
@@ -236,12 +285,12 @@ public class GeminiAdapter implements AiProvider {
             var usage = response == null ? null : response.usageMetadata().orElse(null);
             logUsage(
                     Operation.SEARCH,
-                    primary,
+                    route,
                     start,
                     usage,
                     finishReason,
                     " searchQueries=" + searches);
-            record(Operation.SEARCH, primary, start, usage, searches, failure);
+            record(Operation.SEARCH, route, start, usage, searches, failure);
         }
         if (failure != null)
             throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);

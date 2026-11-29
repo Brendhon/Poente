@@ -102,6 +102,38 @@ describe('AtlasPage', () => {
     expect(screen.getByRole('button', { name: 'Casal' })).toBeDisabled();
   });
 
+  it('sends the picked mode and hides the picker when deep is not configured', async () => {
+    mockApi(
+      (call) =>
+        call.url.startsWith('/assistant/conversations/active')
+          ? [200, CONVERSATION]
+          : [200, history([])],
+      ['fast', 'deep'],
+    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(sseResponse([['done', { id: 5, text: 'Pronto.', blocks: [] }]]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Caprichado' }));
+    expect(screen.getByText('Pensa mais antes de responder e demora mais.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Mensagem para o Atlas'), 'Natal em julho{Enter}');
+    expect(await screen.findByText('Pronto.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 0)).toMatchObject({ mode: 'deep' });
+    cleanup();
+
+    mockApi((call) =>
+      call.url.startsWith('/assistant/conversations/active')
+        ? [200, CONVERSATION]
+        : [200, history([])],
+    );
+    renderPage();
+    await screen.findByLabelText('Mensagem para o Atlas');
+    expect(screen.queryByRole('radio', { name: 'Caprichado' })).not.toBeInTheDocument();
+    window.localStorage.clear();
+  });
+
   it('offers a retry when the reply fails', async () => {
     mockApi((call) =>
       call.url.startsWith('/assistant/conversations/active')

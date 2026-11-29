@@ -5,6 +5,8 @@ import com.poente.api.assistant.application.AtlasProgress;
 import com.poente.api.assistant.application.AtlasSnapshot;
 import com.poente.api.assistant.application.AtlasUsageReport;
 import com.poente.api.assistant.application.ReplyBlock;
+import com.poente.api.assistant.application.port.AiMode;
+import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
 import com.poente.api.assistant.domain.*;
@@ -31,6 +33,7 @@ public class AtlasController {
     private final ProposalRepository proposals;
     private final AtlasSnapshot snapshot;
     private final AtlasUsageReport usage;
+    private final AiProvider ai;
 
     public AtlasController(
             ConversationRepository store,
@@ -38,7 +41,9 @@ public class AtlasController {
             ObjectMapper json,
             ProposalRepository proposals,
             AtlasSnapshot snapshot,
-            AtlasUsageReport usage) {
+            AtlasUsageReport usage,
+            AiProvider ai) {
+        this.ai = ai;
         this.store = store;
         this.usage = usage;
         this.snapshot = snapshot;
@@ -51,11 +56,23 @@ public class AtlasController {
 
     public record Choice(long turnId, @NotEmpty @Size(max = 8) List<@NotBlank String> ids) {}
 
+    /** {@code mode} is fast (default) or deep; deep runs as fast when it has no models. */
     public record Send(
             @NotNull UUID clientMessageId,
             @Size(max = 4000) String text,
             @Valid Choice choice,
-            AtlasSnapshot.Focus focus) {}
+            AtlasSnapshot.Focus focus,
+            @Pattern(regexp = "fast|deep") String mode) {}
+
+    public record Modes(List<String> modes) {}
+
+    @GetMapping("/modes")
+    @Operation(
+            summary = "List the reply modes this server can run",
+            description = "fast is always listed; deep only when its models are configured.")
+    public Modes modes() {
+        return new Modes(ai.supports(AiMode.DEEP) ? List.of("fast", "deep") : List.of("fast"));
+    }
 
     private String travelerMessage(UUID owner, UUID conversation, Send send) {
         if (send.choice() == null) {
@@ -181,6 +198,7 @@ public class AtlasController {
                     and done contains id, persisted text and typed blocks (question, options, proposal, sources).
                     status reports work before text streams: step (understanding, thinking, trip, places, web, writing)
                     and an optional detail with the search it runs; clients ignore unknown steps.
+                    An optional mode (fast or deep) picks the models for the turn; see GET /modes.
                     A sources block lists the pages a web search cited; its searchSuggestions HTML comes only in a live done.
                     error carries ATLAS_GENERATION_FAILED.
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
@@ -234,10 +252,20 @@ public class AtlasController {
                 stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
             return;
         }
+        var mode =
+                "deep".equals(send.mode()) && ai.supports(AiMode.DEEP) ? AiMode.DEEP : AiMode.FAST;
         try {
             var answer =
-                    chat.reply(
-                            principal, id, turn, send.focus(), stream::delta, stream::status);
+                    AiMode.using(
+                            mode,
+                            () ->
+                                    chat.reply(
+                                            principal,
+                                            id,
+                                            turn,
+                                            send.focus(),
+                                            stream::delta,
+                                            stream::status));
             stream.emit(
                     "done",
                     Map.of("id", turn.id(), "text", answer.text(), "blocks", answer.blocks()));

@@ -19,7 +19,7 @@ export interface Call {
 }
 
 /** Fake API: `handler` returns `[status, body]` per request; every call is recorded. */
-export function mockApi(handler: (call: Call) => [number, unknown]) {
+export function mockApi(handler: (call: Call) => [number, unknown], modes = ['fast']) {
   const calls: Call[] = [];
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const call = {
@@ -28,7 +28,8 @@ export function mockApi(handler: (call: Call) => [number, unknown]) {
       data: config.data ? JSON.parse(config.data as string) : undefined,
     };
     calls.push(call);
-    const [status, data] = handler(call);
+    const [status, data] =
+      call.url === '/assistant/conversations/modes' ? [200, { modes }] : handler(call);
     const response = { data, status, statusText: '', headers: new AxiosHeaders(), config };
     if (status >= 400) {
       throw new AxiosError('fail', String(status), config, undefined, response);

@@ -52,6 +52,11 @@ app:
     thinking-level: ${GEMINI_THINKING_LEVEL:MINIMAL}
     reply-model: ${GEMINI_REPLY_MODEL:gemini-3.8-flash}
     reply-thinking-level: ${GEMINI_REPLY_THINKING_LEVEL:MEDIUM}
+    # Models for the traveler's "Caprichado" (deep) mode; a blank deep-model hides the mode.
+    deep-model: ${GEMINI_DEEP_MODEL:}
+    deep-thinking-level: ${GEMINI_DEEP_THINKING_LEVEL:}
+    deep-reply-model: ${GEMINI_DEEP_REPLY_MODEL:}
+    deep-reply-thinking-level: ${GEMINI_DEEP_REPLY_THINKING_LEVEL:}
   atlas:
     # USD prices for the usage estimate, each valid from its effectiveFrom date (UTC), e.g.
     # models: [{model: gemini-x, effectiveFrom: 2026-01-01, inputPerMillion: 0.1, outputPerMillion: 0.4}]

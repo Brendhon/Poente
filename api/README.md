@@ -34,6 +34,7 @@ O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | vazio / `conforme [application.yml](src/main/resources/application.yml)` | **Sim** | Chave do Gemini e modelo de classificação, planejamento, compactação e busca na web (servidor) |
 | `GEMINI_REPLY_MODEL` | `conforme [application.yml](src/main/resources/application.yml)` | Não | Modelo das respostas em prosa do Atlas; vazio reutiliza `GEMINI_MODEL` |
 | `GEMINI_THINKING_LEVEL` / `GEMINI_REPLY_THINKING_LEVEL` | `MINIMAL` / `MEDIUM` | Não | Nível de raciocínio (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`) de cada modelo; vazio mantém o padrão do modelo, e o nível precisa ser suportado por ele (o `gemini-3.8-flash` rejeita `MINIMAL`) |
+| `GEMINI_DEEP_MODEL` / `GEMINI_DEEP_THINKING_LEVEL` / `GEMINI_DEEP_REPLY_MODEL` / `GEMINI_DEEP_REPLY_THINKING_LEVEL` | vazio | Não | Modelos e níveis do modo **Caprichado** do Atlas (as variáveis acima formam o modo **Rápido**); `GEMINI_DEEP_MODEL` vazio esconde o modo, e `GEMINI_DEEP_REPLY_MODEL` vazio reutiliza `GEMINI_DEEP_MODEL` |
 | `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
 | `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
 

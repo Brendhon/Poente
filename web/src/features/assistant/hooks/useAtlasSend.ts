@@ -6,6 +6,7 @@ import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type {
   AtlasConversation,
   AtlasFocus,
+  AtlasMode,
   AtlasSendBody,
   AtlasTurn,
   ReplyBlock,
@@ -59,7 +60,11 @@ function draftsTrip(blocks: ReplyBlock[]): boolean {
   );
 }
 
-export function useAtlasSend(tripId: string | null, conversation: AtlasConversation | null) {
+export function useAtlasSend(
+  tripId: string | null,
+  conversation: AtlasConversation | null,
+  mode: AtlasMode = 'fast',
+) {
   const queryClient = useQueryClient();
   const [live, setLive] = useState<LiveTurn | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -98,6 +103,7 @@ export function useAtlasSend(tripId: string | null, conversation: AtlasConversat
         ...(draft.text ? { text: draft.text } : {}),
         ...(draft.choice ? { choice: { turnId: draft.choice.turnId, ids: draft.choice.ids } } : {}),
         ...(draft.focus ? { focus: draft.focus } : {}),
+        mode,
       };
       let answer = '';
       streamingIn.current = target.id;

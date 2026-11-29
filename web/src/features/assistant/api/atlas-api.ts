@@ -4,12 +4,19 @@ import type {
   ArchivedConversationPage,
   AtlasConversation,
   AtlasHistoryPage,
+  AtlasMode,
   ConversationUsage,
   ProposalBlock,
   ProposalDecisionBody,
 } from '../model/atlas-types';
 
 const BASE = '/assistant/conversations';
+
+/** Modes this server can run; `deep` only when its models are configured. */
+export async function getAtlasModes(signal?: AbortSignal): Promise<AtlasMode[]> {
+  const response = await apiClient.get<{ modes: AtlasMode[] }>(`${BASE}/modes`, { signal });
+  return response.data.modes;
+}
 
 /** The active conversation of a scope (trip or Dashboard), or `null` before the first message. */
 export async function getActiveConversation(

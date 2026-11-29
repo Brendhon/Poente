@@ -2,6 +2,7 @@ import { ArrowDown } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, cn, Skeleton, StateFeedback } from '@/shared/ui';
 import { useAtlasConversation, useConversationControls } from '../hooks/useAtlasConversation';
+import { useAtlasMode } from '../hooks/useAtlasMode';
 import { useAtlasSend, type AtlasDraft } from '../hooks/useAtlasSend';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type { ArchivedConversation as Archived, AtlasFocus } from '../model/atlas-types';
@@ -46,7 +47,8 @@ export function AtlasChat({
 }: AtlasChatProps) {
   const { activeQuery, historyQuery, conversation, turns, compactedUntil } =
     useAtlasConversation(tripId);
-  const { live, send, retry, dismiss } = useAtlasSend(tripId, conversation);
+  const atlasMode = useAtlasMode();
+  const { live, send, retry, dismiss } = useAtlasSend(tripId, conversation, atlasMode.mode);
   const { compact, restart } = useConversationControls(tripId, conversation?.id ?? null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -260,6 +262,11 @@ export function AtlasChat({
               focusLabel={focusLabel}
               onClearFocus={onClearFocus}
               onSend={(text) => handleSend({ text })}
+              modePicker={
+                atlasMode.deepAvailable
+                  ? { mode: atlasMode.mode, onChange: atlasMode.setMode }
+                  : undefined
+              }
             />
           </div>
         </div>
