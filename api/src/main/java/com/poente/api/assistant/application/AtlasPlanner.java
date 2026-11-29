@@ -13,6 +13,7 @@ import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.*;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -54,8 +55,15 @@ public class AtlasPlanner {
         final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
         final Set<String> sentDays = new HashSet<>();
+        /** Itinerary days already in the context, as the itinerary read returns them. */
+        final List<Object> readDays = new ArrayList<>();
         Intent intent;
         boolean itineraryRead, webSearched, repeatedMoveRead;
+        /**
+         * The last rejection added a day the planner had not seen, so its retry is not counted as
+         * an error, once per turn.
+         */
+        boolean dayAdded, freeRetryUsed;
         int reads, errors;
 
         PlanningTurn(AuthPrincipal principal, UUID trip, List<AssistantMessage> messages) {
@@ -104,7 +112,10 @@ public class AtlasPlanner {
                         invalid instanceof Rejected rejected
                                 ? rejected.reason.logName
                                 : invalid.getClass().getSimpleName());
-                if (++turn.errors > 1) return clarify();
+                boolean free = turn.dayAdded && !turn.freeRetryUsed;
+                turn.dayAdded = false;
+                if (free) turn.freeRetryUsed = true;
+                else if (++turn.errors > 1) return clarify();
                 messages.add(
                         new AssistantMessage(
                                 AssistantMessage.Role.USER,
@@ -243,6 +254,7 @@ public class AtlasPlanner {
                 return null;
             }
             data = fresh;
+            turn.readDays.addAll(fresh);
         }
         String result = json.writeValueAsString(data);
         if (result.length() > 16000)
@@ -274,6 +286,21 @@ public class AtlasPlanner {
         if (!Set.of("single", "multi").contains(mode)) throw new IllegalArgumentException();
         var labels = new ArrayList<String>();
         for (var v : array(n, "choices", 0, 8)) labels.add(label(v));
+        // Choosing among same-titled activities may mean several of them, as the move allows.
+        if (turn.intent == Intent.MOVE_ACTIVITY && labels.size() > 1) {
+            // The planner may have read only the destination day; then the whole trip is checked.
+            List<Object> days = turn.readDays;
+            if (!MoveAmbiguity.offersTwins(days, labels) && MoveAmbiguity.namesTimes(labels))
+                days = tripDays(turn);
+            if (MoveAmbiguity.offersTwins(days, labels)) {
+                String repeated = turn.ambiguity.repeatedTwinsDay(days, labels);
+                if (repeated != null) {
+                    sendDay(turn, repeated, days);
+                    throw new Rejected(Rejection.REPEATED_QUESTION);
+                }
+                mode = "multi";
+            }
+        }
         return question(prompt, mode, labels);
     }
 
@@ -305,6 +332,7 @@ public class AtlasPlanner {
                     || turn.intent == Intent.MOVE_ACTIVITY
                             && cmd.action() != Capability.moveActivities)
                 throw new IllegalArgumentException();
+            if (cmd.action() == Capability.moveActivities) cmd = withCanonicalIds(cmd);
             String target =
                     switch (cmd.action()) {
                         case createActivity -> UUID.randomUUID().toString();
@@ -318,14 +346,14 @@ public class AtlasPlanner {
                 var source =
                         json.createObjectNode()
                                 .put("date", cmd.args().path("sourceDate").asString(""));
-                var ask =
-                        turn.ambiguity.check(
-                                tools.read(
-                                        turn.principal,
-                                        turn.trip,
-                                        new Command(Capability.itinerary, source)),
-                                cmd);
+                var sourceDay =
+                        tools.read(
+                                turn.principal, turn.trip, new Command(Capability.itinerary, source));
+                cmd = turn.ambiguity.withChosenTwins(sourceDay, cmd);
+                var ask = turn.ambiguity.check(sourceDay, cmd);
                 if (ask != null) return question(ask.text(), "multi", ask.choices());
+                if (!onSourceDay(turn, source, sourceDay, cmd))
+                    throw new IllegalArgumentException("Move targets are not on their source day");
             }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
@@ -341,6 +369,87 @@ public class AtlasPlanner {
                                                 .contains(i.command().action())))
             throw new IllegalArgumentException();
         return new Result(List.of(), items, "Revise as alterações antes de confirmar.");
+    }
+
+    /**
+     * Whether every activity the move names is on its source day. When one is not, the planner
+     * never saw that day's IDs, so the day joins the context for its corrected step, unless it is
+     * already there.
+     */
+    private boolean onSourceDay(PlanningTurn turn, JsonNode source, Object days, Command move) {
+        String date = source.path("date").asString("");
+        var onDay = MoveAmbiguity.activityIdsOn(days, date);
+        boolean found = true;
+        for (var id : move.args().path("activityIds")) found &= onDay.contains(id.asString(""));
+        if (!found) sendDay(turn, date, days);
+        return found;
+    }
+
+    /**
+     * The move with each activity ID in its canonical lower-case UUID form, so every check
+     * compares it with the itinerary's IDs; text that is no UUID is kept for those checks to
+     * reject.
+     */
+    private Command withCanonicalIds(Command move) {
+        if (!move.args().path("activityIds").isArray()) return move;
+        var args = (tools.jackson.databind.node.ObjectNode) move.args().deepCopy();
+        var ids = args.putArray("activityIds");
+        for (var id : move.args().path("activityIds")) {
+            String text = id.asString("");
+            try {
+                ids.add(UUID.fromString(text).toString());
+            } catch (IllegalArgumentException notUuid) {
+                ids.add(text);
+            }
+        }
+        return new Command(move.action(), args);
+    }
+
+    /** Every day of the trip, read page by page as the planner's itinerary read returns them. */
+    private List<Object> tripDays(PlanningTurn turn) {
+        var days = new ArrayList<Object>();
+        var args = json.createObjectNode();
+        while (tools.read(turn.principal, turn.trip, new Command(Capability.itinerary, args))
+                        instanceof List<?> page
+                && !page.isEmpty()
+                && page.getLast() instanceof Map<?, ?> last) {
+            days.addAll(page);
+            args =
+                    json.createObjectNode()
+                            .put(
+                                    "date",
+                                    LocalDate.parse(String.valueOf(last.get("date")))
+                                            .plusDays(1)
+                                            .toString());
+        }
+        return days;
+    }
+
+    /**
+     * Adds {@code date} from an itinerary read to the context, as the planner's own read would,
+     * unless that day is already there.
+     */
+    private void sendDay(PlanningTurn turn, String date, Object days) {
+        if (!(days instanceof List<?> list)) return;
+        var day =
+                list.stream()
+                        .filter(d -> d instanceof Map<?, ?> m && date.equals(String.valueOf(m.get("date"))))
+                        .distinct()
+                        .limit(1)
+                        .toList();
+        if (day.isEmpty() || !turn.sentDays.add(date)) return;
+        turn.readDays.addAll(day);
+        turn.dayAdded = true;
+        turn.messages.add(
+                new AssistantMessage(
+                        AssistantMessage.Role.USER,
+                        "Resultado de "
+                                + Capability.itinerary
+                                + " para "
+                                + json.createObjectNode().put("date", date)
+                                + ": "
+                                + json.writeValueAsString(day),
+                        Instant.now()));
     }
 
     private static String correctionFor(RuntimeException invalid, Capability capability) {
@@ -369,7 +478,9 @@ public class AtlasPlanner {
         /** Trip choices offered before reading the itinerary they should come from. */
         UNGROUNDED_QUESTION("UngroundedQuestionException", "ungrounded"),
         /** A question with a single option, or with no options and no actual question. */
-        DEGENERATE_QUESTION("DegenerateQuestionException", "degenerate");
+        DEGENERATE_QUESTION("DegenerateQuestionException", "degenerate"),
+        /** The same-titled activities asked about again right after the traveler picked. */
+        REPEATED_QUESTION("RepeatedQuestionException", "repeated");
 
         /** Kept as the former exception names so rejection logs stay comparable. */
         final String logName;

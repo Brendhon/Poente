@@ -37,7 +37,7 @@ class AtlasPromptsTest {
         assertThat(AtlasPrompts.correction("duplicate", "Praia")).contains("\"Praia\" nesse dia");
         for (var key :
                 new String[] {
-                    "advice", "confirmation", "ungrounded", "degenerate", "format", "move"
+                    "advice", "confirmation", "ungrounded", "degenerate", "repeated", "format", "move"
                 })
             assertThat(AtlasPrompts.correction(key)).isNotBlank().doesNotContain("%s");
         assertThatThrownBy(() -> AtlasPrompts.correction("unknown"))

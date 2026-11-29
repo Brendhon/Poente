@@ -163,4 +163,133 @@ class MoveAmbiguityTest {
         elsewhere.args().put("sourceDate", "2027-03-12");
         assertThat(request("Mova o Passeio").check(ITINERARY, elsewhere)).isNull();
     }
+
+    @Test
+    void aLabelInTheModelsOwnWordsResolvesTheQuestion() {
+        assertThat(
+                        request("Escolha do turno 7 [2]: Passeio (sem horário)")
+                                .check(WITH_UNTIMED, move(UNTIMED)))
+                .isNull();
+        assertThat(
+                        request("Escolha do turno 7 [1]: Passeio (sem horário definido)")
+                                .check(WITH_UNTIMED, move(MORNING)))
+                .isNotNull();
+    }
+
+    @Test
+    void theSourceDayListsItsActivityIds() {
+        assertThat(MoveAmbiguity.activityIdsOn(ITINERARY, DAY))
+                .containsExactlyInAnyOrder(MORNING, AFTERNOON, BEACH);
+        assertThat(MoveAmbiguity.activityIdsOn(ITINERARY, "2027-03-11")).isEmpty();
+    }
+
+    @Test
+    void choicesNamingSameTitledActivitiesOfferTwins() {
+        List<Object> days = new ArrayList<>(ITINERARY);
+        assertThat(MoveAmbiguity.offersTwins(days, List.of("Passeio das 09:00", "Passeio (15h)")))
+                .isTrue();
+        assertThat(MoveAmbiguity.offersTwins(days, List.of("Passeio às 09:00", "Praia")))
+                .isFalse();
+        assertThat(MoveAmbiguity.offersTwins(days, List.of("Passeio às 09:00"))).isFalse();
+        assertThat(MoveAmbiguity.offersTwins(days, List.of("11 de março", "12 de março")))
+                .isFalse();
+        // Naming the title without telling the twins apart asks something else, such as a date.
+        assertThat(
+                        MoveAmbiguity.offersTwins(
+                                days, List.of("Passeio no dia 11", "Passeio no dia 12")))
+                .isFalse();
+    }
+
+    @Test
+    void aPickOfSeveralTwinsMovesExactlyThose() {
+        var both = request("Escolha do turno 7 [1, 2]: Passeio das 09:00, Passeio às 15:00");
+        var adjusted = both.withChosenTwins(ITINERARY, move(MORNING));
+        assertThat(adjusted.args().path("activityIds").valueStream().map(n -> n.asString()))
+                .containsExactly(MORNING, AFTERNOON);
+        assertThat(both.check(ITINERARY, adjusted)).isNull();
+        // A pick of one twin drops the other, and a move of something else is left alone.
+        var one = request("Escolha do turno 7 [2]: Passeio às 15:00");
+        assertThat(
+                        one.withChosenTwins(ITINERARY, move(MORNING, AFTERNOON))
+                                .args()
+                                .path("activityIds")
+                                .valueStream()
+                                .map(n -> n.asString()))
+                .containsExactly(AFTERNOON);
+        var beach = move(BEACH);
+        assertThat(both.withChosenTwins(ITINERARY, beach)).isSameAs(beach);
+        // Typed words are not a pick; the question rule handles them.
+        var typed = move(MORNING);
+        assertThat(request("Mova os dois passeios das 9h e 15h").withChosenTwins(ITINERARY, typed))
+                .isSameAs(typed);
+    }
+
+    @Test
+    void onlyTheSameTwinsAskedRightAfterAPickAmongThemRepeatTheQuestion() {
+        List<Object> days = new ArrayList<>(ITINERARY);
+        var twins = List.of("Passeio às 09:00", "Passeio às 15:00");
+        var picked = request("Escolha do turno 7 [1]: Passeio às 09:00");
+        assertThat(picked.repeatedTwinsDay(days, twins)).isEqualTo(DAY);
+        assertThat(picked.repeatedTwinsDay(days, List.of("Passeio no dia 11", "Passeio no dia 12")))
+                .isNull();
+        assertThat(request("Escolha do turno 7 [1]: 11 de março").repeatedTwinsDay(days, twins))
+                .isNull();
+        assertThat(request("Mova o Passeio das 9h").repeatedTwinsDay(days, twins)).isNull();
+    }
+
+    @Test
+    void titlesWithBracketsStillMatchWordByWord() {
+        List<Object> shows =
+                List.of(
+                        Map.of(
+                                "date",
+                                DAY,
+                                "activities",
+                                List.of(
+                                        Arrays.asList("s20", "Show (acústico)", LocalTime.of(20, 0), null),
+                                        Arrays.asList("s22", "Show (acústico)", LocalTime.of(22, 0), null))));
+        assertThat(
+                        MoveAmbiguity.offersTwins(
+                                shows, List.of("Show (acústico) às 20:00", "Show (acústico) às 22:00")))
+                .isTrue();
+        var move = move("s20");
+        assertThat(request("Mova o Show acústico das 20h").check(shows, move)).isNull();
+    }
+
+    @Test
+    void wordsTypedAfterThePickAreNoPick() {
+        var picked = request("Escolha do turno 7 [1]: Passeio às 09:00 — menos o das 15h");
+        assertThat(
+                        picked.withChosenTwins(ITINERARY, move(MORNING, AFTERNOON))
+                                .args()
+                                .path("activityIds")
+                                .valueStream()
+                                .map(n -> n.asString()))
+                .containsExactly(MORNING);
+    }
+
+    @Test
+    void theSameTwinsOnSeveralDaysLeaveThePickedDayUnknown() {
+        List<Object> days =
+                List.of(
+                        ITINERARY.getFirst(),
+                        Map.of(
+                                "date",
+                                "2027-03-12",
+                                "activities",
+                                List.of(
+                                        Arrays.asList("x9", "Passeio", LocalTime.of(9, 0), null),
+                                        Arrays.asList("x15", "Passeio", LocalTime.of(15, 0), null))));
+        var twins = List.of("Passeio às 09:00", "Passeio às 15:00");
+        assertThat(MoveAmbiguity.offersTwins(days, twins)).isTrue();
+        assertThat(request("Escolha do turno 7 [1]: Passeio às 09:00").repeatedTwinsDay(days, twins))
+                .isNull();
+    }
+
+    @Test
+    void onlyLabelsWithTimesCanNameTwins() {
+        assertThat(MoveAmbiguity.namesTimes(List.of("Passeio às 09:00", "Trilha (sem horário)")))
+                .isTrue();
+        assertThat(MoveAmbiguity.namesTimes(List.of("Passeio no dia 11", "13/04"))).isFalse();
+    }
 }

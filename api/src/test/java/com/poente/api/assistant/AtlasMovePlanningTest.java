@@ -276,4 +276,111 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
                 .isEqualTo(day);
     }
+
+    @Test
+    void aMoveWithoutSourceDayIdsSeesThatDayAndTwinQuestionsTakeSeveralPicks() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
+        activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        // Only the destination day is read, so the planner has no ID for the source day.
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-passeio-0900"))
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context)
+                                    .anyMatch(
+                                            m ->
+                                                    m.content().contains("2027-03-10")
+                                                            && m.content()
+                                                                    .contains(morning.id().toString()));
+                            assertThat(lastMessage(call)).contains("UUIDs");
+                            // The same ID in upper case still names the activity.
+                            return moveStep(
+                                    "2027-03-10",
+                                    "2027-03-11",
+                                    morning.id().toString().toUpperCase(Locale.ROOT));
+                        });
+        var turn = turn(c, "Escolha do turno 3 [1]: Passeio às 09:00");
+        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        assertThat(block.path("type").asString()).isEqualTo("proposal");
+        assertThat(block.toString()).contains(morning.id().toString());
+
+        // The planner's own question about the twins lets the traveler pick both, even when it
+        // read only the destination day; a question about dates stays as asked.
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(
+                        questionStep("single", "Qual passeio?", "Passeio das 09:00", "Passeio das 15:00"))
+                .thenReturn(
+                        questionStep("single", "Para qual dia?", "Passeio no dia 11", "Passeio no dia 12"));
+        var ask = turn(c, "Mova o Passeio para o dia 11");
+        var question = chat.reply(principal(), c, ask, ignored -> {}).blocks().getFirst();
+        assertThat(question.path("type").asString()).isEqualTo("question");
+        assertThat(question.path("mode").asString()).isEqualTo("multi");
+        var dates = turn(c, "Escolha do turno 4 [1]: Passeio das 09:00");
+        var dateQuestion = chat.reply(principal(), c, dates, ignored -> {}).blocks().getFirst();
+        assertThat(dateQuestion.path("mode").asString()).isEqualTo("single");
+        assertThat(getActivity.execute(principal(), trip, morning.id()).startDate()).isEqualTo(day);
+    }
+
+    @Test
+    void aPickOfBothTwinsIsNeitherAskedAgainNorNarrowedToOne() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
+        var afternoon = activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-10"));
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("já escolheu");
+                            // Only one of the picked twins: the server moves both.
+                            return moveStep("2027-03-10", "2027-03-11", morning.id());
+                        });
+        var turn =
+                turn(c, "Escolha do turno 3 [1, 2]: Passeio às 09:00, Passeio às 15:00");
+        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        assertThat(block.path("type").asString()).isEqualTo("proposal");
+        assertThat(block.path("items").size()).isEqualTo(2);
+        assertThat(block.toString()).contains(morning.id().toString(), afternoon.id().toString());
+    }
+
+    @Test
+    void aRejectionThatShowsAnUnseenDayDoesNotUseUpTheRetryOncePerTurn() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
+        var afternoon = activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
+        var twins = questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00");
+        planAt(PlanningStage.MOVE_DECISION)
+                // Rejected, and the source day joins the context: no error counted.
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-passeio-0900"))
+                // Rejected as a repeated question with nothing new to show: the one retry left.
+                .thenReturn(twins)
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
+        var turn =
+                turn(c, "Escolha do turno 3 [1, 2]: Passeio às 09:00, Passeio às 15:00");
+        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        assertThat(block.path("type").asString()).isEqualTo("proposal");
+        assertThat(block.toString()).contains(morning.id().toString(), afternoon.id().toString());
+
+        // A second unseen day in the same turn counts as an error, so the turn still ends.
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-a"))
+                .thenReturn(moveStep("2027-03-12", "2027-03-11", "uuid-b"))
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-c"))
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
+        var again = turn(c, "Mova o Passeio das 9h para o dia 11");
+        assertThat(chat.reply(principal(), c, again, ignored -> {}).blocks()).isEmpty();
+    }
 }

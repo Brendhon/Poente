@@ -32,6 +32,9 @@ final class MoveAmbiguity {
 
     private final String request;
 
+    /** The traveler's latest message when it answers a question with picked choices, else "". */
+    private final String choice;
+
     MoveAmbiguity(List<AssistantMessage> messages) {
         var words = new ArrayDeque<String>();
         int last = messages.size() - 1;
@@ -46,6 +49,52 @@ final class MoveAmbiguity {
                     i -= 2) words.addFirst(messages.get(i - 1).content());
         }
         request = normalize(String.join("\n", words));
+        String latest = words.isEmpty() ? "" : normalize(words.getLast());
+        // Free text the traveler adds after the picked labels ("— menos o das 15h") is no pick.
+        int typed = latest.indexOf('—');
+        choice =
+                latest.startsWith("escolha do turno")
+                        ? (typed < 0 ? latest : latest.substring(0, typed))
+                        : "";
+    }
+
+    /**
+     * {@code move} with exactly the same-titled activities the traveler just picked, for each
+     * group of them on its source day that the move touches; unchanged without such a pick.
+     */
+    Command withChosenTwins(Object itinerary, Command move) {
+        if (choice.isEmpty()) return move;
+        var ids = new LinkedHashSet<String>();
+        for (var id : move.args().path("activityIds")) ids.add(id.asString(""));
+        boolean changed = false;
+        String source = move.args().path("sourceDate").asString("");
+        for (var same : twinsOn(itinerary, source).values()) {
+            var picked = same.stream().filter(a -> identified(a, choice)).toList();
+            if (same.size() < 2 || picked.isEmpty() || same.stream().noneMatch(a -> ids.contains(a.id())))
+                continue;
+            for (var a : same) changed |= picked.contains(a) ? ids.add(a.id()) : ids.remove(a.id());
+        }
+        if (!changed) return move;
+        var args = (tools.jackson.databind.node.ObjectNode) move.args().deepCopy();
+        var list = args.putArray("activityIds");
+        ids.forEach(list::add);
+        return new Command(move.action(), args);
+    }
+
+    /**
+     * The day of the same-titled activities {@code labels} offer when the traveler just picked
+     * among those same activities, or null when the question asks something new.
+     */
+    String repeatedTwinsDay(List<Object> itinerary, List<String> labels) {
+        if (choice.isEmpty()) return null;
+        var days =
+                offeredTwins(itinerary, labels).stream()
+                        .filter(o -> o.getValue().stream().anyMatch(a -> identified(a, choice)))
+                        .map(Map.Entry::getKey)
+                        .distinct()
+                        .toList();
+        // The same twins on several days leave the picked day unknown, so nothing is repeated.
+        return days.size() == 1 ? days.getFirst() : null;
     }
 
     /**
@@ -64,7 +113,7 @@ final class MoveAmbiguity {
             if (labels.stream().map(MoveAmbiguity::normalize).distinct().count() < same.size())
                 continue;
             boolean clear =
-                    chosen.stream().allMatch(this::identified)
+                    chosen.stream().allMatch(a -> identified(a, request))
                             || chosen.size() == same.size() && plural(same.getFirst().title());
             if (!clear) {
                 String title = same.getFirst().title();
@@ -74,7 +123,7 @@ final class MoveAmbiguity {
         return null;
     }
 
-    private boolean identified(SameDayActivity a) {
+    private static boolean identified(SameDayActivity a, String words) {
         String title = Pattern.quote(normalize(a.title()));
         String subject = "(?:" + title + "|\\b(?:o|a|aquele|aquela)(?=" + NEAR_TIME + "\\d))";
         String when =
@@ -87,7 +136,7 @@ final class MoveAmbiguity {
                                         ? "(?:00)?"
                                         : "%02d".formatted(a.start().getMinute()))
                                 + "(?!\\d)";
-        return Pattern.compile("(?U)\\b" + subject + NEAR_TIME + when).matcher(request).find();
+        return Pattern.compile("(?U)\\b" + subject + NEAR_TIME + when).matcher(words).find();
     }
 
     /** The title in the plural, e.g. "passeios de barco", "jantares", "paes". */
@@ -138,9 +187,56 @@ final class MoveAmbiguity {
                 : content.substring(start + AtlasPlanner.TRAVELER_MESSAGE.length());
     }
 
+    /** Lower case without accents or brackets, so "Trilha (sem horário)" reads as its words. */
     private static String normalize(String text) {
         return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
+                .replaceAll("[()\\[\\]{}\"*_]", " ")
+                .replaceAll("\\s+", " ")
+                .strip()
                 .toLowerCase(Locale.ROOT);
+    }
+
+    /** The IDs of the activities listed on {@code date} in an itinerary read. */
+    static Set<String> activityIdsOn(Object itinerary, String date) {
+        var ids = new HashSet<String>();
+        for (var same : twinsOn(itinerary, date).values())
+            for (var a : same) ids.add(a.id());
+        return ids;
+    }
+
+    /**
+     * Whether at least two labels each pick out one of several same-titled activities on a read
+     * day by its time, as in "Passeio às 09:00" and "Passeio das 15h"; "Passeio no dia 11" does
+     * not.
+     */
+    static boolean offersTwins(List<Object> itinerary, List<String> labels) {
+        return !offeredTwins(itinerary, labels).isEmpty();
+    }
+
+    /** Whether every label gives a time or says "sem horário", as a label naming a twin does. */
+    static boolean namesTimes(List<String> labels) {
+        return labels.stream().allMatch(l -> TIME_LABEL.matcher(normalize(l)).find());
+    }
+
+    private static final Pattern TIME_LABEL =
+            Pattern.compile("\\d{1,2}\\s*(?:h|:|horas?)|sem horario");
+
+    /** Each date with same-titled activities that every label picks one of. */
+    private static List<Map.Entry<String, List<SameDayActivity>>> offeredTwins(
+            List<Object> itinerary, List<String> labels) {
+        var offered = new ArrayList<Map.Entry<String, List<SameDayActivity>>>();
+        if (labels.size() < 2) return offered;
+        for (var d : itinerary) {
+            if (!(d instanceof Map<?, ?> day)) continue;
+            String date = String.valueOf(day.get("date"));
+            for (var same : twinsOn(itinerary, date).values())
+                if (same.size() > 1
+                        && labels.stream()
+                                .allMatch(
+                                        l -> same.stream().anyMatch(a -> identified(a, normalize(l)))))
+                    offered.add(Map.entry(date, same));
+        }
+        return offered;
     }
 }

@@ -176,6 +176,26 @@ abstract class AtlasTestSupport {
                         + "\"}}");
     }
 
+    /** A single move proposal; {@code ids} may be any text, as a model could write it. */
+    AiProvider.Step moveStep(String sourceDate, String destinationDate, Object... ids) {
+        var args = json.createObjectNode().put("sourceDate", sourceDate);
+        args.put("destinationDate", destinationDate);
+        var list = args.putArray("activityIds");
+        for (var id : ids) list.add(id.toString());
+        var step = json.createObjectNode().put("type", "proposal");
+        step.putArray("items").addObject().put("action", "moveActivities").set("args", args);
+        return step(step.toString());
+    }
+
+    /** A planner question in {@code mode} offering {@code choices}. */
+    AiProvider.Step questionStep(String mode, String text, String... choices) {
+        var step = json.createObjectNode().put("type", "question").put("mode", mode);
+        step.put("text", text);
+        var list = step.putArray("choices");
+        for (var choice : choices) list.add(choice);
+        return step(step.toString());
+    }
+
     /** A new turn in {@code conversation} with the traveler's {@code text}. */
     Turn turn(UUID conversation, String text) {
         return store.reserve(owner.id(), conversation, UUID.randomUUID(), text).turn();
