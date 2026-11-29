@@ -32,6 +32,7 @@ const STATUS_BADGES = {
   confirmed: { label: 'Confirmado', variant: 'success' },
   rejected: { label: 'Recusado', variant: 'neutral' },
   unavailable: { label: 'Indisponível', variant: 'warning' },
+  pending: { label: 'Não decidida', variant: 'neutral' },
 } as const;
 
 function activityIdOf(item: ProposalItem): string | null {
@@ -45,6 +46,8 @@ export interface ProposalItemRowProps {
   item: ProposalItem;
   tripId: string | null;
   isPending: boolean;
+  /** An archived conversation: a pending item stays undecided, with no actions. */
+  readOnly?: boolean;
   onConfirm: () => void;
   onReject: () => void;
 }
@@ -54,20 +57,22 @@ export function ProposalItemRow({
   item,
   tripId,
   isPending,
+  readOnly = false,
   onConfirm,
   onReject,
 }: ProposalItemRowProps) {
   const { action } = item.preview.command;
   const Icon = ACTION_ICONS[action];
   const changes = describeChanges(item);
-  const status = item.status === 'pending' ? null : STATUS_BADGES[item.status];
+  const decidable = item.status === 'pending' && !readOnly;
+  const status = decidable ? null : STATUS_BADGES[item.status];
   const activityId = activityIdOf(item);
   return (
     <li
       key={item.id}
       className={cn(
         'space-y-2 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3',
-        item.status !== 'pending' && 'opacity-80',
+        !decidable && 'opacity-80',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -110,7 +115,7 @@ export function ProposalItemRow({
         </dl>
       ) : null}
 
-      {item.status === 'pending' && moveConflicts(item).length > 0 ? (
+      {decidable && moveConflicts(item).length > 0 ? (
         <p className="text-xs text-warning">Cria conflito de horário com outra atividade.</p>
       ) : null}
 
@@ -132,7 +137,7 @@ export function ProposalItemRow({
         </Link>
       ) : null}
 
-      {item.status === 'pending' ? (
+      {decidable ? (
         <div className="flex flex-wrap gap-2 pt-1">
           <Button
             variant="ghost"

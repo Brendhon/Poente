@@ -14,6 +14,8 @@ export interface ProposalCardProps {
   tripId: string | null;
   onTripCreated?: (tripId: string) => void;
   onTripDeleted?: () => void;
+  /** An archived conversation: shows each item's final state without any decision. */
+  readOnly?: boolean;
 }
 
 export function ProposalCard({
@@ -22,13 +24,14 @@ export function ProposalCard({
   tripId,
   onTripCreated,
   onTripDeleted,
+  readOnly = false,
 }: ProposalCardProps) {
   const decision = useProposalDecision(conversationId, card);
   const [acceptOverlaps, setAcceptOverlaps] = useState(false);
   const [stale, setStale] = useState(false);
   const [deleting, setDeleting] = useState<ProposalItem | null>(null);
   const pending = pendingItems(card);
-  const hasConflicts = pending.some((item) => moveConflicts(item).length > 0);
+  const hasConflicts = !readOnly && pending.some((item) => moveConflicts(item).length > 0);
   const error = decision.isError ? getAtlasErrorMessage(decision.error) : null;
 
   function decide(input: DecisionInput) {
@@ -64,6 +67,7 @@ export function ProposalCard({
             item={item}
             tripId={tripId}
             isPending={decision.isPending}
+            readOnly={readOnly}
             onReject={() => decide({ action: 'reject', itemIds: [item.id] })}
             onConfirm={() =>
               item.preview.command.action === 'deleteTrip'
@@ -86,7 +90,7 @@ export function ProposalCard({
         </label>
       ) : null}
 
-      {canDecideAll(card) ? (
+      {!readOnly && canDecideAll(card) ? (
         <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-3">
           <Button
             variant="secondary"

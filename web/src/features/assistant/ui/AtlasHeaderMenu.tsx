@@ -1,13 +1,19 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Archive, Info, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Archive, History, Info, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
+import { useState, type RefObject } from 'react';
 import { Button, ConfirmDialog } from '@/shared/ui';
+import type { ArchivedConversation } from '../model/atlas-types';
+import { ArchivedConversationsDialog } from './ArchivedConversationsDialog';
 import { ConversationDetailsDialog } from './ConversationDetailsDialog';
 
 const itemClass =
   'flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-disabled:cursor-default data-disabled:opacity-50 data-highlighted:bg-bg-elevated data-highlighted:ring-2 data-highlighted:ring-inset data-highlighted:ring-accent-text';
 
 export interface AtlasHeaderMenuProps {
+  /** Scope of the archived conversations: the open trip, or null for the Dashboard. */
+  tripId: string | null;
+  /** The menu trigger, where focus returns when the archived view closes. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
   /** Null before the first message: there is nothing to detail yet. */
   conversationId: string | null;
   canCompact: boolean;
@@ -15,19 +21,23 @@ export interface AtlasHeaderMenuProps {
   isRestarting: boolean;
   onCompact: () => void;
   onRestart: () => void;
+  onOpenArchived: (conversation: ArchivedConversation) => void;
 }
 
 export function AtlasHeaderMenu({
+  tripId,
+  triggerRef,
   conversationId,
   canCompact,
   canRestart,
   isRestarting,
   onCompact,
   onRestart,
+  onOpenArchived,
 }: AtlasHeaderMenuProps) {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [archivedOpen, setArchivedOpen] = useState(false);
   return (
     <>
       <DropdownMenu.Root>
@@ -63,6 +73,10 @@ export function AtlasHeaderMenu({
               <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
               Detalhes da conversa
             </DropdownMenu.Item>
+            <DropdownMenu.Item className={itemClass} onSelect={() => setArchivedOpen(true)}>
+              <History className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Conversas anteriores
+            </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
@@ -74,6 +88,13 @@ export function AtlasHeaderMenu({
           returnFocusTo={triggerRef}
         />
       ) : null}
+      <ArchivedConversationsDialog
+        tripId={tripId}
+        open={archivedOpen}
+        onOpenChange={setArchivedOpen}
+        onSelect={onOpenArchived}
+        returnFocusTo={triggerRef}
+      />
       <ConfirmDialog
         open={confirmRestart}
         onOpenChange={setConfirmRestart}

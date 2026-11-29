@@ -10,31 +10,32 @@ import {
   getActiveConversation,
   getConversationHistory,
   getConversationUsage,
+  listArchivedConversations,
   startConversation,
 } from '../api/atlas-api';
-import type { AtlasConversation, AtlasHistoryPage, AtlasTurn } from '../model/atlas-types';
+import type {
+  ArchivedConversationPage,
+  AtlasConversation,
+  AtlasHistoryPage,
+  AtlasTurn,
+} from '../model/atlas-types';
 import { atlasKeys } from './atlas-query-keys';
 
 export const HISTORY_PAGE_SIZE = 30;
+const ARCHIVED_PAGE_SIZE = 20;
 
 export type HistoryData = InfiniteData<AtlasHistoryPage, number>;
 
-/** The scope's active conversation and its history, oldest turn first. */
-export function useAtlasConversation(tripId: string | null) {
-  const activeQuery = useQuery({
-    queryKey: atlasKeys.active(tripId),
-    queryFn: ({ signal }) => getActiveConversation(tripId, signal),
-  });
-  const conversation = activeQuery.data ?? null;
-
+/** A conversation's history, oldest turn first; idle while `conversationId` is null. */
+export function useConversationHistory(conversationId: string | null) {
   const historyQuery = useInfiniteQuery({
-    queryKey: atlasKeys.history(conversation?.id ?? ''),
+    queryKey: atlasKeys.history(conversationId ?? ''),
     queryFn: ({ pageParam, signal }) =>
-      getConversationHistory(conversation!.id, pageParam, HISTORY_PAGE_SIZE, signal),
+      getConversationHistory(conversationId!, pageParam, HISTORY_PAGE_SIZE, signal),
     initialPageParam: 0,
     getNextPageParam: (last) =>
       (last.page + 1) * last.size < last.total ? last.page + 1 : undefined,
-    enabled: Boolean(conversation),
+    enabled: Boolean(conversationId),
     // A turn still pending after a reload resolves on the server; poll until it does.
     refetchInterval: (query) =>
       query.state.data?.pages[0]?.items[0]?.status === 'pending' ? 2000 : false,
@@ -47,12 +48,38 @@ export function useAtlasConversation(tripId: string | null) {
     .flatMap((page) => page.items)
     .filter((turn) => !seen.has(turn.id) && seen.add(turn.id))
     .reverse();
+
+  return { historyQuery, turns, compactedUntil: pages[0]?.compactedUntilMessageId ?? 0 };
+}
+
+/** The scope's active conversation and its history, oldest turn first. */
+export function useAtlasConversation(tripId: string | null) {
+  const activeQuery = useQuery({
+    queryKey: atlasKeys.active(tripId),
+    queryFn: ({ signal }) => getActiveConversation(tripId, signal),
+  });
+  const conversation = activeQuery.data ?? null;
+  const history = useConversationHistory(conversation?.id ?? null);
   const compactedUntil = Math.max(
     conversation?.compactedUntilMessageId ?? 0,
-    pages[0]?.compactedUntilMessageId ?? 0,
+    history.compactedUntil,
   );
 
-  return { activeQuery, historyQuery, conversation, turns, compactedUntil };
+  return { activeQuery, ...history, conversation, compactedUntil };
+}
+
+/** Archived conversations of a scope, read only while the list is open and again on each opening. */
+export function useArchivedConversations(tripId: string | null, open: boolean) {
+  return useInfiniteQuery({
+    queryKey: atlasKeys.archived(tripId),
+    queryFn: ({ pageParam, signal }) =>
+      listArchivedConversations(tripId, pageParam, ARCHIVED_PAGE_SIZE, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last: ArchivedConversationPage) =>
+      (last.page + 1) * last.size < last.total ? last.page + 1 : undefined,
+    enabled: open,
+    staleTime: 0,
+  });
 }
 
 export function useConversationControls(tripId: string | null, conversationId: string | null) {
@@ -72,6 +99,7 @@ export function useConversationControls(tripId: string | null, conversationId: s
     mutationFn: () => startConversation(tripId),
     onSuccess: (conversation) => {
       queryClient.setQueryData(atlasKeys.active(tripId), conversation);
+      void queryClient.invalidateQueries({ queryKey: atlasKeys.archived(tripId) });
     },
   });
 

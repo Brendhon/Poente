@@ -118,7 +118,9 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
    creation to support trip-less planning from the Dashboard and is populated automatically once a
    trip-creation proposal is confirmed. Each trip exposes one active conversation with an explicit
    "Nova conversa" action that archives the previous thread while keeping `conversation_id` records
-   intact.
+   intact. "Conversas anteriores" lists the scope's non-empty archived threads and reopens them
+   read-only: the API refuses new messages and proposal decisions there (409), so continuing a
+   subject happens in the active conversation.
 
 ## Module placement
 

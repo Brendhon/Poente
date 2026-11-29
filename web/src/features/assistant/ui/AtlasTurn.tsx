@@ -34,6 +34,8 @@ export interface AtlasReplyProps {
   streaming?: boolean;
   /** Only the latest reply's question and options still accept an answer. */
   interactive: boolean;
+  /** An archived conversation: proposals show their final state and take no decision. */
+  readOnly?: boolean;
   conversationId: string;
   tripId: string | null;
   onAnswer: (draft: AtlasDraft) => void;
@@ -47,6 +49,7 @@ export function AtlasReply({
   blocks,
   streaming = false,
   interactive,
+  readOnly = false,
   conversationId,
   tripId,
   onAnswer,
@@ -120,6 +123,7 @@ export function AtlasReply({
                 card={block}
                 conversationId={conversationId}
                 tripId={tripId}
+                readOnly={readOnly}
                 onTripCreated={onTripCreated}
                 onTripDeleted={onTripDeleted}
               />
@@ -134,10 +138,17 @@ export function AtlasReply({
   );
 }
 
-export function FailedReply({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export interface FailedReplyProps {
+  message: string;
+  onRetry?: () => void;
+  /** A failure read back later, not one that just happened: no screen-reader alert. */
+  past?: boolean;
+}
+
+export function FailedReply({ message, onRetry, past = false }: FailedReplyProps) {
   return (
     <div
-      role="alert"
+      role={past ? undefined : 'alert'}
       className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
     >
       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />

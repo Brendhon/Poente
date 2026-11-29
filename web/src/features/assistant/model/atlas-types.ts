@@ -6,6 +6,22 @@ export interface AtlasConversation {
   compactedUntilMessageId: number;
 }
 
+/** An archived conversation of a scope; `preview` is its first traveler message. */
+export interface ArchivedConversation {
+  id: string;
+  tripId: string | null;
+  updatedAt: string;
+  preview: string;
+  messageCount: number;
+}
+
+export interface ArchivedConversationPage {
+  items: ArchivedConversation[];
+  total: number;
+  page: number;
+  size: number;
+}
+
 export interface QuestionBlock {
   type: 'question';
   text: string;

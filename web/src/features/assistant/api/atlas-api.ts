@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios';
 import { apiClient } from '@/shared/api/http-client';
 import type {
+  ArchivedConversationPage,
   AtlasConversation,
   AtlasHistoryPage,
   ConversationUsage,
@@ -25,6 +26,20 @@ export async function getActiveConversation(
 /** Starts a conversation; archives the previous active one in the same scope. */
 export async function startConversation(tripId: string | null): Promise<AtlasConversation> {
   const response = await apiClient.post<AtlasConversation>(BASE, tripId ? { tripId } : {});
+  return response.data;
+}
+
+/** Archived conversations of a scope with at least one message, most recently updated first. */
+export async function listArchivedConversations(
+  tripId: string | null,
+  page: number,
+  size: number,
+  signal?: AbortSignal,
+): Promise<ArchivedConversationPage> {
+  const response = await apiClient.get<ArchivedConversationPage>(BASE, {
+    params: { ...(tripId ? { tripId } : {}), page, size },
+    signal,
+  });
   return response.data;
 }
 
