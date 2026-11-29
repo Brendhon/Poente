@@ -48,6 +48,14 @@ function prependTurn(data: HistoryData | undefined, turn: AtlasTurn): HistoryDat
   return { ...data, pages: [{ ...first, items, total: first.total + 1 }, ...rest] };
 }
 
+function draftsTrip(blocks: ReplyBlock[]): boolean {
+  return blocks.some(
+    (block) =>
+      block.type === 'proposal' &&
+      block.items.some((item) => item.preview.command.action === 'createTrip'),
+  );
+}
+
 export function useAtlasSend(tripId: string | null, conversation: AtlasConversation | null) {
   const queryClient = useQueryClient();
   const [live, setLive] = useState<LiveTurn | null>(null);
@@ -112,6 +120,10 @@ export function useAtlasSend(tripId: string | null, conversation: AtlasConversat
           );
           streamingIn.current = null;
           void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(target.id) });
+          // A new trip draft supersedes older ones on the server; read their new state.
+          if (draftsTrip(turn.blocks)) {
+            void queryClient.invalidateQueries({ queryKey: atlasKeys.history(target.id) });
+          }
           setLive(null);
           return;
         } else if (event.type === 'error') {

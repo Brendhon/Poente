@@ -64,6 +64,8 @@ public class ProposalStore implements ProposalRepository {
                                     "pending",
                                     deletionImpact(p, c.tripId(), v)));
             }
+            if (proposals.stream().anyMatch(v -> v.command().action() == Capability.createTrip))
+                supersedeTripCreations(conversation);
             var card = new Card(ReplyBlock.PROPOSAL.type, UUID.randomUUID(), 1, items);
             db.sql("insert into assistant_proposals(id,message_id,items) values(?,?,?::jsonb)")
                     .params(card.id(), turn, json.writeValueAsString(items))
@@ -87,6 +89,46 @@ public class ProposalStore implements ProposalRepository {
                         .update()
                 != 1) throw new ConversationFailure(CONFLICT);
         return result;
+    }
+
+    /** A newer trip draft replaces older pending ones, so only the latest can be confirmed. */
+    private void supersedeTripCreations(UUID conversation) {
+        record Draft(UUID id, long message, int revision, String items) {}
+        var cards =
+                db.sql(
+                                "select p.id,p.message_id,p.revision,p.items::text from"
+                                    + " assistant_proposals p join assistant_messages m on"
+                                    + " p.message_id=m.id where m.conversation_id=? for update of"
+                                    + " p")
+                        .param(conversation)
+                        .query(
+                                (r, i) ->
+                                        new Draft(
+                                                r.getObject(1, UUID.class),
+                                                r.getLong(2),
+                                                r.getInt(3),
+                                                r.getString(4)))
+                        .list();
+        for (var stored : cards) {
+            var items = new ArrayList<>(List.of(json.readValue(stored.items(), Item[].class)));
+            boolean changed = false;
+            for (int i = 0; i < items.size(); i++) {
+                var item = items.get(i);
+                if (item.status().equals("pending")
+                        && item.preview().command().action() == Capability.createTrip) {
+                    items.set(i, new Item(item.id(), "superseded", item.preview()));
+                    changed = true;
+                }
+            }
+            if (changed)
+                saveCard(
+                        new Card(
+                                ReplyBlock.PROPOSAL.type,
+                                stored.id(),
+                                stored.revision() + 1,
+                                items),
+                        stored.message());
+        }
     }
 
     private Preview deletionImpact(AuthPrincipal principal, UUID trip, Preview preview) {

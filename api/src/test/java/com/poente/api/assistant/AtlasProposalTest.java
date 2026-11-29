@@ -360,6 +360,49 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void newerTripDraftSupersedesOlderPendingOneAndKeepsDescriptionAndProfile() {
+        var c = store.create(owner.id(), null).id();
+        var older =
+                offer(
+                        c,
+                        """
+                        [{"action":"createTrip","args":{"name":"Natal","country":{"code":"BR","name":"Brasil"},"startDate":"2027-07-10","endDate":"2027-07-20"}}]
+                        """);
+        var newer =
+                offer(
+                        c,
+                        """
+                        [{"action":"createTrip","args":{"name":"Natal em família","description":"Férias de julho com as crianças.","country":{"code":"BR","name":"Brasil"},"startDate":"2027-07-10","endDate":"2027-07-20","profile":{"travelerCount":4,"groupComposition":"FAMILY_WITH_KIDS","budgetTier":"BUDGET","pace":"RELAXED","groupConstraints":"Alergia a camarão"}}}]
+                        """);
+        String stored =
+                db.sql("select items::text from assistant_proposals where id=?")
+                        .param(older.id())
+                        .query(String.class)
+                        .single();
+        assertThat(json.readTree(stored).at("/0/status").asString()).isEqualTo("superseded");
+        // The card the traveler still sees is stale: confirming returns the superseded state.
+        var stale =
+                proposals.decide(
+                        principal(),
+                        older.id(),
+                        decision(older, "confirm", older.items().getFirst()),
+                        false);
+        assertThat(stale.stale()).isTrue();
+        assertThat(json.valueToTree(stale.result()).at("/items/0/status").asString())
+                .isEqualTo("superseded");
+        assertThat(store.owned(owner.id(), c, false).tripId()).isNull();
+
+        var d = decision(newer, "confirm", newer.items().getFirst());
+        assertThat(proposals.decide(principal(), newer.id(), d, false).stale()).isFalse();
+        var created = trips.execute(principal(), store.owned(owner.id(), c, false).tripId());
+        assertThat(created.description()).isEqualTo("Férias de julho com as crianças.");
+        assertThat(created.profile().travelerCount()).isEqualTo(4);
+        assertThat(created.profile().groupComposition())
+                .isEqualTo(GroupComposition.FAMILY_WITH_KIDS);
+        assertThat(created.profile().groupConstraints()).isEqualTo("Alergia a camarão");
+    }
+
+    @Test
     void proposalNeverMutatesBeforeExplicitConfirmationAndDashboardRejectsTripCapabilities() {
         var c = store.create(owner.id(), null).id();
         UUID trip = proposeTrip(c);

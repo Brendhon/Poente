@@ -52,7 +52,8 @@ export type ProposalAction =
   | 'moveActivities'
   | 'updateProfile';
 
-export type ProposalItemStatus = 'pending' | 'confirmed' | 'rejected' | 'unavailable';
+export type ProposalItemStatus =
+  'pending' | 'confirmed' | 'rejected' | 'unavailable' | 'superseded';
 
 export type JsonRecord = Record<string, unknown>;
 

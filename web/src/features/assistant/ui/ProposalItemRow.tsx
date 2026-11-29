@@ -32,6 +32,7 @@ const STATUS_BADGES = {
   confirmed: { label: 'Confirmado', variant: 'success' },
   rejected: { label: 'Recusado', variant: 'neutral' },
   unavailable: { label: 'Indisponível', variant: 'warning' },
+  superseded: { label: 'Substituída', variant: 'neutral' },
   pending: { label: 'Não decidida', variant: 'neutral' },
 } as const;
 
