@@ -38,6 +38,32 @@ catches it.
   links at the port adapter.
 - Every user-owned endpoint ships an ownership-isolation test ([../CONVENTIONS.md](../CONVENTIONS.md)).
 
+## Atlas live evaluation
+
+`AtlasLiveTest` runs Atlas against the real Gemini models; it is skipped unless
+`-Datlas.live=true` and costs money per turn, so the gate never runs it. Scenarios and extra trips
+are data in `src/test/resources/atlas/`; `AtlasLiveScenariosTest` checks that data in the gate.
+
+```bash
+./mvnw -ntp -Dtest=AtlasLiveTest -Datlas.live=true -Datlas.suite=smoke test
+```
+
+The build fails whenever a scenario fails; read the `Atlas live scenarios=N failures=M` line.
+`-Datlas.scenario=id1,id2` and `-Datlas.repeats=N` narrow or repeat a run.
+
+What a change to `assistant/` needs, after the gate:
+
+| Change | Live run |
+|---|---|
+| Atlas code that sends the model the same bytes | `smoke` suite, once |
+| Prompt, schema, correction, or tool result text | prove which bytes changed, then the affected scenarios in five independent runs (one Maven invocation each) |
+| A new reply block type or block shape | add it to `ReplyBlock` and teach `AtlasLiveChecks` about it (the gate fails until both agree), then `smoke` |
+| A fix for a live failure | the failing scenarios in five independent runs first; the whole matrix only afterwards, as a regression check |
+
+- Repeats inside one Maven invocation are not independent samples; count separate invocations.
+- `ATLAS_EVAL` and `ATLAS_REPLY` lines are parsed by the evaluation aggregator; keep their format.
+- A `PROVIDER_UNAVAILABLE` from a failed HTTP request is the network, not Atlas: rerun that suite.
+
 ## Working conventions
 
 - Keep changes small and focused; never reformat unrelated files.

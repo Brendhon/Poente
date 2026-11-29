@@ -60,6 +60,9 @@ Targeted iteration commands: `pnpm type-check`, `pnpm lint`, `pnpm format:check`
 - If the gate starts a throwaway/test Postgres container, stop and remove it cleanly when done
   without touching the app's development database.
 - If Docker is down and required by tests, report it and ask before attempting workarounds.
+- **A change under `assistant/` is not done on a green gate alone:** run the Atlas live
+  evaluation the change requires ([api/docs/guidelines/quality.md](../../../api/docs/guidelines/quality.md),
+  "Atlas live evaluation") and report its `Atlas live scenarios=N failures=M` line.
 
 ### `deploy/` and Docker scripts
 

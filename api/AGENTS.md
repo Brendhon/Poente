@@ -36,6 +36,8 @@ modular monolith of hexagonal bounded contexts backed by PostgreSQL.
 - **Production secrets have no default:** `application-prod.yml` fails fast when required secrets
   or `CORS_ALLOWED_ORIGINS` are missing -> `security.md`.
 - **Flag every API contract change explicitly** — `web/` consumes this API -> `api.md`.
+- **Atlas changes need a live run the gate does not do** (`smoke` at least; five independent runs
+  for prompt or schema bytes) -> `quality.md`.
 
 ## Working here
 
