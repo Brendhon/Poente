@@ -5,6 +5,7 @@ import static com.poente.api.assistant.domain.ConversationFailure.Reason.*;
 import com.poente.api.assistant.application.AtlasActions;
 import com.poente.api.assistant.application.AtlasActions.*;
 import com.poente.api.assistant.application.AtlasPlanner;
+import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -40,6 +41,11 @@ public class ProposalStore implements ProposalRepository {
             String answer,
             List<JsonNode> blocks,
             List<Preview> proposals) {
+        // A type the live evaluation does not know would pass its checks unseen.
+        for (var block : blocks)
+            if (!ReplyBlock.known(block.path("type").asString("")))
+                throw new IllegalStateException(
+                        "Unknown Atlas reply block: " + block.path("type").asString(""));
         var c = conversations.owned(p.userId(), conversation, true);
         var result = new ArrayList<>(blocks);
         if (!proposals.isEmpty()) {
@@ -58,7 +64,7 @@ public class ProposalStore implements ProposalRepository {
                                     "pending",
                                     deletionImpact(p, c.tripId(), v)));
             }
-            var card = new Card("proposal", UUID.randomUUID(), 1, items);
+            var card = new Card(ReplyBlock.PROPOSAL.type, UUID.randomUUID(), 1, items);
             db.sql("insert into assistant_proposals(id,message_id,items) values(?,?,?::jsonb)")
                     .params(card.id(), turn, json.writeValueAsString(items))
                     .update();
@@ -67,7 +73,7 @@ public class ProposalStore implements ProposalRepository {
         if (!conversations.finish(turn, answer)) throw new ConversationFailure(CONFLICT);
         var stored = new ArrayList<JsonNode>();
         for (var block : result) {
-            if (block.path("type").asString("").equals("sources")) {
+            if (block.path("type").asString("").equals(ReplyBlock.SOURCES.type)) {
                 // A block that only carried suggestions has nothing left to keep.
                 if (block.path("sources").isEmpty()) continue;
                 block = block.deepCopy();
@@ -183,7 +189,7 @@ public class ProposalStore implements ProposalRepository {
         if (c.archived()) throw new ConversationFailure(CONFLICT);
         var items = new ArrayList<>(List.of(json.readValue(s.items(), Item[].class)));
         if (d.revision() != s.revision())
-            return new Outcome(true, new Card("proposal", id, s.revision(), items));
+            return new Outcome(true, new Card(ReplyBlock.PROPOSAL.type, id, s.revision(), items));
         var selection = items.stream().filter(i -> d.itemIds().contains(i.id())).toList();
         if (selection.size() != d.itemIds().size()
                 || selection.stream().anyMatch(i -> !i.status().equals("pending")))
@@ -214,7 +220,7 @@ public class ProposalStore implements ProposalRepository {
                         .anyMatch(i -> i.preview().command().action() == Capability.createTrip)) {
             items.replaceAll(
                     i -> selection.contains(i) ? new Item(i.id(), "unavailable", i.preview()) : i);
-            var card = new Card("proposal", id, s.revision() + 1, items);
+            var card = new Card(ReplyBlock.PROPOSAL.type, id, s.revision() + 1, items);
             saveCard(card, s.message());
             return new Outcome(true, card);
         }
@@ -276,7 +282,7 @@ public class ProposalStore implements ProposalRepository {
                         items.indexOf(i),
                         new Item(i.id(), confirm ? "confirmed" : "rejected", i.preview()));
             }
-        var card = new Card("proposal", id, s.revision() + 1, items);
+        var card = new Card(ReplyBlock.PROPOSAL.type, id, s.revision() + 1, items);
         if (!deleting || !confirm || stale) {
             saveCard(card, s.message());
         }

@@ -327,7 +327,7 @@ public class AtlasPlanner {
         return new Result(
                 List.of(
                         json.valueToTree(
-                                Map.of("type", "options", "text", prompt, "options", options))),
+                                Map.of("type", ReplyBlock.OPTIONS.type, "text", prompt, "options", options))),
                 List.of(),
                 prompt);
     }
@@ -533,7 +533,7 @@ public class AtlasPlanner {
             choices.add(Map.of("id", Integer.toString(choices.size() + 1), "label", label));
         var block =
                 Map.of(
-                        "type", "question",
+                        "type", ReplyBlock.QUESTION.type,
                         "text", prompt,
                         "mode", mode,
                         "choices", choices,
@@ -562,7 +562,7 @@ public class AtlasPlanner {
                         .toList();
         if (sources.isEmpty() && suggestions.isEmpty()) return result;
         var block = new LinkedHashMap<String, Object>();
-        block.put("type", "sources");
+        block.put("type", ReplyBlock.SOURCES.type);
         block.put("sources", sources);
         if (!suggestions.isEmpty()) block.put(SEARCH_SUGGESTIONS, suggestions);
         var blocks = new ArrayList<>(result.blocks());

@@ -170,6 +170,19 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void aReplyBlockOfAnUnknownTypeIsNeverStored() {
+        var c = store.create(owner.id(), null).id();
+        var turn = turn(c, "Olá");
+        var block = json.createObjectNode().put("type", "map");
+        assertThatThrownBy(
+                        () ->
+                                proposals.complete(
+                                        principal(), c, turn.id(), "Oi", List.of(block), List.of()))
+                // The repository layer translates the exception; its message names the type.
+                .hasMessageContaining("Unknown Atlas reply block: map");
+    }
+
+    @Test
     void pickedLabelsFollowTheirIdsInTheOrderSent() throws Exception {
         var c = store.create(owner.id(), null).id();
         planAnyStage()

@@ -1,6 +1,7 @@
 package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
 import com.poente.api.assistant.domain.*;
@@ -56,7 +57,7 @@ public class AtlasController {
         for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
             if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
                 throw new IllegalArgumentException();
-            boolean question = block.path("type").asString("").equals("question");
+            boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
             for (var option : block.path(question ? "choices" : "options")) {
                 String id = option.path(question ? "id" : "placeId").asString();
                 if (choice.ids().contains(id))
