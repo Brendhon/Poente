@@ -7,6 +7,7 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -354,14 +355,29 @@ export function ActivityDetailSheet({
                     Excluir
                   </Button>
 
-                  <Link
-                    to={ROUTES.activityEdit(tripId, activity.id)}
-                    state={{ view: params.get('view'), day: params.get('day') }}
-                    className={buttonVariants({ variant: 'primary' })}
-                  >
-                    <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Editar atividade</span>
-                  </Link>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Link
+                      to={ROUTES.tripDetails(tripId, {
+                        view: params.get('view') ?? undefined,
+                        day: params.get('day') ?? undefined,
+                        atlas: true,
+                        focusActivity: activity.id,
+                      })}
+                      className={buttonVariants({ variant: 'secondary' })}
+                    >
+                      <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                      <span>Pedir ao Atlas</span>
+                    </Link>
+
+                    <Link
+                      to={ROUTES.activityEdit(tripId, activity.id)}
+                      state={{ view: params.get('view'), day: params.get('day') }}
+                      className={buttonVariants({ variant: 'primary' })}
+                    >
+                      <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Editar atividade</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
             ) : null}

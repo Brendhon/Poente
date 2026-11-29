@@ -1,0 +1,148 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { startConversation } from '../api/atlas-api';
+import { sendAtlasMessage } from '../api/atlas-stream';
+import { getAtlasErrorMessage } from '../model/atlas-errors';
+import type {
+  AtlasConversation,
+  AtlasFocus,
+  AtlasSendBody,
+  AtlasTurn,
+  ReplyBlock,
+} from '../model/atlas-types';
+import { atlasKeys } from './atlas-query-keys';
+import type { HistoryData } from './useAtlasConversation';
+
+export interface AtlasDraft {
+  text?: string;
+  /** A pick is sent alone: the stored message cannot tell a note from a label. */
+  choice?: { turnId: number; ids: string[]; labels: string[] };
+  focus?: AtlasFocus;
+}
+
+/** The turn being streamed, shown until it lands in the history cache. */
+export interface LiveTurn {
+  question: string;
+  answer: string;
+  status: 'streaming' | 'failed';
+  error?: string;
+  draft: AtlasDraft;
+}
+
+/** Mirrors the message the API stores for a picked choice, so the cache matches a reload. */
+function questionOf(draft: AtlasDraft): string {
+  if (!draft.choice) return draft.text ?? '';
+  const { turnId, ids, labels } = draft.choice;
+  return `Escolha do turno ${turnId} [${ids.join(', ')}]: ${labels.join(', ')}`;
+}
+
+function prependTurn(data: HistoryData | undefined, turn: AtlasTurn): HistoryData {
+  if (!data) {
+    return {
+      pages: [{ items: [turn], total: 1, page: 0, size: 30, compactedUntilMessageId: 0 }],
+      pageParams: [0],
+    };
+  }
+  const [first, ...rest] = data.pages;
+  const items = [turn, ...first.items.filter((item) => item.id !== turn.id)];
+  return { ...data, pages: [{ ...first, items, total: first.total + 1 }, ...rest] };
+}
+
+export function useAtlasSend(tripId: string | null, conversation: AtlasConversation | null) {
+  const queryClient = useQueryClient();
+  const [live, setLive] = useState<LiveTurn | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const streamingIn = useRef<string | null>(null);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      // The server still finishes an abandoned turn; read it again when the chat reopens.
+      if (streamingIn.current) {
+        void queryClient.invalidateQueries({ queryKey: atlasKeys.history(streamingIn.current) });
+      }
+    },
+    [queryClient],
+  );
+
+  async function send(draft: AtlasDraft) {
+    if (live?.status === 'streaming') return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const question = questionOf(draft);
+    setLive({ question, answer: '', status: 'streaming', draft });
+    try {
+      let target = conversation;
+      if (!target) {
+        target = await startConversation(tripId);
+        // A new conversation has no history yet; seeding it avoids a read racing this turn.
+        queryClient.setQueryData<HistoryData>(atlasKeys.history(target.id), {
+          pages: [{ items: [], total: 0, page: 0, size: 30, compactedUntilMessageId: 0 }],
+          pageParams: [0],
+        });
+        queryClient.setQueryData(atlasKeys.active(tripId), target);
+      }
+      const body: AtlasSendBody = {
+        clientMessageId: crypto.randomUUID(),
+        ...(draft.text ? { text: draft.text } : {}),
+        ...(draft.choice ? { choice: { turnId: draft.choice.turnId, ids: draft.choice.ids } } : {}),
+        ...(draft.focus ? { focus: draft.focus } : {}),
+      };
+      let answer = '';
+      streamingIn.current = target.id;
+      for await (const event of sendAtlasMessage(target.id, body, controller.signal)) {
+        if (event.type === 'delta') {
+          answer += event.text;
+          setLive((current) => (current ? { ...current, answer } : current));
+        } else if (event.type === 'done') {
+          const turn: AtlasTurn = {
+            id: event.id,
+            clientMessageId: body.clientMessageId,
+            question,
+            answer: event.text,
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+            blocks: event.blocks as ReplyBlock[],
+          };
+          // A history read still in flight (e.g. for a just-created conversation) predates this
+          // turn; cancel it so it cannot overwrite the reply.
+          await queryClient.cancelQueries({ queryKey: atlasKeys.history(target.id) });
+          queryClient.setQueryData<HistoryData>(atlasKeys.history(target.id), (data) =>
+            prependTurn(data, turn),
+          );
+          streamingIn.current = null;
+          setLive(null);
+          return;
+        } else if (event.type === 'error') {
+          throw Object.assign(new Error(event.code), { atlasCode: event.code });
+        }
+      }
+      // The stream ended without a reply (e.g. a replayed pending turn): read the history.
+      streamingIn.current = null;
+      await queryClient.invalidateQueries({ queryKey: atlasKeys.history(target.id) });
+      setLive(null);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      streamingIn.current = null;
+      const code = (error as { atlasCode?: string }).atlasCode;
+      setLive((current) =>
+        current
+          ? {
+              ...current,
+              status: 'failed',
+              error: code
+                ? 'O Atlas não conseguiu responder agora. Tente novamente.'
+                : getAtlasErrorMessage(error),
+            }
+          : current,
+      );
+    }
+  }
+
+  return {
+    live,
+    send,
+    retry: () => (live ? send(live.draft) : undefined),
+    dismiss: () => setLive(null),
+  };
+}

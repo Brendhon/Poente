@@ -1,0 +1,236 @@
+import { ArrowDown } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, cn, Skeleton, StateFeedback } from '@/shared/ui';
+import { useAtlasConversation, useConversationControls } from '../hooks/useAtlasConversation';
+import { useAtlasSend, type AtlasDraft } from '../hooks/useAtlasSend';
+import { getAtlasErrorMessage } from '../model/atlas-errors';
+import type { AtlasFocus } from '../model/atlas-types';
+import { AtlasComposer } from './AtlasComposer';
+import { AtlasEmptyState } from './AtlasEmptyState';
+import { AtlasHeaderMenu } from './AtlasHeaderMenu';
+import { AtlasReply, CompactionDivider, FailedReply, TravelerMessage } from './AtlasTurn';
+
+export interface AtlasChatProps {
+  tripId: string | null;
+  title: string;
+  subtitle?: string;
+  /** Extra header controls, such as closing the panel. */
+  headerActions?: ReactNode;
+  starters: string[];
+  focus?: AtlasFocus;
+  focusLabel?: string;
+  onClearFocus?: () => void;
+  onTripCreated?: (tripId: string) => void;
+  onTripDeleted?: () => void;
+  /** `page` centers a reading column; `panel` fills a narrow side column. */
+  layout: 'page' | 'panel';
+  className?: string;
+}
+
+const NEAR_BOTTOM_PX = 80;
+
+export function AtlasChat({
+  tripId,
+  title,
+  subtitle,
+  headerActions,
+  starters,
+  focus,
+  focusLabel,
+  onClearFocus,
+  onTripCreated,
+  onTripDeleted,
+  layout,
+  className,
+}: AtlasChatProps) {
+  const { activeQuery, historyQuery, conversation, turns, compactedUntil } =
+    useAtlasConversation(tripId);
+  const { live, send, retry, dismiss } = useAtlasSend(tripId, conversation);
+  const { compact, restart } = useConversationControls(tripId, conversation?.id ?? null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [notice, setNotice] = useState('');
+
+  const last = turns.at(-1);
+  const busy = live?.status === 'streaming' || last?.status === 'pending';
+  const lastInteractive = !live && last?.status === 'completed' ? last.id : null;
+  const asksQuestion =
+    lastInteractive !== null && last?.blocks.some((block) => block.type === 'question');
+  const lastCompacted = [...turns].reverse().find((turn) => turn.id <= compactedUntil)?.id;
+
+  // Follow the reply as it streams, unless the traveler scrolled up to read.
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element && atBottom) element.scrollTop = element.scrollHeight;
+  }, [turns.length, live?.answer, live?.status, atBottom]);
+
+  function handleSend(draft: AtlasDraft) {
+    setNotice('');
+    void send({ ...draft, ...(focus ? { focus } : {}) });
+  }
+
+  function scrollToEnd() {
+    const element = scrollRef.current;
+    if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+  }
+
+  const column = layout === 'page' ? 'mx-auto w-full max-w-3xl' : 'w-full';
+  const isEmpty = !historyQuery.isLoading && turns.length === 0 && !live;
+
+  return (
+    <div className={cn('flex min-h-0 flex-col', className)}>
+      <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-display text-lg font-semibold text-text-primary">{title}</h2>
+          {subtitle ? <p className="truncate text-xs text-text-secondary">{subtitle}</p> : null}
+        </div>
+        <AtlasHeaderMenu
+          canCompact={Boolean(conversation) && turns.length > 0 && !busy && !compact.isPending}
+          canRestart={Boolean(conversation) && !busy}
+          isRestarting={restart.isPending}
+          onCompact={() =>
+            compact.mutate(undefined, {
+              onSuccess: () => setNotice('Conversa compactada. O histórico continua visível.'),
+              onError: (error) => setNotice(getAtlasErrorMessage(error)),
+            })
+          }
+          onRestart={() =>
+            restart.mutate(undefined, {
+              onSuccess: () => {
+                dismiss();
+                setNotice('Nova conversa iniciada.');
+              },
+              onError: (error) => setNotice(getAtlasErrorMessage(error)),
+            })
+          }
+        />
+        {headerActions}
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            setAtBottom(
+              element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX,
+            );
+          }}
+          className="h-full overflow-y-auto overscroll-contain px-4 py-4"
+        >
+          <div className={cn(column, 'space-y-6')}>
+            {activeQuery.isLoading || historyQuery.isLoading ? (
+              <div className="space-y-4" role="status" aria-label="Carregando conversa">
+                <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
+                <Skeleton className="h-20 w-full rounded-xl" />
+              </div>
+            ) : activeQuery.isError || historyQuery.isError ? (
+              <StateFeedback
+                variant="error"
+                title="Não foi possível carregar a conversa"
+                description={getAtlasErrorMessage(activeQuery.error ?? historyQuery.error)}
+                actionLabel="Tentar novamente"
+                onAction={() => {
+                  void (activeQuery.isError ? activeQuery.refetch() : historyQuery.refetch());
+                }}
+              />
+            ) : isEmpty ? (
+              <AtlasEmptyState
+                inTrip={Boolean(tripId)}
+                starters={starters}
+                onStart={(text) => handleSend({ text })}
+              />
+            ) : null}
+
+            {historyQuery.hasNextPage ? (
+              <div className="flex justify-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  isLoading={historyQuery.isFetchingNextPage}
+                  onClick={() => void historyQuery.fetchNextPage()}
+                >
+                  Carregar mensagens anteriores
+                </Button>
+              </div>
+            ) : null}
+
+            {conversation &&
+              turns.map((turn) => (
+                <div key={turn.id} className="space-y-3">
+                  <TravelerMessage question={turn.question} />
+                  {turn.status === 'failed' ? (
+                    <FailedReply message="O Atlas não respondeu esta mensagem." />
+                  ) : (
+                    <AtlasReply
+                      turnId={turn.id}
+                      text={turn.answer}
+                      blocks={turn.blocks}
+                      streaming={turn.status === 'pending'}
+                      interactive={turn.id === lastInteractive}
+                      conversationId={conversation.id}
+                      tripId={tripId}
+                      onAnswer={handleSend}
+                      onTripCreated={onTripCreated}
+                      onTripDeleted={onTripDeleted}
+                    />
+                  )}
+                  {turn.id === lastCompacted ? <CompactionDivider /> : null}
+                </div>
+              ))}
+
+            {live ? (
+              <div className="space-y-3">
+                <TravelerMessage question={live.question} />
+                {live.status === 'failed' ? (
+                  <FailedReply message={live.error ?? ''} onRetry={() => void retry()} />
+                ) : (
+                  <AtlasReply
+                    turnId={0}
+                    text={live.answer}
+                    blocks={[]}
+                    streaming
+                    interactive={false}
+                    conversationId={conversation?.id ?? ''}
+                    tripId={tripId}
+                    onAnswer={handleSend}
+                  />
+                )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {!atBottom ? (
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Ir para a mensagem mais recente"
+            onClick={scrollToEnd}
+            className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-lg"
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="border-t border-border-subtle px-4 pb-4 pt-3">
+        <div className={cn(column, 'space-y-2')}>
+          <p
+            role="status"
+            aria-live="polite"
+            className={notice ? 'text-xs text-text-secondary' : 'sr-only'}
+          >
+            {busy ? 'Atlas está respondendo…' : notice}
+          </p>
+          <AtlasComposer
+            disabled={busy || activeQuery.isLoading}
+            placeholder={asksQuestion ? 'Ou responda com suas palavras…' : 'Pergunte ao Atlas…'}
+            focusLabel={focusLabel}
+            onClearFocus={onClearFocus}
+            onSend={(text) => handleSend({ text })}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

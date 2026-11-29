@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { ProposalBlock, ProposalItem } from './atlas-types';
+import {
+  canDecideAll,
+  describeChanges,
+  itemTitle,
+  moveConflicts,
+  tripDeletionImpact,
+} from './proposal-view';
+
+function item(
+  overrides: Partial<ProposalItem['preview']>,
+  status: ProposalItem['status'] = 'pending',
+): ProposalItem {
+  return {
+    id: crypto.randomUUID(),
+    status,
+    preview: { command: { action: 'updateActivity' }, before: {}, after: {}, ...overrides },
+  };
+}
+
+describe('describeChanges', () => {
+  it('lists only changed fields of an edit, in pt-BR', () => {
+    const edit = item({
+      before: { title: 'Museu', startTime: '10:00:00', notes: 'x', type: 'leisure' },
+      after: { title: 'Museu', startTime: '14:30:00', notes: 'x', type: 'FOOD' },
+    });
+    expect(describeChanges(edit)).toEqual([
+      { label: 'Começa', before: '10:00', after: '14:30' },
+      { label: 'Categoria', before: 'Lazer', after: 'Alimentação' },
+    ]);
+  });
+
+  it('summarizes a creation, flattening the trip profile', () => {
+    const create = item({
+      command: { action: 'createTrip' },
+      before: {},
+      after: {
+        name: 'Recife',
+        country: { code: 'BR', name: 'Brasil' },
+        startDate: '2027-03-10',
+        profile: { travelerCount: 2, budgetTier: 'comfort', tripInterests: [] },
+      },
+    });
+    expect(itemTitle(create)).toBe('Recife');
+    expect(describeChanges(create)).toEqual([
+      { label: 'País', after: 'Brasil' },
+      { label: 'Início', after: '10 de mar 2027' },
+      { label: 'Viajantes', after: '2' },
+      { label: 'Orçamento', after: 'Conforto' },
+    ]);
+  });
+
+  it('shows a move as original and new date, with conflicts', () => {
+    const move = item({
+      command: { action: 'moveActivities' },
+      before: { title: 'Praia', startDate: '2027-03-10', startTime: '09:00:00' },
+      after: { destinationDate: '2027-03-11', conflicts: ['a1'] },
+    });
+    expect(describeChanges(move)[0]).toEqual({
+      label: 'Data',
+      before: '10 de mar 2027',
+      after: '11 de mar 2027',
+    });
+    expect(moveConflicts(move)).toEqual(['a1']);
+  });
+});
+
+describe('batch and deletion', () => {
+  it('allows deciding all only for several pending non-deletion items', () => {
+    const card = (items: ProposalItem[]): ProposalBlock => ({
+      type: 'proposal',
+      id: 'p',
+      revision: 1,
+      items,
+    });
+    expect(canDecideAll(card([item({}), item({})]))).toBe(true);
+    expect(canDecideAll(card([item({}), item({}, 'confirmed')]))).toBe(false);
+  });
+
+  it('reads the impact of a trip deletion', () => {
+    const deletion = item({
+      command: { action: 'deleteTrip' },
+      before: {
+        name: 'Recife',
+        startDate: '2027-03-10',
+        endDate: '2027-03-12',
+        activities: [
+          ['a', 'Praia'],
+          ['b', 'Museu'],
+        ],
+        conversationCount: 1,
+        messageCount: 7,
+      },
+    });
+    expect(tripDeletionImpact(deletion)).toEqual({
+      name: 'Recife',
+      period: '10 de mar 2027 a 12 de mar 2027',
+      activityCount: 2,
+      conversationCount: 1,
+      messageCount: 7,
+    });
+  });
+});

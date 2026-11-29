@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/shared/api/http-client';
+import { mockApi, renderAtPath, type Call } from '../atlas-test-utils';
+import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
+import { ProposalCard } from './ProposalCard';
+
+const originalAdapter = apiClient.defaults.adapter;
+afterEach(() => {
+  cleanup();
+  apiClient.defaults.adapter = originalAdapter;
+});
+
+function activityItem(id: string, title: string): ProposalItem {
+  return {
+    id,
+    status: 'pending',
+    preview: {
+      command: { action: 'createActivity' },
+      before: {},
+      after: { title, startDate: '2027-03-10', type: 'food' },
+    },
+  };
+}
+
+const card: ProposalBlock = {
+  type: 'proposal',
+  id: 'p1',
+  revision: 1,
+  items: [activityItem('i1', 'Jantar no Café Lua'), activityItem('i2', 'Almoço na Cantina')],
+};
+
+function decided(body: Call, status: ProposalItem['status']): ProposalBlock {
+  const ids = (body.data as { itemIds: string[] }).itemIds;
+  return {
+    ...card,
+    revision: 2,
+    items: card.items.map((item) => (ids.includes(item.id) ? { ...item, status } : item)),
+  };
+}
+
+describe('ProposalCard', () => {
+  it('confirms one item, then the rest together, and refreshes trip data', async () => {
+    let current = card;
+    const calls = mockApi((call) => {
+      current = decided(
+        call,
+        (call.data as { action: string }).action === 'confirm' ? 'confirmed' : 'rejected',
+      );
+      return [200, current];
+    });
+    const { queryClient } = renderAtPath(
+      <ProposalCard card={card} conversationId="c1" tripId="t1" />,
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const first = screen.getByText('Jantar no Café Lua').closest('li')!;
+    expect(within(first).getByText('Alimentação')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar todas' })).toBeInTheDocument();
+    await userEvent.click(within(first).getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      url: '/assistant/proposals/p1/decisions',
+      data: { revision: 1, action: 'confirm', itemIds: ['i1'], acceptOverlaps: false },
+    });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['trips'] }));
+    expect(typeof (calls[0].data as { decisionId: string }).decisionId).toBe('string');
+  });
+
+  it('shows resolved items from history without actions', () => {
+    mockApi(() => [500, {}]);
+    renderAtPath(
+      <ProposalCard
+        card={{
+          ...card,
+          items: [
+            { ...card.items[0], status: 'confirmed' },
+            { ...card.items[1], status: 'rejected' },
+          ],
+        }}
+        conversationId="c1"
+        tripId="t1"
+      />,
+    );
+    expect(screen.getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.getByText('Recusado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Confirmar|Recusar/ })).not.toBeInTheDocument();
+  });
+
+  it('opens the created trip after confirming a trip creation', async () => {
+    const onTripCreated = vi.fn();
+    const trip: ProposalBlock = {
+      type: 'proposal',
+      id: 'p2',
+      revision: 1,
+      items: [
+        {
+          id: 'i9',
+          status: 'pending',
+          preview: {
+            command: { action: 'createTrip' },
+            before: {},
+            after: { name: 'Recife', startDate: '2027-03-10', endDate: '2027-03-12' },
+          },
+        },
+      ],
+    };
+    mockApi(() => [
+      200,
+      { ...trip, revision: 2, items: [{ ...trip.items[0], status: 'confirmed', tripId: 't-new' }] },
+    ]);
+    renderAtPath(
+      <ProposalCard card={trip} conversationId="c1" tripId={null} onTripCreated={onTripCreated} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(onTripCreated).toHaveBeenCalledWith('t-new'));
+  });
+
+  it('asks to review a proposal that changed since it was made', async () => {
+    mockApi(() => [409, { ...card, revision: 3 }]);
+    renderAtPath(<ProposalCard card={card} conversationId="c1" tripId="t1" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Recusar todas' }));
+    expect(await screen.findByText(/A proposta mudou/)).toBeInTheDocument();
+  });
+
+  it('deletes a trip only through its dedicated confirmation', async () => {
+    const onTripDeleted = vi.fn();
+    const deletion: ProposalBlock = {
+      type: 'proposal',
+      id: 'p3',
+      revision: 1,
+      items: [
+        {
+          id: 'd1',
+          status: 'pending',
+          preview: {
+            command: { action: 'deleteTrip' },
+            before: {
+              name: 'Recife',
+              startDate: '2027-03-10',
+              endDate: '2027-03-12',
+              activities: [['a1', 'Praia']],
+              conversationCount: 1,
+              messageCount: 4,
+            },
+            after: {},
+          },
+        },
+      ],
+    };
+    const calls = mockApi(() => [200, { id: 'p3', status: 'confirmed' }]);
+    renderAtPath(
+      <ProposalCard
+        card={deletion}
+        conversationId="c1"
+        tripId="t1"
+        onTripDeleted={onTripDeleted}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Confirmar todas' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar exclusão' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Excluir “Recife”?' });
+    expect(within(dialog).getByText('10 de mar 2027 a 12 de mar 2027')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 atividade')).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 conversa, 4 mensagens/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Excluir viagem' }));
+
+    await waitFor(() => expect(onTripDeleted).toHaveBeenCalled());
+    expect(calls[0]).toMatchObject({
+      url: '/assistant/proposals/p3/confirm-trip-deletion',
+      data: { action: 'confirm', itemIds: ['d1'] },
+    });
+  });
+});

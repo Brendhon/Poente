@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { Button } from '@/shared/ui';
+import { useProposalDecision, type DecisionInput } from '../hooks/useProposalDecision';
+import { getAtlasErrorMessage } from '../model/atlas-errors';
+import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
+import { canDecideAll, moveConflicts, pendingItems } from '../model/proposal-view';
+import { ProposalItemRow } from './ProposalItemRow';
+import { TripDeletionDialog } from './TripDeletionDialog';
+
+export interface ProposalCardProps {
+  card: ProposalBlock;
+  conversationId: string;
+  /** Trip of the conversation, to link confirmed activity changes to the itinerary. */
+  tripId: string | null;
+  onTripCreated?: (tripId: string) => void;
+  onTripDeleted?: () => void;
+}
+
+export function ProposalCard({
+  card,
+  conversationId,
+  tripId,
+  onTripCreated,
+  onTripDeleted,
+}: ProposalCardProps) {
+  const decision = useProposalDecision(conversationId, card);
+  const [acceptOverlaps, setAcceptOverlaps] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [deleting, setDeleting] = useState<ProposalItem | null>(null);
+  const pending = pendingItems(card);
+  const hasConflicts = pending.some((item) => moveConflicts(item).length > 0);
+  const error = decision.isError ? getAtlasErrorMessage(decision.error) : null;
+
+  function decide(input: DecisionInput) {
+    setStale(false);
+    decision.mutate(
+      { ...input, acceptOverlaps },
+      {
+        onSuccess: (result) => {
+          if (result.kind === 'tripDeleted') {
+            setDeleting(null);
+            onTripDeleted?.();
+            return;
+          }
+          setStale(result.stale);
+          const created = result.card.items.find(
+            (item) => input.itemIds.includes(item.id) && item.tripId,
+          );
+          if (created?.tripId && input.action === 'confirm') onTripCreated?.(created.tripId);
+        },
+      },
+    );
+  }
+
+  return (
+    <section
+      aria-label="Proposta de alteração"
+      className="flex flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-4"
+    >
+      <ul className="space-y-3">
+        {card.items.map((item) => (
+          <ProposalItemRow
+            key={item.id}
+            item={item}
+            tripId={tripId}
+            isPending={decision.isPending}
+            onReject={() => decide({ action: 'reject', itemIds: [item.id] })}
+            onConfirm={() =>
+              item.preview.command.action === 'deleteTrip'
+                ? setDeleting(item)
+                : decide({ action: 'confirm', itemIds: [item.id] })
+            }
+          />
+        ))}
+      </ul>
+
+      {hasConflicts ? (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
+          <input
+            type="checkbox"
+            checked={acceptOverlaps}
+            onChange={(event) => setAcceptOverlaps(event.target.checked)}
+            className="h-4 w-4 accent-accent-solid"
+          />
+          Manter mesmo com conflito de horário
+        </label>
+      ) : null}
+
+      {canDecideAll(card) ? (
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={decision.isPending}
+            onClick={() => decide({ action: 'reject', itemIds: pending.map((item) => item.id) })}
+          >
+            Recusar todas
+          </Button>
+          <Button
+            size="sm"
+            isLoading={decision.isPending}
+            onClick={() => decide({ action: 'confirm', itemIds: pending.map((item) => item.id) })}
+          >
+            Confirmar todas
+          </Button>
+        </div>
+      ) : null}
+
+      <div aria-live="polite" className="text-xs empty:sr-only">
+        {stale ? (
+          <p className="text-warning">
+            A proposta mudou desde que foi feita. Revise e confirme de novo.
+          </p>
+        ) : null}
+        {error && !deleting ? (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      {deleting ? (
+        <TripDeletionDialog
+          item={deleting}
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleting(null);
+          }}
+          isConfirming={decision.isPending}
+          error={error}
+          onConfirm={() =>
+            decide({ action: 'confirm', itemIds: [deleting.id], dedicatedTripDeletion: true })
+          }
+        />
+      ) : null}
+    </section>
+  );
+}

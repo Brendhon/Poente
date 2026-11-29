@@ -19,6 +19,18 @@ const TripWorkspacePage = lazyWithRetry(() =>
   })),
 );
 
+const AtlasPage = lazyWithRetry(() =>
+  import('@/features/assistant/pages/AtlasPage').then((mod) => ({
+    default: mod.AtlasPage,
+  })),
+);
+
+const AtlasTripLayout = lazyWithRetry(() =>
+  import('@/features/assistant/ui/AtlasTripLayout').then((mod) => ({
+    default: mod.AtlasTripLayout,
+  })),
+);
+
 const TripSettingsPage = lazyWithRetry(() =>
   import('@/features/trips/pages/TripSettingsPage').then((mod) => ({
     default: mod.TripSettingsPage,
@@ -64,7 +76,11 @@ export const router = createBrowserRouter([
           { path: ROUTES.onboarding, element: <OnboardingPage /> },
           { path: ROUTES.profile, element: <ProfileSettingsPage /> },
           { path: ROUTES.tripNew, element: <CreateTripPage /> },
-          { path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> },
+          { path: ROUTES.assistant, element: <AtlasPage /> },
+          {
+            element: <AtlasTripLayout />,
+            children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
+          },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
           { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },
           { path: ROUTES.activityEditPattern, element: <EditActivityPage /> },

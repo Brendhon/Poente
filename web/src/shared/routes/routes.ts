@@ -1,3 +1,10 @@
+/** Search params the trip workspace shares with the Atlas panel. */
+export const ATLAS_PARAMS = {
+  open: 'atlas',
+  focusDate: 'focusDate',
+  focusActivity: 'focusActivity',
+} as const;
+
 export const ROUTES = {
   home: '/',
   login: '/login',
@@ -5,11 +12,25 @@ export const ROUTES = {
   profile: '/profile',
   tripNew: '/trips/new',
   tripDetailsPattern: '/trips/details/:tripId',
-  tripDetails: (tripId: string, options?: { activityId?: string; day?: string; view?: string }) => {
+  assistant: '/assistant',
+  tripDetails: (
+    tripId: string,
+    options?: {
+      activityId?: string;
+      day?: string;
+      view?: string;
+      atlas?: boolean;
+      focusDate?: string;
+      focusActivity?: string;
+    },
+  ) => {
     const query = new URLSearchParams();
     if (options?.activityId) query.set('activity', options.activityId);
     if (options?.view) query.set('view', options.view);
     if (options?.day) query.set('day', options.day);
+    if (options?.atlas) query.set(ATLAS_PARAMS.open, '1');
+    if (options?.focusDate) query.set(ATLAS_PARAMS.focusDate, options.focusDate);
+    if (options?.focusActivity) query.set(ATLAS_PARAMS.focusActivity, options.focusActivity);
     return `/trips/details/${encodeURIComponent(tripId)}${query.size ? `?${query}` : ''}`;
   },
   tripEditPattern: '/trips/edit/:tripId',

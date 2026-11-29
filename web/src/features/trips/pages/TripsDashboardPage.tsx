@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Button, buttonVariants, StateFeedback } from '@/shared/ui';
@@ -64,16 +64,28 @@ export function TripsDashboardPage() {
           </p>
         </div>
 
-        <Link
-          to={ROUTES.tripNew}
-          className={buttonVariants({
-            variant: 'primary',
-            className: 'w-full sm:w-auto',
-          })}
-        >
-          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Nova viagem</span>
-        </Link>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <Link
+            to={ROUTES.assistant}
+            className={buttonVariants({
+              variant: 'secondary',
+              className: 'w-full sm:w-auto',
+            })}
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+            <span>Planejar viagem com o Atlas</span>
+          </Link>
+          <Link
+            to={ROUTES.tripNew}
+            className={buttonVariants({
+              variant: 'primary',
+              className: 'w-full sm:w-auto',
+            })}
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Nova viagem</span>
+          </Link>
+        </div>
         <div className="sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
           <TripFilterTabs activeFilter={activeFilter} onChange={handleFilterChange} />
         </div>
@@ -97,10 +109,16 @@ export function TripsDashboardPage() {
           title="Você ainda não tem viagens"
           description="Crie sua primeira viagem para definir destino, datas e começar seu planejamento."
           action={
-            <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
-              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Criar primeira viagem</span>
-            </Link>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Criar primeira viagem</span>
+              </Link>
+              <Link to={ROUTES.assistant} className={buttonVariants({ variant: 'secondary' })}>
+                <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                <span>Planejar com o Atlas</span>
+              </Link>
+            </div>
           }
         />
       ) : items.length === 0 ? (

@@ -1,0 +1,189 @@
+import { ArrowLeft, Check, ExternalLink, MapPin, RotateCcw, Send, SkipForward } from 'lucide-react';
+import { useReducer, type KeyboardEvent } from 'react';
+import { Button, cn } from '@/shared/ui';
+import type { AtlasDraft } from '../hooks/useAtlasSend';
+import { deckReducer, initialDeck } from '../model/deck';
+import type { OptionsBlock, PlaceOption } from '../model/atlas-types';
+
+export interface OptionsDeckProps {
+  block: OptionsBlock;
+  turnId: number;
+  interactive: boolean;
+  onAnswer: (draft: AtlasDraft) => void;
+}
+
+function mapsHref(option: PlaceOption): string {
+  const query = new URLSearchParams({
+    api: '1',
+    query: option.displayName,
+    query_place_id: option.placeId,
+  });
+  return `https://www.google.com/maps/search/?${query}`;
+}
+
+function MapsLink({ option }: { option: PlaceOption }) {
+  return (
+    <a
+      href={mapsHref(option)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-0"
+    >
+      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      Ver no Google Maps
+      <span className="sr-only">(abre em nova aba)</span>
+    </a>
+  );
+}
+
+/** Curated places, one card at a time; only the picked place IDs go back to the Atlas. */
+export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDeckProps) {
+  const total = block.options.length;
+  const [state, dispatch] = useReducer(deckReducer(total), initialDeck);
+
+  if (!interactive) {
+    return (
+      <ul className="space-y-1.5" aria-label="Opções sugeridas">
+        {block.options.map((option) => (
+          <li key={option.placeId} className="flex items-start gap-2 text-sm text-text-secondary">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{option.displayName}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  const option = block.options[state.index];
+  const selected = block.options.filter((item) => state.selected.includes(item.placeId));
+
+  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ArrowLeft' && state.index > 0) dispatch({ type: 'back' });
+    if (event.key === 'ArrowRight' && option) dispatch({ type: 'skip', id: option.placeId });
+  }
+
+  return (
+    <div
+      role="region"
+      aria-roledescription="carrossel"
+      aria-label="Opções sugeridas pelo Atlas"
+      onKeyDown={handleKey}
+      className="space-y-3"
+    >
+      {block.text ? <p className="text-sm font-medium text-text-primary">{block.text}</p> : null}
+      <div className="overflow-hidden rounded-xl">
+        {option ? (
+          <article
+            key={state.index}
+            aria-label={`Opção ${state.index + 1} de ${total}`}
+            className={cn(
+              'space-y-3 rounded-xl border border-border-strong bg-bg-elevated p-4',
+              state.direction === 'forward' ? 'poente-slide-forward' : 'poente-slide-back',
+            )}
+          >
+            <p className="text-xs font-medium text-text-secondary" aria-live="polite">
+              {state.index + 1} de {total}
+            </p>
+            <div className="space-y-1">
+              <h3 className="break-words text-base font-medium text-text-primary">
+                {option.displayName}
+              </h3>
+              {option.formattedAddress ? (
+                <p className="flex items-start gap-1.5 text-xs text-text-secondary">
+                  <MapPin
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 break-words">{option.formattedAddress}</span>
+                </p>
+              ) : null}
+            </div>
+            <MapsLink option={option} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Opção anterior"
+                disabled={state.index === 0}
+                onClick={() => dispatch({ type: 'back' })}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="flex-1"
+                leftIcon={<SkipForward className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => dispatch({ type: 'skip', id: option.placeId })}
+              >
+                Pular
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1"
+                leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => dispatch({ type: 'select', id: option.placeId })}
+              >
+                {state.selected.includes(option.placeId) ? 'Escolhida' : 'Quero esta'}
+              </Button>
+            </div>
+          </article>
+        ) : (
+          <div className="poente-slide-forward space-y-3 rounded-xl border border-border-strong bg-bg-elevated p-4">
+            {selected.length > 0 ? (
+              <>
+                <p className="text-sm font-medium text-text-primary">
+                  {selected.length === 1
+                    ? 'Você escolheu 1 opção'
+                    : `Você escolheu ${selected.length} opções`}
+                </p>
+                <ul className="space-y-1 text-sm text-text-secondary">
+                  {selected.map((item) => (
+                    <li key={item.placeId} className="flex items-start gap-1.5">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 break-words">{item.displayName}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-sm text-text-secondary">
+                Nenhuma opção escolhida. Reveja as opções ou conte ao Atlas o que procura.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => dispatch({ type: 'restart' })}
+              >
+                Rever
+              </Button>
+              {selected.length > 0 ? (
+                <Button
+                  size="sm"
+                  leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() =>
+                    onAnswer({
+                      choice: {
+                        turnId,
+                        ids: selected.map((item) => item.placeId),
+                        labels: selected.map((item) => item.displayName),
+                      },
+                    })
+                  }
+                >
+                  Enviar escolhas ({selected.length})
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

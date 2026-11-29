@@ -3,6 +3,7 @@ export const APP_STORAGE_PREFIX = 'poente:';
 export const localStorageKeys = {
   accessToken: `${APP_STORAGE_PREFIX}accessToken`,
   user: `${APP_STORAGE_PREFIX}user`,
+  atlasPanelClosed: `${APP_STORAGE_PREFIX}atlasPanelClosed`,
 } as const;
 
 export const sessionStorageKeys = {

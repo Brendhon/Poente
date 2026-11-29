@@ -1,0 +1,167 @@
+import { AlertCircle, RotateCcw } from 'lucide-react';
+import { Button } from '@/shared/ui';
+import type { AtlasDraft } from '../hooks/useAtlasSend';
+import type { ReplyBlock } from '../model/atlas-types';
+import { readChoiceMessage } from '../model/choice-message';
+import { splitEmphasis } from '../model/inline-emphasis';
+import { OptionsDeck } from './OptionsDeck';
+import { ProposalCard } from './ProposalCard';
+import { QuestionBlock } from './QuestionBlock';
+import { SourcesBlock } from './SourcesBlock';
+
+export function TravelerMessage({ question }: { question: string }) {
+  const choice = readChoiceMessage(question);
+  return (
+    <div className="flex justify-end">
+      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-bg-elevated px-4 py-2.5 text-sm leading-relaxed text-text-primary">
+        {choice ? (
+          <>
+            <span className="text-xs text-text-secondary">Escolhi: </span>
+            <span className="whitespace-pre-line break-words">{choice.labels}</span>
+          </>
+        ) : (
+          <span className="whitespace-pre-line break-words">{question}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export interface AtlasReplyProps {
+  turnId: number;
+  text: string | null;
+  blocks: ReplyBlock[];
+  streaming?: boolean;
+  /** Only the latest reply's question and options still accept an answer. */
+  interactive: boolean;
+  conversationId: string;
+  tripId: string | null;
+  onAnswer: (draft: AtlasDraft) => void;
+  onTripCreated?: (tripId: string) => void;
+  onTripDeleted?: () => void;
+}
+
+export function AtlasReply({
+  turnId,
+  text,
+  blocks,
+  streaming = false,
+  interactive,
+  conversationId,
+  tripId,
+  onAnswer,
+  onTripCreated,
+  onTripDeleted,
+}: AtlasReplyProps) {
+  return (
+    <div className="space-y-3">
+      {text ? (
+        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-text-primary">
+          {splitEmphasis(text).map((run, index) =>
+            run.emphasis === 'strong' ? (
+              <strong key={index} className="font-semibold">
+                {run.text}
+              </strong>
+            ) : run.emphasis === 'em' ? (
+              <em key={index}>{run.text}</em>
+            ) : (
+              run.text
+            ),
+          )}
+          {streaming ? (
+            <span
+              aria-hidden="true"
+              className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-accent-text motion-reduce:animate-none"
+            />
+          ) : null}
+        </p>
+      ) : streaming ? (
+        <p className="flex items-center gap-2 text-sm text-text-secondary">
+          <span
+            className="h-2 w-2 animate-pulse rounded-full bg-accent-text motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Atlas está pensando…
+        </p>
+      ) : null}
+      {blocks.map((block, index) => {
+        // Atlas often repeats its reply as the block's lead-in; show that sentence once.
+        if (
+          (block.type === 'question' || block.type === 'options') &&
+          block.text?.trim() === text?.trim()
+        ) {
+          block = { ...block, text: '' };
+        }
+        switch (block.type) {
+          case 'question':
+            return (
+              <QuestionBlock
+                key={index}
+                block={block}
+                turnId={turnId}
+                interactive={interactive}
+                onAnswer={onAnswer}
+              />
+            );
+          case 'options':
+            return (
+              <OptionsDeck
+                key={index}
+                block={block}
+                turnId={turnId}
+                interactive={interactive}
+                onAnswer={onAnswer}
+              />
+            );
+          case 'proposal':
+            return (
+              <ProposalCard
+                key={block.id}
+                card={block}
+                conversationId={conversationId}
+                tripId={tripId}
+                onTripCreated={onTripCreated}
+                onTripDeleted={onTripDeleted}
+              />
+            );
+          case 'sources':
+            return <SourcesBlock key={index} block={block} />;
+          default:
+            return null;
+        }
+      })}
+    </div>
+  );
+}
+
+export function FailedReply({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+    >
+      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{message}</span>
+      {onRetry ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+          onClick={onRetry}
+        >
+          Tentar novamente
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function CompactionDivider() {
+  return (
+    <div role="separator" aria-label="Contexto compactado" className="flex items-center gap-3 py-1">
+      <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
+      <span className="text-xs text-text-secondary">Mensagens acima resumidas para o Atlas</span>
+      <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
+    </div>
+  );
+}

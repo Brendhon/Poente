@@ -1,0 +1,196 @@
+import { format, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
+
+export const ACTION_LABELS: Record<ProposalAction, string> = {
+  createTrip: 'Criar viagem',
+  updateTrip: 'Alterar viagem',
+  deleteTrip: 'Excluir viagem',
+  createActivity: 'Nova atividade',
+  updateActivity: 'Alterar atividade',
+  deleteActivity: 'Excluir atividade',
+  moveActivities: 'Mudar de dia',
+  updateProfile: 'Atualizar seu perfil',
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Nome',
+  title: 'Título',
+  description: 'Descrição',
+  country: 'País',
+  destinations: 'Destinos',
+  startDate: 'Início',
+  endDate: 'Fim',
+  startTime: 'Começa',
+  endTime: 'Termina',
+  type: 'Categoria',
+  subType: 'Tipo',
+  place: 'Local',
+  notes: 'Notas',
+  travelerCount: 'Viajantes',
+  groupComposition: 'Grupo',
+  budgetTier: 'Orçamento',
+  pace: 'Ritmo do grupo',
+  tripInterests: 'Interesses do grupo',
+  groupConstraints: 'Restrições',
+  birthDate: 'Nascimento',
+  mobilityAccessibility: 'Mobilidade',
+  mobilityAccessibilityNote: 'Acessibilidade',
+  travelInterests: 'Interesses',
+  preferredPace: 'Ritmo',
+};
+
+const VALUE_LABELS: Record<string, string> = {
+  accommodation: 'Acomodação',
+  transportation: 'Transporte',
+  food: 'Alimentação',
+  leisure: 'Lazer',
+  other: 'Outro',
+  solo: 'Sozinho(a)',
+  couple: 'Casal',
+  family_with_kids: 'Família com crianças',
+  friends: 'Amigos',
+  group: 'Grupo',
+  budget: 'Econômico',
+  moderate: 'Moderado',
+  comfort: 'Conforto',
+  luxury: 'Luxo',
+  relaxed: 'Tranquilo',
+  balanced: 'Equilibrado',
+  intense: 'Intenso',
+  none: 'Nenhuma',
+  limited_walking: 'Caminhada limitada',
+  wheelchair: 'Cadeira de rodas',
+  stroller: 'Carrinho de bebê',
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^(\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/;
+
+function isEmpty(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+export function formatDay(value: string): string {
+  return format(parseISO(value), "d 'de' MMM yyyy", { locale: ptBR });
+}
+
+export function formatValue(value: unknown): string {
+  if (isEmpty(value)) return '—';
+  if (Array.isArray(value)) return value.map(formatValue).join(', ');
+  if (typeof value === 'object') {
+    const record = value as JsonRecord;
+    return String(record.displayName ?? record.name ?? '—');
+  }
+  if (typeof value === 'string') {
+    if (DATE.test(value)) return formatDay(value);
+    const time = TIME.exec(value);
+    if (time) return time[1];
+    // Previews carry enum names as the API serializes them (e.g. `FOOD`).
+    return VALUE_LABELS[value.toLowerCase()] ?? value;
+  }
+  return String(value);
+}
+
+/** Flattens the nested trip profile so its fields read like the others. */
+function fields(record: JsonRecord | null | undefined): JsonRecord {
+  if (!record) return {};
+  const { profile, ...rest } = record;
+  return { ...rest, ...(typeof profile === 'object' && profile ? (profile as JsonRecord) : {}) };
+}
+
+export interface ProposalChange {
+  label: string;
+  before?: string;
+  after?: string;
+}
+
+/** What the item changes, in reading order, with only the fields a traveler recognizes. */
+export function describeChanges(item: ProposalItem): ProposalChange[] {
+  const { action } = item.preview.command;
+  const before = fields(item.preview.before);
+  const after = fields(item.preview.after);
+  if (action === 'moveActivities') {
+    const changes: ProposalChange[] = [
+      {
+        label: 'Data',
+        before: formatValue(before.startDate),
+        after: formatValue(after.destinationDate),
+      },
+    ];
+    if (!isEmpty(before.startTime)) {
+      changes.push({ label: 'Horário', after: formatValue(before.startTime) });
+    }
+    return changes;
+  }
+  const isDelete = action === 'deleteTrip' || action === 'deleteActivity';
+  const isCreate = action === 'createTrip' || action === 'createActivity';
+  const source = isDelete ? before : after;
+  return Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {
+    const label = FIELD_LABELS[key];
+    if (isDelete || isCreate) {
+      const sameDay = key === 'endDate' && source.endDate === source.startDate;
+      return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
+        ? []
+        : [{ label, after: formatValue(source[key]) }];
+    }
+    if (
+      !(key in after) ||
+      JSON.stringify(before[key] ?? null) === JSON.stringify(after[key] ?? null)
+    ) {
+      return [];
+    }
+    return [{ label, before: formatValue(before[key]), after: formatValue(after[key]) }];
+  });
+}
+
+export function itemTitle(item: ProposalItem): string {
+  const { before, after } = item.preview;
+  const title = after?.title ?? after?.name ?? before?.title ?? before?.name;
+  return typeof title === 'string' && title ? title : ACTION_LABELS[item.preview.command.action];
+}
+
+/** Activity ids this move would overlap; empty for other actions. */
+export function moveConflicts(item: ProposalItem): string[] {
+  const conflicts = item.preview.after?.conflicts;
+  return Array.isArray(conflicts) ? conflicts.map(String) : [];
+}
+
+export function pendingItems(card: ProposalBlock): ProposalItem[] {
+  return card.items.filter((item) => item.status === 'pending');
+}
+
+/** "Confirmar todas" applies only to several pending items, never to a trip deletion. */
+export function canDecideAll(card: ProposalBlock): boolean {
+  const pending = pendingItems(card);
+  return (
+    pending.length > 1 && pending.every((item) => item.preview.command.action !== 'deleteTrip')
+  );
+}
+
+export interface TripDeletionImpact {
+  name: string;
+  period: string;
+  activityCount: number;
+  conversationCount: number;
+  messageCount: number;
+}
+
+export function tripDeletionImpact(item: ProposalItem): TripDeletionImpact {
+  const before = item.preview.before ?? {};
+  const activities = Array.isArray(before.activities) ? before.activities.length : 0;
+  const start = typeof before.startDate === 'string' ? formatDay(before.startDate) : '';
+  const end = typeof before.endDate === 'string' ? formatDay(before.endDate) : '';
+  return {
+    name: typeof before.name === 'string' ? before.name : 'Viagem',
+    period: start && end ? `${start} a ${end}` : '',
+    activityCount: activities,
+    conversationCount: Number(before.conversationCount ?? 0),
+    messageCount: Number(before.messageCount ?? 0),
+  };
+}

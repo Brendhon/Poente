@@ -1,4 +1,4 @@
-import { AlertTriangle, Clock, MapPin, Plus } from 'lucide-react';
+import { AlertTriangle, Clock, MapPin, Plus, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Card, CardContent, CardHeader, cn } from '@/shared/ui';
@@ -93,6 +93,22 @@ export function ItineraryDaySection({
                 days={days}
                 onMoved={onMoved}
               />
+              <Link
+                to={ROUTES.tripDetails(tripId, {
+                  view: 'agenda',
+                  day: day.date,
+                  atlas: true,
+                  focusDate: day.date,
+                })}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'shrink-0 text-accent-text',
+                })}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Pedir ao Atlas</span>
+              </Link>
               <Link
                 to={ROUTES.activityNew(tripId, { date: day.date })}
                 state={{ view: 'agenda', day: day.date }}
