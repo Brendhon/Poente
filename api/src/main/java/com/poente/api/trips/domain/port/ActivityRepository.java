@@ -1,6 +1,7 @@
 package com.poente.api.trips.domain.port;
 
 import com.poente.api.trips.domain.Activity;
+import com.poente.api.trips.domain.PreviousPlaces;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -18,4 +19,11 @@ public interface ActivityRepository {
     boolean deleteByIdAndTripId(UUID activityId, UUID tripId);
 
     long countOutsideDateRange(UUID tripId, LocalDate startDate, LocalDate endDate);
+
+    /**
+     * Placed activities of the owner's trips other than {@code excludedTripId}: trips in
+     * {@code countryCode} first, so the limit keeps the relevant ones, then latest update first.
+     */
+    List<PreviousPlaces.Source> findPlacedInOtherTrips(
+            UUID ownerUserId, UUID excludedTripId, String countryCode, int limit);
 }

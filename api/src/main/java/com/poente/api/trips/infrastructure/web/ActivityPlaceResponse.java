@@ -3,6 +3,7 @@ package com.poente.api.trips.infrastructure.web;
 import com.poente.api.trips.domain.ActivityPlace;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Schema(description = "Place details snapshot stored on an activity")
@@ -23,7 +24,13 @@ public record ActivityPlaceResponse(
         @Schema(example = "https://www.museodelprado.es", nullable = true) String websiteUri,
         @Schema(example = "+34 913 30 28 00", nullable = true) String internationalPhoneNumber,
         @Schema(example = "https://maps.google.com/?cid=12345", nullable = true)
-                String googleMapsUri) {
+                String googleMapsUri,
+        @Schema(
+                        description = "Date the opening hours were looked up; present when they came from an earlier"
+                                + " trip and may be outdated",
+                        example = "2026-05-14",
+                        nullable = true)
+                LocalDate openingHoursAsOf) {
 
     @Schema(description = "Estimated price range bounds")
     public record PlacePriceRangeResponse(
@@ -72,6 +79,7 @@ public record ActivityPlaceResponse(
                 PlacePriceRangeResponse.from(place.priceRange()),
                 place.websiteUri(),
                 place.internationalPhoneNumber(),
-                place.googleMapsUri());
+                place.googleMapsUri(),
+                place.openingHoursAsOf());
     }
 }

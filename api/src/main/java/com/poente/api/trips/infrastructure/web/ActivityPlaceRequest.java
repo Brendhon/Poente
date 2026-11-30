@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Schema(description = "Place details snapshot attached to a trip activity")
@@ -89,7 +90,13 @@ public record ActivityPlaceRequest(
                 @Size(
                         max = ActivityPlace.URI_MAX_LENGTH,
                         message = "place.googleMapsUri must not exceed 2048 characters")
-                String googleMapsUri) {
+                String googleMapsUri,
+        @Schema(
+                        description = "Date the opening hours were looked up; set only when they came from an earlier"
+                                + " trip and may be outdated",
+                        example = "2026-05-14",
+                        nullable = true)
+                LocalDate openingHoursAsOf) {
 
     @Schema(description = "Estimated price range bounds")
     public record PlacePriceRangeRequest(
@@ -137,6 +144,7 @@ public record ActivityPlaceRequest(
                 priceRange == null ? null : priceRange.toDomain(),
                 websiteUri,
                 internationalPhoneNumber,
-                googleMapsUri);
+                googleMapsUri,
+                openingHoursAsOf);
     }
 }

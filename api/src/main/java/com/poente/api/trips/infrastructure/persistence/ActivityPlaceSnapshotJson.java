@@ -2,6 +2,7 @@ package com.poente.api.trips.infrastructure.persistence;
 
 import com.poente.api.trips.domain.ActivityPlace;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /** JSONB wire representation of an {@link ActivityPlace} snapshot persisted on {@code trip_activities}. */
@@ -20,7 +21,8 @@ public record ActivityPlaceSnapshotJson(
         PriceRangeJson priceRange,
         String websiteUri,
         String internationalPhoneNumber,
-        String googleMapsUri) {
+        String googleMapsUri,
+        LocalDate openingHoursAsOf) {
 
     public record PriceRangeJson(MoneyJson startPrice, MoneyJson endPrice) {
         static PriceRangeJson fromDomain(ActivityPlace.PriceRange range) {
@@ -73,7 +75,8 @@ public record ActivityPlaceSnapshotJson(
                 PriceRangeJson.fromDomain(place.priceRange()),
                 place.websiteUri(),
                 place.internationalPhoneNumber(),
-                place.googleMapsUri());
+                place.googleMapsUri(),
+                place.openingHoursAsOf());
     }
 
     ActivityPlace toDomain() {
@@ -92,6 +95,7 @@ public record ActivityPlaceSnapshotJson(
                 priceRange == null ? null : priceRange.toDomain(),
                 websiteUri,
                 internationalPhoneNumber,
-                googleMapsUri);
+                googleMapsUri,
+                openingHoursAsOf);
     }
 }

@@ -2,6 +2,7 @@ package com.poente.api.trips.domain;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 
 /** Immutable place snapshot stored alongside a trip activity, decoupled from the places context. */
@@ -20,7 +21,8 @@ public record ActivityPlace(
         PriceRange priceRange,
         String websiteUri,
         String internationalPhoneNumber,
-        String googleMapsUri) {
+        String googleMapsUri,
+        LocalDate openingHoursAsOf) {
 
     public static final int PLACE_ID_MAX_LENGTH = 255;
     public static final int DISPLAY_NAME_MAX_LENGTH = 300;
@@ -69,6 +71,34 @@ public record ActivityPlace(
         internationalPhoneNumber =
                 normalizeOptionalText(internationalPhoneNumber, "place.internationalPhoneNumber", TYPE_MAX_LENGTH);
         googleMapsUri = normalizeHttpUri(googleMapsUri, "place.googleMapsUri");
+        // The date only qualifies opening hours; without hours it carries no meaning.
+        if (weekdayDescriptions.isEmpty()) {
+            openingHoursAsOf = null;
+        }
+    }
+
+    /** Returns this snapshot with opening hours dated {@code asOf} unless they already carry a date. */
+    public ActivityPlace withOpeningHoursAsOf(LocalDate asOf) {
+        if (openingHoursAsOf != null) {
+            return this;
+        }
+        return new ActivityPlace(
+                placeId,
+                displayName,
+                formattedAddress,
+                latitude,
+                longitude,
+                primaryType,
+                types,
+                rating,
+                userRatingCount,
+                weekdayDescriptions,
+                priceLevel,
+                priceRange,
+                websiteUri,
+                internationalPhoneNumber,
+                googleMapsUri,
+                asOf);
     }
 
     public record PriceRange(Money startPrice, Money endPrice) {}

@@ -1,11 +1,14 @@
 package com.poente.api.trips.infrastructure.persistence;
 
 import com.poente.api.trips.domain.Activity;
+import com.poente.api.trips.domain.PreviousPlaces;
+import com.poente.api.trips.domain.Trip;
 import com.poente.api.trips.domain.port.ActivityRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,5 +51,25 @@ public class JpaActivityRepositoryAdapter implements ActivityRepository {
     @Transactional(readOnly = true)
     public long countOutsideDateRange(UUID tripId, LocalDate startDate, LocalDate endDate) {
         return jpaRepository.countOutsideDateRange(tripId, startDate, endDate);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PreviousPlaces.Source> findPlacedInOtherTrips(
+            UUID ownerUserId, UUID excludedTripId, String countryCode, int limit) {
+        return jpaRepository
+                .findPlacedInOtherTrips(ownerUserId, excludedTripId, countryCode, PageRequest.of(0, limit))
+                .stream()
+                .map(row -> {
+                    Activity activity = ((ActivityEntity) row[0]).toDomain();
+                    Trip trip = ((TripEntity) row[1]).toDomain();
+                    return new PreviousPlaces.Source(
+                            activity.place(),
+                            trip.name(),
+                            trip.country().code(),
+                            trip.destinations(),
+                            activity.updatedAt());
+                })
+                .toList();
     }
 }

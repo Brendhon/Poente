@@ -48,7 +48,8 @@ class ActivityTest {
                         new ActivityPlace.Money("EUR", new BigDecimal("15")), null),
                 "https://www.museodelprado.es",
                 "+34 913 30 28 00",
-                "https://maps.google.com/?cid=123");
+                "https://maps.google.com/?cid=123",
+                null);
 
         Activity timed = activity(
                 ActivityType.LEISURE,
@@ -141,6 +142,7 @@ class ActivityTest {
                         null,
                         null,
                         null,
+                        null,
                         null))
                 .isInstanceOf(InvalidActivityException.class)
                 .hasMessageContaining("latitude");
@@ -156,6 +158,7 @@ class ActivityTest {
                         null,
                         null,
                         List.of(),
+                        null,
                         null,
                         null,
                         null,
@@ -179,6 +182,7 @@ class ActivityTest {
                         null,
                         null,
                         null,
+                        null,
                         null))
                 .isInstanceOf(InvalidActivityException.class)
                 .hasMessageContaining("rating");
@@ -194,6 +198,7 @@ class ActivityTest {
                         null,
                         -1,
                         List.of(),
+                        null,
                         null,
                         null,
                         null,
@@ -216,6 +221,7 @@ class ActivityTest {
                         null,
                         null,
                         "javascript:alert(1)",
+                        null,
                         null,
                         null))
                 .isInstanceOf(InvalidActivityException.class)

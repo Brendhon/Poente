@@ -37,7 +37,8 @@ Personal travel planner domain concepts and phased extensions. Exact database sc
 - `title`: required display title (pre-filled with `place.displayName` when selected from Google
   Places; editable or entered manually for events without a Place ID such as flights or free time)
 - `place`: optional selected place snapshot (external place ID, display name, formatted address,
-  latitude/longitude, rating, opening hours, price level, contact/website metadata)
+  latitude/longitude, rating, opening hours, price level, contact/website metadata, and
+  `openingHoursAsOf`, the lookup date of hours copied from an earlier trip; absent when current)
 - `startDate`, `endDate`: ISO local dates contained within the owning trip's `[startDate, endDate]`
   (`endDate >= startDate`)
 - `startTime`, `endTime`: optional local times; when both are provided on the same day,
@@ -71,6 +72,13 @@ a day never overlaps there, and either every move applies or none does.
 An activity with an external place ID in another trip owned by the same user can supply
 the place for a new activity. Dates, participation, notes, costs, and booking details belong
 to the individual visit and follow the new activity's creation flow.
+
+- `GET /trips/{tripId}/previous-places` lists a capped set of places (`PreviousPlaces.LIMIT`),
+  one per place ID. Places from
+  trips that share a destination (accent- and case-insensitive) come first, then the same
+  country, then the rest; the latest use wins within each group.
+- Reused opening hours keep their original lookup date, or take the source activity's last save
+  date. The UI and Atlas present them as historical.
 
 ## 2. Personalization profiles (Phase 2)
 

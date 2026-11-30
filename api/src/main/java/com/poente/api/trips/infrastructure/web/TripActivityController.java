@@ -5,6 +5,7 @@ import com.poente.api.trips.application.CreateActivityUseCase;
 import com.poente.api.trips.application.DeleteActivityUseCase;
 import com.poente.api.trips.application.GetActivityUseCase;
 import com.poente.api.trips.application.GetTripItineraryUseCase;
+import com.poente.api.trips.application.ListPreviousPlacesUseCase;
 import com.poente.api.trips.application.MoveActivitiesUseCase;
 import com.poente.api.trips.application.UpdateActivityUseCase;
 import com.poente.api.trips.domain.Activity;
@@ -37,6 +38,7 @@ public class TripActivityController {
     private final DeleteActivityUseCase deleteActivityUseCase;
     private final GetTripItineraryUseCase getTripItineraryUseCase;
     private final MoveActivitiesUseCase moveActivitiesUseCase;
+    private final ListPreviousPlacesUseCase listPreviousPlacesUseCase;
 
     public TripActivityController(
             CreateActivityUseCase createActivityUseCase,
@@ -44,13 +46,15 @@ public class TripActivityController {
             UpdateActivityUseCase updateActivityUseCase,
             DeleteActivityUseCase deleteActivityUseCase,
             GetTripItineraryUseCase getTripItineraryUseCase,
-            MoveActivitiesUseCase moveActivitiesUseCase) {
+            MoveActivitiesUseCase moveActivitiesUseCase,
+            ListPreviousPlacesUseCase listPreviousPlacesUseCase) {
         this.createActivityUseCase = createActivityUseCase;
         this.getActivityUseCase = getActivityUseCase;
         this.updateActivityUseCase = updateActivityUseCase;
         this.deleteActivityUseCase = deleteActivityUseCase;
         this.getTripItineraryUseCase = getTripItineraryUseCase;
         this.moveActivitiesUseCase = moveActivitiesUseCase;
+        this.listPreviousPlacesUseCase = listPreviousPlacesUseCase;
     }
 
     @PostMapping("/activities")
@@ -126,5 +130,12 @@ public class TripActivityController {
     public TripItineraryResponse getItinerary(
             @AuthenticationPrincipal AuthPrincipal principal, @PathVariable UUID tripId) {
         return TripItineraryResponse.from(getTripItineraryUseCase.execute(principal, tripId));
+    }
+
+    @GetMapping("/previous-places")
+    @Operation(summary = "List places from the traveler's other trips to reuse in this trip")
+    public PreviousPlacesResponse listPreviousPlaces(
+            @AuthenticationPrincipal AuthPrincipal principal, @PathVariable UUID tripId) {
+        return PreviousPlacesResponse.from(listPreviousPlacesUseCase.execute(principal, tripId));
     }
 }
