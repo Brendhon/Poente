@@ -50,6 +50,8 @@ are data in `src/test/resources/atlas/`; `AtlasLiveScenariosTest` checks that da
 
 The build fails whenever a scenario fails; read the `Atlas live scenarios=N failures=M` line.
 `-Datlas.scenario=id1,id2` and `-Datlas.repeats=N` narrow or repeat a run.
+`-Datlas.mode=deep` runs every turn as "Caprichado"; each `Atlas operation=` log line names the
+model and `thinking=` level the call was sent with.
 
 What a change to `assistant/` needs, after the gate:
 

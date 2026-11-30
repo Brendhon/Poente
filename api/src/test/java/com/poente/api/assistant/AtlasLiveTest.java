@@ -139,7 +139,11 @@ class AtlasLiveTest {
                     store.reserve(owner, conversation, UUID.randomUUID(), message).turn();
             AtlasChat.Reply reply;
             try {
-                reply = chat.reply(fixture.principal(), conversation, turn, ignored -> {});
+                // -Datlas.mode=deep runs every turn as a "Caprichado" one, as the controller does.
+                reply =
+                        AiMode.using(
+                                "deep".equals(System.getProperty("atlas.mode")) ? AiMode.DEEP : AiMode.FAST,
+                                () -> chat.reply(fixture.principal(), conversation, turn, ignored -> {}));
             } catch (ConversationFailure failure) {
                 eval(id, scenario, attempt, "INFRA_ERROR", startedNs, "[]", failure.reason().toString());
                 return failed + " (" + failure.reason() + ")";

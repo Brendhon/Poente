@@ -346,7 +346,7 @@ public class GeminiAdapter implements AiProvider {
             String extra) {
         log.info(
                 "Atlas operation={} elapsedMs={} inputTokens={} outputTokens={}"
-                        + " thoughtTokens={} totalTokens={} finishReason={} model={}{}",
+                        + " thoughtTokens={} totalTokens={} finishReason={} model={} thinking={}{}",
                 operation,
                 (System.nanoTime() - start) / 1000000,
                 usage == null ? null : usage.promptTokenCount().orElse(null),
@@ -355,6 +355,7 @@ public class GeminiAdapter implements AiProvider {
                 usage == null ? null : usage.totalTokenCount().orElse(null),
                 finishReason,
                 route.model(),
+                route.thinkingLevel().isEmpty() ? "default" : route.thinkingLevel(),
                 extra);
     }
 }
