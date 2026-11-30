@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { QuestionBlock as QuestionBlockData } from '../model/atlas-types';
+import { readableDates } from '../model/proposal-view';
 
 export interface QuestionBlockProps {
   block: QuestionBlockData;
@@ -60,7 +61,7 @@ export function QuestionBlock({ block, turnId, interactive, onAnswer }: Question
                 )}
               >
                 {isPicked ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-                {choice.label}
+                {readableDates(choice.label)}
               </button>
             );
           })}

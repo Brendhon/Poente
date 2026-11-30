@@ -52,6 +52,27 @@ describe('QuestionBlock', () => {
     });
   });
 
+  it('shows ISO day choices readably but sends the label as given', async () => {
+    const onAnswer = vi.fn();
+    render(
+      <QuestionBlock
+        block={{
+          type: 'question',
+          text: 'Para qual dia?',
+          mode: 'single',
+          choices: [{ id: '1', label: '2027-06-15' }],
+        }}
+        turnId={4}
+        interactive
+        onAnswer={onAnswer}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: '15 de jun 2027' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 4, ids: ['1'], labels: ['2027-06-15'] },
+    });
+  });
+
   it('keeps an answered question read-only', () => {
     render(
       <QuestionBlock

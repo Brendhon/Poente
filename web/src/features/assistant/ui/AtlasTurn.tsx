@@ -4,6 +4,7 @@ import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { ReplyBlock } from '../model/atlas-types';
 import { readChoiceMessage } from '../model/choice-message';
 import { type AtlasProgress, progressLabel } from '../model/progress-label';
+import { readableDates } from '../model/proposal-view';
 import { AtlasMarkdown } from './AtlasMarkdown';
 import { OptionsDeck } from './OptionsDeck';
 import { ProposalCard } from './ProposalCard';
@@ -18,7 +19,7 @@ export function TravelerMessage({ question }: { question: string }) {
         {choice ? (
           <>
             <span className="text-xs text-text-secondary">Escolhi: </span>
-            <span className="whitespace-pre-line break-words">{choice.labels}</span>
+            <span className="whitespace-pre-line break-words">{readableDates(choice.labels)}</span>
           </>
         ) : (
           <span className="whitespace-pre-line break-words">{question}</span>

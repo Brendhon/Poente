@@ -5,6 +5,7 @@ import {
   describeChanges,
   itemTitle,
   moveConflicts,
+  readableDates,
   tripDeletionImpact,
 } from './proposal-view';
 
@@ -100,5 +101,19 @@ describe('batch and deletion', () => {
       conversationCount: 1,
       messageCount: 7,
     });
+  });
+});
+
+describe('readableDates', () => {
+  it('writes ISO days the way travelers read them', () => {
+    expect(readableDates('2027-06-15')).toBe('15 de jun 2027');
+    expect(readableDates('Passeio, 2027-04-13 ou 2027-04-14')).toBe(
+      'Passeio, 13 de abr 2027 ou 14 de abr 2027',
+    );
+  });
+
+  it('leaves text without a valid day alone', () => {
+    expect(readableDates('Passeio às 09:00')).toBe('Passeio às 09:00');
+    expect(readableDates('2027-02-31')).toBe('2027-02-31');
   });
 });

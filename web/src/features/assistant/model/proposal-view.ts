@@ -1,4 +1,4 @@
-import { format, parseISO } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
 
@@ -78,6 +78,13 @@ function isEmpty(value: unknown): boolean {
 
 export function formatDay(value: string): string {
   return format(parseISO(value), "d 'de' MMM yyyy", { locale: ptBR });
+}
+
+/** Writes each ISO day inside free text, such as a choice label, the way travelers read it. */
+export function readableDates(text: string): string {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) =>
+    isValid(parseISO(day)) ? formatDay(day) : day,
+  );
 }
 
 export function formatValue(value: unknown): string {
