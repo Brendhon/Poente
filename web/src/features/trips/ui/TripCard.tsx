@@ -33,12 +33,12 @@ export function TripCard({ trip }: TripCardProps) {
             <TripStatusBadge status={trip.status} />
           </div>
 
-          <h2 className="break-words font-display text-lg font-semibold leading-snug text-text-primary group-hover:text-accent-text">
+          <h2 className="wrap-anywhere font-display text-lg font-semibold leading-snug text-text-primary group-hover:text-accent-text">
             {trip.name}
           </h2>
         </CardHeader>
 
-        <CardContent className="flex flex-1 flex-col gap-3 pt-3">
+        <CardContent className="flex min-w-0 flex-1 flex-col gap-3 pt-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function TripCard({ trip }: TripCardProps) {
           </div>
 
           {trip.description ? (
-            <p className="line-clamp-2 break-words text-sm leading-relaxed text-text-secondary">
+            <p className="line-clamp-2 wrap-anywhere text-sm leading-relaxed text-text-secondary">
               {trip.description}
             </p>
           ) : null}
@@ -57,8 +57,8 @@ export function TripCard({ trip }: TripCardProps) {
           {visibleDestinations.length > 0 ? (
             <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
               {visibleDestinations.map((destination) => (
-                <Badge key={destination} variant="neutral" size="sm" className="max-w-full">
-                  <span className="truncate">{destination}</span>
+                <Badge key={destination} variant="neutral" size="sm" className="min-w-0 max-w-full">
+                  <span className="truncate leading-normal">{destination}</span>
                 </Badge>
               ))}
               {remainingCount > 0 ? (

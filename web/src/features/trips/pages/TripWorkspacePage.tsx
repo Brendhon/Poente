@@ -200,8 +200,8 @@ export function TripWorkspacePage() {
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
 
   return (
-    <section className="flex flex-1 flex-col gap-6">
-      <div className="space-y-4">
+    <section className="flex min-w-0 flex-1 flex-col gap-6">
+      <div className="min-w-0 space-y-4">
         <Link
           to={ROUTES.home}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
@@ -210,8 +210,8 @@ export function TripWorkspacePage() {
           <span>Minhas viagens</span>
         </Link>
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <TripStatusBadge status={trip.status} size="md" />
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
@@ -230,26 +230,31 @@ export function TripWorkspacePage() {
               </span>
             </div>
 
-            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
+            <h1 className="wrap-anywhere font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
               {trip.name}
             </h1>
 
             {(trip.description || trip.destinations.length > 0) && (
-              <details>
+              <details className="min-w-0 max-w-full">
                 <summary className="cursor-pointer text-sm text-text-secondary">
                   Sobre a viagem
                 </summary>
                 {trip.description ? (
-                  <p className="max-w-3xl break-words text-sm leading-relaxed text-text-secondary">
+                  <p className="mt-1.5 max-w-3xl whitespace-pre-line wrap-anywhere text-sm leading-relaxed text-text-secondary">
                     {trip.description}
                   </p>
                 ) : null}
 
                 {trip.destinations.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  <div className="flex flex-wrap gap-1.5 pt-1.5">
                     {trip.destinations.map((destination) => (
-                      <Badge key={destination} variant="neutral" size="sm">
-                        {destination}
+                      <Badge
+                        key={destination}
+                        variant="neutral"
+                        size="sm"
+                        className="min-w-0 max-w-full"
+                      >
+                        <span className="truncate leading-normal">{destination}</span>
                       </Badge>
                     ))}
                   </div>
@@ -258,7 +263,7 @@ export function TripWorkspacePage() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center">
             <Link
               to={ROUTES.tripEdit(trip.id)}
               className={buttonVariants({

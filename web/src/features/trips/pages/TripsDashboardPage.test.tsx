@@ -216,4 +216,37 @@ describe('TripsDashboardPage', () => {
     });
     expect(calls[calls.length - 1]).toEqual({ filter: 'future', page: 1 });
   });
+
+  it('wraps long unbroken names, descriptions, and destinations inside trip cards', async () => {
+    const longName = 'ViagemSemEspacos'.repeat(12);
+    const longDescription = 'a'.repeat(300);
+    const longDestination = 'DestinoSemEspacos'.repeat(8);
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: {
+        items: [
+          {
+            ...SAMPLE_TRIPS[0],
+            name: longName,
+            description: longDescription,
+            destinations: [longDestination],
+          },
+        ],
+        total: 1,
+        page: 0,
+        size: 20,
+      },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    renderDashboard();
+
+    const heading = await screen.findByRole('heading', { name: longName });
+    expect(heading).toHaveClass('wrap-anywhere');
+    expect(screen.getByText(longDescription)).toHaveClass('wrap-anywhere');
+    expect(screen.getByText(longDestination)).toHaveClass('truncate');
+  });
 });

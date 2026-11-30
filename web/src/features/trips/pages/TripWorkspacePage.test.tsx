@@ -513,4 +513,55 @@ describe('TripWorkspacePage', () => {
       expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
     });
   });
+
+  it('wraps very long unbroken trip descriptions, names, and destinations without horizontal overflow', async () => {
+    const longName = 'Viagem'.repeat(40);
+    const longDescription = 'a'.repeat(300);
+    const longDestination = 'CidadeMuitoLongaSemEspacos'.repeat(6);
+    const user = userEvent.setup();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return {
+          data: {
+            ...TRIP,
+            name: longName,
+            description: longDescription,
+            destinations: [longDestination],
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: SAMPLE_ITINERARY,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    const heading = await screen.findByRole('heading', { name: longName });
+    expect(heading).toHaveClass('wrap-anywhere');
+
+    const summary = screen.getByText('Sobre a viagem');
+    await user.click(summary);
+
+    const descriptionParagraph = screen.getByText(longDescription);
+    expect(descriptionParagraph).toHaveClass('wrap-anywhere');
+
+    const destinationLabel = screen.getByText(longDestination);
+    expect(destinationLabel).toHaveClass('truncate');
+
+    const detailsElement = summary.closest('details');
+    expect(detailsElement).toHaveClass('min-w-0', 'max-w-full');
+  });
 });

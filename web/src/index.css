@@ -110,6 +110,42 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Firefox fallback; gated so Chromium/Safari keep ::-webkit-scrollbar styling. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(180, 172, 162, 0.28) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(180, 172, 162, 0.24);
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(243, 239, 232, 0.42);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    background-color: rgba(224, 122, 75, 0.7);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
