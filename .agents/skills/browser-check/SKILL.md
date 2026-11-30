@@ -90,6 +90,11 @@ rather than omitting it:
    emulate throttled network/CPU (e.g. `emulate` with `networkConditions` and `cpuThrottlingRate`),
    then reset emulation.
 
+## Atlas conversations
+
+When a change touches Atlas (prompts, SSE stream, chat UI, proposals), also run the live scripts
+and acceptance criteria in [atlas-conversations.md](atlas-conversations.md).
+
 ## Report format
 
 Provide one table with one row per screen:
