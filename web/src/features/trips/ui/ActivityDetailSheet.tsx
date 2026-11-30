@@ -23,6 +23,7 @@ import {
   formatActivityTimeRange,
   formatPlacePriceLevel,
   toSafeExternalHref,
+  formatHistoricalHoursNote,
 } from '../model/itinerary-formatters';
 import { formatTripDateRange } from '../model/trip-dates';
 import {
@@ -89,6 +90,7 @@ export function ActivityDetailSheet({
   const subTypeLabel = activity ? getSubTypeLabel(activity.type, activity.subType) : null;
   const place = activity?.place ?? null;
   const mapsHref = toSafeExternalHref(place?.googleMapsUri);
+  const historicalHoursNote = formatHistoricalHoursNote(place?.openingHoursAsOf);
   const websiteHref = toSafeExternalHref(place?.websiteUri);
   const priceLabel = place ? formatPlacePriceLevel(place.priceLevel, place.priceRange) : null;
 
@@ -280,6 +282,9 @@ export function ActivityDetailSheet({
                           <p className="text-xs font-medium text-text-secondary">
                             Horário de funcionamento
                           </p>
+                          {historicalHoursNote ? (
+                            <p className="text-xs text-warning">{historicalHoursNote}</p>
+                          ) : null}
                           <ul className="space-y-0.5 text-xs text-text-secondary">
                             {place.weekdayDescriptions.map((line) => (
                               <li key={line}>{line}</li>

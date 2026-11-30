@@ -92,6 +92,15 @@ export function resolveConflictingTitles(
     .filter((title): title is string => Boolean(title));
 }
 
+/** Warns that opening hours copied from an earlier trip may be outdated; null when they are current. */
+export function formatHistoricalHoursNote(asOf: string | null | undefined): string | null {
+  const date = asOf ? parseIsoDate(asOf) : null;
+  if (!date) {
+    return null;
+  }
+  return `Horário consultado em ${format(date, 'dd/MM/yyyy')}, pode ter mudado.`;
+}
+
 export function formatPlacePriceLevel(
   priceLevel: string | null,
   priceRange: PlacePriceRangeDto | null,

@@ -24,6 +24,7 @@ import {
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityDetailsFields } from './ActivityDetailsFields';
 import { ActivityPlaceSearch } from './ActivityPlaceSearch';
+import { PreviousPlacesList } from './PreviousPlacesList';
 
 export interface ActivityFormSubmitHelpers {
   allowNextNavigation: () => void;
@@ -227,6 +228,15 @@ export function ActivityForm({
             keepMounted={false}
             disabled={isSubmitting}
           >
+            {place ? null : (
+              <div className="mb-4">
+                <PreviousPlacesList
+                  tripId={trip.id}
+                  disabled={isSubmitting || isResolvingPlace}
+                  onSelectPlace={handleSelectPlace}
+                />
+              </div>
+            )}
             <ActivityPlaceSearch
               activityType={type}
               subType={subType}

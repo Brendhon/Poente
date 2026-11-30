@@ -13,6 +13,7 @@ export const tripKeys = {
   movePreviews: (tripId: string) => [...tripKeys.all, 'move-preview', tripId] as const,
   movePreview: (tripId: string, selection: ActivityMoveSelection) =>
     [...tripKeys.movePreviews(tripId), selection] as const,
+  previousPlaces: (tripId: string) => [...tripKeys.all, 'previous-places', tripId] as const,
   activities: (tripId: string) => [...tripKeys.all, 'activity', tripId] as const,
   activity: (tripId: string, activityId: string) =>
     [...tripKeys.activities(tripId), activityId] as const,

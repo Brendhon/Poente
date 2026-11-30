@@ -3,12 +3,17 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { createMemoryRouter, RouterProvider, useSearchParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
-import type { ActivityPlaceDto } from '../api/activities-api';
+import type { ActivityPlaceDto, PreviousPlaceDto } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
 import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { CreateActivityPage } from './CreateActivityPage';
@@ -53,7 +58,59 @@ function Workspace() {
   return <div>Workspace da Viagem {searchParams.get('activity')}</div>;
 }
 
-function renderCreateActivity(entry = ROUTES.activityNew(TRIP.id, { date: '2027-03-11' })) {
+const PREVIOUS_CAFE: PreviousPlaceDto = {
+  tripName: 'Madri 2025',
+  match: 'DESTINATION',
+  place: {
+    ...PLACE_DETAILS,
+    placeId: 'place-cafe',
+    displayName: 'Café de Oriente',
+    formattedAddress: 'Plaza de Oriente, 2, Madri',
+    primaryType: 'cafe',
+    types: ['cafe'],
+    weekdayDescriptions: ['segunda-feira: 08:00 – 20:00'],
+    openingHoursAsOf: '2025-04-20',
+  },
+};
+
+/**
+ * Renders the page; the earlier-trips list answers from {@code previousPlaces} (or fails) before
+ * the test's own adapter sees the request.
+ */
+function renderCreateActivity(
+  entry = ROUTES.activityNew(TRIP.id, { date: '2027-03-11' }),
+  previousPlaces: PreviousPlaceDto[] | 'error' = [],
+) {
+  const testAdapter = apiClient.defaults.adapter as (
+    config: InternalAxiosRequestConfig,
+  ) => Promise<AxiosResponse>;
+  apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    if (config.method !== 'get' || config.url !== `/trips/${TRIP.id}/previous-places`) {
+      return testAdapter(config);
+    }
+    if (previousPlaces === 'error') {
+      throw new AxiosError(
+        'Server Error',
+        'ERR_BAD_RESPONSE',
+        config,
+        {},
+        {
+          status: 500,
+          statusText: 'Server Error',
+          headers: new AxiosHeaders(),
+          config,
+          data: { code: 'INTERNAL_ERROR' },
+        },
+      );
+    }
+    return {
+      data: { items: previousPlaces },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    };
+  };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -525,5 +582,95 @@ describe('CreateActivityPage', () => {
     expect(title).toHaveValue('Passeio da manhã');
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(await screen.findByText('Descartar alterações não salvas?')).toBeInTheDocument();
+  });
+
+  it('reuses a place from an earlier trip on the chosen day with its hours marked as historical', async () => {
+    const user = userEvent.setup();
+    let createdPayload: unknown = null;
+    const requests: string[] = [];
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      requests.push(String(config.url));
+      if (config.method === 'post' && config.url === `/trips/${TRIP.id}/activities`) {
+        createdPayload = JSON.parse(String(config.data));
+        return {
+          data: { id: 'act-created-1' },
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'get' && config.url === `/trips/${TRIP.id}`) {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      return {
+        data: { days: [] },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    renderCreateActivity(ROUTES.activityNew(TRIP.id, { date: '2027-03-12' }), [PREVIOUS_CAFE]);
+    await user.click(await screen.findByRole('button', { name: 'Buscar local (opcional)' }));
+    const section = await screen.findByRole('region', { name: 'Locais de viagens anteriores' });
+    expect(section).toHaveTextContent('Plaza de Oriente, 2, Madri');
+    expect(section).toHaveTextContent('Madri 2025');
+    expect(screen.getByLabelText(/Pesquisar local/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Café de Oriente/i }));
+    const linked = await screen.findByRole('button', { name: 'Local: Café de Oriente' });
+    await user.click(linked);
+    expect(
+      screen.getByText('Horário consultado em 20/04/2025, pode ter mudado.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Locais de viagens anteriores' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Data da atividade/i)).toHaveValue('2027-03-12');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
+    expect(await screen.findByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
+    expect(createdPayload).toMatchObject({
+      title: 'Café de Oriente',
+      startDate: '2027-03-12',
+      endDate: '2027-03-12',
+      place: PREVIOUS_CAFE.place,
+    });
+    expect(requests.some((url) => url.startsWith('/places'))).toBe(false);
+  });
+
+  it('keeps the regular search when there are no earlier places or they fail to load', async () => {
+    const user = userEvent.setup();
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: config.url === `/trips/${TRIP.id}` ? TRIP : { days: [] },
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    renderCreateActivity(undefined, 'error');
+    await user.click(await screen.findByRole('button', { name: 'Buscar local (opcional)' }));
+    // The query retries once before showing the error.
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+      'Não foi possível carregar os locais de viagens anteriores.',
+    );
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Pesquisar local/i)).toBeInTheDocument();
+
+    cleanup();
+    renderCreateActivity();
+    await user.click(await screen.findByRole('button', { name: 'Buscar local (opcional)' }));
+    expect(await screen.findByLabelText(/Pesquisar local/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByLabelText('Carregando locais de viagens anteriores'),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Locais de viagens anteriores' }),
+    ).not.toBeInTheDocument();
   });
 });

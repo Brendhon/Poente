@@ -4,6 +4,7 @@ import {
   formatActivityTimeRange,
   formatDurationMinutes,
   formatItineraryDayHeading,
+  formatHistoricalHoursNote,
   formatPlacePriceLevel,
   getBannerDayRoleLabel,
   resolveConflictingTitles,
@@ -89,5 +90,14 @@ describe('itinerary-formatters', () => {
       'https://maps.google.com/?cid=123',
     );
     expect(toSafeExternalHref('javascript:alert(1)')).toBeNull();
+  });
+
+  it('dates historical opening hours and stays silent for current ones', () => {
+    expect(formatHistoricalHoursNote('2026-05-14')).toBe(
+      'Horário consultado em 14/05/2026, pode ter mudado.',
+    );
+    expect(formatHistoricalHoursNote(null)).toBeNull();
+    expect(formatHistoricalHoursNote(undefined)).toBeNull();
+    expect(formatHistoricalHoursNote('not-a-date')).toBeNull();
   });
 });

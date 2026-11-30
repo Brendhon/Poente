@@ -28,6 +28,21 @@ export interface ActivityPlaceDto {
   websiteUri: string | null;
   internationalPhoneNumber: string | null;
   googleMapsUri: string | null;
+  /** Day the opening hours were looked up when they came from an earlier trip; absent when current. */
+  openingHoursAsOf?: string | null;
+}
+
+/** How closely the earlier trip's destination matches the current trip. */
+export type PreviousPlaceMatch = 'DESTINATION' | 'COUNTRY' | 'OTHER';
+
+export interface PreviousPlaceDto {
+  place: ActivityPlaceDto;
+  tripName: string;
+  match: PreviousPlaceMatch;
+}
+
+export interface PreviousPlacesDto {
+  items: PreviousPlaceDto[];
 }
 
 export interface ActivityDto {
@@ -88,6 +103,17 @@ export async function getTripItinerary(
 ): Promise<TripItineraryDto> {
   const { data } = await apiClient.get<TripItineraryDto>(
     `/trips/${encodeURIComponent(tripId)}/itinerary`,
+    { signal },
+  );
+  return data;
+}
+
+export async function getPreviousPlaces(
+  tripId: string,
+  signal?: AbortSignal,
+): Promise<PreviousPlacesDto> {
+  const { data } = await apiClient.get<PreviousPlacesDto>(
+    `/trips/${encodeURIComponent(tripId)}/previous-places`,
     { signal },
   );
   return data;

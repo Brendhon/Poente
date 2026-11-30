@@ -3,6 +3,7 @@ import {
   createActivity,
   deleteActivity,
   getActivity,
+  getPreviousPlaces,
   getTripItinerary,
   moveActivities,
   previewActivityMove,
@@ -22,6 +23,19 @@ export function useTripItineraryQuery(tripId: string | undefined, enabled = true
     queryKey: tripKeys.itinerary(tripId ?? ''),
     queryFn: ({ signal }) => getTripItinerary(tripId!, signal),
     enabled: Boolean(tripId) && enabled,
+    retry: (failureCount, error) => {
+      if (isTripMissingOrInvalidIdError(error)) {
+        return false;
+      }
+      return failureCount < 1;
+    },
+  });
+}
+
+export function usePreviousPlacesQuery(tripId: string) {
+  return useQuery({
+    queryKey: tripKeys.previousPlaces(tripId),
+    queryFn: ({ signal }) => getPreviousPlaces(tripId, signal),
     retry: (failureCount, error) => {
       if (isTripMissingOrInvalidIdError(error)) {
         return false;

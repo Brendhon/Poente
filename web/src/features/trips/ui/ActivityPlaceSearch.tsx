@@ -4,6 +4,7 @@ import { Badge, Button, Input, cn } from '@/shared/ui';
 import type { ActivityPlaceDto, ActivityType } from '../api/activities-api';
 import { autocompletePlaces, getPlaceDetails, type PlacePredictionDto } from '../api/places-api';
 import { getAutocompletePrimaryTypes } from '../model/activity-categories';
+import { formatHistoricalHoursNote } from '../model/itinerary-formatters';
 import { getPlacesErrorMessage } from '../model/trip-errors';
 
 export interface ActivityPlaceSearchProps {
@@ -45,6 +46,7 @@ export function ActivityPlaceSearch({
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearchExpanded, setIsSearchExpanded] = useState(!selectedPlace);
+  const historicalHoursNote = formatHistoricalHoursNote(selectedPlace?.openingHoursAsOf);
 
   useEffect(() => {
     if (isSearchExpanded) searchInputRef.current?.focus();
@@ -188,6 +190,9 @@ export function ActivityPlaceSearch({
                   />
                   <span className="wrap-break-word">{selectedPlace.formattedAddress}</span>
                 </p>
+              ) : null}
+              {historicalHoursNote && selectedPlace.weekdayDescriptions.length > 0 ? (
+                <p className="text-xs text-warning">{historicalHoursNote}</p>
               ) : null}
             </div>
 
