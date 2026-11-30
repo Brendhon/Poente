@@ -39,7 +39,16 @@ public class AtlasPlanner {
     /** Marks where the traveler's own words start inside the turn's context message. */
     static final String TRAVELER_MESSAGE = "Mensagem do viajante:\n";
 
-    public record Result(List<JsonNode> blocks, List<Preview> proposals, String answer) {}
+    /**
+     * {@code followUp} marks a proposal whose message also asked something else, which the chat
+     * answers in its own reply before the proposal's review text.
+     */
+    public record Result(
+            List<JsonNode> blocks, List<Preview> proposals, String answer, boolean followUp) {
+        public Result(List<JsonNode> blocks, List<Preview> proposals, String answer) {
+            this(blocks, proposals, answer, false);
+        }
+    }
 
     // Read when the planner bean is created, so a missing prompt file fails the application start.
     private static final String PLANNER_POLICY = AtlasPrompts.PLANNER_POLICY;
@@ -62,6 +71,7 @@ public class AtlasPlanner {
         final List<Object> readDays = new ArrayList<>();
         final List<AiProvider.Search> searches = new ArrayList<>();
         Intent intent;
+        boolean extraQuestion;
         boolean itineraryRead, webSearched, repeatedMoveRead;
         /**
          * The last rejection added a day the planner had not seen, so its retry is not counted as
@@ -108,7 +118,7 @@ public class AtlasPlanner {
             var attempt = new Attempt();
             try {
                 var result = step(turn, attempt);
-                if (result != null) return withSources(turn, result);
+                if (result != null) return withFollowUp(turn, withSources(turn, result));
             } catch (tools.jackson.core.JacksonException
                     | IllegalArgumentException
                     | DateTimeException
@@ -156,8 +166,11 @@ public class AtlasPlanner {
         if (turn.intent == null) {
             attempt.phase = "classify";
             turn.progress.report(AtlasProgress.Step.UNDERSTANDING, null);
-            turn.intent = ai.classify(turn.initialMessages);
-            if (turn.intent == null) throw new IllegalArgumentException();
+            var classification = ai.classify(turn.initialMessages);
+            if (classification == null || classification.intent() == null)
+                throw new IllegalArgumentException();
+            turn.intent = classification.intent();
+            turn.extraQuestion = classification.extraQuestion();
             // Without a trip there is no itinerary to move or fit activities in.
             if (turn.trip == null && turn.intent != Intent.DESTINATION_INFO)
                 turn.intent = Intent.GENERAL;
@@ -623,6 +636,11 @@ public class AtlasPlanner {
         var blocks = new ArrayList<>(result.blocks());
         blocks.add(json.valueToTree(block));
         return new Result(blocks, result.proposals(), result.answer());
+    }
+
+    private static Result withFollowUp(PlanningTurn turn, Result result) {
+        if (!turn.extraQuestion || result.proposals().isEmpty()) return result;
+        return new Result(result.blocks(), result.proposals(), result.answer(), true);
     }
 
     /** Sources block field shown only in the live reply; the provider's terms bar storing it. */

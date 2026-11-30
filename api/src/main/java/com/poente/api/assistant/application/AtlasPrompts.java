@@ -27,6 +27,7 @@ public final class AtlasPrompts {
     public static final String REPLY = line("reply");
     public static final String REPLY_DASHBOARD = line("reply-dashboard");
     public static final String REPLY_TRIP = line("reply-trip");
+    public static final String REPLY_PROPOSAL = line("reply-proposal");
     public static final String COMPACT = line("compact");
 
     private static final Properties CORRECTIONS = corrections();

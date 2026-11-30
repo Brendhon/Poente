@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
@@ -530,7 +531,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         UUID trip = proposeTrip(c);
         var day = java.time.LocalDate.of(2027, 3, 10);
         var beach = activity(trip, "Praia", day);
-        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage().thenReturn(textStep());
         replyWith().thenReturn("Pronto, movi a Praia para 2027-03-11 e salvei no roteiro.");
 
@@ -565,7 +566,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         null,
                         null,
                         null));
-        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage()
                 .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{}}"))
                 .thenReturn(

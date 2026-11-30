@@ -23,7 +23,9 @@ final class PlanningSchema {
         return objectSchema(
                 ordered(
                         "intent",
-                        stringEnum(Arrays.stream(Intent.values()).map(Enum::name).toList())));
+                        stringEnum(Arrays.stream(Intent.values()).map(Enum::name).toList()),
+                        "extraQuestion",
+                        ordered("type", "boolean")));
     }
 
     /** The step variants a stage accepts; lookup stages only read. */

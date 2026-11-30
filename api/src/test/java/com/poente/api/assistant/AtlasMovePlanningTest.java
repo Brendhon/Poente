@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
@@ -53,7 +54,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                 AtlasActions.Capability.moveActivities, arguments));
         var corrected = arguments.deepCopy();
         corrected.putArray("activityIds").add(beach.id().toString());
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
         planAt(PlanningStage.MOVE_DECISION)
                 .thenReturn(invalidMove)
@@ -99,7 +100,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var conversation = store.create(owner.id(), null).id();
         proposeTrip(conversation);
         var read = readStepFrom("2027-03-10");
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(read);
         planAt(PlanningStage.MOVE_DECISION).thenReturn(read);
         planAt(PlanningStage.MOVE_RESOLUTION)
@@ -121,7 +122,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         UUID trip = proposeTrip(c);
         var day = java.time.LocalDate.of(2027, 3, 10);
         var beach = activity(trip, "Praia", day);
-        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage()
                 .thenReturn(
                         step(
@@ -186,7 +187,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var trip = proposeTrip(c);
         var day = java.time.LocalDate.of(2027, 3, 10);
         var beach = activity(trip, "Praia", day);
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
         planAt(PlanningStage.MOVE_DECISION)
                 .thenReturn(
@@ -229,7 +230,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         + "\"activityIds\":[%s]}}]}";
         String one = "\"" + ids.getFirst() + "\"";
         String both = one + ",\"" + ids.getLast() + "\"";
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         // Reading from the destination day leaves the source day out of the context; the server
         // still checks the owner's real itinerary.
         planAt(PlanningStage.ITINERARY_LOOKUP)
@@ -284,7 +285,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2027, 3, 10);
         var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
         activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         // Only the destination day is read, so the planner has no ID for the source day.
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
         planAt(PlanningStage.MOVE_DECISION)
@@ -334,7 +335,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2027, 3, 10);
         var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
         var afternoon = activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-10"));
         planAt(PlanningStage.MOVE_DECISION)
                 .thenReturn(questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00"))
@@ -359,7 +360,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2027, 3, 10);
         var morning = activity(trip, "Passeio", day, java.time.LocalTime.of(9, 0), null);
         var afternoon = activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
         var twins = questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00");
         planAt(PlanningStage.MOVE_DECISION)
@@ -412,7 +413,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                 movesStep(
                         new Object[] {firstDay, lastDay, boat.id(), lunch.id()},
                         new Object[] {lastDay, firstDay, hike.id()});
-        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
         // The same date pair twice is refused with a correction that teaches one move each way.
         planAt(PlanningStage.MOVE_DECISION)
@@ -472,5 +473,109 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var twice = chat.reply(principal(), c, turn(c, "Mova a Praia para o dia 11 e o dia 12"), ignored -> {});
         assertThat(twice.blocks()).isEmpty();
         assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(day);
+    }
+
+    /** Stubs a move turn that reads the itinerary and proposes moving {@code activity} a day on. */
+    private void stubMove(Activity activity, java.time.LocalDate day, boolean extraQuestion) {
+        var args =
+                json.createObjectNode()
+                        .put("sourceDate", day.toString())
+                        .put("destinationDate", day.plusDays(1).toString());
+        args.putArray("activityIds").add(activity.id().toString());
+        when(provider.classify(anyList()))
+                .thenReturn(new Classification(Intent.MOVE_ACTIVITY, extraQuestion));
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(day.toString()));
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.moveActivities, args)));
+    }
+
+    @Test
+    void answersTheOtherQuestionOfAMoveMessageBeforeTheReviewText() {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", day);
+        stubMove(beach, day, true);
+        replyWith().thenReturn("O dia 11 fica tranquilo.");
+        var streamed = new StringBuilder();
+
+        var reply =
+                chat.reply(
+                        principal(),
+                        c,
+                        turn(c, "Mova a Praia para amanhã? E o dia 11 fica cheio?"),
+                        streamed::append);
+
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
+        assertThat(reply.text()).startsWith("O dia 11 fica tranquilo.\n\nRevise as alterações");
+        verify(provider, times(1))
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY),
+                        contains(AtlasPrompts.REPLY_PROPOSAL),
+                        anyList(),
+                        anyInt(),
+                        any());
+        assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(day);
+    }
+
+    @Test
+    void aMoveOnlyMessageRunsNoReply() {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        stubMove(activity(trip, "Praia", day), day, false);
+
+        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia para amanhã"), ignored -> {});
+
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
+        assertThat(reply.text()).startsWith("Revise as alterações");
+        verify(provider, never())
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void aFailedFollowUpReplyKeepsTheProposalAndSavesWhatWasStreamed() {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        stubMove(activity(trip, "Praia", day), day, true);
+        replyWith()
+                .thenAnswer(
+                        call -> {
+                            Consumer<String> delta = call.getArgument(4);
+                            delta.accept("Em março");
+                            throw new ConversationFailure(
+                                    ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                        });
+        var streamed = new StringBuilder();
+
+        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia? E o dia 11?"), streamed::append);
+
+        assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
+        assertThat(reply.text())
+                .startsWith("Em março\n\nNão consegui responder sua outra pergunta agora")
+                .contains("Revise as alterações")
+                .isEqualTo(streamed.toString());
+    }
+
+    @Test
+    void anExtraQuestionWithoutAProposalRepliesOnce() {
+        var c = store.create(owner.id(), null).id();
+        proposeTrip(c);
+        when(provider.classify(anyList()))
+                .thenReturn(new Classification(Intent.GENERAL, true));
+        planAnyStage().thenReturn(textStep());
+        replyWith().thenReturn("Resposta.");
+
+        var reply = chat.reply(principal(), c, turn(c, "O dia 11 fica cheio?"), ignored -> {});
+
+        assertThat(reply.text()).isEqualTo("Resposta.");
+        verify(provider, times(1))
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
     }
 }

@@ -10,3 +10,5 @@ ou atuais sobre um destino citado na mensagem ou na conversa (clima, época, eve
 fazer, dicas, funcionamento), sem pedido de alteração. Pedidos de ajuda para escolher um destino ainda não
 definido são GENERAL. Use GENERAL para os demais pedidos,
 inclusive alterações apenas de horário.
+Marque extraQuestion como true quando, além de pedir uma alteração, a mensagem fizer outra
+pergunta ou pedir uma opinião que a alteração sozinha não responde; nos demais casos, false.

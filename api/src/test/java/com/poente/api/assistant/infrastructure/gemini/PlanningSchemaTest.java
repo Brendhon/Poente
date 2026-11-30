@@ -40,6 +40,13 @@ class PlanningSchemaTest {
     }
 
     @Test
+    void intentRequiresTheExtraQuestionFlagAfterTheIntent() {
+        var schema = JsonMapper.shared().valueToTree(PlanningSchema.intent());
+        assertThat(schema.at("/properties/extraQuestion/type").asString()).isEqualTo("boolean");
+        assertThat(schema.path("required").toString()).isEqualTo("[\"extraQuestion\",\"intent\"]");
+    }
+
+    @Test
     void lookupStagesOnlyReadTheirSource() {
         var itinerary = schema(PlanningStage.ITINERARY_LOOKUP, false);
         assertThat(itinerary.at("/properties/type/enum").toString()).isEqualTo("[\"read\"]");

@@ -178,20 +178,19 @@ public class AtlasChat {
                             question.append(turn.question()).toString()));
             var plan = planner.plan(principal, conversation.tripId(), messages, progress);
             String answer = plan.answer();
-            if (answer != null) delta.accept(answer);
+            String instruction =
+                    AtlasPrompts.REPLY
+                            + " "
+                            + (conversation.tripId() == null
+                                    ? AtlasPrompts.REPLY_DASHBOARD
+                                    : AtlasPrompts.REPLY_TRIP);
+            if (plan.followUp()) answer = followUp(instruction, messages, answer, delta, progress);
+            else if (answer != null) delta.accept(answer);
             else {
                 progress.report(AtlasProgress.Step.WRITING, null);
                 answer =
                         ai.streamReply(
-                                AiProvider.Operation.REPLY,
-                                AtlasPrompts.REPLY
-                                        + " "
-                                        + (conversation.tripId() == null
-                                                ? AtlasPrompts.REPLY_DASHBOARD
-                                                : AtlasPrompts.REPLY_TRIP),
-                                messages,
-                                4096,
-                                delta);
+                                AiProvider.Operation.REPLY, instruction, messages, 4096, delta);
             }
             return new Reply(
                     answer,
@@ -203,5 +202,44 @@ public class AtlasChat {
         } finally {
             recordUsage(id, turn.id());
         }
+    }
+
+    static final String DEFERRED_QUESTION =
+            "Não consegui responder sua outra pergunta agora; pergunte de novo depois de revisar.";
+
+    /**
+     * Answers what the message asked besides its change, then the proposal's review text. The
+     * proposal is already valid and persists only after this, so a failed answer is deferred in
+     * the text instead of failing the turn. The saved text is what was streamed, partial answer
+     * included, so history matches what the traveler saw.
+     */
+    private String followUp(
+            String instruction,
+            List<AssistantMessage> messages,
+            String review,
+            Consumer<String> delta,
+            AtlasProgress progress) {
+        progress.report(AtlasProgress.Step.WRITING, null);
+        var streamed = new StringBuilder();
+        String answer;
+        try {
+            answer =
+                    ai.streamReply(
+                            AiProvider.Operation.REPLY,
+                            instruction + " " + AtlasPrompts.REPLY_PROPOSAL,
+                            messages,
+                            4096,
+                            text -> {
+                                streamed.append(text);
+                                delta.accept(text);
+                            });
+        } catch (ConversationFailure failure) {
+            log.warn("Atlas follow-up reply skipped error={}", failure.reason());
+            String deferred = (streamed.isEmpty() ? "" : "\n\n") + DEFERRED_QUESTION;
+            delta.accept(deferred);
+            answer = streamed + deferred;
+        }
+        delta.accept("\n\n" + review);
+        return answer + "\n\n" + review;
     }
 }

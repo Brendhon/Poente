@@ -23,6 +23,12 @@ public interface AiProvider {
         DESTINATION_INFO
     }
 
+    /**
+     * The turn's intent, and whether the message also asks something the requested change alone
+     * does not answer, which then gets its own reply next to the proposal.
+     */
+    record Classification(Intent intent, boolean extraQuestion) {}
+
     enum PlanningStage {
         GENERAL,
         ITINERARY_LOOKUP,
@@ -56,7 +62,7 @@ public interface AiProvider {
         return mode == AiMode.FAST;
     }
 
-    Intent classify(List<AssistantMessage> messages);
+    Classification classify(List<AssistantMessage> messages);
 
     Search search(String query);
 

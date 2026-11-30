@@ -25,6 +25,20 @@
   "prompt" : "Mova a atividade Praia de 12 para 13 de abril.",
   "expectation" : "proposal"
 }, {
+  "id" : "mixed_move_question",
+  "suite" : "core",
+  "category" : "move",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "cheia",
+  "turns" : [ {
+    "say" : "Mova o Jantar no Terraço Itália do dia 21 para o dia 20 de maio. Aliás, o dia 20 já não fica cheio demais?",
+    "expectation" : "move",
+    "targets" : [ "cheia.jantar" ],
+    "destinationDate" : "2027-05-20",
+    "mentions" : [ "(?i)(chei|lotad|apertad|carregad|corri|intens|puxad)" ]
+  } ]
+}, {
   "id" : "move_weekday",
   "suite" : "core",
   "category" : "relative_date",

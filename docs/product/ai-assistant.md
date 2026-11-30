@@ -75,7 +75,9 @@ by `web/`:
    for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
    history, so `web/` can open that trip's workspace. A new `createTrip` proposal marks the
    conversation's still-pending trip drafts `superseded` ("Substituída", with no actions), so only
-   the latest draft can be confirmed; `web/` reads the history again to show it without a reload.
+   the latest draft can be confirmed; `web/` reads the history again to show it without a reload. When the
+   message that asked for the change also asks something else, the same reply answers it before
+   the review text; if that answer fails, the text says so and the proposal still stands.
 4. **`sources`:** attached when the turn's `webSearch` reads cited pages, so `web/` shows them next
    to the text and the traveler can verify time-sensitive facts. It lists up to 5 pages with
    distinct titles as `{title, url}`, with the `url` kept exactly as the provider returns it (a

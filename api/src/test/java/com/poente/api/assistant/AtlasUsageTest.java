@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.Operation;
 import com.poente.api.assistant.application.port.UsageMeter;
@@ -38,7 +39,7 @@ class AtlasUsageTest extends AtlasTestSupport {
                 .thenAnswer(
                         c -> {
                             call(Operation.CLASSIFY, "test-model", 1000, 100, 0, 0);
-                            return Intent.GENERAL;
+                            return new Classification(Intent.GENERAL, false);
                         });
         planAnyStage()
                 .thenAnswer(

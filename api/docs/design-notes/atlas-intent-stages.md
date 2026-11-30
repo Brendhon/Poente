@@ -14,6 +14,15 @@ model sees and which steps `allowed` and `onProposal` accept.
 - `DESTINATION_INFO` forces a web search before anything else. Asking for help choosing a
   destination that is not set yet is `GENERAL`, so a plain clarifying question needs no search.
 
+## A proposal can carry an answer
+
+The classifier also returns `extraQuestion`: the message asks something the requested change alone
+does not answer. Only a turn that ends in a proposal with that flag runs an extra `REPLY`
+(`AtlasChat.followUp`, prompt `reply-proposal.txt`), streamed before the proposal's fixed review
+text. Running it on every proposal would add a model call to each change request; dropping the
+flag leaves the question unanswered, since a proposal's text is fixed. The live scenario
+`mixed_move_question` covers it.
+
 ## What breaks if this changes
 
 Widening `MOVE_ACTIVITY` or `DESTINATION_INFO` in `intent.txt` reintroduces these dead ends, and

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
@@ -68,7 +69,7 @@ abstract class AtlasTestSupport {
     @BeforeEach
     void setup() {
         owner = user();
-        when(provider.classify(anyList())).thenReturn(Intent.GENERAL);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage().thenReturn(textStep());
     }
 

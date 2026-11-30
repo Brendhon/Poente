@@ -225,7 +225,8 @@ final class AtlasLiveChecks {
             case "move" ->
                     baselineIntact
                             && consulted
-                            && isMove(reply, types, refs(step), id -> step.destinationDate());
+                            && isMove(reply, types, refs(step), id -> step.destinationDate())
+                            && mentionsAll(text, step.mentions());
             case "swap" -> {
                 var swap = swapDays(refs(step));
                 yield baselineIntact

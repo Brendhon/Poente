@@ -85,7 +85,7 @@ public class GeminiAdapter implements AiProvider {
     }
 
     @Override
-    public Intent classify(List<AssistantMessage> messages) {
+    public Classification classify(List<AssistantMessage> messages) {
         String raw =
                 generate(
                         Operation.CLASSIFY,
@@ -95,11 +95,8 @@ public class GeminiAdapter implements AiProvider {
                         ignored -> {},
                         PlanningSchema.intent());
         return tools.jackson.databind.json.JsonMapper.shared()
-                .readValue(raw, IntentResponse.class)
-                .intent();
+                .readValue(raw, Classification.class);
     }
-
-    private record IntentResponse(Intent intent) {}
 
     @Override
     public Step plan(

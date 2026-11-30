@@ -285,9 +285,9 @@ class AtlasLiveTest {
     private void traceProvider() {
         Mockito.doAnswer(
                         call -> {
-                            var intent = call.callRealMethod();
-                            System.out.println("Atlas fixture intent " + intent);
-                            return intent;
+                            var classification = call.callRealMethod();
+                            System.out.println("Atlas fixture classification " + classification);
+                            return classification;
                         })
                 .when(provider)
                 .classify(Mockito.anyList());

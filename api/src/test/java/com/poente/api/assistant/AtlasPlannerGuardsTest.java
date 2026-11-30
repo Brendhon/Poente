@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
@@ -42,7 +43,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var t = proposeTrip(c);
         var day = java.time.LocalDate.of(2027, 3, 10);
         activity(t, "Museu", day, java.time.LocalTime.NOON, java.time.LocalTime.of(14, 0));
-        when(provider.classify(anyList())).thenReturn(Intent.ITINERARY_ADVICE);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.ITINERARY_ADVICE, false));
         planAt(PlanningStage.ITINERARY_LOOKUP)
                 .thenReturn(
                         readStepFrom("2027-03-10"));
@@ -356,7 +357,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
     @Test
     void destinationInfoIntentForcesWebSearchBeforeReplyEvenOnDashboard() {
         var c = store.create(owner.id(), null).id();
-        when(provider.classify(anyList())).thenReturn(Intent.DESTINATION_INFO);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.DESTINATION_INFO, false));
         planAt(PlanningStage.WEB_LOOKUP)
                 .thenReturn(step("{\"type\":\"read\",\"action\":\"profile\",\"args\":{}}"))
                 .thenReturn(
@@ -404,7 +405,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var trip = proposeTrip(c);
         var day = java.time.LocalDate.of(2027, 3, 10);
         var beach = activity(trip, "Praia", day);
-        when(provider.classify(anyList())).thenReturn(Intent.ITINERARY_ADVICE);
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.ITINERARY_ADVICE, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
         planAt(PlanningStage.GENERAL)
                 .thenReturn(

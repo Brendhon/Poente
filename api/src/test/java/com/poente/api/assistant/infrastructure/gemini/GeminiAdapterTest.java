@@ -36,7 +36,7 @@ class GeminiAdapterTest {
         var replies =
                 new LinkedBlockingQueue<>(
                         List.of(
-                                "{\"intent\":\"MOVE_ACTIVITY\"}",
+                                "{\"intent\":\"MOVE_ACTIVITY\",\"extraQuestion\":true}",
                                 "{\"type\":\"read\",\"action\":\"itinerary\"}",
                                 "{\"type\":\"read\",\"action\":\"itinerary\"}",
                                 "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual?\",\"choices\":[\"9h\",\"15h\"]}"));
@@ -75,7 +75,8 @@ class GeminiAdapterTest {
                                     AssistantMessage.Role.USER,
                                     "Mova o passeio para terça.",
                                     Instant.now()));
-            assertThat(adapter.classify(messages)).isEqualTo(Intent.MOVE_ACTIVITY);
+            assertThat(adapter.classify(messages))
+                    .isEqualTo(new AiProvider.Classification(Intent.MOVE_ACTIVITY, true));
             assertThat(
                             adapter.plan(
                                             "Consulte o roteiro",
@@ -194,10 +195,10 @@ class GeminiAdapterTest {
         var replies =
                 new LinkedBlockingQueue<>(
                         List.of(
-                                "{\"intent\":\"GENERAL\"}",
+                                "{\"intent\":\"GENERAL\",\"extraQuestion\":false}",
                                 "Plano",
                                 "Oi",
-                                "{\"intent\":\"GENERAL\"}",
+                                "{\"intent\":\"GENERAL\",\"extraQuestion\":false}",
                                 "Plano",
                                 "Oi",
                                 "Plano"));
