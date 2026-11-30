@@ -178,14 +178,18 @@ public class AtlasChat {
                             question.append(turn.question()).toString()));
             var plan = planner.plan(principal, conversation.tripId(), messages, progress);
             String answer = plan.answer();
+            var cards = optionsBlock(plan.blocks());
             String instruction =
                     AtlasPrompts.REPLY
                             + " "
                             + (conversation.tripId() == null
                                     ? AtlasPrompts.REPLY_DASHBOARD
-                                    : AtlasPrompts.REPLY_TRIP);
+                                    : AtlasPrompts.REPLY_TRIP)
+                            + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS);
             if (plan.followUp()) answer = followUp(instruction, messages, answer, delta, progress);
             else if (answer != null) delta.accept(answer);
+            else if (cards != null)
+                answer = optionsReply(instruction, messages, cards, delta, progress);
             else {
                 progress.report(AtlasProgress.Step.WRITING, null);
                 answer =
@@ -201,6 +205,48 @@ public class AtlasChat {
             throw failure;
         } finally {
             recordUsage(id, turn.id());
+        }
+    }
+
+    /** The reply's options block, or null when the turn shows no cards. */
+    private static JsonNode optionsBlock(List<JsonNode> blocks) {
+        for (var block : blocks)
+            if (block.path("type").asString("").equals(ReplyBlock.OPTIONS.type)) return block;
+        return null;
+    }
+
+    /**
+     * Says why each card fits. The cards are already valid, so a failed reply keeps what was
+     * streamed, or the block's own title, instead of failing the turn. Place names come from
+     * Google, so they reach the model as a message and never as instruction text.
+     */
+    private String optionsReply(
+            String instruction,
+            List<AssistantMessage> messages,
+            JsonNode cards,
+            Consumer<String> delta,
+            AtlasProgress progress) {
+        var names = new StringJoiner("; ", "Cards exibidos: ", ".");
+        for (var option : cards.path("options")) names.add(option.path("displayName").asString(""));
+        messages.add(message(AssistantMessage.Role.USER, names.toString()));
+        progress.report(AtlasProgress.Step.WRITING, null);
+        var streamed = new StringBuilder();
+        try {
+            return ai.streamReply(
+                    AiProvider.Operation.REPLY,
+                    instruction,
+                    messages,
+                    4096,
+                    text -> {
+                        streamed.append(text);
+                        delta.accept(text);
+                    });
+        } catch (ConversationFailure failure) {
+            log.warn("Atlas options reply skipped error={}", failure.reason());
+            if (!streamed.isEmpty()) return streamed.toString();
+            String title = cards.path("text").asString("");
+            delta.accept(title);
+            return title;
         }
     }
 

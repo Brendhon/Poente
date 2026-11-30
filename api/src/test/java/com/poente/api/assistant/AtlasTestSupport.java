@@ -13,7 +13,9 @@ import com.poente.api.assistant.application.port.ProposalRepository.*;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
+import com.poente.api.places.application.GetPlaceDetailsUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.PlaceNotFoundException;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
@@ -41,6 +43,7 @@ import tools.jackson.databind.*;
 abstract class AtlasTestSupport {
     @MockitoBean AiProvider provider;
     @MockitoBean SearchPlacesUseCase places;
+    @MockitoBean GetPlaceDetailsUseCase placeDetails;
 
     @Autowired AtlasChat chat;
     @Autowired AtlasActions actions;
@@ -71,6 +74,8 @@ abstract class AtlasTestSupport {
         owner = user();
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage().thenReturn(textStep());
+        // Google resolves no place unless a test says otherwise.
+        when(placeDetails.execute(any(), any())).thenThrow(new PlaceNotFoundException("Place not found"));
     }
 
     AuthUser user() {

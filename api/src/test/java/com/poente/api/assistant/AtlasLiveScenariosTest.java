@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
             Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation", "tripDraft",
-                    "miranteLastDayProposal");
+                    "miranteLastDayProposal", "placedActivity");
 
     @Test
     void liveChecksKnowEveryReplyBlock() {
@@ -65,8 +65,9 @@ class AtlasLiveScenariosTest {
                 assertThat(kinds).as(id + " say/choose/decide").isEqualTo(1);
                 assertThat(AtlasLiveChecks.EXPECTATIONS).as(id).contains(step.expectation());
                 if (!step.choose().isEmpty())
-                    assertThat(previous).as(id + " choose after a question").isNotNull()
-                            .extracting(Step::expectation).isIn("question", "itineraryOffer");
+                    assertThat(previous).as(id + " choose after a question or cards").isNotNull()
+                            .extracting(Step::expectation)
+                            .isIn("question", "itineraryOffer", "stayOptions");
                 if (step.decide() != null) {
                     assertThat(step.decide()).as(id).isIn("confirm", "reject");
                     assertThat(previous).as(id + " decide after a proposal").isNotNull();

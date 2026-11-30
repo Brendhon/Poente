@@ -23,6 +23,7 @@ class AtlasPromptsTest {
                     AtlasPrompts.REPLY,
                     AtlasPrompts.REPLY_DASHBOARD,
                     AtlasPrompts.REPLY_TRIP,
+                    AtlasPrompts.REPLY_OPTIONS,
                     AtlasPrompts.COMPACT
                 })
             assertThat(line).isNotBlank().doesNotContain("\n").doesNotContain("\r");

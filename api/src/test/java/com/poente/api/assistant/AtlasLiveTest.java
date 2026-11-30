@@ -233,6 +233,23 @@ class AtlasLiveTest {
      */
     private static String choiceMessage(AtlasChat.Reply previous, long turnId, List<String> wanted) {
         if (previous == null) return null;
+        // Option cards hold live search results, so a scenario picks them by position ("#1").
+        var cards =
+                previous.blocks().stream()
+                        .filter(b -> b.path("type").asString("").equals("options"))
+                        .findFirst();
+        if (cards.isPresent() && wanted.stream().allMatch(w -> w.matches("#\\d+"))) {
+            var options = cards.get().path("options");
+            var ids = new ArrayList<String>();
+            var labels = new ArrayList<String>();
+            for (var pick : wanted) {
+                var option = options.path(Integer.parseInt(pick.substring(1)) - 1);
+                if (option.isMissingNode()) return null;
+                ids.add(option.path("placeId").asString());
+                labels.add(option.path("displayName").asString());
+            }
+            return AtlasController.choiceMessage(turnId, ids, labels, null);
+        }
         var question =
                 previous.blocks().stream()
                         .filter(b -> b.path("type").asString("").equals("question"))

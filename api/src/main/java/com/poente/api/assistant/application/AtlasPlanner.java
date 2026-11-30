@@ -376,12 +376,13 @@ public class AtlasPlanner {
         }
         if (new HashSet<>(options).size() != options.size()) throw new IllegalArgumentException();
         String prompt = label(n.required("text"));
+        // No answer: the chat writes why each option fits, above the cards.
         return new Result(
                 List.of(
                         json.valueToTree(
                                 Map.of("type", ReplyBlock.OPTIONS.type, "text", prompt, "options", options))),
                 List.of(),
-                prompt);
+                null);
     }
 
     private Result onProposal(PlanningTurn turn, Attempt attempt, JsonNode n) {

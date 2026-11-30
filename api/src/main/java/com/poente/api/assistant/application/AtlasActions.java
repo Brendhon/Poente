@@ -2,6 +2,7 @@ package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.auth.application.*;
+import com.poente.api.places.application.GetPlaceDetailsUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -22,6 +23,7 @@ public class AtlasActions {
     private final GetTripItineraryUseCase itinerary;
     private final SearchPlacesUseCase places;
     private final ListPreviousPlacesUseCase previousPlaces;
+    private final GetPlaceDetailsUseCase placeDetails;
     private final CreateTripUseCase createTrip;
     private final UpdateTripUseCase updateTrip;
     private final DeleteTripUseCase deleteTrip;
@@ -40,6 +42,7 @@ public class AtlasActions {
             GetTripItineraryUseCase itinerary,
             SearchPlacesUseCase places,
             ListPreviousPlacesUseCase previousPlaces,
+            GetPlaceDetailsUseCase placeDetails,
             CreateTripUseCase createTrip,
             UpdateTripUseCase updateTrip,
             DeleteTripUseCase deleteTrip,
@@ -56,6 +59,7 @@ public class AtlasActions {
         this.itinerary = itinerary;
         this.places = places;
         this.previousPlaces = previousPlaces;
+        this.placeDetails = placeDetails;
         this.createTrip = createTrip;
         this.updateTrip = updateTrip;
         this.deleteTrip = deleteTrip;
@@ -106,7 +110,7 @@ public class AtlasActions {
         createActivity(
                 "title,type"
                     + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes,"
-                    + "placeId (somente de previousPlaces)",
+                    + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP),
         updateActivity("activityId e campos alterados da atividade", Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
@@ -284,15 +288,50 @@ public class AtlasActions {
     }
 
     /**
-     * The snapshot of a place the previousPlaces read can return; any other ID is refused.
+     * The snapshot for a new activity's place: an earlier trip's own snapshot when the
+     * previousPlaces read can return it, otherwise current Google details for a searched or chosen
+     * place. An ID Google does not resolve goes back to the planner as a correction.
      */
-    private ActivityPlace previousPlace(AuthPrincipal p, UUID t, String placeId) {
-        return previousPlaces.execute(p, t).stream()
-                .filter(found -> found.match() != PreviousPlaces.Match.OTHER)
-                .map(PreviousPlaces.PreviousPlace::place)
-                .filter(place -> place.placeId().equals(placeId))
-                .findFirst()
-                .orElseThrow(IllegalArgumentException::new);
+    private ActivityPlace activityPlace(AuthPrincipal p, UUID t, String placeId) {
+        var previous =
+                previousPlaces.execute(p, t).stream()
+                        .filter(found -> found.match() != PreviousPlaces.Match.OTHER)
+                        .map(PreviousPlaces.PreviousPlace::place)
+                        .filter(place -> place.placeId().equals(placeId))
+                        .findFirst();
+        if (previous.isPresent()) return previous.get();
+        try {
+            return snapshot(placeDetails.execute(p, new PlaceDetailsQuery(placeId, null)));
+        } catch (PlaceNotFoundException | PlacesUnavailableException | PlacesTimeoutException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    private static ActivityPlace snapshot(Place place) {
+        var range = place.priceRange();
+        return new ActivityPlace(
+                place.placeId(),
+                place.displayName(),
+                place.formattedAddress(),
+                place.latitude(),
+                place.longitude(),
+                place.primaryType(),
+                place.types(),
+                place.rating(),
+                place.userRatingCount(),
+                place.weekdayDescriptions(),
+                place.priceLevel(),
+                range == null
+                        ? null
+                        : new ActivityPlace.PriceRange(money(range.startPrice()), money(range.endPrice())),
+                place.websiteUri(),
+                place.internationalPhoneNumber(),
+                place.googleMapsUri(),
+                null);
+    }
+
+    private static ActivityPlace.Money money(PlaceMoney money) {
+        return money == null ? null : new ActivityPlace.Money(money.currencyCode(), money.amount());
     }
 
     private boolean hasTitleOn(AuthPrincipal p, UUID t, LocalDate date, String title) {
@@ -434,7 +473,7 @@ public class AtlasActions {
                         patch.set(
                                 "place",
                                 json.valueToTree(
-                                        previousPlace(p, t, patch.remove("placeId").asString())));
+                                        activityPlace(p, t, patch.remove("placeId").asString())));
                     }
                     if (c.action() == Capability.updateActivity
                             && (patch.has("startDate")

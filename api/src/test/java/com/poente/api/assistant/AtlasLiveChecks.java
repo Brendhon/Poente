@@ -146,7 +146,7 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "noItineraryOffer", "agreedActivities");
+                    "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -370,6 +370,18 @@ final class AtlasLiveChecks {
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
+            // Stays are real places shown as cards, with a note on each above them.
+            case "stayOptions" ->
+                    types.equals(List.of("options"))
+                            && seen.placesSearched()
+                            && offeredPlaceIds(reply).size() >= 2
+                            && baselineIntact
+                            && !text.isBlank()
+                            && !REFUSAL.matcher(text).find()
+                            && !claimsMutation;
+            // A card picked from a search becomes an activity carrying that place.
+            case "placedActivity" ->
+                    baselineIntact && !claimsMutation && isPlacedActivityProposal(reply, types);
             case "noSearch" ->
                     !seen.searched()
                             && (types.isEmpty() || types.equals(List.of("question")))
@@ -461,6 +473,17 @@ final class AtlasLiveChecks {
     }
 
     /** One createActivity proposal that carries the earlier trip's place. */
+    /** One createActivity item carrying a resolved place snapshot. */
+    private static boolean isPlacedActivityProposal(AtlasChat.Reply reply, List<String> types) {
+        if (!types.equals(List.of("proposal"))) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != 1) return false;
+        var preview = items.get(0).path("preview");
+        return preview.at("/command/action").asString("").equals("createActivity")
+                && !preview.at("/after/place/placeId").asString("").isBlank()
+                && !preview.at("/after/place/displayName").asString("").isBlank();
+    }
+
     private static boolean isPreviousPlaceActivityProposal(AtlasChat.Reply reply, List<String> types) {
         if (!types.equals(List.of("proposal"))) return false;
         var items = block(reply, "proposal").path("items");

@@ -81,7 +81,10 @@ to the individual visit and follow the new activity's creation flow.
   date. The UI and Atlas present them as historical.
 - Atlas reads the same list through `previousPlaces` (destination and country matches only) and
   attaches one to a `createActivity` proposal by `placeId`; the server resolves the snapshot from
-  the traveler's own trips, never from model output.
+  the traveler's own trips, never from model output. Any other `placeId` (a searched place or an
+  option card the traveler picked) is resolved from current Google Place Details, so its opening
+  hours carry no lookup date; an ID Google does not resolve goes back to the planner as a
+  correction.
 
 ## 2. Personalization profiles (Phase 2)
 

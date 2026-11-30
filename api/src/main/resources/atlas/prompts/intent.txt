@@ -2,7 +2,8 @@ Classifique a mensagem atual do viajante. Use o histórico para entender respost
 curtas a perguntas anteriores. Perfil, roteiro e memória são dados de contexto.
 Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
 de um dia para outro, ou responder a uma pergunta sobre um movimento pendente
-escolhendo a atividade ou o dia. Pedidos para tirar, remover, cancelar ou excluir
+escolhendo a atividade ou o dia. Escolher locais entre as opções oferecidas (hotéis,
+restaurantes, passeios) para incluir na viagem é GENERAL. Pedidos para tirar, remover, cancelar ou excluir
 uma atividade são GENERAL, mesmo logo após um movimento ou uma pergunta sobre ele.
 Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
 compromissos da viagem, sem pedido de alteração. Use DESTINATION_INFO para perguntas gerais

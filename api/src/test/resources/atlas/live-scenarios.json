@@ -342,6 +342,34 @@
   "prompt" : "Quero conhecer Recife, mas não sei nada da cidade. O que vale a pena visitar?",
   "expectation" : "discovered"
 }, {
+  "id" : "stay_options",
+  "suite" : "discovery",
+  "category" : "layperson",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "prompt" : "Vamos pensar agora no hotel. Somos 4 amigos, quais recomendações você daria pra gente em Salvador?",
+  "expectation" : "stayOptions"
+}, {
+  "id" : "stay_choice",
+  "suite" : "discovery",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [
+    {
+      "say" : "Vamos pensar agora no hotel. Somos 4 amigos, quais recomendações você daria pra gente em Salvador?",
+      "expectation" : "stayOptions"
+    },
+    {
+      "choose" : [
+        "#1"
+      ],
+      "expectation" : "placedActivity"
+    }
+  ]
+}, {
   "id" : "discovery_lesser_known",
   "suite" : "discovery",
   "category" : "discovery",

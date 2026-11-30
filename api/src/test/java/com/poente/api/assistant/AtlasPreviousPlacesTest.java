@@ -1,12 +1,18 @@
 package com.poente.api.assistant;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
+import com.poente.api.assistant.application.port.AiProvider;
+import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.*;
+import com.poente.api.places.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -47,15 +53,90 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                         step(
                                 """
                                 {"type":"options","text":"Escolha um local.","ids":["cafe-anterior"]}
+                                """),
+                        step("{\"type\":\"read\",\"action\":\"previousPlaces\",\"args\":{}}"),
+                        step(
+                                """
+                                {"type":"options","text":"Escolha um local.","ids":["cafe-anterior"]}
                                 """));
-        var blocks = chat.reply(principal(), c, turn(c, "Quero voltar naquele café"), ignored -> {}).blocks();
+        replyWith().thenReturn("O Café Anterior combina com o seu pedido.");
+        var reply = chat.reply(principal(), c, turn(c, "Quero voltar naquele café"), ignored -> {});
+        var blocks = reply.blocks();
         assertThat(blocks).hasSize(1);
         assertThat(blocks.getFirst().path("type").asString()).isEqualTo("options");
         assertThat(blocks.getFirst().at("/options/0/placeId").asString()).isEqualTo("cafe-anterior");
+        // The cards come with the model's note on why each one fits, not just the block title.
+        assertThat(reply.text()).isEqualTo("O Café Anterior combina com o seu pedido.");
+        // Google's place names reach the model as a message, never as instruction text.
+        verify(provider)
+                .streamReply(
+                        eq(AiProvider.Operation.REPLY),
+                        endsWith(AtlasPrompts.REPLY_OPTIONS),
+                        argThat(
+                                messages ->
+                                        messages.getLast()
+                                                .content()
+                                                .equals("Cards exibidos: Café Anterior.")),
+                        anyInt(),
+                        any());
+
+        // A failed reply keeps the cards and falls back to the block's title.
+        replyWith().thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
+        var fallback = chat.reply(principal(), c, turn(c, "E outro café?"), ignored -> {});
+        assertThat(fallback.text()).isEqualTo("Escolha um local.");
+        assertThat(fallback.blocks().getFirst().at("/options/0/placeId").asString())
+                .isEqualTo("cafe-anterior");
     }
 
     @Test
-    void createActivityResolvesOnlyOwnPreviousPlaceIds() {
+    void createActivityAttachesASearchedOrChosenPlaceFromCurrentGoogleDetails() {
+        UUID current = trip(owner, "Salvador", "BR", "Salvador");
+        doReturn(
+                        new Place(
+                                "hotel-barra",
+                                "Hotel da Barra",
+                                "Av. Sete de Setembro, Salvador",
+                                -13.0,
+                                -38.5,
+                                "hotel",
+                                List.of("hotel", "lodging"),
+                                4.3,
+                                3134,
+                                List.of(),
+                                "PRICE_LEVEL_MODERATE",
+                                new PlacePriceRange(new PlaceMoney("BRL", new BigDecimal("300")), null),
+                                "https://hotel.example",
+                                null,
+                                "https://maps.google.com/?cid=1",
+                                List.of(new PlacePhoto("places/hotel-barra/photos/a", 800, 600, List.of()))))
+                .when(placeDetails)
+                .execute(any(), argThat(q -> q != null && q.placeId().equals("hotel-barra")));
+
+        var preview =
+                actions.preview(
+                        principal(),
+                        current,
+                        command(
+                                "createActivity",
+                                """
+                                {"title":"Hotel da Barra","type":"ACCOMMODATION","startDate":"2027-03-10","endDate":"2027-03-12","placeId":"hotel-barra"}
+                                """));
+
+        assertThat(preview.after().at("/place/placeId").asString()).isEqualTo("hotel-barra");
+        assertThat(preview.after().at("/place/rating").asDouble()).isEqualTo(4.3);
+        assertThat(preview.after().at("/place/priceRange/startPrice/currencyCode").asString())
+                .isEqualTo("BRL");
+        assertThat(preview.after().at("/place/googleMapsUri").asString())
+                .isEqualTo("https://maps.google.com/?cid=1");
+        // Current details carry no "as of" date, and photo names are never stored.
+        assertThat(preview.after().at("/place/openingHoursAsOf").isMissingNode()
+                        || preview.after().at("/place/openingHoursAsOf").isNull())
+                .isTrue();
+        assertThat(preview.after().toString()).doesNotContain("photos");
+    }
+
+    @Test
+    void createActivityResolvesOwnPreviousPlacesBeforeGoogle() {
         UUID current = trip(owner, "Recife", "BR", "Recife");
         placed(owner, trip(owner, "Recife 2025", "BR", "Recife"), "cafe-anterior", "Café Anterior");
         placed(owner, trip(owner, "Paris", "FR", "Paris"), "paris-bistro", "Bistrô");
@@ -85,7 +166,8 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                                 {"title":"Café","type":"FOOD","startDate":"2027-03-10","endDate":"2027-03-10","placeId":"cafe-alheio"}
                                                 """)))
                 .isInstanceOf(IllegalArgumentException.class);
-        // A place from an unrelated country is never offered, so it cannot be attached either.
+        // Another traveler's or another country's snapshot is never reused; only Google could
+        // resolve those IDs, and here it does not.
         assertThatThrownBy(
                         () ->
                                 actions.preview(

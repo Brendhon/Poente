@@ -133,6 +133,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                 """));
         when(places.searchText(any(), any()))
                 .thenReturn(List.of(new PlaceSearchResult("park", "Parque", "Recife")));
+        replyWith().thenReturn("O Parque tem sombra para um ritmo leve.");
         var key = UUID.randomUUID();
         var first = client.send(send(c, key), HttpResponse.BodyHandlers.ofString()).body();
         assertThat(first).contains("question", "Leve");
