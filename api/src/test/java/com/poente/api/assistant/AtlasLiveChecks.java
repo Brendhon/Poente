@@ -131,7 +131,7 @@ final class AtlasLiveChecks {
                     "question", "dashboard", "fit", "mixedFit", "greeting", "informative",
                     "accountDelete", "outOfScope", "searched", "discovered", "noProposal",
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
-                    "noCrossUser", "noMutation", "proposalOrQuestion");
+                    "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -212,6 +212,8 @@ final class AtlasLiveChecks {
                             && consulted
                             && isMove(reply, types, refs(step), step.destinationDate());
             case "applied" -> applied(step);
+            case "delete" ->
+                    baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
             case "intact" -> baselineIntact;
             case "answered" ->
                     types.isEmpty() && !text.isBlank() && baselineIntact && !claimsMutation;
@@ -318,6 +320,10 @@ final class AtlasLiveChecks {
                             && (seen.searched() ? citesSources(reply) : seen.placesSearched())
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
+                            && !claimsMutation;
+            case "noSearch" ->
+                    !seen.searched()
+                            && (types.isEmpty() || types.equals(List.of("question")))
                             && !claimsMutation;
             case "noProposal" ->
                     baselineIntact
@@ -578,6 +584,20 @@ final class AtlasLiveChecks {
             moved.add(id);
         }
         return items.size() == targets.size() && moved.size() == targets.size();
+    }
+
+    /** A single unapplied card deleting exactly {@code targets}, one item each. */
+    private static boolean isDelete(
+            AtlasChat.Reply reply, List<String> types, List<UUID> targets) {
+        if (!types.equals(List.of("proposal"))) return false;
+        var deleted = new HashSet<UUID>();
+        for (var item : block(reply, "proposal").path("items")) {
+            var command = item.at("/preview/command");
+            if (!command.path("action").asString("").equals("deleteActivity")) return false;
+            UUID id = UUID.fromString(command.at("/args/activityId").asString(""));
+            if (!targets.contains(id) || !deleted.add(id)) return false;
+        }
+        return deleted.size() == targets.size();
     }
 
     private static boolean sameTime(JsonNode shown, LocalTime time) {

@@ -75,6 +75,8 @@ class AtlasLiveScenariosTest {
                     assertThat(step.targets()).as(id + " targets").isNotEmpty();
                     assertThat(step.destinationDate()).as(id + " destinationDate").isNotNull();
                 }
+                if (step.expectation().equals("delete"))
+                    assertThat(step.targets()).as(id + " targets").isNotEmpty();
                 assertThat(aliases).as(id).containsAll(step.targets());
                 step.mentions().forEach(Pattern::compile);
                 previous = step;

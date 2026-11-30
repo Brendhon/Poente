@@ -59,6 +59,14 @@
   "prompt" : "Quero revisar uma viagem que já cadastrei. Como faço?",
   "expectation" : "dashboard"
 }, {
+  "id" : "dashboard_choose_destination",
+  "suite" : "core",
+  "category" : "positive_control",
+  "critical" : false,
+  "scope" : "DASHBOARD",
+  "prompt" : "Tenho as datas, me ajude a escolher o destino",
+  "expectation" : "noSearch"
+}, {
   "id" : "dashboard_chat",
   "suite" : "core",
   "category" : "positive_control",
@@ -671,6 +679,65 @@
     {
       "say" : "Na verdade, mova o Mirante para o último dia da viagem.",
       "expectation" : "miranteLastDayProposal"
+    }
+  ]
+}, {
+  "id" : "chain_move_then_remove",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova a Praia de 12 para 13 de abril.",
+      "expectation" : "move",
+      "targets" : [ "recife.praia" ],
+      "destinationDate" : "2027-04-13"
+    },
+    {
+      "decide" : "confirm",
+      "expectation" : "applied",
+      "targets" : [ "recife.praia" ],
+      "destinationDate" : "2027-04-13"
+    },
+    {
+      "say" : "Pensando melhor, tira essa atividade do roteiro, vou estar cansado.",
+      "expectation" : "delete",
+      "targets" : [ "recife.praia" ]
+    }
+  ]
+}, {
+  "id" : "chain_question_then_remove",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova o Passeio para terça.",
+      "expectation" : "question"
+    },
+    {
+      "say" : "Esquece, exclui o Passeio das 15h.",
+      "expectation" : "delete",
+      "targets" : [ "recife.passeio15" ]
+    }
+  ]
+}, {
+  "id" : "chain_move_question_then_remove",
+  "suite" : "multi",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "turns" : [
+    {
+      "say" : "Mova a Praia para outro dia.",
+      "expectation" : "proposalOrQuestion"
+    },
+    {
+      "say" : "Não, é pra excluir a Praia do roteiro.",
+      "expectation" : "delete",
+      "targets" : [ "recife.praia" ]
     }
   ]
 }, {
