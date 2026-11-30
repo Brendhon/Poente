@@ -27,6 +27,16 @@ explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
    - Input: `locationRestriction` circle (valid lat `[-90, 90]`, lng `[-180, 180]`, radius
      `1..50000` meters), `includedPrimaryTypes`, `rankPreference` (`DISTANCE` | `POPULARITY`).
    - Output: nearby `Place` suggestions (e.g., restaurants or attractions near the user's hotel).
+5. **Place Photos (`GET /{photoName}/media?maxWidthPx=800&skipHttpRedirect=true`)**
+   - Photo names come from the `photos` field of Place Details, capped at three per place, and
+     each one becomes a short-lived image URL that carries no API key.
+   - Served as `GET /places/{placeId}/photos` for the Atlas option cards and the activity detail
+     sheet; `web/` loads it only for the card or sheet on screen, since every photo shown is a
+     billed media request.
+   - Photo names and URLs expire and the provider's terms bar storing them: they live only in the
+     details cache, never in `PlaceDetailsResponse`, an activity snapshot, or Atlas history.
+   - Every photo is shown with its first `authorAttributions` entry (linked when it has a URI) and
+     a "Google Maps" credit.
 
 ## Place subtype taxonomy by activity category
 

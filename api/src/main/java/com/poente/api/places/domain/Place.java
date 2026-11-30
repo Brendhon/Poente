@@ -18,7 +18,8 @@ public record Place(
         PlacePriceRange priceRange,
         String websiteUri,
         String internationalPhoneNumber,
-        String googleMapsUri) {
+        String googleMapsUri,
+        List<PlacePhoto> photos) {
 
     public Place {
         if (placeId == null || placeId.isBlank()) {
@@ -29,5 +30,6 @@ public record Place(
         }
         types = types == null ? List.of() : List.copyOf(types);
         weekdayDescriptions = weekdayDescriptions == null ? List.of() : List.copyOf(weekdayDescriptions);
+        photos = photos == null ? List.of() : List.copyOf(photos);
     }
 }

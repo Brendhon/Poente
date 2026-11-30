@@ -68,7 +68,8 @@ class BoundedPlaceDetailsCacheTest {
                 null,
                 null,
                 null,
-                null);
+                null,
+                List.of());
     }
 
     private static final class MutableClock extends Clock {

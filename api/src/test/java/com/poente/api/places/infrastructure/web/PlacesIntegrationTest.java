@@ -115,6 +115,10 @@ class PlacesIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
+        mockMvc.perform(get("/places/ChIJ123/photos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
         assertThat(UPSTREAM_CALLS).isEmpty();
     }
 
@@ -398,6 +402,104 @@ class PlacesIntegrationTest {
     }
 
     @Test
+    void placePhotosResolveImageUrlsFromCachedDetailsWithoutExposingPhotoNames() throws Exception {
+        String auth = bearerForNewUser();
+        String placeId = "ChIJ-photos-" + UUID.randomUUID();
+        HANDLER.set(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            if (path.endsWith("/media")) {
+                String ref = path.substring(path.lastIndexOf("/photos/") + 8, path.length() - 6);
+                sendJson(exchange, 200, "{\"photoUri\":\"https://lh3.googleusercontent.com/p/" + ref + "\"}");
+                return;
+            }
+            sendJson(
+                    exchange,
+                    200,
+                    """
+                    {
+                      "id": "%1$s",
+                      "displayName": { "text": "Hotel Sandton" },
+                      "photos": [
+                        { "name": "places/%1$s/photos/a", "widthPx": 4032, "heightPx": 3024,
+                          "authorAttributions": [
+                            { "displayName": "Maria", "uri": "https://maps.google.com/contrib/1" }
+                          ] },
+                        { "name": "places/%1$s/photos/b" }
+                      ]
+                    }
+                    """
+                            .formatted(placeId));
+        });
+
+        mockMvc.perform(get("/places/" + placeId).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos").doesNotExist());
+
+        MvcResult result = mockMvc.perform(get("/places/" + placeId + "/photos")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(2))
+                .andExpect(jsonPath("$.photos[0].uri").value("https://lh3.googleusercontent.com/p/a"))
+                .andExpect(jsonPath("$.photos[0].widthPx").value(4032))
+                .andExpect(jsonPath("$.photos[0].authors[0].displayName").value("Maria"))
+                .andExpect(jsonPath("$.photos[0].authors[0].uri").value("https://maps.google.com/contrib/1"))
+                .andExpect(jsonPath("$.photos[1].uri").value("https://lh3.googleusercontent.com/p/b"))
+                .andExpect(jsonPath("$.photos[1].authors").isEmpty())
+                .andReturn();
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContain("places/" + placeId).doesNotContain("test-places-api-key");
+
+        // One details call, reused from the cache, and one media call per photo.
+        assertThat(UPSTREAM_CALLS).hasSize(3);
+        assertThat(UPSTREAM_CALLS.get(1).uri())
+                .isEqualTo("/v1/places/" + placeId + "/photos/a/media?maxWidthPx=800&skipHttpRedirect=true");
+    }
+
+    @Test
+    void placePhotosMapMissingPlacesAndFailingMedia() throws Exception {
+        String auth = bearerForNewUser();
+
+        HANDLER.set(exchange -> sendJson(exchange, 404, "{\"error\":{\"code\":404}}"));
+        mockMvc.perform(get("/places/ChIJ-gone-" + UUID.randomUUID() + "/photos")
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PLACE_NOT_FOUND"));
+
+        // A photo whose media is gone or failing is skipped; the rest still load.
+        String placeId = "ChIJ-media-down-" + UUID.randomUUID();
+        HANDLER.set(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            if (path.endsWith("/a/media")) {
+                sendJson(exchange, 404, "{\"error\":{\"code\":404}}");
+                return;
+            }
+            if (path.endsWith("/b/media")) {
+                sendJson(exchange, 500, "{\"error\":{\"code\":500}}");
+                return;
+            }
+            if (path.endsWith("/c/media")) {
+                sendJson(exchange, 200, "{\"photoUri\":\"https://lh3.googleusercontent.com/p/c\"}");
+                return;
+            }
+            sendJson(
+                    exchange,
+                    200,
+                    ("{\"id\":\"%1$s\",\"displayName\":{\"text\":\"Hotel\"},\"photos\":["
+                                    + "{\"name\":\"places/%1$s/photos/a\"},"
+                                    + "{\"name\":\"places/%1$s/photos/b\"},"
+                                    + "{\"name\":\"places/%1$s/photos/c\"}]}")
+                            .formatted(placeId));
+        });
+        mockMvc.perform(get("/places/" + placeId + "/photos").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photos.length()").value(1))
+                .andExpect(jsonPath("$.photos[0].uri").value("https://lh3.googleusercontent.com/p/c"));
+
+        mockMvc.perform(get("/places/invalid$place/photos").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void upstreamNotFoundErrorAndTimeoutMapToExpectedApiErrorsWithoutLeakingSecret() throws Exception {
         String auth = bearerForNewUser();
 
@@ -440,10 +542,11 @@ class PlacesIntegrationTest {
         JsonNode doc = objectMapper.readTree(result.getResponse().getContentAsString());
         JsonNode autocomplete = doc.path("paths").path("/places/autocomplete").path("post");
         JsonNode details = doc.path("paths").path("/places/{placeId}").path("get");
+        JsonNode photos = doc.path("paths").path("/places/{placeId}/photos").path("get");
 
         JsonNode textSearch = doc.path("paths").path("/places/search-text").path("post");
         JsonNode nearbySearch = doc.path("paths").path("/places/search-nearby").path("post");
-        for (JsonNode op : List.of(autocomplete, details, textSearch, nearbySearch)) {
+        for (JsonNode op : List.of(autocomplete, details, photos, textSearch, nearbySearch)) {
             assertThat(op.isMissingNode()).isFalse();
             assertThat(op.path("tags").get(0).asString()).isEqualTo("Places");
             assertThat(op.path("security").get(0).has("bearerAuth")).isTrue();

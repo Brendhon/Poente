@@ -2,15 +2,20 @@ package com.poente.api.places.infrastructure.client;
 
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceMoney;
+import com.poente.api.places.domain.PlacePhoto;
 import com.poente.api.places.domain.PlacePrediction;
 import com.poente.api.places.domain.PlacePriceRange;
 import com.poente.api.places.domain.PlaceSearchResult;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /** Wire models and normalization helpers for Google Places API v1 JSON payloads. */
 final class GooglePlacesWireModels {
+
+    private static final Pattern PHOTO_NAME =
+            Pattern.compile("^places/[A-Za-z0-9._-]+/photos/[A-Za-z0-9._-]+$");
 
     private GooglePlacesWireModels() {}
 
@@ -76,7 +81,8 @@ final class GooglePlacesWireModels {
             PriceRangeWire priceRange,
             String websiteUri,
             String internationalPhoneNumber,
-            String googleMapsUri) {
+            String googleMapsUri,
+            List<PhotoWire> photos) {
 
         Place toDomain(String fallbackPlaceId) {
             String resolvedId = trimToNull(id) != null ? id.trim() : fallbackPlaceId;
@@ -108,9 +114,42 @@ final class GooglePlacesWireModels {
                     priceRange == null ? null : priceRange.toDomain(),
                     trimToNull(websiteUri),
                     trimToNull(internationalPhoneNumber),
-                    trimToNull(googleMapsUri));
+                    trimToNull(googleMapsUri),
+                    photos == null
+                            ? List.of()
+                            : photos.stream()
+                                    .filter(Objects::nonNull)
+                                    .map(PhotoWire::toDomain)
+                                    .filter(Objects::nonNull)
+                                    .limit(PlacePhoto.LIMIT)
+                                    .toList());
         }
     }
+
+    record PhotoWire(
+            String name, Integer widthPx, Integer heightPx, List<AuthorAttributionWire> authorAttributions) {
+
+        PlacePhoto toDomain() {
+            String resolvedName = trimToNull(name);
+            // The name becomes a request path, so anything but the documented shape is dropped.
+            if (resolvedName == null || !PHOTO_NAME.matcher(resolvedName).matches()) {
+                return null;
+            }
+            List<PlacePhoto.Author> authors = authorAttributions == null
+                    ? List.of()
+                    : authorAttributions.stream()
+                            .filter(Objects::nonNull)
+                            .filter(author -> trimToNull(author.displayName()) != null)
+                            .map(author -> new PlacePhoto.Author(
+                                    author.displayName().trim(), trimToNull(author.uri())))
+                            .toList();
+            return new PlacePhoto(resolvedName, widthPx, heightPx, authors);
+        }
+    }
+
+    record AuthorAttributionWire(String displayName, String uri) {}
+
+    record PhotoMediaWire(String name, String photoUri) {}
 
     record LocalizedTextWire(String text, String languageCode) {}
 

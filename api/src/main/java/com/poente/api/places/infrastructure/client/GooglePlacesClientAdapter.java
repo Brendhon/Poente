@@ -13,6 +13,7 @@ import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
 import com.poente.api.places.domain.port.PlacesGateway;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.AutocompleteWireResponse;
+import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.PhotoMediaWire;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.PlaceDetailsWireResponse;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.SearchWireResponse;
 import java.net.SocketTimeoutException;
@@ -57,7 +58,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
     static final String PLACE_DETAILS_FIELD_MASK =
             "id,displayName.text,formattedAddress,location,primaryType,types,rating,userRatingCount,"
                     + "regularOpeningHours.weekdayDescriptions,priceLevel,priceRange,websiteUri,"
-                    + "internationalPhoneNumber,googleMapsUri";
+                    + "internationalPhoneNumber,googleMapsUri,photos";
 
     private final RestClient restClient;
     private final String apiKey;
@@ -230,6 +231,36 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
             return normalized;
         } catch (RestClientResponseException ex) {
             throw mapHttpError(ex, true);
+        } catch (RestClientException ex) {
+            throw mapTransportError(ex);
+        }
+    }
+
+    @Override
+    public String photoUri(String photoName, int maxWidthPx) {
+        Objects.requireNonNull(photoName, "photoName is required");
+        String configuredKey = requireApiKey();
+        try {
+            PhotoMediaWire response = restClient
+                    .get()
+                    // The name comes from place details ("places/{id}/photos/{ref}"); its slashes
+                    // are path segments, so it is not encoded as one variable.
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/" + photoName + "/media")
+                            .queryParam("maxWidthPx", maxWidthPx)
+                            .queryParam("skipHttpRedirect", true)
+                            .build())
+                    .header(API_KEY_HEADER, configuredKey)
+                    .retrieve()
+                    .body(PhotoMediaWire.class);
+            String uri = response == null ? null : response.photoUri();
+            if (uri == null || !uri.startsWith("https://")) {
+                throw new PlacesUnavailableException("Google Places returned an empty photo payload");
+            }
+            return uri;
+        } catch (RestClientResponseException ex) {
+            // A missing photo is not a missing place.
+            throw mapHttpError(ex, false);
         } catch (RestClientException ex) {
             throw mapTransportError(ex);
         }

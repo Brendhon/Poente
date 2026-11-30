@@ -19,4 +19,7 @@ public interface PlacesGateway {
     List<PlaceSearchResult> searchNearby(PlaceNearbySearchQuery query);
 
     Place getPlaceDetails(PlaceDetailsQuery query);
+
+    /** Resolves a photo name from place details to an image URL that carries no API key. */
+    String photoUri(String photoName, int maxWidthPx);
 }

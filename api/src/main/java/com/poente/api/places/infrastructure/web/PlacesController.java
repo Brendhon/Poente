@@ -2,6 +2,7 @@ package com.poente.api.places.infrastructure.web;
 
 import com.poente.api.places.application.AutocompletePlacesUseCase;
 import com.poente.api.places.application.GetPlaceDetailsUseCase;
+import com.poente.api.places.application.GetPlacePhotosUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceDetailsQuery;
@@ -30,14 +31,17 @@ public class PlacesController {
     private final GetPlaceDetailsUseCase getPlaceDetailsUseCase;
 
     private final SearchPlacesUseCase searchPlacesUseCase;
+    private final GetPlacePhotosUseCase getPlacePhotosUseCase;
 
     public PlacesController(
             AutocompletePlacesUseCase autocompletePlacesUseCase,
             GetPlaceDetailsUseCase getPlaceDetailsUseCase,
-            SearchPlacesUseCase searchPlacesUseCase) {
+            SearchPlacesUseCase searchPlacesUseCase,
+            GetPlacePhotosUseCase getPlacePhotosUseCase) {
         this.autocompletePlacesUseCase = autocompletePlacesUseCase;
         this.getPlaceDetailsUseCase = getPlaceDetailsUseCase;
         this.searchPlacesUseCase = searchPlacesUseCase;
+        this.getPlacePhotosUseCase = getPlacePhotosUseCase;
     }
 
     @PostMapping("/autocomplete")
@@ -81,5 +85,17 @@ public class PlacesController {
         Place place =
                 getPlaceDetailsUseCase.execute(principal, new PlaceDetailsQuery(placeId, sessionToken));
         return PlaceDetailsResponse.from(place);
+    }
+
+    @GetMapping("/{placeId}/photos")
+    @Operation(
+            summary = "Fetch up to three place photos as short-lived image URLs",
+            description = "Each photo carries the author credit the provider requires next to it.")
+    public PlacePhotosResponse getPlacePhotos(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Parameter(description = "Google Place ID", example = "ChIJIQBpAG2ahYAR_6128GcTUEo")
+                    @PathVariable
+                    String placeId) {
+        return PlacePhotosResponse.from(getPlacePhotosUseCase.execute(principal, placeId));
     }
 }

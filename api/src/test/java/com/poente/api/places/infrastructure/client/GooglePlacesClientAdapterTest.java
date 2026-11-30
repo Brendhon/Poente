@@ -8,6 +8,7 @@ import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceAutocompleteQuery;
 import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceNotFoundException;
+import com.poente.api.places.domain.PlacePhoto;
 import com.poente.api.places.domain.PlacePrediction;
 import com.poente.api.places.domain.PlaceTextSearchQuery;
 import com.poente.api.places.domain.PlacesTimeoutException;
@@ -151,6 +152,82 @@ class GooglePlacesClientAdapterTest {
                 .isEqualTo(GooglePlacesClientAdapter.PLACE_DETAILS_FIELD_MASK)
                 .doesNotContain("*")
                 .doesNotContain(" ");
+    }
+
+    @Test
+    void getPlaceDetailsKeepsAtMostThreePhotosWithAuthorCredit() {
+        RecordingTransport transport = new RecordingTransport((method, uri, body) -> jsonResponse(
+                HttpStatus.OK,
+                """
+                {
+                  "id": "ChIJ1",
+                  "displayName": { "text": "Hotel Sandton" },
+                  "photos": [
+                    { "name": "places/ChIJ1/photos/a", "widthPx": 4032, "heightPx": 3024,
+                      "authorAttributions": [
+                        { "displayName": " Maria ", "uri": "https://maps.google.com/contrib/1" },
+                        { "displayName": " " }
+                      ] },
+                    { "name": " ", "widthPx": 10 },
+                    { "name": "places/ChIJ1/photos/{x}/../media" },
+                    { "name": "places/ChIJ1/photos/b" },
+                    { "name": "places/ChIJ1/photos/c" },
+                    { "name": "places/ChIJ1/photos/d" }
+                  ]
+                }
+                """));
+
+        Place place = newAdapter("k", transport).getPlaceDetails(new PlaceDetailsQuery("ChIJ1", null));
+
+        assertThat(place.photos())
+                .extracting(PlacePhoto::name)
+                .containsExactly("places/ChIJ1/photos/a", "places/ChIJ1/photos/b", "places/ChIJ1/photos/c");
+        assertThat(place.photos().getFirst().widthPx()).isEqualTo(4032);
+        assertThat(place.photos().getFirst().authors())
+                .containsExactly(new PlacePhoto.Author("Maria", "https://maps.google.com/contrib/1"));
+        assertThat(GooglePlacesClientAdapter.PLACE_DETAILS_FIELD_MASK).contains(",photos");
+    }
+
+    @Test
+    void photoUriAsksForTheUrlInsteadOfTheRedirect() {
+        RecordingTransport transport = new RecordingTransport((method, uri, body) -> jsonResponse(
+                HttpStatus.OK,
+                "{\"name\":\"places/ChIJ1/photos/a/media\",\"photoUri\":\"https://lh3.googleusercontent.com/p/x\"}"));
+
+        String uri = newAdapter("secret-places-key", transport).photoUri("places/ChIJ1/photos/a", 800);
+
+        assertThat(uri).isEqualTo("https://lh3.googleusercontent.com/p/x");
+        RecordedRequest req = transport.requests.get(0);
+        assertThat(req.method()).isEqualTo(HttpMethod.GET);
+        assertThat(req.uri().toString())
+                .isEqualTo("https://places.test/v1/places/ChIJ1/photos/a/media?maxWidthPx=800&skipHttpRedirect=true");
+        assertThat(req.headers().getFirst(GooglePlacesClientAdapter.API_KEY_HEADER))
+                .isEqualTo("secret-places-key");
+    }
+
+    @Test
+    void photoUriRejectsEmptyOrInsecurePayloadsAndMapsErrors() {
+        assertThatThrownBy(() -> newAdapter(
+                                "k", new RecordingTransport((m, u, b) -> jsonResponse(HttpStatus.OK, "{}")))
+                        .photoUri("places/ChIJ1/photos/a", 800))
+                .isInstanceOf(PlacesUnavailableException.class);
+        assertThatThrownBy(() -> newAdapter(
+                                "k",
+                                new RecordingTransport((m, u, b) ->
+                                        jsonResponse(HttpStatus.OK, "{\"photoUri\":\"http://x\"}")))
+                        .photoUri("places/ChIJ1/photos/a", 800))
+                .isInstanceOf(PlacesUnavailableException.class);
+        assertThatThrownBy(() -> newAdapter(
+                                "k",
+                                new RecordingTransport((m, u, b) ->
+                                        jsonResponse(HttpStatus.NOT_FOUND, "{\"error\":{}}")))
+                        .photoUri("places/ChIJ1/photos/a", 800))
+                .isInstanceOf(PlacesUnavailableException.class);
+        RecordingTransport noKey =
+                new RecordingTransport((m, u, b) -> jsonResponse(HttpStatus.OK, "{}"));
+        assertThatThrownBy(() -> newAdapter(" ", noKey).photoUri("places/ChIJ1/photos/a", 800))
+                .isInstanceOf(PlacesUnavailableException.class);
+        assertThat(noKey.requests).isEmpty();
     }
 
     @Test
