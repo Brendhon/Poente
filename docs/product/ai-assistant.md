@@ -75,7 +75,11 @@ by `web/`:
    offered the same way.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
-   history, so `web/` can open that trip's workspace. A new `createTrip` proposal marks the
+   history, so `web/` can open that trip's workspace. When the planner marked the draft
+   `itineraryAgreed` (the conversation already agreed activities by day), confirming it adds a
+   fixed `question` to the same turn offering to add them, when that turn is still the latest; picking it is an ordinary choice turn,
+   so the agreed activities arrive as one `createActivity` card, and "Agora não" writes nothing.
+   A new `createTrip` proposal marks the
    conversation's still-pending trip drafts `superseded` ("Substituída", with no actions), so only
    the latest draft can be confirmed; `web/` reads the history again to show it without a reload. When the
    message that asked for the change also asks something else, the same reply answers it before

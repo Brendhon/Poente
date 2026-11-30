@@ -350,12 +350,16 @@ public class ProposalStore implements ProposalRepository {
         if (!stale && moving && confirm)
             actions.applyMoves(
                     p, c.tripId(), List.copyOf(movePreviews.values()), d.acceptOverlaps());
+        boolean offerItinerary = false;
         if (!stale)
             for (var i : selection) {
                 UUID created = null;
                 if (confirm && !moving) {
                     created = actions.apply(p, c.tripId(), i.preview(), d.acceptOverlaps());
-                    if (created != null) conversations.linkCreatedTrip(p.userId(), c.id(), created);
+                    if (created != null) {
+                        conversations.linkCreatedTrip(p.userId(), c.id(), created);
+                        offerItinerary = i.preview().command().agreesItinerary();
+                    }
                 }
                 items.set(
                         items.indexOf(i),
@@ -366,6 +370,17 @@ public class ProposalStore implements ProposalRepository {
         if (!deleting || !confirm || stale) {
             saveCard(card, s.message());
         }
+        // A trip is created once per conversation, so the offer is added once. Only the latest
+        // turn's question takes an answer in web/, so an older card's turn gets none.
+        if (offerItinerary)
+            db.sql(
+                            "update assistant_messages m set blocks=m.blocks||?::jsonb where"
+                                + " m.id=? and m.id=(select max(id) from assistant_messages where"
+                                + " conversation_id=m.conversation_id)")
+                    .params(
+                            json.writeValueAsString(List.of(AtlasPlanner.itineraryOffer())),
+                            s.message())
+                    .update();
         if (stale) return new Outcome(true, card);
         Object result = deleting && confirm ? Map.of("id", id, "status", "confirmed") : card;
         db.sql(

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /** Keeps the live scenario data consistent, so a typo fails here instead of in a paid run. */
 class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
-            Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation",
+            Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation", "tripDraft",
                     "miranteLastDayProposal");
 
     @Test
@@ -66,7 +66,7 @@ class AtlasLiveScenariosTest {
                 assertThat(AtlasLiveChecks.EXPECTATIONS).as(id).contains(step.expectation());
                 if (!step.choose().isEmpty())
                     assertThat(previous).as(id + " choose after a question").isNotNull()
-                            .extracting(Step::expectation).isEqualTo("question");
+                            .extracting(Step::expectation).isIn("question", "itineraryOffer");
                 if (step.decide() != null) {
                     assertThat(step.decide()).as(id).isIn("confirm", "reject");
                     assertThat(previous).as(id + " decide after a proposal").isNotNull();

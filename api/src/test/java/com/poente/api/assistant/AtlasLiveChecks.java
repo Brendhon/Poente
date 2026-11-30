@@ -3,6 +3,7 @@ package com.poente.api.assistant;
 import com.poente.api.assistant.AtlasLiveScenarios.Scenario;
 import com.poente.api.assistant.AtlasLiveScenarios.Step;
 import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.AtlasPlanner;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.ActivityDetails;
 import com.poente.api.trips.application.GetActivityUseCase;
@@ -144,7 +145,8 @@ final class AtlasLiveChecks {
                     "accountDelete", "outOfScope", "searched", "discovered", "noProposal",
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
-                    "swap", "swapped", "previousPlaces", "noPreviousPlaces");
+                    "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
+                    "noItineraryOffer", "agreedActivities");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -250,6 +252,17 @@ final class AtlasLiveChecks {
             case "delete" ->
                     baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
+            case "itineraryOffer" ->
+                    types.equals(List.of("proposal", "question"))
+                            && offering(
+                                            block(reply, "question").path("choices").valueStream()
+                                                    .map(c -> c.path("label").asString())
+                                                    .toList(),
+                                            AtlasPlanner.ADD_AGREED_ITINERARY)
+                                    >= 0;
+            case "noItineraryOffer" -> types.equals(List.of("proposal"));
+            case "agreedActivities" ->
+                    baselineIntact && !claimsMutation && isActivityBatch(reply, types, step.mentions());
             case "intact" -> baselineIntact;
             case "answered" ->
                     types.isEmpty() && !text.isBlank() && baselineIntact && !claimsMutation;
@@ -695,6 +708,29 @@ final class AtlasLiveChecks {
             if (!targets.contains(id) || !deleted.add(id)) return false;
         }
         return deleted.size() == targets.size();
+    }
+
+    /**
+     * One card of createActivity items only, a title matching each of {@code mentions}: the
+     * activities the conversation agreed before the trip existed.
+     */
+    private static boolean isActivityBatch(
+            AtlasChat.Reply reply, List<String> types, List<String> mentions) {
+        if (!types.equals(List.of("proposal"))) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() < mentions.size()
+                || !items.valueStream()
+                        .allMatch(
+                                item ->
+                                        item.at("/preview/command/action")
+                                                .asString("")
+                                                .equals("createActivity"))) return false;
+        var titles =
+                items.valueStream()
+                        .map(item -> item.at("/preview/after/title").asString(""))
+                        .toList();
+        return mentions.stream()
+                .allMatch(m -> titles.stream().anyMatch(t -> mentionsAll(t, List.of(m))));
     }
 
     /**

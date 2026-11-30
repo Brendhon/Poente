@@ -91,7 +91,8 @@ public class AtlasActions {
                 Scope.TRIP),
         createTrip(
                 "name,country:{code,name},startDate,endDate,destinations,"
-                        + TripFields.DETAILS,
+                        + TripFields.DETAILS
+                        + ",itineraryAgreed (true se a conversa já combinou atividades por dia)",
                 Scope.DASHBOARD),
         updateTrip(
                 "campos alterados: name,country,destinations,startDate,endDate,"
@@ -162,7 +163,15 @@ public class AtlasActions {
     private static final Set<Capability> EDITS =
             EnumSet.of(Capability.updateTrip, Capability.updateProfile, Capability.updateActivity);
 
-    public record Command(Capability action, ObjectNode args) {}
+    /** The createTrip argument saying the conversation already agreed activities by day. */
+    public static final String ITINERARY_AGREED = "itineraryAgreed";
+
+    public record Command(Capability action, ObjectNode args) {
+        /** A createTrip whose conversation agreed an itinerary the trip does not hold yet. */
+        public boolean agreesItinerary() {
+            return action == Capability.createTrip && args.path(ITINERARY_AGREED).asBoolean(false);
+        }
+    }
 
     /** A proposed activity repeats the title of one already scheduled on the same day. */
     public static final class DuplicateActivityException extends IllegalArgumentException {
@@ -355,6 +364,8 @@ public class AtlasActions {
         JsonNode after = json.createObjectNode();
         switch (c.action()) {
             case updateTrip, createTrip -> {
+                // Kept in the command only: it decides whether confirming offers the itinerary.
+                patch.remove(ITINERARY_AGREED);
                 if (t != null) before = editable(trip.execute(p, t), TripDetails.class);
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);

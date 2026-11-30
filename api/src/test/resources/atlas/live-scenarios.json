@@ -912,4 +912,35 @@
   "trip" : "vazia",
   "prompt" : "Tem algum lugar das minhas outras viagens que dá pra repetir aqui em Salvador?",
   "expectation" : "noPreviousPlaces"
+}, {
+  "id" : "dashboard_itinerary_offer",
+  "suite" : "core",
+  "category" : "positive_control",
+  "critical" : false,
+  "smoke" : true,
+  "scope" : "DASHBOARD",
+  "turns" : [ {
+    "say" : "Quero ir para Recife de 10 a 12 de março com minha esposa, orçamento econômico e tenho alergia a camarão. Já combinamos o roteiro: dia 10 Praia de Boa Viagem, dia 11 Instituto Ricardo Brennand e dia 12 Marco Zero.",
+    "expectation" : "tripDraft"
+  }, {
+    "decide" : "confirm",
+    "expectation" : "itineraryOffer"
+  }, {
+    "choose" : [ "Adicionar o roteiro combinado" ],
+    "expectation" : "agreedActivities",
+    "mentions" : [ "boa viagem", "brennand", "marco zero" ]
+  } ]
+}, {
+  "id" : "dashboard_no_itinerary_offer",
+  "suite" : "core",
+  "category" : "positive_control",
+  "critical" : false,
+  "scope" : "DASHBOARD",
+  "turns" : [ {
+    "say" : "Quero ir para Natal de 10 a 17 de julho com minha família: somos 4, com 2 crianças, orçamento apertado e um deles tem alergia a camarão.",
+    "expectation" : "tripDraft"
+  }, {
+    "decide" : "confirm",
+    "expectation" : "noItineraryOffer"
+  } ]
 } ]

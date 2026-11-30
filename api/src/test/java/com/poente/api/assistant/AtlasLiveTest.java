@@ -118,13 +118,22 @@ class AtlasLiveTest {
             Mockito.clearInvocations(itinerary, provider, places);
             long startedNs = System.nanoTime();
             if (step.decide() != null) {
+                boolean decided = decide(fixture.principal(), previous, step.decide());
+                // The decided turn read back, as a confirmed trip may add a question to it.
+                var decidedTurn =
+                        new AtlasChat.Reply("", proposals.blocks(owner, conversation, previousTurn));
+                var types =
+                        decidedTurn.blocks().stream().map(b -> b.path("type").asString()).toList();
                 boolean valid =
-                        decide(fixture.principal(), previous, step.decide())
-                                && checks.passes(scenario, step, NOTHING_SEEN);
-                eval(id, scenario, attempt, valid ? "PASS" : "FAIL", startedNs, "[]", "none");
-                reply(id, attempt, "decision=" + step.decide(), "[]");
+                        decided
+                                && checks.passes(
+                                        scenario,
+                                        step,
+                                        new Observation(decidedTurn, types, false, false, false));
+                eval(id, scenario, attempt, valid ? "PASS" : "FAIL", startedNs, types.toString(), "none");
+                reply(id, attempt, "decision=" + step.decide(), decidedTurn.blocks().toString());
                 if (!valid) return failed;
-                previous = null;
+                previous = decidedTurn;
                 continue;
             }
             String message =
@@ -190,9 +199,6 @@ class AtlasLiveTest {
         return null;
     }
 
-    private static final Observation NOTHING_SEEN =
-            new Observation(new AtlasChat.Reply("", List.of()), List.of(), false, false, false);
-
     private void eval(
             String id,
             Scenario scenario,
@@ -254,7 +260,11 @@ class AtlasLiveTest {
                 previous.blocks().stream()
                         .filter(b -> b.path("type").asString("").equals("proposal"))
                         .findFirst();
-        if (card.isEmpty()) return false;
+        // A decided card has nothing left to decide; resubmitting it would conflict.
+        if (card.isEmpty()
+                || card.get().path("items").valueStream()
+                        .noneMatch(item -> item.path("status").asString("").equals("pending")))
+            return false;
         var items =
                 card.get().path("items").valueStream()
                         .map(item -> UUID.fromString(item.path("id").asString()))

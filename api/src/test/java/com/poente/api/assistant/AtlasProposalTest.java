@@ -361,6 +361,95 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void aConfirmedTripWithAnAgreedItineraryOffersItOnceInItsTurn() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
+                        """);
+        long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
+        assertThat(proposals.blocks(owner.id(), c, turn)).hasSize(1);
+        var d = decision(card, "confirm", card.items().getFirst());
+        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        // A retried decision replays its receipt; a new one from the old card only sees it changed.
+        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        var again = decision(card, "confirm", card.items().getFirst());
+        assertThat(proposals.decide(principal(), card.id(), again, false).stale()).isTrue();
+        assertThat(store.owned(owner.id(), c, false).tripId()).isNotNull();
+
+        var blocks = proposals.blocks(owner.id(), c, turn);
+        assertThat(blocks).extracting(b -> b.path("type").asString())
+                .containsExactly("proposal", "question");
+        assertThat(blocks.get(1).path("choices").findValuesAsString("label"))
+                .containsExactly(AtlasPlanner.ADD_AGREED_ITINERARY, "Agora não");
+
+        planAnyStage().thenReturn(textStep());
+        replyWith().thenReturn("Vou preparar as atividades.");
+        var pick =
+                request("/" + c + "/messages")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        json.writeValueAsString(
+                                                Map.of(
+                                                        "clientMessageId",
+                                                        UUID.randomUUID(),
+                                                        "choice",
+                                                        Map.of("turnId", turn, "ids", List.of("1"))))))
+                        .build();
+        assertThat(client.send(pick, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(200);
+        assertThat(store.history(owner.id(), c, 0, 1).items().getFirst().question())
+                .isEqualTo(
+                        "Escolha do turno "
+                                + turn
+                                + " [1]: "
+                                + AtlasPlanner.ADD_AGREED_ITINERARY);
+    }
+
+    @Test
+    void aTripWithoutAnAgreedItineraryOrARejectedDraftOffersNothing() {
+        var plain = store.create(owner.id(), null).id();
+        proposeTrip(plain);
+        long turn = store.history(owner.id(), plain, 0, 1).items().getFirst().id();
+        assertThat(proposals.blocks(owner.id(), plain, turn))
+                .extracting(b -> b.path("type").asString())
+                .containsExactly("proposal");
+
+        var rejecting = store.create(owner.id(), null).id();
+        var card =
+                offer(
+                        rejecting,
+                        """
+                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
+                        """);
+        proposals.decide(principal(), card.id(), decision(card, "reject", card.items().getFirst()), false);
+        long rejected = store.history(owner.id(), rejecting, 0, 1).items().getFirst().id();
+        assertThat(proposals.blocks(owner.id(), rejecting, rejected))
+                .extracting(b -> b.path("type").asString())
+                .containsExactly("proposal");
+        assertThat(store.owned(owner.id(), rejecting, false).tripId()).isNull();
+
+        // A card confirmed after later turns gets no offer: its question could not be answered.
+        var later = store.create(owner.id(), null).id();
+        var draft =
+                offer(
+                        later,
+                        """
+                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
+                        """);
+        long draftTurn = store.history(owner.id(), later, 0, 1).items().getFirst().id();
+        var followUp = turn(later, "E o clima?");
+        proposals.complete(principal(), later, followUp.id(), "Quente.", List.of(), List.of());
+        proposals.decide(principal(), draft.id(), decision(draft, "confirm", draft.items().getFirst()), false);
+        assertThat(store.owned(owner.id(), later, false).tripId()).isNotNull();
+        assertThat(proposals.blocks(owner.id(), later, draftTurn))
+                .extracting(b -> b.path("type").asString())
+                .containsExactly("proposal");
+    }
+
+    @Test
     void newerTripDraftSupersedesOlderPendingOneAndKeepsDescriptionAndProfile() {
         var c = store.create(owner.id(), null).id();
         var older =

@@ -601,17 +601,35 @@ public class AtlasPlanner {
     }
 
     private Result question(String prompt, String mode, List<String> labels) {
+        return new Result(
+                List.of(json.valueToTree(questionBlock(prompt, mode, labels))), List.of(), prompt);
+    }
+
+    private static Map<String, Object> questionBlock(
+            String prompt, String mode, List<String> labels) {
         var choices = new ArrayList<Map<String, String>>();
         for (var label : labels)
             choices.add(Map.of("id", Integer.toString(choices.size() + 1), "label", label));
-        var block =
-                Map.of(
-                        "type", ReplyBlock.QUESTION.type,
-                        "text", prompt,
-                        "mode", mode,
-                        "choices", choices,
-                        "allowFreeText", true);
-        return new Result(List.of(json.valueToTree(block)), List.of(), prompt);
+        return Map.of(
+                "type", ReplyBlock.QUESTION.type,
+                "text", prompt,
+                "mode", mode,
+                "choices", choices,
+                "allowFreeText", true);
+    }
+
+    /** The choice that asks for the agreed itinerary; its label is the traveler's request. */
+    public static final String ADD_AGREED_ITINERARY = "Adicionar o roteiro combinado";
+
+    /**
+     * The question a confirmed trip draft adds to its own turn when the conversation agreed
+     * activities by day, so the traveler need not know to ask for them.
+     */
+    public static Map<String, Object> itineraryOffer() {
+        return questionBlock(
+                "Quer que eu adicione ao roteiro as atividades que combinamos?",
+                "single",
+                List.of(ADD_AGREED_ITINERARY, "Agora não"));
     }
 
     /**
