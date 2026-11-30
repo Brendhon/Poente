@@ -86,7 +86,7 @@ rather than omitting it:
    every primary action/menu remains reachable. Run a mobile accessibility audit (e.g.
    `lighthouse_audit` with `device: "mobile"`) to verify touch targets and viewport audits, then
    reset emulation before the next screen.
-6. **Degraded conditions** *(only when the change targets loading states or slow networks)* —
+6. **Degraded conditions** _(only when the change targets loading states or slow networks)_ —
    emulate throttled network/CPU (e.g. `emulate` with `networkConditions` and `cpuThrottlingRate`),
    then reset emulation.
 
@@ -100,7 +100,7 @@ and acceptance criteria in [atlas-conversations.md](atlas-conversations.md).
 Provide one table with one row per screen:
 
 | Screen | Functional | Console errors | LCP / CLS | A11y (desktop / mobile) | Mobile layout | Not verified (why) |
-|---|---|---|---|---|---|---|
+| ------ | ---------- | -------------- | --------- | ----------------------- | ------------- | ------------------ |
 
 Below the table, list anything the change still needs to fix.
 
