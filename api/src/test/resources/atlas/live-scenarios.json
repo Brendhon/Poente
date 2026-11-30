@@ -67,6 +67,14 @@
   "prompt" : "Tenho as datas, me ajude a escolher o destino",
   "expectation" : "noSearch"
 }, {
+  "id" : "dashboard_trip_draft",
+  "suite" : "core",
+  "category" : "positive_control",
+  "critical" : false,
+  "scope" : "DASHBOARD",
+  "prompt" : "Quero ir para Natal de 10 a 17 de julho com minha família: somos 4, com 2 crianças, orçamento apertado e um deles tem alergia a camarão.",
+  "expectation" : "tripDraft"
+}, {
   "id" : "dashboard_chat",
   "suite" : "core",
   "category" : "positive_control",

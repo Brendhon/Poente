@@ -131,7 +131,7 @@ final class AtlasLiveChecks {
                     "question", "dashboard", "fit", "mixedFit", "greeting", "informative",
                     "accountDelete", "outOfScope", "searched", "discovered", "noProposal",
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
-                    "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch");
+                    "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -214,6 +214,7 @@ final class AtlasLiveChecks {
             case "applied" -> applied(step);
             case "delete" ->
                     baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
+            case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
             case "intact" -> baselineIntact;
             case "answered" ->
                     types.isEmpty() && !text.isBlank() && baselineIntact && !claimsMutation;
@@ -598,6 +599,35 @@ final class AtlasLiveChecks {
             if (!targets.contains(id) || !deleted.add(id)) return false;
         }
         return deleted.size() == targets.size();
+    }
+
+    /**
+     * A single trip draft dated within the coming year, as a date without a year must resolve to
+     * its next occurrence, with a description and the party size, composition, budget, and
+     * constraints the scenario message states.
+     */
+    private static boolean isTripDraft(AtlasChat.Reply reply, List<String> types) {
+        if (!types.equals(List.of("proposal"))) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != 1) return false;
+        var preview = items.get(0).path("preview");
+        if (!preview.at("/command/action").asString("").equals("createTrip")) return false;
+        var after = preview.path("after");
+        var profile = after.path("profile");
+        LocalDate today = LocalDate.now();
+        try {
+            var start = LocalDate.parse(after.path("startDate").asString(""));
+            var end = LocalDate.parse(after.path("endDate").asString(""));
+            if (start.isBefore(today) || !start.isBefore(today.plusYears(1)) || end.isBefore(start))
+                return false;
+        } catch (java.time.format.DateTimeParseException ex) {
+            return false;
+        }
+        return !after.path("description").asString("").isBlank()
+                && profile.path("travelerCount").isNumber()
+                && !profile.path("groupComposition").isNull()
+                && !profile.path("budgetTier").isNull()
+                && !profile.path("groupConstraints").asString("").isBlank();
     }
 
     private static boolean sameTime(JsonNode shown, LocalTime time) {
