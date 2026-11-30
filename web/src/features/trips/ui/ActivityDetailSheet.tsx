@@ -32,6 +32,7 @@ import {
   isActivityMissingOrInvalidIdError,
 } from '../model/trip-errors';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
+import { PlacePhotoCarousel } from './PlacePhotoCarousel';
 
 export interface ActivityDetailSheetProps {
   tripId: string;
@@ -231,6 +232,11 @@ export function ActivityDetailSheet({
 
                   {place ? (
                     <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-elevated/60 p-4">
+                      <PlacePhotoCarousel
+                        key={place.placeId}
+                        placeId={place.placeId}
+                        placeName={place.displayName}
+                      />
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 space-y-1">
                           <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">

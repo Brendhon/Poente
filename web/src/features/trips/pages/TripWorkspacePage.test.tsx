@@ -327,6 +327,24 @@ describe('TripWorkspacePage', () => {
           config,
         };
       }
+      if (config.url === `/places/${TIMED_MUSEUM.place!.placeId}/photos`) {
+        return {
+          data: {
+            photos: [
+              {
+                uri: 'https://lh3.googleusercontent.com/p/prado',
+                widthPx: 800,
+                heightPx: 600,
+                authors: [{ displayName: 'Ana', uri: 'https://maps.google.com/contrib/1' }],
+              },
+            ],
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
       if (
         config.method === 'delete' &&
         config.url === `/trips/${TRIP.id}/activities/${TIMED_MUSEUM.id}`
@@ -358,6 +376,13 @@ describe('TripWorkspacePage', () => {
       expect(within(dialog).getByText('Museu Nacional do Prado')).toBeInTheDocument();
       expect(within(dialog).getByText('C. de Ruiz de Alarcón, 23, Madri')).toBeInTheDocument();
       expect(within(dialog).getByText('4.8 (112.400)')).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('img', { name: 'Foto 1 de 1 de Museu Nacional do Prado' }),
+      ).toHaveAttribute('src', 'https://lh3.googleusercontent.com/p/prado');
+      expect(within(dialog).getByRole('link', { name: /Ana/ })).toHaveAttribute(
+        'href',
+        'https://maps.google.com/contrib/1',
+      );
       expect(within(dialog).getByRole('link', { name: /Abrir no Google Maps/i })).toHaveAttribute(
         'href',
         'https://maps.google.com/?cid=12345',

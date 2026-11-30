@@ -1,6 +1,12 @@
 import type { ActivityMoveSelection } from '../api/activities-api';
 import type { TripFilter } from '../api/trips-api';
 
+export const placeKeys = {
+  all: ['places'] as const,
+  detail: (placeId: string) => [...placeKeys.all, 'detail', placeId] as const,
+  photos: (placeId: string) => [...placeKeys.all, 'photos', placeId] as const,
+};
+
 export const tripKeys = {
   all: ['trips'] as const,
   lists: () => [...tripKeys.all, 'list'] as const,

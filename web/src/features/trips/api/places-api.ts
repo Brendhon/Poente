@@ -42,3 +42,31 @@ export async function getPlaceDetails(
   });
   return data;
 }
+
+export interface PlacePhotoAuthorDto {
+  displayName: string;
+  uri: string | null;
+}
+
+/** A short-lived image URL; never store it. */
+export interface PlacePhotoDto {
+  uri: string;
+  widthPx: number | null;
+  heightPx: number | null;
+  authors: PlacePhotoAuthorDto[];
+}
+
+interface PlacePhotosResponseDto {
+  photos: PlacePhotoDto[];
+}
+
+export async function getPlacePhotos(
+  placeId: string,
+  signal?: AbortSignal,
+): Promise<PlacePhotoDto[]> {
+  const { data } = await apiClient.get<PlacePhotosResponseDto>(
+    `/places/${encodeURIComponent(placeId)}/photos`,
+    { signal },
+  );
+  return data.photos;
+}

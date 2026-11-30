@@ -1,5 +1,20 @@
-import { ArrowLeft, Check, ExternalLink, MapPin, RotateCcw, Send, SkipForward } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  ExternalLink,
+  MapPin,
+  RotateCcw,
+  Send,
+  SkipForward,
+  Star,
+} from 'lucide-react';
 import { useReducer, type KeyboardEvent } from 'react';
+import {
+  formatPlacePriceLevel,
+  PlacePhotoCarousel,
+  toSafeExternalHref,
+  usePlaceDetailsQuery,
+} from '@/features/trips';
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import { deckReducer, initialDeck } from '../model/deck';
@@ -21,18 +36,51 @@ function mapsHref(option: PlaceOption): string {
   return `https://www.google.com/maps/search/?${query}`;
 }
 
-function MapsLink({ option }: { option: PlaceOption }) {
+const LINK_CLASS =
+  'inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-0';
+
+function ExternalTextLink({ href, label }: { href: string; label: string }) {
   return (
-    <a
-      href={mapsHref(option)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-xs font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-0"
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
       <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      Ver no Google Maps
+      {label}
       <span className="sr-only">(abre em nova aba)</span>
     </a>
+  );
+}
+
+/** Photos, rating, price, and links of the option on screen, loaded only when it is shown. */
+function OptionDetails({ option }: { option: PlaceOption }) {
+  const details = usePlaceDetailsQuery(option.placeId).data;
+  const priceLabel = details ? formatPlacePriceLevel(details.priceLevel, details.priceRange) : null;
+  const websiteHref = toSafeExternalHref(details?.websiteUri);
+  const mapsLink = toSafeExternalHref(details?.googleMapsUri) ?? mapsHref(option);
+
+  return (
+    <>
+      <PlacePhotoCarousel placeId={option.placeId} placeName={option.displayName} />
+      {details?.rating != null || priceLabel ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
+          {details?.rating != null ? (
+            <span className="inline-flex items-center gap-1">
+              <Star
+                className="h-3.5 w-3.5 shrink-0 fill-current text-accent-text"
+                aria-hidden="true"
+              />
+              <span className="text-text-primary">{details.rating.toFixed(1)}</span>
+              {details.userRatingCount != null ? (
+                <span>({details.userRatingCount.toLocaleString('pt-BR')} avaliações)</span>
+              ) : null}
+            </span>
+          ) : null}
+          {priceLabel ? <span>Preço: {priceLabel}</span> : null}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-x-4">
+        {websiteHref ? <ExternalTextLink href={websiteHref} label="Site oficial" /> : null}
+        <ExternalTextLink href={mapsLink} label="Ver no Google Maps" />
+      </div>
+    </>
   );
 }
 
@@ -98,7 +146,7 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
                 </p>
               ) : null}
             </div>
-            <MapsLink option={option} />
+            <OptionDetails option={option} />
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="ghost"

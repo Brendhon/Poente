@@ -1,13 +1,43 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '@/shared/api/http-client';
 import { OptionsDeck } from './OptionsDeck';
 import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
-afterEach(cleanup);
+const originalAdapter = apiClient.defaults.adapter;
+
+afterEach(() => {
+  cleanup();
+  apiClient.defaults.adapter = originalAdapter;
+});
+
+/** Serves the given place routes; any other request fails as Places being down. */
+function servePlaces(routes: Record<string, unknown>) {
+  apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    if (config.url && config.url in routes) {
+      return {
+        data: routes[config.url],
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    }
+    throw new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', config);
+  };
+}
+
+function withQueries(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 const choices = [
   { id: '1', label: 'Praia' },
@@ -98,8 +128,9 @@ describe('OptionsDeck', () => {
   };
 
   it('shows one option at a time and sends only the picked place IDs', async () => {
+    servePlaces({});
     const onAnswer = vi.fn();
-    render(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
     expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
     expect(screen.queryByText('Bistrô Sol')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Ver no Google Maps/ })).toHaveAttribute(
@@ -120,13 +151,125 @@ describe('OptionsDeck', () => {
   });
 
   it('offers to review when every option was skipped', async () => {
-    render(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
     for (let i = 0; i < 3; i++)
       await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
     expect(screen.getByText(/Nenhuma opção escolhida/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Rever' }));
     expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+  });
+});
+
+describe('OptionsDeck place details', () => {
+  const block = {
+    type: 'options' as const,
+    text: 'Hotéis em Sandton',
+    options: [
+      { placeId: 'h1', displayName: 'Hotel Gautrain', formattedAddress: 'Rua A, 1' },
+      { placeId: 'h2', displayName: 'Hotel Maslow', formattedAddress: null },
+    ],
+  };
+  const photo = (ref: string, author?: string) => ({
+    uri: `https://lh3.googleusercontent.com/p/${ref}`,
+    widthPx: 800,
+    heightPx: 600,
+    authors: author ? [{ displayName: author, uri: 'https://maps.google.com/contrib/9' }] : [],
+  });
+
+  it('shows photos with credit, rating, price, and the official links of the card on screen', async () => {
+    servePlaces({
+      '/places/h1': {
+        placeId: 'h1',
+        displayName: 'Hotel Gautrain',
+        rating: 4.4,
+        userRatingCount: 1532,
+        priceLevel: 'PRICE_LEVEL_MODERATE',
+        priceRange: null,
+        websiteUri: 'https://hotel-gautrain.example',
+        googleMapsUri: 'https://maps.google.com/?cid=77',
+      },
+      '/places/h1/photos': { photos: [photo('a', 'Ana'), photo('b'), photo('c')] },
+    });
+    withQueries(<OptionsDeck block={block} turnId={4} interactive onAnswer={vi.fn()} />);
+
+    const carousel = await screen.findByRole('group', { name: 'Fotos de Hotel Gautrain' });
+    expect(within(carousel).getByRole('img')).toHaveAccessibleName('Foto 1 de 3 de Hotel Gautrain');
+    expect(within(carousel).getByRole('link', { name: /Ana/ })).toHaveAttribute(
+      'href',
+      'https://maps.google.com/contrib/9',
+    );
+    expect(within(carousel).getByRole('button', { name: 'Foto anterior' })).toBeDisabled();
+    await userEvent.click(within(carousel).getByRole('button', { name: 'Próxima foto' }));
+    expect(within(carousel).getByRole('img')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/p/b',
+    );
+    expect(within(carousel).getByText('Foto · Google Maps')).toBeInTheDocument();
+
+    expect(await screen.findByText('4.4')).toBeInTheDocument();
+    expect(screen.getByText('(1.532 avaliações)')).toBeInTheDocument();
+    expect(screen.getByText(/^Preço:/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Site oficial/ })).toHaveAttribute(
+      'href',
+      'https://hotel-gautrain.example/',
+    );
+    expect(screen.getByRole('link', { name: /Ver no Google Maps/ })).toHaveAttribute(
+      'href',
+      'https://maps.google.com/?cid=77',
+    );
+  });
+
+  it('moves between photos with the arrow keys without skipping the card', async () => {
+    servePlaces({ '/places/h1/photos': { photos: [photo('a'), photo('b')] } });
+    withQueries(<OptionsDeck block={block} turnId={4} interactive onAnswer={vi.fn()} />);
+
+    const next = await screen.findByRole('button', { name: 'Próxima foto' });
+    next.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('img')).toHaveAccessibleName('Foto 2 de 2 de Hotel Gautrain');
+    expect(screen.getByRole('heading', { name: 'Hotel Gautrain' })).toBeInTheDocument();
+
+    // On the last photo the key reaches the deck, which skips to the next card.
+    screen.getByRole('button', { name: 'Foto anterior' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('heading', { name: 'Hotel Maslow' })).toBeInTheDocument();
+  });
+
+  it('keeps the card usable when Places fails, without photos or extra details', async () => {
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={4} interactive onAnswer={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: /Carregando fotos/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('group', { name: /Fotos de/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Site oficial/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver no Google Maps/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('query_place_id=h1'),
+    );
+    expect(screen.getByRole('button', { name: 'Quero esta' })).toBeEnabled();
+  });
+
+  it('drops a photo whose image fails and hides the carousel once none are left', async () => {
+    servePlaces({ '/places/h1/photos': { photos: [photo('expired'), photo('ok')] } });
+    withQueries(<OptionsDeck block={block} turnId={4} interactive onAnswer={vi.fn()} />);
+
+    (await screen.findByRole('img')).dispatchEvent(new Event('error'));
+    await waitFor(() =>
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://lh3.googleusercontent.com/p/ok',
+      ),
+    );
+    expect(screen.getByRole('img')).toHaveAccessibleName('Foto 1 de 1 de Hotel Gautrain');
+
+    screen.getByRole('img').dispatchEvent(new Event('error'));
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: /Fotos de/ })).not.toBeInTheDocument(),
+    );
   });
 });
 
