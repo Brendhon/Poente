@@ -13,6 +13,11 @@ in natural language (`pt-BR`) like a real travel agent.
 - Support both **trip-less planning** (starting from the Dashboard before a trip exists and creating
   the trip via confirmation) and **trip-scoped planning** (enhancing an existing trip without
   re-asking known fields such as dates or saved activities).
+- Know today's date in the app time zone (`app.time-zone`), sent at the top of the current data. A
+  date without a year means its next occurrence, so a new trip is never proposed in the past.
+- Draft a new trip with a short description and a `TripProfile` holding everything the traveler
+  already said (party size, composition, budget, pace, interests, constraints such as allergies),
+  and say what it could not include.
 - Search and suggest real places (text search and nearby search anchored to existing trip places)
   through the `places/` bounded context.
 - Answer general or time-sensitive destination questions (season, weather, events, tips, opening
@@ -67,7 +72,9 @@ by `web/`:
    (select/skip), sending only compact chosen IDs/labels back to the model.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
-   history, so `web/` can open that trip's workspace.
+   history, so `web/` can open that trip's workspace. A new `createTrip` proposal marks the
+   conversation's still-pending trip drafts `superseded` ("Substituída", with no actions), so only
+   the latest draft can be confirmed; `web/` reads the history again to show it without a reload.
 4. **`sources`:** attached when the turn's `webSearch` reads cited pages, so `web/` shows them next
    to the text and the traveler can verify time-sensitive facts. It lists up to 5 pages with
    distinct titles as `{title, url}`, with the `url` kept exactly as the provider returns it (a
@@ -78,6 +85,14 @@ by `web/`:
    storing the suggestions, so the persisted block, history and replays omit them, and a live block
    with suggestions but no pages is not persisted at all. A turn without a search, whose search
    failed, or whose search returned neither pages nor suggestions has no `sources` block.
+
+Reply text is Markdown, rendered without raw HTML or images (rendering rules in
+[atlas.md](../../web/docs/design-system/pages/atlas.md)).
+
+Before text streams, the turn reports its progress as SSE `status` events `{step, detail?}`, with
+`step` one of `understanding`, `thinking`, `trip`, `places`, `web`, `writing` and `detail` the
+search query for `places` and `web`. These are public steps only: planner intents, stages, and
+operations never reach `web/`.
 
 A traveler message may carry an optional `focus` (`date` and/or `activityId`) naming the trip day or
 activity the traveler asked from (**Pedir ao Atlas**). It is valid only in a trip conversation, for a

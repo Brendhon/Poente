@@ -21,6 +21,11 @@ Vitest test count. Never claim done on a partial gate.
 - Prefer fast pure-logic tests in the default node environment; opt into DOM testing only where
   behavior genuinely depends on browser/DOM APIs.
 - Never report `0` tests as "tests passed" — always state the actual count.
+- Atlas UI: `features/assistant/pages/AtlasConversations.test.tsx` plays whole conversations over a
+  mocked SSE stream; `controlledSse` in `features/assistant/atlas-test-utils.tsx` feeds events one by
+  one to assert what shows between them. Extend it when a block, progress step, or proposal state
+  changes. Real conversations run through
+  [atlas-conversations.md](../../../.agents/skills/browser-check/atlas-conversations.md).
 
 ## Pre-PR checklist
 

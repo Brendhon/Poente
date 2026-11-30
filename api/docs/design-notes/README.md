@@ -9,4 +9,4 @@ is changed. Design notes never override [../guidelines/README.md](../guidelines/
 
 | Topic | File |
 |---|---|
-| *(none yet)* | — |
+| Atlas intents gate the planner stages | [atlas-intent-stages.md](atlas-intent-stages.md) |

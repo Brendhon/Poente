@@ -61,6 +61,8 @@ What a change to `assistant/` needs, after the gate:
 | A fix for a live failure | the failing scenarios in five independent runs first; the whole matrix only afterwards, as a regression check |
 
 - Repeats inside one Maven invocation are not independent samples; count separate invocations.
+- Real conversations in the browser, by traveler persona and with pass/fail criteria:
+  [atlas-conversations.md](../../../.agents/skills/browser-check/atlas-conversations.md).
 - `ATLAS_EVAL` and `ATLAS_REPLY` lines are parsed by the evaluation aggregator; keep their format.
 - A `PROVIDER_UNAVAILABLE` from a failed HTTP request is the network, not Atlas: rerun that suite.
 
