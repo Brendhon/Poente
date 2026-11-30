@@ -114,11 +114,14 @@ describe('ProposalCard', () => {
       200,
       { ...trip, revision: 2, items: [{ ...trip.items[0], status: 'confirmed', tripId: 't-new' }] },
     ]);
-    renderAtPath(
+    const { queryClient } = renderAtPath(
       <ProposalCard card={trip} conversationId="c1" tripId={null} onTripCreated={onTripCreated} />,
     );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => expect(onTripCreated).toHaveBeenCalledWith('t-new'));
+    // The turn is read again so the offer to add the agreed itinerary shows up.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['atlas', 'history', 'c1'] });
   });
 
   it('asks to review a proposal that changed since it was made', async () => {

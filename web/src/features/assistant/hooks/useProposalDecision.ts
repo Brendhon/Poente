@@ -65,6 +65,10 @@ export function useProposalDecision(conversationId: string, card: ProposalBlock)
         return;
       }
       if (input.action === 'confirm' && !result.stale) {
+        // A created trip may add the agreed-itinerary question to this turn.
+        if (result.card.items.some((item) => item.tripId)) {
+          void queryClient.invalidateQueries({ queryKey: atlasKeys.history(conversationId) });
+        }
         await queryClient.invalidateQueries({ queryKey: tripKeys.all });
       }
     },
