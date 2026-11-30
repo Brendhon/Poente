@@ -39,6 +39,9 @@ rules:
 - For `web/` UI changes: `web/docs/design-system/MASTER.md`, any matching
   `web/docs/design-system/pages/<page>.md` override, and reusable primitives in
   `web/src/shared/ui/`.
+- When the task lets the traveler read or change planning data, plan its Atlas support too (the
+  "Atlas parity" rule in `docs/product/ai-assistant.md`). If the Notion card lacks Atlas
+  criteria, raise it in Step 3 instead of shipping the feature without them.
 - Whenever the task crosses `api/` <-> `web/`, alters an endpoint, or diagnoses an unproven bug:
   execute [../contract-first/SKILL.md](../contract-first/SKILL.md) to verify routes, DTOs, error
   `code`s, atomicity, and auth guards with `file:line` evidence.

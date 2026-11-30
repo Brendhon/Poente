@@ -121,6 +121,11 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
    intact. "Conversas anteriores" lists the scope's non-empty archived threads and reopens them
    read-only: the API refuses new messages and proposal decisions there (409), so continuing a
    subject happens in the active conversation.
+8. **Atlas parity:** a feature that lets the traveler read or change their own planning data ships
+   its Atlas support in the same task: a read in the snapshot or the tool registry, proposals
+   through the same use case as the manual flow, and live scenarios in plain traveler language.
+   A task that leaves Atlas out states why. Interface controls such as session, conversation
+   management, and account deletion stay outside the tool registry.
 
 ## Module placement
 

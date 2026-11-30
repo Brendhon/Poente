@@ -42,6 +42,9 @@ backlog in the external task tracker.
        `Escopo` (`api`, `web`, `deploy`), `Tipo`, 1–2 line `Descrição`, `Depende de` relations,
        and `## Critérios de aceite` checkboxes inside the page body (plus a `<callout>` for any
        `UNVERIFIED` decision).
+     - When the task lets the traveler read or change planning data, include its Atlas criteria
+       in the same card (read, proposal through the same use case, live scenarios), or state why
+       Atlas stays out, per the "Atlas parity" rule in `docs/product/ai-assistant.md`.
      If the Notion MCP is unavailable in the current session, output the structured task list in
      chat so the user can sync it manually.
 4. **Stable IDs:** once an `AF-##` or `ICE-##` code exists, never renumber it; append new tasks at
@@ -69,6 +72,7 @@ coding. One single file — no multi-document sprawl.
 ## Gate
 
 - [ ] Notion task entries have `Código`, `Fase`, `Escopo`, `Tipo`, `Ordem`, `Descrição`, `Depende de`, and verifiable `## Critérios de aceite` checkboxes
+- [ ] Tasks touching traveler planning data carry Atlas parity criteria or say why Atlas stays out
 - [ ] Product decisions updated in `docs/product/` with zero duplication in Notion task bodies
 - [ ] Any technical study built from `./templates/study.md` with HTML comments removed and only viable options listed with ✅ recommendation
 - [ ] All `UNVERIFIED` items listed explicitly in the study or Notion task callout

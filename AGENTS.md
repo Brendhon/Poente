@@ -49,6 +49,7 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 - **Cross-boundary changes (`api/` <-> `web/`)**: read both sides from source with `file:line` evidence before planning -> skill `contract-first`. Flag every API contract change explicitly.
 - **Done sequence**: code review -> browser check when UI changed (skill `browser-check`) -> validation gate for every touched module (skill `gate`). Never run a browser check while a heavy gate is running.
 - Never report success on a partial gate; always paste real output and literal test counts.
+- **Atlas parity**: a feature that reads or changes traveler planning data ships its Atlas read, proposal, and live scenarios in the same task, or the task states why not -> [docs/product/ai-assistant.md](docs/product/ai-assistant.md) (rule "Atlas parity").
 
 ## Boundaries and stale state
 
