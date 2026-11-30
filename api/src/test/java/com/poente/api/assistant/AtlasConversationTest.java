@@ -71,6 +71,76 @@ class AtlasConversationTest extends AtlasTestSupport {
     }
 
     @Test
+    void failedAutoCompactionAnswersFromRecentTurnsAndRetriesNextTurn() {
+        var id = store.create(owner.id(), null).id();
+        var principal = new AuthPrincipal(owner.id(), null, null);
+        var steps = new ArrayList<AtlasProgress.Step>();
+        var prompts = new ArrayList<String>();
+        var compactions = new AtomicInteger();
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(
+                        call -> {
+                            if (call.getArgument(0) == AiProvider.Operation.COMPACT) {
+                                if (compactions.getAndIncrement() == 0)
+                                    throw new ConversationFailure(
+                                            ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                                return "Fatos: viagem com criança.";
+                            }
+                            List<AssistantMessage> messages = call.getArgument(2);
+                            prompts.add(
+                                    String.join(
+                                            "\n",
+                                            messages.stream()
+                                                    .map(AssistantMessage::content)
+                                                    .toList()));
+                            return "Entendido.";
+                        });
+        Consumer<String> ask =
+                question ->
+                        chat.reply(
+                                principal,
+                                id,
+                                store.reserve(owner.id(), id, UUID.randomUUID(), question).turn(),
+                                null,
+                                s -> {},
+                                (step, detail) -> steps.add(step));
+        ask.accept("Turno 00");
+        assertThat(steps).doesNotContain(AtlasProgress.Step.MEMORY);
+        for (int i = 1; i < 10; i++)
+            store.finish(
+                    store.reserve(owner.id(), id, UUID.randomUUID(), "Turno 0" + i)
+                            .turn()
+                            .id(),
+                    "Entendido.");
+
+        ask.accept("Turno 10");
+
+        assertThat(steps).contains(AtlasProgress.Step.MEMORY);
+        // Ten completed turns, the reply window keeps the newest eight.
+        assertThat(prompts.getLast())
+                .contains("Turno 02", "Turno 09")
+                .doesNotContain("Turno 00", "Turno 01");
+        assertThat(store.memory(owner.id(), id).compactedUntilMessageId()).isZero();
+        assertThat(
+                        db.sql(
+                                        "select count(*) from assistant_conversations where id=?"
+                                                + " and compaction_lease is null")
+                                .param(id)
+                                .query(Long.class)
+                                .single())
+                .isOne();
+        assertThat(store.history(owner.id(), id, 0, 1).items().getFirst().answer())
+                .isEqualTo("Entendido.");
+
+        ask.accept("Turno 11");
+
+        assertThat(compactions.get()).isEqualTo(2);
+        var memory = store.memory(owner.id(), id);
+        assertThat(memory.compactedUntilMessageId()).isPositive();
+        assertThat(memory.compactedSummary()).contains("criança");
+    }
+
+    @Test
     void invalidMessageBeforeStreamingHasJsonError() throws Exception {
         var id = store.create(owner.id(), null).id();
         var req =

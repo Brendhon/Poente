@@ -18,6 +18,7 @@ describe('progressLabel', () => {
   });
 
   it('labels the remaining steps', () => {
+    expect(progressLabel({ step: 'memory' })).toBe('Organizando a memória…');
     expect(progressLabel({ step: 'trip' })).toBe('Consultando sua viagem…');
     expect(progressLabel({ step: 'writing' })).toBe('Escrevendo a resposta…');
   });

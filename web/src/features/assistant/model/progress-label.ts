@@ -6,6 +6,7 @@ export interface AtlasProgress {
 
 const LABELS: Record<string, string> = {
   understanding: 'Entendendo seu pedido…',
+  memory: 'Organizando a memória…',
   thinking: 'Pensando na melhor resposta…',
   trip: 'Consultando sua viagem…',
   places: 'Buscando lugares…',

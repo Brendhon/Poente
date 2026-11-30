@@ -14,6 +14,7 @@ public interface AtlasProgress {
         TRIP,
         PLACES,
         WEB,
+        MEMORY,
         WRITING;
 
         public String code() {

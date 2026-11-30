@@ -192,6 +192,16 @@ public class GeminiAdapter implements AiProvider {
             logUsage(operation, route, start, usage, finishReason, "");
             record(operation, route, start, usage, 0, failure);
         }
+        if (failure == Failure.TRUNCATED
+                && operation == Operation.COMPACT
+                && !answer.toString().isBlank()) {
+            // A cut summary still advances memory; rejecting it retries the same block forever.
+            log.warn("Atlas response truncated operation={} model={}", operation, route.model());
+            String complete = answer.substring(0, Math.max(answer.lastIndexOf("\n"), 0)).strip();
+            int last = complete.lastIndexOf('\n');
+            if (complete.endsWith(":") && last > 0) complete = complete.substring(0, last).strip();
+            return complete.isEmpty() ? answer.toString().strip() : complete;
+        }
         if (failure != null) {
             log.warn(
                     "Atlas response rejected operation={} model={} finishReason={} blank={}",

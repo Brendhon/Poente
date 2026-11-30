@@ -65,6 +65,9 @@ public interface ConversationRepository {
 
     List<Turn> recent(UUID id, long cursor, int limit);
 
+    /** The newest {@code limit} completed turns after {@code cursor}, oldest first. */
+    List<Turn> latest(UUID id, long cursor, int limit);
+
     boolean claimCompaction(UUID owner, UUID id, long cursor, UUID lease, boolean manual);
 
     void releaseCompaction(UUID id, UUID lease);

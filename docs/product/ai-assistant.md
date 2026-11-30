@@ -90,8 +90,9 @@ Reply text is Markdown, rendered without raw HTML or images (rendering rules in
 [atlas.md](../../web/docs/design-system/pages/atlas.md)).
 
 Before text streams, the turn reports its progress as SSE `status` events `{step, detail?}`, with
-`step` one of `understanding`, `thinking`, `trip`, `places`, `web`, `writing` and `detail` the
-search query for `places` and `web`. These are public steps only: planner intents, stages, and
+`step` one of `memory`, `understanding`, `thinking`, `trip`, `places`, `web`, `writing` and
+`detail` the search query for `places` and `web`. `memory` appears only when the turn compacts
+older history first. These are public steps only: planner intents, stages, and
 operations never reach `web/`.
 
 A traveler message may carry an optional `focus` (`date` and/or `activityId`) naming the trip day or
@@ -125,6 +126,10 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
      structured `compacted_summary` anchored at `compacted_until_message_id`, so prompts only send
      `[compact snapshot + compacted_summary + recent uncompacted messages]` (`O(1)` token growth
      per turn) while preserving full visual history in the UI.
+   - Automatic compaction never fails the turn: when it fails or another compaction holds the
+     lease, the turn answers from the previous summary plus the newest uncompacted turns, and the
+     next turn retries. A summary cut at the output cap is kept up to its last
+     complete line, so the cursor still advances. Manual compaction still reports its failure.
 6. **User isolation on every tool:** every assistant tool delegates to the owning bounded context's
    use cases with the authenticated `AuthPrincipal`, obeying the exact same ownership DoD as REST
    endpoints.

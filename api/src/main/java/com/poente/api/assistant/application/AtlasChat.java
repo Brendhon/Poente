@@ -71,7 +71,7 @@ public class AtlasChat {
     public ConversationRepository.Memory compact(UUID owner, UUID id) {
         meter.start();
         try {
-            return compactHistory(owner, id, true);
+            return compactHistory(owner, id, true, AtlasProgress.NONE);
         } finally {
             recordUsage(id, null);
         }
@@ -89,7 +89,12 @@ public class AtlasChat {
         }
     }
 
-    private ConversationRepository.Memory compactHistory(UUID owner, UUID id, boolean manual) {
+    /**
+     * A failed or already-running automatic compaction must not fail the turn: it keeps the previous
+     * memory, the reply reads the newest turns after it, and the next turn retries.
+     */
+    private ConversationRepository.Memory compactHistory(
+            UUID owner, UUID id, boolean manual, AtlasProgress progress) {
         var memory = store.memory(owner, id);
         var turns = store.recent(id, memory.compactedUntilMessageId(), maxTurns + 1);
         int chars = turns.stream().mapToInt(AtlasChat::length).sum();
@@ -102,24 +107,29 @@ public class AtlasChat {
         var data = new StringBuilder(memory.compactedSummary());
         for (var t : turns.subList(0, cut))
             data.append("\nViajante: ").append(t.question()).append("\nAtlas: ").append(t.answer());
+        long until = turns.get(cut - 1).id();
         UUID lease = UUID.randomUUID();
         if (!store.claimCompaction(owner, id, memory.compactedUntilMessageId(), lease, manual)) {
             var latest = store.memory(owner, id);
             if (latest.compactedUntilMessageId() != memory.compactedUntilMessageId()) return latest;
+            if (!manual) return memory;
             throw new ConversationFailure(ConversationFailure.Reason.CONFLICT);
         }
         try {
+            progress.report(AtlasProgress.Step.MEMORY, null);
             String summary =
                     ai.streamReply(
                             AiProvider.Operation.COMPACT,
                             AtlasPrompts.COMPACT,
                             List.of(message(AssistantMessage.Role.USER, data.toString())),
-                            512,
+                            1536,
                             s -> {});
-            store.updateMemory(owner, id, lease, turns.get(cut - 1).id(), summary);
+            store.updateMemory(owner, id, lease, until, summary);
         } catch (RuntimeException failure) {
             store.releaseCompaction(id, lease);
-            throw failure;
+            if (manual) throw failure;
+            log.warn("Atlas compaction skipped error={}", failure.getClass().getSimpleName());
+            return memory;
         }
         return store.memory(owner, id);
     }
@@ -150,10 +160,10 @@ public class AtlasChat {
         meter.start();
         try {
             var conversation = store.owned(owner, id, false);
-            var memory = compactHistory(owner, id, false);
+            var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
-            for (var t : store.recent(id, memory.compactedUntilMessageId(), maxTurns)) {
+            for (var t : store.latest(id, memory.compactedUntilMessageId(), maxTurns)) {
                 messages.add(message(AssistantMessage.Role.USER, t.question()));
                 messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));
             }

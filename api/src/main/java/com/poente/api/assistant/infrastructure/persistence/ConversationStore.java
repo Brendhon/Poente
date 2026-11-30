@@ -267,6 +267,19 @@ public class ConversationStore implements ConversationRepository {
                 .list();
     }
 
+    public List<Turn> latest(UUID id, long cursor, int limit) {
+        return db.sql(
+                        "select * from (select "
+                                + TURN_FIELDS
+                                + " from assistant_messages where conversation_id=? and id>? and"
+                                + " status='completed' order by id desc limit ?) t order by id")
+                .param(id)
+                .param(cursor)
+                .param(limit)
+                .query(Turn.class)
+                .list();
+    }
+
     @Transactional
     public boolean claimCompaction(UUID owner, UUID id, long cursor, UUID lease, boolean manual) {
         owned(owner, id, true);

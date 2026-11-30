@@ -431,11 +431,35 @@ class GeminiAdapterTest {
                 .isEqualTo(UsageMeter.Failure.TIMEOUT);
     }
 
-    /**
-     * Streams one REPLY against a server answering {@code status} with {@code body} after {@code
-     * delayMs}, through a client that times out after 500 ms, and returns the recorded calls.
-     */
+    @Test
+    void keepsTheCompleteLinesOfACompactionCutAtTheOutputCap() throws Exception {
+        String cut =
+                """
+                data: {"candidates":[{"content":{"parts":[{"text":"Fatos:\\n- Praia cedo\\nDecisões:\\n- Mus"}]},"finishReason":"MAX_TOKENS"}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":100}}
+
+                """;
+        var compact = stream(Operation.COMPACT, 200, 0, cut);
+        assertThat(compact.answer()).isEqualTo("Fatos:\n- Praia cedo");
+        assertThat(compact.calls())
+                .singleElement()
+                .extracting(UsageMeter.Usage::failure)
+                .isEqualTo(UsageMeter.Failure.TRUNCATED);
+        assertThat(stream(Operation.REPLY, 200, 0, cut).answer()).isNull();
+    }
+
     private static List<UsageMeter.Usage> callWith(int status, long delayMs, String body)
+            throws Exception {
+        return stream(Operation.REPLY, status, delayMs, body).calls();
+    }
+
+    /** The recorded calls and the returned text, null when the call was rejected. */
+    private record Streamed(List<UsageMeter.Usage> calls, String answer) {}
+
+    /**
+     * Streams one {@code operation} against a server answering {@code status} with {@code body}
+     * after {@code delayMs}, through a client that times out after 500 ms.
+     */
+    private static Streamed stream(Operation operation, int status, long delayMs, String body)
             throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
@@ -458,6 +482,7 @@ class GeminiAdapterTest {
                 });
         server.start();
         var calls = new ArrayList<UsageMeter.Usage>();
+        String answer = null;
         try (var sdk =
                 Client.builder()
                         .apiKey("local-test-key")
@@ -475,7 +500,7 @@ class GeminiAdapterTest {
             var messages =
                     List.of(new AssistantMessage(AssistantMessage.Role.USER, "Oi", Instant.now()));
             try {
-                adapter.streamReply(Operation.REPLY, "Pt-BR", messages, 100, ignored -> {});
+                answer = adapter.streamReply(operation, "Pt-BR", messages, 100, ignored -> {});
             } catch (ConversationFailure expected) {
                 assertThat(expected.reason())
                         .isEqualTo(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
@@ -483,6 +508,6 @@ class GeminiAdapterTest {
         } finally {
             server.stop(0);
         }
-        return calls;
+        return new Streamed(calls, answer);
     }
 }
