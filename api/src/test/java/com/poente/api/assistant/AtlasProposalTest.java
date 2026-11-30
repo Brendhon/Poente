@@ -115,6 +115,50 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void singleOptionCardsAcceptExactlyOnePick() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"read","action":"placesText","args":{"textQuery":"Hotel Recife"}}
+                                """),
+                        step(
+                                """
+                                {"type":"options","text":"Escolha o hotel.","mode":"single","ids":["h1","h2"]}
+                                """));
+        when(places.searchText(any(), any()))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("h1", "Hotel Um", "Recife"),
+                                new PlaceSearchResult("h2", "Hotel Dois", "Recife")));
+        replyWith().thenReturn("O Hotel Um fica na praia; o Hotel Dois, no centro.");
+        client.send(send(c, UUID.randomUUID()), HttpResponse.BodyHandlers.ofString());
+        long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
+        assertThat(proposals.blocks(owner.id(), c, turn).getFirst().path("mode").asString())
+                .isEqualTo("single");
+
+        for (var ids : List.of(List.of("h1", "h2"), List.of("h1"))) {
+            var pick =
+                    request("/" + c + "/messages")
+                            .POST(
+                                    HttpRequest.BodyPublishers.ofString(
+                                            json.writeValueAsString(
+                                                    Map.of(
+                                                            "clientMessageId",
+                                                            UUID.randomUUID(),
+                                                            "choice",
+                                                            Map.of("turnId", turn, "ids", ids)))))
+                            .build();
+            planAnyStage().thenReturn(textStep());
+            replyWith().thenReturn("Anotado.");
+            assertThat(client.send(pick, HttpResponse.BodyHandlers.ofString()).statusCode())
+                    .as("%s", ids)
+                    .isEqualTo(ids.size() == 1 ? 200 : 400);
+        }
+    }
+
+    @Test
     void choicesAndGroundedOptionsSurviveHistoryAndReplay() throws Exception {
         var c = store.create(owner.id(), null).id();
         planAnyStage()
@@ -129,7 +173,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                 """),
                         step(
                                 """
-                                {"type":"options","text":"Escolha o local.","ids":["park"]}
+                                {"type":"options","text":"Escolha o local.","mode":"multi","ids":["park"]}
                                 """));
         when(places.searchText(any(), any()))
                 .thenReturn(List.of(new PlaceSearchResult("park", "Parque", "Recife")));

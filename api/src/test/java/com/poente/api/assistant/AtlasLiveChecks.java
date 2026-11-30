@@ -370,9 +370,10 @@ final class AtlasLiveChecks {
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
-            // Stays are real places shown as cards, with a note on each above them.
+            // Stays are real places shown as single-pick cards, with a note on each above them.
             case "stayOptions" ->
                     types.equals(List.of("options"))
+                            && block(reply, "options").path("mode").asString("").equals("single")
                             && seen.placesSearched()
                             && offeredPlaceIds(reply).size() >= 2
                             && baselineIntact

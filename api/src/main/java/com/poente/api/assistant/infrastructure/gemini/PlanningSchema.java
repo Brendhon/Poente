@@ -127,6 +127,8 @@ final class PlanningSchema {
                         stringEnum(List.of("options")),
                         "text",
                         STRING,
+                        "mode",
+                        stringEnum(List.of("single", "multi")),
                         "ids",
                         ordered("type", "array", "items", STRING, "minItems", 1)));
     }

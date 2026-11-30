@@ -70,7 +70,10 @@ by `web/`:
    select) plus a free-text fallback so the user answers quickly without verbose typing.
 2. **`options`:** returns curated alternatives (tours, restaurants, stays, enriched with minimal
    Google Places metadata) for `web/` to present **one option at a time** in an animated card deck
-   (select/skip), sending only compact chosen IDs/labels back to the model. Places from the
+   (select/skip), sending only compact chosen IDs/labels back to the model. Its `mode` is `single`
+   when the traveler keeps one place (a stay for the same dates), where picking a card answers at
+   once, or `multi` when picks add up (restaurants, tours) and can be sent from any card; blocks
+   stored without `mode` read as `multi`. Places from the
    traveler's earlier trips ([reusing a place](./domain-model.md#reusing-a-place-phase-2)) are
    offered the same way. The turn's text comes from the reply model, which names why each card
    fits without repeating addresses or links. Stay, restaurant, and tour recommendations are

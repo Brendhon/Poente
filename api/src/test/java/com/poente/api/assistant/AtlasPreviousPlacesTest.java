@@ -52,12 +52,12 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                         step("{\"type\":\"read\",\"action\":\"previousPlaces\",\"args\":{}}"),
                         step(
                                 """
-                                {"type":"options","text":"Escolha um local.","ids":["cafe-anterior"]}
+                                {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
                                 """),
                         step("{\"type\":\"read\",\"action\":\"previousPlaces\",\"args\":{}}"),
                         step(
                                 """
-                                {"type":"options","text":"Escolha um local.","ids":["cafe-anterior"]}
+                                {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
                                 """));
         replyWith().thenReturn("O Café Anterior combina com o seu pedido.");
         var reply = chat.reply(principal(), c, turn(c, "Quero voltar naquele café"), ignored -> {});

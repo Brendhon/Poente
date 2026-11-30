@@ -73,7 +73,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .thenReturn(
                         step(
                                 """
-                                {"type":"options","text":"Escolha o local","ids":["inventado"]}
+                                {"type":"options","text":"Escolha o local","mode":"multi","ids":["inventado"]}
                                 """));
         var invalid = turn(c, "Sugira locais");
         assertThat(chat.reply(principal(), c, invalid, ignored -> {}).blocks()).isEmpty();

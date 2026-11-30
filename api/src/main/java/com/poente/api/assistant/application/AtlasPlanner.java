@@ -376,11 +376,22 @@ public class AtlasPlanner {
         }
         if (new HashSet<>(options).size() != options.size()) throw new IllegalArgumentException();
         String prompt = label(n.required("text"));
+        // single: one pick ends the choice, as for a stay; multi: picks add up.
+        String mode = n.required("mode").asString();
+        if (!Set.of("single", "multi").contains(mode)) throw new IllegalArgumentException();
         // No answer: the chat writes why each option fits, above the cards.
         return new Result(
                 List.of(
                         json.valueToTree(
-                                Map.of("type", ReplyBlock.OPTIONS.type, "text", prompt, "options", options))),
+                                Map.of(
+                                        "type",
+                                        ReplyBlock.OPTIONS.type,
+                                        "text",
+                                        prompt,
+                                        "mode",
+                                        mode,
+                                        "options",
+                                        options))),
                 List.of(),
                 null);
     }
