@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
 import {
+  controlledSse,
   CONVERSATION,
   history,
   mockApi,
@@ -15,6 +16,7 @@ import {
   turn,
   USAGE,
 } from '../atlas-test-utils';
+import type { ProposalBlock, ProposalItemStatus } from '../model/atlas-types';
 import { AtlasPage } from './AtlasPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -321,5 +323,101 @@ describe('AtlasPage', () => {
     dialog = await openDetails();
     await waitFor(() => expect(within(dialog).getAllByRole('listitem')).toHaveLength(2));
     expect(calls.filter((call) => call.url.endsWith('/usage'))).toHaveLength(2);
+  });
+
+  it('shows the progress step while waiting and drops it once text streams', async () => {
+    mockApi((call) =>
+      call.url.startsWith('/assistant/conversations/active')
+        ? [200, CONVERSATION]
+        : [200, history([])],
+    );
+    const stream = controlledSse();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stream.response));
+    renderPage();
+
+    await userEvent.type(
+      await screen.findByLabelText('Mensagem para o Atlas'),
+      'O que fazer em Natal?{Enter}',
+    );
+    expect(await screen.findByText('Atlas está pensando…')).toBeInTheDocument();
+    stream.emit('accepted', { id: 1, status: 'pending' });
+    stream.emit('status', { step: 'understanding' });
+    expect(await screen.findByText('Entendendo seu pedido…')).toBeInTheDocument();
+    stream.emit('status', { step: 'web', detail: 'praias de Natal' });
+    expect(await screen.findByText('Pesquisando: praias de Natal…')).toBeInTheDocument();
+    stream.emit('status', { step: 'planner-internal' });
+    expect(await screen.findByText('Atlas está pensando…')).toBeInTheDocument();
+    stream.emit('status', { step: 'writing' });
+    expect(await screen.findByText('Escrevendo a resposta…')).toBeInTheDocument();
+
+    stream.emit('delta', { text: 'Ponta Negra ' });
+    expect(await screen.findByText('Ponta Negra')).toBeInTheDocument();
+    expect(screen.queryByText('Escrevendo a resposta…')).not.toBeInTheDocument();
+    stream.emit('done', { id: 1, text: 'Ponta Negra e Genipabu.', blocks: [] });
+    stream.close();
+    expect(await screen.findByText('Ponta Negra e Genipabu.')).toBeInTheDocument();
+  });
+
+  it('marks older trip drafts as superseded without a reload', async () => {
+    const draft = (
+      id: string,
+      name: string,
+      status: ProposalItemStatus = 'pending',
+    ): ProposalBlock => ({
+      type: 'proposal',
+      id,
+      revision: 1,
+      items: [
+        {
+          id: `${id}-i`,
+          status,
+          preview: { command: { action: 'createTrip' }, before: {}, after: { name } },
+        },
+      ],
+    });
+    let superseded = false;
+    const calls = mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      const first = turn({
+        id: 1,
+        blocks: [draft('p1', 'Natal', superseded ? 'superseded' : 'pending')],
+      });
+      return [
+        200,
+        history(
+          superseded ? [first, turn({ id: 2, blocks: [draft('p2', 'Natal e Pipa')] })] : [first],
+        ),
+      ];
+    });
+    const historyReads = () =>
+      calls.filter((call) => call.url.startsWith('/assistant/conversations/c1/messages')).length;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          sseResponse([
+            ['done', { id: 2, text: 'Ajustei.', blocks: [draft('p2', 'Natal e Pipa')] }],
+          ]),
+        )
+        .mockResolvedValueOnce(sseResponse([['done', { id: 3, text: 'Combinado.', blocks: [] }]])),
+    );
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
+    const readsBefore = historyReads();
+    superseded = true;
+    await userEvent.type(screen.getByLabelText('Mensagem para o Atlas'), 'Inclui Pipa{Enter}');
+
+    const old = (await screen.findByText('Substituída')).closest('li')!;
+    expect(within(old).getByText('Natal')).toBeInTheDocument();
+    expect(within(old).queryByRole('button')).not.toBeInTheDocument();
+    const fresh = screen.getByText('Natal e Pipa').closest('li')!;
+    expect(within(fresh).getByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
+    expect(historyReads()).toBe(readsBefore + 1);
+
+    await userEvent.type(screen.getByLabelText('Mensagem para o Atlas'), 'Obrigado{Enter}');
+    expect(await screen.findByText('Combinado.')).toBeInTheDocument();
+    expect(historyReads()).toBe(readsBefore + 1);
   });
 });

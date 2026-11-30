@@ -177,4 +177,84 @@ describe('ProposalCard', () => {
       data: { action: 'confirm', itemIds: ['d1'] },
     });
   });
+
+  it('shows a trip draft with its description and full profile', () => {
+    mockApi(() => [500, {}]);
+    const draft: ProposalBlock = {
+      type: 'proposal',
+      id: 'p4',
+      revision: 1,
+      items: [
+        {
+          id: 't1',
+          status: 'pending',
+          preview: {
+            command: { action: 'createTrip' },
+            before: {},
+            after: {
+              name: 'Férias em Natal',
+              description: 'Praias calmas para a família, sem pressa.',
+              country: { code: 'BR', name: 'Brasil' },
+              destinations: ['Natal', 'Pipa'],
+              startDate: '2027-07-10',
+              endDate: '2027-07-17',
+              profile: {
+                travelerCount: 4,
+                groupComposition: 'FAMILY_WITH_KIDS',
+                budgetTier: 'BUDGET',
+                pace: 'RELAXED',
+                tripInterests: ['praia', 'gastronomia'],
+                groupConstraints: 'Alergia a camarão',
+              },
+            },
+          },
+        },
+      ],
+    };
+    renderAtPath(<ProposalCard card={draft} conversationId="c1" tripId={null} />);
+
+    const row = screen.getByRole('heading', { name: 'Férias em Natal' }).closest('li')!;
+    const pairs = [...row.querySelectorAll('dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(pairs).toEqual([
+      ['Descrição', 'Praias calmas para a família, sem pressa.'],
+      ['País', 'Brasil'],
+      ['Destinos', 'Natal, Pipa'],
+      ['Início', '10 de jul 2027'],
+      ['Fim', '17 de jul 2027'],
+      ['Viajantes', '4'],
+      ['Grupo', 'Família com crianças'],
+      ['Orçamento', 'Econômico'],
+      ['Ritmo do grupo', 'Tranquilo'],
+      ['Interesses do grupo', 'praia, gastronomia'],
+      ['Restrições', 'Alergia a camarão'],
+    ]);
+    expect(within(row).getByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
+  });
+
+  it('shows a superseded trip draft without actions', () => {
+    mockApi(() => [500, {}]);
+    renderAtPath(
+      <ProposalCard
+        card={{
+          type: 'proposal',
+          id: 'p5',
+          revision: 2,
+          items: [
+            {
+              id: 's1',
+              status: 'superseded',
+              preview: { command: { action: 'createTrip' }, before: {}, after: { name: 'Natal' } },
+            },
+          ],
+        }}
+        conversationId="c1"
+        tripId={null}
+      />,
+    );
+    expect(screen.getByText('Substituída')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
 });

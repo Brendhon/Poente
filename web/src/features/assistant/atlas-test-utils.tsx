@@ -54,6 +54,27 @@ export function sseResponse(events: [string, unknown][]): Response {
   );
 }
 
+/** An SSE stream the test feeds event by event, to assert what shows between events. */
+export function controlledSse() {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    }),
+    { status: 200 },
+  );
+  return {
+    response,
+    emit(event: string, data: unknown) {
+      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    },
+    close: () => controller.close(),
+  };
+}
+
 export const CONVERSATION: AtlasConversation = {
   id: 'c1',
   tripId: null,
