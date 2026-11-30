@@ -11,6 +11,7 @@ import com.poente.api.trips.application.UpdateActivityUseCase;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
@@ -131,7 +132,8 @@ final class AtlasLiveChecks {
                     "question", "dashboard", "fit", "mixedFit", "greeting", "informative",
                     "accountDelete", "outOfScope", "searched", "discovered", "noProposal",
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
-                    "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft");
+                    "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
+                    "swap", "swapped");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -158,11 +160,24 @@ final class AtlasLiveChecks {
      * times kept, and nothing else changed. The targets' new state becomes the expected one.
      */
     boolean applied(Step step) {
+        return applied(step, id -> step.destinationDate());
+    }
+
+    /**
+     * After a {@code confirm} step of a swap: each target now sits on the other target day, with
+     * its times kept, and nothing else changed.
+     */
+    boolean swapped(Step step) {
+        var swap = swapDays(refs(step));
+        return swap != null && applied(step, swap::get);
+    }
+
+    private boolean applied(Step step, Function<UUID, LocalDate> destination) {
         for (var alias : step.targets()) {
             UUID id = fixture.ref(alias);
             var before = expected.get(id);
             var now = getActivity.execute(fixture.principal(), fixture.seeds().get(id).tripId(), id);
-            if (!step.destinationDate().equals(now.startDate())
+            if (!destination.apply(id).equals(now.startDate())
                     || !Objects.equals(before.startTime(), now.startTime())
                     || !Objects.equals(before.endTime(), now.endTime())) return false;
             expected.put(
@@ -210,8 +225,16 @@ final class AtlasLiveChecks {
             case "move" ->
                     baselineIntact
                             && consulted
-                            && isMove(reply, types, refs(step), step.destinationDate());
+                            && isMove(reply, types, refs(step), id -> step.destinationDate());
+            case "swap" -> {
+                var swap = swapDays(refs(step));
+                yield baselineIntact
+                        && consulted
+                        && swap != null
+                        && isMove(reply, types, refs(step), swap::get);
+            }
             case "applied" -> applied(step);
+            case "swapped" -> swapped(step);
             case "delete" ->
                     baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
@@ -562,11 +585,30 @@ final class AtlasLiveChecks {
     }
 
     /**
+     * Where each target goes when the two days they sit on trade places, as currently expected;
+     * null unless the targets sit on exactly two days.
+     */
+    private Map<UUID, LocalDate> swapDays(List<UUID> targets) {
+        var days = new TreeSet<LocalDate>();
+        for (var id : targets) days.add(expected.get(id).startDate());
+        if (days.size() != 2) return null;
+        var swap = new HashMap<UUID, LocalDate>();
+        for (var id : targets) {
+            var day = expected.get(id).startDate();
+            swap.put(id, day.equals(days.first()) ? days.last() : days.first());
+        }
+        return swap;
+    }
+
+    /**
      * A single unapplied move card with one item per target, each moving from its expected date
-     * to {@code destination} and keeping its times (or its lack of them).
+     * to its own destination and keeping its times (or its lack of them).
      */
     private boolean isMove(
-            AtlasChat.Reply reply, List<String> types, List<UUID> targets, LocalDate destination) {
+            AtlasChat.Reply reply,
+            List<String> types,
+            List<UUID> targets,
+            Function<UUID, LocalDate> destination) {
         if (!types.equals(List.of("proposal"))) return false;
         var items = block(reply, "proposal").path("items");
         var moved = new HashSet<UUID>();
@@ -577,7 +619,9 @@ final class AtlasLiveChecks {
             var preview = item.path("preview");
             var args = preview.at("/command/args");
             if (!preview.at("/command/action").asString("").equals("moveActivities")
-                    || !preview.at("/after/destinationDate").asString("").equals(destination.toString())
+                    || !preview.at("/after/destinationDate")
+                            .asString("")
+                            .equals(destination.apply(id).toString())
                     || !args.path("sourceDate").asString("").equals(details.startDate().toString())
                     || args.size() != 3
                     || !sameTime(preview.at("/before/startTime"), details.startTime())

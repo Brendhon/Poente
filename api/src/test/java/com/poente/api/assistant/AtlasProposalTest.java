@@ -584,4 +584,79 @@ class AtlasProposalTest extends AtlasTestSupport {
                 .isInstanceOf(ConversationFailure.class);
         assertThat(trips.execute(principal(), trip).name()).isEqualTo("Recife");
     }
+
+    @Test
+    void aDaySwapCardSwapsBothDaysAtOnceOrRechecksOneSideAlone() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var firstDay = java.time.LocalDate.of(2027, 3, 10);
+        var lastDay = firstDay.plusDays(2);
+        var boat = activity(trip, "Escuna", firstDay, java.time.LocalTime.of(9, 0), java.time.LocalTime.NOON);
+        var hike = activity(trip, "Trilha", lastDay, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(13, 0));
+        String swap =
+                """
+                [{"action":"moveActivities","args":{"sourceDate":"%s","destinationDate":"%s","activityIds":["%s"]}},
+                 {"action":"moveActivities","args":{"sourceDate":"%s","destinationDate":"%s","activityIds":["%s"]}}]
+                """;
+
+        var card = offer(c, swap.formatted(firstDay, lastDay, boat.id(), lastDay, firstDay, hike.id()));
+        assertThat(card.items()).hasSize(2);
+        var all = decision(card, "confirm", card.items().toArray(Item[]::new));
+        assertThat(proposals.decide(principal(), card.id(), all, false).stale()).isFalse();
+        var movedBoat = getActivity.execute(principal(), trip, boat.id());
+        var movedHike = getActivity.execute(principal(), trip, hike.id());
+        assertThat(movedBoat.startDate()).isEqualTo(lastDay);
+        assertThat(movedBoat.startTime()).isEqualTo(java.time.LocalTime.of(9, 0));
+        assertThat(movedHike.startDate()).isEqualTo(firstDay);
+        assertThat(movedHike.startTime()).isEqualTo(java.time.LocalTime.of(8, 0));
+
+        // Confirming one side alone: the hike would now overlap the boat that stays, so the card
+        // refreshes first and the move needs the overlap accepted.
+        var back = offer(c, swap.formatted(lastDay, firstDay, boat.id(), firstDay, lastDay, hike.id()));
+        var hikeItem =
+                back.items().stream().filter(i -> i.id().equals(hike.id())).findFirst().orElseThrow();
+        var oneSide = proposals.decide(principal(), back.id(), decision(back, "confirm", hikeItem), false);
+        assertThat(oneSide.stale()).isTrue();
+        var fresh = (Card) oneSide.result();
+        var refreshed =
+                fresh.items().stream().filter(i -> i.id().equals(hike.id())).findFirst().orElseThrow();
+        assertThat(refreshed.preview().after().path("conflicts").toString()).contains(boat.id().toString());
+        var d = decision(fresh, "confirm", refreshed);
+        assertThatThrownBy(() -> proposals.decide(principal(), fresh.id(), d, false))
+                .isInstanceOf(MoveActivitiesUseCase.MoveConflictException.class);
+        proposals.decide(
+                principal(),
+                fresh.id(),
+                new Decision(UUID.randomUUID(), d.revision(), d.action(), d.itemIds(), true),
+                false);
+        assertThat(getActivity.execute(principal(), trip, hike.id()).startDate()).isEqualTo(lastDay);
+        assertThat(getActivity.execute(principal(), trip, boat.id()).startDate()).isEqualTo(lastDay);
+    }
+
+    @Test
+    void aDaySwapCardChangedAfterItsPreviewMovesNothing() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var firstDay = java.time.LocalDate.of(2027, 3, 10);
+        var lastDay = firstDay.plusDays(2);
+        var boat = activity(trip, "Escuna", firstDay, java.time.LocalTime.of(9, 0), java.time.LocalTime.NOON);
+        var hike = activity(trip, "Trilha", lastDay);
+        var card =
+                offer(
+                        c,
+                        """
+                        [{"action":"moveActivities","args":{"sourceDate":"%s","destinationDate":"%s","activityIds":["%s"]}},
+                         {"action":"moveActivities","args":{"sourceDate":"%s","destinationDate":"%s","activityIds":["%s"]}}]
+                        """
+                                .formatted(firstDay, lastDay, boat.id(), lastDay, firstDay, hike.id()));
+        activity(trip, "Jantar", lastDay, java.time.LocalTime.of(10, 0), java.time.LocalTime.of(11, 0));
+
+        var outcome =
+                proposals.decide(
+                        principal(), card.id(), decision(card, "confirm", card.items().toArray(Item[]::new)), false);
+
+        assertThat(outcome.stale()).isTrue();
+        assertThat(getActivity.execute(principal(), trip, boat.id()).startDate()).isEqualTo(firstDay);
+        assertThat(getActivity.execute(principal(), trip, hike.id()).startDate()).isEqualTo(lastDay);
+    }
 }

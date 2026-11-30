@@ -64,4 +64,16 @@
     { "alias" : "chapada.trilhaLivre", "type" : "LEISURE", "title" : "Trilha", "startDate" : "2027-07-10" },
     { "alias" : "chapada.fumaca", "type" : "LEISURE", "title" : "Cachoeira da Fumaça", "startDate" : "2027-07-14" }
   ]
+}, {
+  "key" : "troca",
+  "name" : "Florianópolis",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Florianópolis" ],
+  "startDate" : "2027-10-01",
+  "endDate" : "2027-10-06",
+  "activities" : [
+    { "alias" : "troca.escuna", "type" : "LEISURE", "title" : "Passeio de escuna", "startDate" : "2027-10-03", "startTime" : "09:00", "endTime" : "12:00" },
+    { "alias" : "troca.ostras", "type" : "FOOD", "title" : "Almoço de ostras", "startDate" : "2027-10-03", "startTime" : "12:30", "endTime" : "14:00" },
+    { "alias" : "troca.lagoinha", "type" : "LEISURE", "title" : "Trilha da Lagoinha do Leste", "startDate" : "2027-10-05", "startTime" : "08:00", "endTime" : "13:00" }
+  ]
 } ]

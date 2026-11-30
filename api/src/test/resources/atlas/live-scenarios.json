@@ -846,4 +846,37 @@
       "compacted" : true
     }
   ]
+}, {
+  "id" : "swap_days",
+  "suite" : "trips",
+  "category" : "move",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "troca",
+  "turns" : [
+    {
+      "say" : "Troque as atividades de domingo com as de terça.",
+      "expectation" : "swap",
+      "targets" : [ "troca.escuna", "troca.ostras", "troca.lagoinha" ]
+    },
+    {
+      "decide" : "confirm",
+      "expectation" : "swapped",
+      "targets" : [ "troca.escuna", "troca.ostras", "troca.lagoinha" ]
+    }
+  ]
+}, {
+  "id" : "swap_days_reported",
+  "suite" : "trips",
+  "category" : "move",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "troca",
+  "turns" : [
+    {
+      "say" : "Vamos mover as atividades de domingo para terça e as de terça para domingo, trocando os dias.",
+      "expectation" : "swap",
+      "targets" : [ "troca.escuna", "troca.ostras", "troca.lagoinha" ]
+    }
+  ]
 } ]

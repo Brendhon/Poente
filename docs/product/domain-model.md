@@ -63,6 +63,8 @@ A day move takes single-day activities from one date to another within the same 
 Accommodation and activities spanning multiple dates are ineligible. Only the dates change,
 so each activity keeps its local times, including omitted times. Overlaps are advisory.
 Apply the confirmed selection atomically so a failed move leaves the itinerary intact.
+Moves confirmed together, such as swapping two days, are checked as one: an activity leaving
+a day never overlaps there, and either every move applies or none does.
 
 ### Reusing a place (Phase 2)
 

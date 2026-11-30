@@ -153,6 +153,44 @@ public class ProposalStore implements ProposalRepository {
         return new Preview(preview.command(), before, preview.after());
     }
 
+    /**
+     * The selected move items previewed again together, one move per date pair, as a swap of two
+     * days holds one move each way; keyed by {@link #datePair}.
+     */
+    private LinkedHashMap<String, Preview> movePreviews(
+            AuthPrincipal p, UUID trip, List<Item> selection) {
+        var groups = new LinkedHashMap<String, tools.jackson.databind.node.ObjectNode>();
+        for (var item : selection) {
+            var args =
+                    groups.computeIfAbsent(
+                            datePair(item.preview()),
+                            pair -> {
+                                var copy = item.preview().command().args().deepCopy();
+                                copy.putArray("activityIds");
+                                return copy;
+                            });
+            ((tools.jackson.databind.node.ArrayNode) args.get("activityIds"))
+                    .add(item.id().toString());
+        }
+        var previews =
+                actions.previewMoves(
+                        p,
+                        trip,
+                        groups.values().stream()
+                                .map(args -> new Command(Capability.moveActivities, args))
+                                .toList());
+        var result = new LinkedHashMap<String, Preview>();
+        for (var preview : previews) result.put(datePair(preview), preview);
+        return result;
+    }
+
+    private static String datePair(Preview move) {
+        var args = move.command().args();
+        return args.path("sourceDate").asString("")
+                + ">"
+                + args.path("destinationDate").asString("");
+    }
+
     private Preview moveItem(Preview group, UUID activityId) {
         var args = group.command().args().deepCopy();
         args.set("activityIds", json.valueToTree(List.of(activityId)));
@@ -272,22 +310,15 @@ public class ProposalStore implements ProposalRepository {
         }
         boolean moving =
                 selection.getFirst().preview().command().action() == Capability.moveActivities;
-        Preview movePreview = null;
+        var movePreviews = new LinkedHashMap<String, Preview>();
         boolean stale = false;
         try {
-            if (confirm && moving) {
-                var args = selection.getFirst().preview().command().args().deepCopy();
-                args.set(
-                        "activityIds", json.valueToTree(selection.stream().map(Item::id).toList()));
-                movePreview =
-                        actions.preview(
-                                p, c.tripId(), new Command(Capability.moveActivities, args));
-            }
+            if (confirm && moving) movePreviews = movePreviews(p, c.tripId(), selection);
             if (confirm)
                 for (var i : selection) {
                     var refreshed =
                             moving
-                                    ? moveItem(movePreview, i.id())
+                                    ? moveItem(movePreviews.get(datePair(i.preview())), i.id())
                                     : deletionImpact(
                                             p,
                                             c.tripId(),
@@ -317,7 +348,8 @@ public class ProposalStore implements ProposalRepository {
             stale = true;
         }
         if (!stale && moving && confirm)
-            actions.apply(p, c.tripId(), movePreview, d.acceptOverlaps());
+            actions.applyMoves(
+                    p, c.tripId(), List.copyOf(movePreviews.values()), d.acceptOverlaps());
         if (!stale)
             for (var i : selection) {
                 UUID created = null;

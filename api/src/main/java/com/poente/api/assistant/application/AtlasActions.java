@@ -409,41 +409,7 @@ public class AtlasActions {
                 }
             }
             case moveActivities -> {
-                var selection = json.treeToValue(patch, MoveActivitiesUseCase.Selection.class);
-                if (selection.sourceDate() == null
-                        || selection.destinationDate() == null
-                        || selection.activityIds() == null
-                        || selection.activityIds().isEmpty()
-                        || selection.activityIds().stream().anyMatch(Objects::isNull))
-                    throw new IllegalArgumentException("Missing activity move arguments");
-                var preview = move.preview(p, t, selection);
-                before.set(
-                        "activities",
-                        json.valueToTree(
-                                selection.activityIds().stream()
-                                        .map(i -> activity.execute(p, t, i))
-                                        .toList()));
-                ObjectNode impact = json.createObjectNode();
-                impact.put("token", preview.token());
-                impact.put("destinationDate", selection.destinationDate().toString());
-                impact.set(
-                        "schedule",
-                        json.valueToTree(
-                                preview.destinationDay().timedItems().stream()
-                                        .filter(
-                                                item ->
-                                                        selection
-                                                                .activityIds()
-                                                                .contains(item.activity().id()))
-                                        .map(
-                                                item ->
-                                                        Map.of(
-                                                                "id",
-                                                                item.activity().id(),
-                                                                "conflicts",
-                                                                item.conflictingActivityIds()))
-                                        .toList()));
-                after = impact;
+                return previewMoves(p, t, List.of(c)).getFirst();
             }
             default -> throw new IllegalArgumentException();
         }
@@ -469,15 +435,86 @@ public class AtlasActions {
                     updateActivity.execute(
                             p, t, id(c.args()), json.treeToValue(v.after(), ActivityDetails.class));
             case deleteActivity -> deleteActivity.execute(p, t, id(c.args()));
-            case moveActivities ->
-                    move.confirm(
-                            p,
-                            t,
-                            json.treeToValue(c.args(), MoveActivitiesUseCase.Selection.class),
-                            v.after().required("token").asString(),
-                            overlaps);
+            case moveActivities -> applyMoves(p, t, List.of(v), overlaps);
             default -> throw new IllegalArgumentException();
         }
         return null;
+    }
+
+    /**
+     * Previews moves that are confirmed together, as a swap of two days needs, in order; each
+     * keeps the shape of a single move's preview, and all share one token.
+     */
+    @org.springframework.transaction.annotation.Transactional(
+            readOnly = true,
+            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            noRollbackFor = {ActivityNotFoundException.class, InvalidActivityException.class})
+    public List<Preview> previewMoves(AuthPrincipal p, UUID t, List<Command> moves) {
+        var selections = new ArrayList<MoveActivitiesUseCase.Selection>();
+        for (var c : moves) {
+            check(t, c);
+            if (c.action() != Capability.moveActivities) throw new IllegalArgumentException();
+            var selection = json.treeToValue(c.args(), MoveActivitiesUseCase.Selection.class);
+            if (selection.sourceDate() == null
+                    || selection.destinationDate() == null
+                    || selection.activityIds() == null
+                    || selection.activityIds().isEmpty()
+                    || selection.activityIds().stream().anyMatch(Objects::isNull))
+                throw new IllegalArgumentException("Missing activity move arguments");
+            selections.add(selection);
+        }
+        var previews = move.preview(p, t, selections);
+        var result = new ArrayList<Preview>();
+        for (int i = 0; i < moves.size(); i++) {
+            var selection = selections.get(i);
+            var preview = previews.get(i);
+            ObjectNode before = json.createObjectNode();
+            before.set(
+                    "activities",
+                    json.valueToTree(
+                            selection.activityIds().stream()
+                                    .map(id -> activity.execute(p, t, id))
+                                    .toList()));
+            ObjectNode impact = json.createObjectNode();
+            impact.put("token", preview.token());
+            impact.put("destinationDate", selection.destinationDate().toString());
+            impact.set(
+                    "schedule",
+                    json.valueToTree(
+                            preview.destinationDay().timedItems().stream()
+                                    .filter(
+                                            item ->
+                                                    selection
+                                                            .activityIds()
+                                                            .contains(item.activity().id()))
+                                    .map(
+                                            item ->
+                                                    Map.of(
+                                                            "id",
+                                                            item.activity().id(),
+                                                            "conflicts",
+                                                            item.conflictingActivityIds()))
+                                    .toList()));
+            result.add(new Preview(moves.get(i), before, impact));
+        }
+        return result;
+    }
+
+    /** Applies moves previewed together by {@link #previewMoves}, all or none. */
+    public void applyMoves(AuthPrincipal p, UUID t, List<Preview> moves, boolean overlaps) {
+        var tokens = moves.stream().map(v -> v.after().required("token").asString()).distinct().toList();
+        if (tokens.size() != 1) throw new IllegalArgumentException("Moves were not previewed together");
+        move.confirm(
+                p,
+                t,
+                moves.stream()
+                        .map(
+                                v ->
+                                        json.treeToValue(
+                                                v.command().args(),
+                                                MoveActivitiesUseCase.Selection.class))
+                        .toList(),
+                tokens.getFirst(),
+                overlaps);
     }
 }

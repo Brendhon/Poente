@@ -368,6 +368,7 @@ public class AtlasPlanner {
 
     private Result onProposal(PlanningTurn turn, Attempt attempt, JsonNode n) {
         var items = new ArrayList<Preview>();
+        var moves = new ArrayList<Command>();
         var targets = new HashSet<String>();
         for (var v : array(n, "items", 1, 12)) {
             var cmd = json.treeToValue(v, Command.class);
@@ -384,6 +385,11 @@ public class AtlasPlanner {
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
                                         .toString();
+                        // A swap of two days is one move each way.
+                        case moveActivities ->
+                                cmd.args().path("sourceDate").asString("")
+                                        + ">"
+                                        + cmd.args().path("destinationDate").asString("");
                         default -> cmd.action().name();
                     };
             if (!targets.add(target)) throw new IllegalArgumentException();
@@ -399,22 +405,37 @@ public class AtlasPlanner {
                 if (ask != null) return question(ask.text(), "multi", ask.choices());
                 if (!onSourceDay(turn, source, sourceDay, cmd))
                     throw new IllegalArgumentException("Move targets are not on their source day");
+                moves.add(cmd);
+                continue;
             }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
         }
-        if (items.size() > 1
-                && items.stream()
-                        .anyMatch(
-                                i ->
-                                        Set.of(
-                                                        Capability.deleteTrip,
-                                                        Capability.moveActivities,
-                                                        Capability.createTrip)
-                                                .contains(i.command().action())))
+        // Moves are previewed and confirmed together, so a card never mixes them with other edits.
+        if (!moves.isEmpty() && !items.isEmpty()
+                || items.size() > 1
+                        && items.stream()
+                                .anyMatch(
+                                        i ->
+                                                Set.of(Capability.deleteTrip, Capability.createTrip)
+                                                        .contains(i.command().action())))
             throw new IllegalArgumentException();
+        if (!moves.isEmpty()) {
+            attempt.phase = "preview";
+            attempt.capability = Capability.moveActivities;
+            return new Result(
+                    List.of(), tools.previewMoves(turn.principal, turn.trip, moves), MOVE_REVIEW);
+        }
         return new Result(List.of(), items, "Revise as alterações antes de confirmar.");
     }
+
+    /**
+     * A move keeps the activities' times; the traveler asks for new times in a later request,
+     * once the move is confirmed.
+     */
+    private static final String MOVE_REVIEW =
+            "Revise as alterações antes de confirmar. Os horários foram mantidos; se quiser"
+                    + " ajustá-los, peça depois de confirmar.";
 
     /**
      * Whether every activity the move names is on its source day. When one is not, the planner

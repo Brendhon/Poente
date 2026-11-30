@@ -383,4 +383,94 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var again = turn(c, "Mova o Passeio das 9h para o dia 11");
         assertThat(chat.reply(principal(), c, again, ignored -> {}).blocks()).isEmpty();
     }
+
+    /** A proposal of several moves, each {@code {sourceDate, destinationDate, ids...}}. */
+    private AiProvider.Step movesStep(Object[]... moves) {
+        var step = json.createObjectNode().put("type", "proposal");
+        var items = step.putArray("items");
+        for (var move : moves) {
+            var args = json.createObjectNode().put("sourceDate", move[0].toString());
+            args.put("destinationDate", move[1].toString());
+            var ids = args.putArray("activityIds");
+            for (int i = 2; i < move.length; i++) ids.add(move[i].toString());
+            items.addObject().put("action", "moveActivities").set("args", args);
+        }
+        return step(step.toString());
+    }
+
+    @Test
+    void aDaySwapIsOneCardWhoseOverlapsIgnoreWhatLeavesTheDay() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var firstDay = java.time.LocalDate.of(2027, 3, 10);
+        var lastDay = firstDay.plusDays(2);
+        var boat = activity(trip, "Escuna", firstDay, java.time.LocalTime.of(9, 0), java.time.LocalTime.NOON);
+        var lunch =
+                activity(trip, "Ostras", firstDay, java.time.LocalTime.of(12, 30), java.time.LocalTime.of(14, 0));
+        var hike = activity(trip, "Trilha", lastDay, java.time.LocalTime.of(8, 0), java.time.LocalTime.of(13, 0));
+        var swap =
+                movesStep(
+                        new Object[] {firstDay, lastDay, boat.id(), lunch.id()},
+                        new Object[] {lastDay, firstDay, hike.id()});
+        when(provider.classify(anyList())).thenReturn(Intent.MOVE_ACTIVITY);
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
+        // The same date pair twice is refused with a correction that teaches one move each way.
+        planAt(PlanningStage.MOVE_DECISION)
+                .thenReturn(
+                        movesStep(
+                                new Object[] {firstDay, lastDay, boat.id()},
+                                new Object[] {firstDay, lastDay, lunch.id()}))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("um item moveActivities por sentido");
+                            return swap;
+                        });
+
+        var reply =
+                chat.reply(principal(), c, turn(c, "Troque as atividades de domingo com as de terça"), ignored -> {});
+
+        assertThat(reply.text()).contains("Os horários foram mantidos", "depois de confirmar");
+        var items = reply.blocks().getFirst().path("items");
+        assertThat(items).hasSize(3);
+        var tokens = new HashSet<String>();
+        for (var item : items) {
+            tokens.add(item.at("/preview/after/token").asString());
+            assertThat(item.at("/preview/after/conflicts")).as(item.path("id").asString()).isEmpty();
+            boolean fromSunday = !item.path("id").asString().equals(hike.id().toString());
+            assertThat(item.at("/preview/after/destinationDate").asString())
+                    .isEqualTo((fromSunday ? lastDay : firstDay).toString());
+        }
+        assertThat(tokens).hasSize(1);
+        assertThat(getActivity.execute(principal(), trip, boat.id()).startDate()).isEqualTo(firstDay);
+        assertThat(getActivity.execute(principal(), trip, hike.id()).startDate()).isEqualTo(lastDay);
+    }
+
+    @Test
+    void movesNeverShareACardWithOtherEditsNorMoveOneActivityTwice() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", day);
+        var move = json.createObjectNode().put("sourceDate", day.toString());
+        move.put("destinationDate", day.plusDays(1).toString());
+        move.putArray("activityIds").add(beach.id().toString());
+        var edit = json.createObjectNode().put("activityId", beach.id().toString()).put("notes", "Levar protetor");
+        planAnyStage()
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(AtlasActions.Capability.moveActivities, move),
+                                new AtlasActions.Command(AtlasActions.Capability.updateActivity, edit)));
+        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia e anote o protetor"), ignored -> {});
+        assertThat(reply.blocks()).isEmpty();
+        assertThat(reply.text()).startsWith("Não consegui validar");
+
+        planAnyStage()
+                .thenReturn(
+                        movesStep(
+                                new Object[] {day, day.plusDays(1), beach.id()},
+                                new Object[] {day, day.plusDays(2), beach.id()}));
+        var twice = chat.reply(principal(), c, turn(c, "Mova a Praia para o dia 11 e o dia 12"), ignored -> {});
+        assertThat(twice.blocks()).isEmpty();
+        assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(day);
+    }
 }
