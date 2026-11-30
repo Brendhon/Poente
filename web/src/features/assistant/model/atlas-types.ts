@@ -39,6 +39,8 @@ export interface PlaceOption {
 export interface OptionsBlock {
   type: 'options';
   text?: string;
+  /** single: one pick answers at once, as for a stay; absent in older turns means multi. */
+  mode?: 'single' | 'multi';
   options: PlaceOption[];
 }
 

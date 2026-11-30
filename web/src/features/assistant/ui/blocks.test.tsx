@@ -150,6 +150,47 @@ describe('OptionsDeck', () => {
     });
   });
 
+  it('sends the picks from any card once something is chosen', async () => {
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
+    expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quero esta' }));
+    // Going back to the picked card still offers the send, as on the next one.
+    await userEvent.click(screen.getByRole('button', { name: 'Opção anterior' }));
+    expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Escolhida' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar escolhas (1)' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['p2'], labels: ['Bistrô Sol'] },
+    });
+  });
+
+  it('answers a single-pick deck with the card chosen, without walking the rest', async () => {
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(
+      <OptionsDeck
+        block={{ ...block, mode: 'single' }}
+        turnId={9}
+        interactive
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Quero esta' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Escolher esta' }));
+
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['p2'], labels: ['Bistrô Sol'] },
+    });
+    expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
+  });
+
   it('offers to review when every option was skipped', async () => {
     servePlaces({});
     withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);

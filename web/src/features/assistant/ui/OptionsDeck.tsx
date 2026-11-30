@@ -104,6 +104,28 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
 
   const option = block.options[state.index];
   const selected = block.options.filter((item) => state.selected.includes(item.placeId));
+  const single = block.mode === 'single';
+
+  function send(picks: PlaceOption[]) {
+    onAnswer({
+      choice: {
+        turnId,
+        ids: picks.map((item) => item.placeId),
+        labels: picks.map((item) => item.displayName),
+      },
+    });
+  }
+
+  const sendButton =
+    selected.length > 0 ? (
+      <Button
+        size="sm"
+        leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+        onClick={() => send(selected)}
+      >
+        Enviar escolhas ({selected.length})
+      </Button>
+    ) : null;
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'ArrowLeft' && state.index > 0) dispatch({ type: 'back' });
@@ -170,11 +192,19 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
                 size="sm"
                 className="flex-1"
                 leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                onClick={() => dispatch({ type: 'select', id: option.placeId })}
+                onClick={() =>
+                  single ? send([option]) : dispatch({ type: 'select', id: option.placeId })
+                }
               >
-                {state.selected.includes(option.placeId) ? 'Escolhida' : 'Quero esta'}
+                {single
+                  ? 'Escolher esta'
+                  : state.selected.includes(option.placeId)
+                    ? 'Escolhida'
+                    : 'Quero esta'}
               </Button>
             </div>
+            {/* Picks can be sent from any card, without walking the rest of the deck. */}
+            {sendButton ? <div className="flex justify-end">{sendButton}</div> : null}
           </article>
         ) : (
           <div className="poente-slide-forward space-y-3 rounded-xl border border-border-strong bg-bg-elevated p-4">
@@ -211,23 +241,7 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
               >
                 Rever
               </Button>
-              {selected.length > 0 ? (
-                <Button
-                  size="sm"
-                  leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
-                  onClick={() =>
-                    onAnswer({
-                      choice: {
-                        turnId,
-                        ids: selected.map((item) => item.placeId),
-                        labels: selected.map((item) => item.displayName),
-                      },
-                    })
-                  }
-                >
-                  Enviar escolhas ({selected.length})
-                </Button>
-              ) : null}
+              {sendButton}
             </div>
           </div>
         )}
