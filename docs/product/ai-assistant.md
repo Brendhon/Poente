@@ -70,7 +70,9 @@ by `web/`:
    select) plus a free-text fallback so the user answers quickly without verbose typing.
 2. **`options`:** returns curated alternatives (tours, restaurants, stays, enriched with minimal
    Google Places metadata) for `web/` to present **one option at a time** in an animated card deck
-   (select/skip), sending only compact chosen IDs/labels back to the model.
+   (select/skip), sending only compact chosen IDs/labels back to the model. Places from the
+   traveler's earlier trips ([reusing a place](./domain-model.md#reusing-a-place-phase-2)) are
+   offered the same way.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
    history, so `web/` can open that trip's workspace. A new `createTrip` proposal marks the

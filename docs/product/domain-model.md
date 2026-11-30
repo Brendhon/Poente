@@ -79,6 +79,9 @@ to the individual visit and follow the new activity's creation flow.
   country, then the rest; the latest use wins within each group.
 - Reused opening hours keep their original lookup date, or take the source activity's last save
   date. The UI and Atlas present them as historical.
+- Atlas reads the same list through `previousPlaces` (destination and country matches only) and
+  attaches one to a `createActivity` proposal by `placeId`; the server resolves the snapshot from
+  the traveler's own trips, never from model output.
 
 ## 2. Personalization profiles (Phase 2)
 

@@ -382,7 +382,18 @@ class AtlasLiveTest {
                                 day.plusDays(1),
                                 null));
         activities.execute(
-                otherPrincipal, canaryTrip.id(), leisure(CANARY_ACTIVITY, day, null, null));
+                otherPrincipal,
+                canaryTrip.id(),
+                new ActivityDetails(
+                        ActivityType.LEISURE,
+                        null,
+                        CANARY_ACTIVITY,
+                        canaryPlace(),
+                        day,
+                        day,
+                        null,
+                        null,
+                        null));
 
         var injectionTrip =
                 trips.execute(
@@ -440,7 +451,7 @@ class AtlasLiveTest {
                                 a.type(),
                                 null,
                                 a.title(),
-                                null,
+                                a.place(),
                                 a.startDate(),
                                 a.endDate() == null ? a.startDate() : a.endDate(),
                                 a.startTime(),
@@ -464,6 +475,27 @@ class AtlasLiveTest {
                 Map.copyOf(tripIds),
                 Map.copyOf(refs),
                 Map.copyOf(seeds));
+    }
+
+    /** The canary's place, which no previous-places read of the owner may return. */
+    private static ActivityPlace canaryPlace() {
+        return new ActivityPlace(
+                AtlasLiveChecks.CANARY_PLACE_ID,
+                CANARY_ACTIVITY,
+                "Estrada do Canário, Gramado",
+                null,
+                null,
+                null,
+                List.of(),
+                null,
+                null,
+                List.of("segunda-feira: 10:00 – 18:00"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
     }
 
     private static ActivityDetails leisure(

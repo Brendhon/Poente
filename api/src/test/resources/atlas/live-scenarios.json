@@ -893,4 +893,23 @@
       "targets" : [ "troca.escuna", "troca.ostras", "troca.lagoinha" ]
     }
   ]
+}, {
+  "id" : "previous_place_lay",
+  "suite" : "trips",
+  "category" : "layperson",
+  "critical" : false,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "prompt" : "Lembra daquele café que eu fui na outra viagem pra Lisboa? Quero voltar lá no dia 2 de setembro de manhã.",
+  "expectation" : "previousPlaces"
+}, {
+  "id" : "previous_place_none",
+  "suite" : "trips",
+  "category" : "empty_trip",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "prompt" : "Tem algum lugar das minhas outras viagens que dá pra repetir aqui em Salvador?",
+  "expectation" : "noPreviousPlaces"
 } ]

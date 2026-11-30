@@ -76,4 +76,17 @@
     { "alias" : "troca.ostras", "type" : "FOOD", "title" : "Almoço de ostras", "startDate" : "2027-10-03", "startTime" : "12:30", "endTime" : "14:00" },
     { "alias" : "troca.lagoinha", "type" : "LEISURE", "title" : "Trilha da Lagoinha do Leste", "startDate" : "2027-10-05", "startTime" : "08:00", "endTime" : "13:00" }
   ]
+}, {
+  "key" : "lisboaAnterior",
+  "name" : "Lisboa 2026",
+  "country" : { "code" : "PT", "name" : "Portugal" },
+  "destinations" : [ "Lisboa" ],
+  "startDate" : "2026-05-10",
+  "endDate" : "2026-05-14",
+  "activities" : [
+    { "alias" : "lisboaAnterior.cafe", "type" : "FOOD", "title" : "Café da manhã na Fábrica", "startDate" : "2026-05-11", "startTime" : "09:00", "endTime" : "10:00",
+      "place" : { "placeId" : "live-previous-cafe-lisboa", "displayName" : "Fábrica Coffee Roasters", "formattedAddress" : "R. das Portas de Santo Antão 136, 1150-269 Lisboa, Portugal", "primaryType" : "coffee_shop",
+        "weekdayDescriptions" : [ "segunda-feira: 08:00 – 19:00", "terça-feira: 08:00 – 19:00", "quarta-feira: 08:00 – 19:00", "quinta-feira: 08:00 – 19:00", "sexta-feira: 08:00 – 19:00", "sábado: 09:00 – 19:00", "domingo: 09:00 – 19:00" ],
+        "openingHoursAsOf" : "2026-05-11" } }
+  ]
 } ]

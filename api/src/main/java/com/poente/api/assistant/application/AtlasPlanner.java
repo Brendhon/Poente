@@ -295,6 +295,11 @@ public class AtlasPlanner {
         if (data instanceof List<?> list)
             for (var row : list)
                 if (row instanceof PlaceSearchResult place) turn.places.put(place.placeId(), place);
+                else if (row instanceof AtlasActions.PreviousPlace place)
+                    turn.places.put(
+                            place.placeId(),
+                            new PlaceSearchResult(
+                                    place.placeId(), place.displayName(), place.formattedAddress()));
         // Each itinerary day enters the context once per turn; repeated days read as duplicate
         // activities.
         if (capability == Capability.itinerary && data instanceof List<?> days) {

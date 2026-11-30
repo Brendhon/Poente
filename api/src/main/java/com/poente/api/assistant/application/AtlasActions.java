@@ -21,6 +21,7 @@ public class AtlasActions {
     private final GetActivityUseCase activity;
     private final GetTripItineraryUseCase itinerary;
     private final SearchPlacesUseCase places;
+    private final ListPreviousPlacesUseCase previousPlaces;
     private final CreateTripUseCase createTrip;
     private final UpdateTripUseCase updateTrip;
     private final DeleteTripUseCase deleteTrip;
@@ -38,6 +39,7 @@ public class AtlasActions {
             GetActivityUseCase activity,
             GetTripItineraryUseCase itinerary,
             SearchPlacesUseCase places,
+            ListPreviousPlacesUseCase previousPlaces,
             CreateTripUseCase createTrip,
             UpdateTripUseCase updateTrip,
             DeleteTripUseCase deleteTrip,
@@ -53,6 +55,7 @@ public class AtlasActions {
         this.activity = activity;
         this.itinerary = itinerary;
         this.places = places;
+        this.previousPlaces = previousPlaces;
         this.createTrip = createTrip;
         this.updateTrip = updateTrip;
         this.deleteTrip = deleteTrip;
@@ -83,6 +86,9 @@ public class AtlasActions {
                         + " funcionamento)",
                 Scope.ANY),
         placesNearby("activityId de local salvo, includedType", Scope.TRIP),
+        previousPlaces(
+                "args {}; locais de outras viagens do viajante com o mesmo destino ou país",
+                Scope.TRIP),
         createTrip(
                 "name,country:{code,name},startDate,endDate,destinations,"
                         + TripFields.DETAILS,
@@ -98,7 +104,8 @@ public class AtlasActions {
                 Scope.ANY),
         createActivity(
                 "title,type"
-                    + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes",
+                    + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes,"
+                    + "placeId (somente de previousPlaces)",
                 Scope.TRIP),
         updateActivity("activityId e campos alterados da atividade", Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
@@ -122,7 +129,7 @@ public class AtlasActions {
         }
 
         boolean acceptsEmptyRead() {
-            return this == profile || this == trip || this == itinerary;
+            return this == profile || this == trip || this == itinerary || this == previousPlaces;
         }
 
         boolean available(UUID trip) {
@@ -165,6 +172,18 @@ public class AtlasActions {
     }
 
     public record Preview(Command command, JsonNode before, JsonNode after) {}
+
+    /**
+     * A place from another trip as the planner reads it; {@code openingHoursAsOf} dates hours
+     * looked up back then.
+     */
+    public record PreviousPlace(
+            String placeId,
+            String displayName,
+            String formattedAddress,
+            String tripName,
+            List<String> weekdayDescriptions,
+            LocalDate openingHoursAsOf) {}
 
     public Object read(AuthPrincipal p, UUID t, Command c) {
         check(t, c);
@@ -238,8 +257,33 @@ public class AtlasActions {
                                 List.of(a.required("includedType").asString()),
                                 PlaceNearbySearchQuery.RankPreference.DISTANCE));
             }
+            case previousPlaces ->
+                    previousPlaces.execute(p, t).stream()
+                            .filter(found -> found.match() != PreviousPlaces.Match.OTHER)
+                            .map(
+                                    found ->
+                                            new PreviousPlace(
+                                                    found.place().placeId(),
+                                                    found.place().displayName(),
+                                                    found.place().formattedAddress(),
+                                                    found.tripName(),
+                                                    found.place().weekdayDescriptions(),
+                                                    found.place().openingHoursAsOf()))
+                            .toList();
             default -> throw new IllegalArgumentException();
         };
+    }
+
+    /**
+     * The snapshot of a place the previousPlaces read can return; any other ID is refused.
+     */
+    private ActivityPlace previousPlace(AuthPrincipal p, UUID t, String placeId) {
+        return previousPlaces.execute(p, t).stream()
+                .filter(found -> found.match() != PreviousPlaces.Match.OTHER)
+                .map(PreviousPlaces.PreviousPlace::place)
+                .filter(place -> place.placeId().equals(placeId))
+                .findFirst()
+                .orElseThrow(IllegalArgumentException::new);
     }
 
     private boolean hasTitleOn(AuthPrincipal p, UUID t, LocalDate date, String title) {
@@ -373,6 +417,14 @@ public class AtlasActions {
                 }
                 if (c.action() != Capability.deleteActivity) {
                     if (patch.has("place")) throw new IllegalArgumentException();
+                    if (patch.has("placeId")) {
+                        if (c.action() != Capability.createActivity)
+                            throw new IllegalArgumentException();
+                        patch.set(
+                                "place",
+                                json.valueToTree(
+                                        previousPlace(p, t, patch.remove("placeId").asString())));
+                    }
                     if (c.action() == Capability.updateActivity
                             && (patch.has("startDate")
                                             && !patch.get("startDate")

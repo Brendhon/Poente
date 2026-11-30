@@ -1,5 +1,6 @@
 package com.poente.api.assistant;
 
+import com.poente.api.trips.domain.ActivityPlace;
 import com.poente.api.trips.domain.ActivityType;
 import com.poente.api.trips.domain.TripCountry;
 import java.io.IOException;
@@ -86,7 +87,10 @@ final class AtlasLiveScenarios {
             LocalDate endDate,
             List<SeedActivity> activities) {}
 
-    /** A seeded activity; a missing {@code endDate} means the activity ends on its start day. */
+    /**
+     * A seeded activity; a missing {@code endDate} means the activity ends on its start day, and
+     * {@code place} is optional.
+     */
     record SeedActivity(
             String alias,
             ActivityType type,
@@ -94,7 +98,8 @@ final class AtlasLiveScenarios {
             LocalDate startDate,
             LocalDate endDate,
             LocalTime startTime,
-            LocalTime endTime) {}
+            LocalTime endTime,
+            ActivityPlace place) {}
 
     private AtlasLiveScenarios() {}
 
