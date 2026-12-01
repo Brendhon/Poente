@@ -38,7 +38,7 @@ deploy/scripts/configure.sh
 
 - **Segredos fora do Git:** nunca versionar `.env`, chaves privadas, certificados TLS ou `environment.json` de ambiente; manter sempre os modelos `*.example`.
 - **Portas internas por padrão:** usar `expose:` nos serviços de aplicação; apenas o Traefik publica `80/tcp` e `443/tcp`.
-- **Bloqueio de `/actuator` na borda:** router dedicado do Traefik restringe `/actuator` ao loopback, mantendo o healthcheck interno funcionando.
+- **Actuator mínimo:** a API expõe apenas `/actuator/health` sem detalhes (`show-details: never`), sem precisar de bloqueio extra na borda.
 - **Banco isolado:** o PostgreSQL fica restrito à rede interna `poente-api-internal` do compose da API.
 - **Rotação de logs obrigatória:** todo serviço declara `x-logging` (`driver: local`, `max-size: 10m`, `max-file: "5"`).
 - **Tags fixas:** atualizar produção com versões explícitas (`docker compose pull && docker compose up -d`).

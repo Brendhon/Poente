@@ -70,14 +70,6 @@ services:
       - "traefik.http.routers.poente-api.entrypoints=websecure"
       - "traefik.http.routers.poente-api.tls=true"
       - "traefik.http.services.poente-api.loadbalancer.server.port=${APP_PORT:-8080}"
-      # Block external access to /actuator at the edge; container healthchecks still reach loopback.
-      - "traefik.http.routers.poente-api-actuator.rule=Host(`${APP_HOST:?Set APP_HOST in .env}`) && PathPrefix(`/actuator`)"
-      - "traefik.http.routers.poente-api-actuator.entrypoints=websecure"
-      - "traefik.http.routers.poente-api-actuator.tls=true"
-      - "traefik.http.routers.poente-api-actuator.priority=100"
-      - "traefik.http.routers.poente-api-actuator.service=poente-api"
-      - "traefik.http.routers.poente-api-actuator.middlewares=poente-actuator-block"
-      - "traefik.http.middlewares.poente-actuator-block.ipallowlist.sourcerange=127.0.0.1/32"
 
 volumes:
   poente_api_postgres_data:
