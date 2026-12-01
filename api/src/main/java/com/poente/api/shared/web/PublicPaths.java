@@ -7,8 +7,6 @@ public final class PublicPaths {
 
     public static final List<String> PATTERNS = List.of(
             "/actuator/health",
-            "/actuator/info",
-            "/actuator/prometheus",
             "/swagger-ui.html",
             "/swagger-ui/**",
             "/v3/api-docs",

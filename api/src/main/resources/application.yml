@@ -30,7 +30,7 @@ spring:
         one-indexed-parameters: false
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
 
 app:
   name: @project.name@
@@ -93,13 +93,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health
   endpoint:
     health:
-      show-details: when-authorized
-  metrics:
-    tags:
-      application: ${spring.application.name}
+      show-details: never
 
 logging:
   level:

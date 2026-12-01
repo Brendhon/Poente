@@ -1,5 +1,6 @@
 package com.poente.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,10 +23,26 @@ class PoenteApiApplicationTest {
     private MockMvc mockMvc;
 
     @Test
-    void healthEndpointIsPublicAndUp() throws Exception {
+    void healthEndpointIsPublicAndExposesStatusOnly() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+
+        mockMvc.perform(get("/actuator/health").with(user("traveler")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    @Test
+    void infoAndPrometheusActuatorEndpointsAreDisabled() throws Exception {
+        mockMvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/info").with(user("traveler"))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/actuator/prometheus").with(user("traveler")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

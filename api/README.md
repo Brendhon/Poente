@@ -39,7 +39,7 @@ Após remover ou consolidar migrations, rode `./mvnw -ntp clean spotless:apply v
 
 | Variável | Padrão (dev) | Obrigatória em `prod` | Descrição |
 | :--- | :--- | :---: | :--- |
-| `SERVER_PORT` | `8080` | Não | Porta HTTP da API |
+| `PORT` / `SERVER_PORT` | `8080` | Não | Porta HTTP da API (`PORT` tem precedência sobre `SERVER_PORT`) |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `poente` | Sim | Endereço e nome do banco PostgreSQL |
 | `DB_USER` / `DB_PASSWORD` | `poente` / `poente` | Sim | Credenciais do banco |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |

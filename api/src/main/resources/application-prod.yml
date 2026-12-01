@@ -1,4 +1,13 @@
-# Production overrides: disable API docs and require secrets with no fallback defaults.
+# Production overrides: scale-to-zero Hikari pool, disabled API docs, and secrets without defaults.
+spring:
+  datasource:
+    hikari:
+      minimum-idle: ${HIKARI_MIN_IDLE:0}
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:60000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:240000}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:15000}
+
 springdoc:
   api-docs:
     enabled: false
