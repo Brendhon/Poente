@@ -42,9 +42,8 @@ that resolve paths from their own location (runnable from any working directory)
 
 ## `api/` image rules
 
-- **Build stage:** compiles the fat JAR with `./mvnw` inside the builder stage; runtime stage uses
-  a minimal JRE image with a non-root user.
+- **Build stage:** compiles the fat JAR with `./mvnw` inside the builder stage and extracts it; runtime stage uses a minimal JRE image with a non-root user and trains a Java 25 AOT cache (`/app/app.aot`) offline during build to accelerate cold starts.
 - **Container memory discipline:** `deploy/` sets explicit CPU and memory limits on every JVM
   service, paired with `JAVA_OPTS` containing `-XX:MaxRAMPercentage=75` so the heap scales to the
   container ceiling rather than the host RAM.
-- **Healthcheck:** probe `http://127.0.0.1:${SERVER_PORT}/actuator/health`.
+- **Healthcheck:** probe `http://127.0.0.1:${PORT:-${SERVER_PORT:-8080}}/actuator/health`.
