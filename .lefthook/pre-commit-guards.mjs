@@ -82,6 +82,16 @@ function checkFlywayImmutability() {
     return [];
   }
 
+  // Explicit pre-production escape hatch so a deliberate baseline reset runs all other hooks without --no-verify.
+  if (process.env.ALLOW_FLYWAY_MIGRATION_EDIT === '1') {
+    const files = out
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .join(', ');
+    console.warn(`[pre-commit-guards] Flyway immutability check bypassed via ALLOW_FLYWAY_MIGRATION_EDIT=1: ${files}`);
+    return [];
+  }
+
   return out.split(/\r?\n/).map(
     (line) =>
       `Flyway migration altered/removed (${line.trim()}): versioned V*.sql migrations are immutable; add a new V<n+1>__*.sql file instead.`,

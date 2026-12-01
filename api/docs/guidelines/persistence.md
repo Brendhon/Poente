@@ -3,9 +3,15 @@
 ## Flyway owns the schema
 
 - Migrations live in `api/src/main/resources/db/migration/`, named `V<n>__<description>.sql`
-  sequentially (`V1` is the baseline).
-- **Never edit a released migration**, including its comments — always add `V<n+1>`. Editing a
-  released file changes its checksum and breaks startup validation in production.
+  sequentially. `V1__baseline.sql` holds the consolidated initial schema created before the first
+  production deploy.
+- **Never edit a released migration**, including its comments — always add `V<n+1>`. From `V1`
+  onward, every migration is immutable: editing or removing a released file changes its checksum and
+  breaks startup validation.
+- `.lefthook/pre-commit-guards.mjs` blocks commits that modify or delete `V*.sql` files by default.
+  `ALLOW_FLYWAY_MIGRATION_EDIT=1` exists strictly as an explicit pre-production escape hatch (so
+  other pre-commit hooks still run without `--no-verify`) and must never be used on a migration
+  already applied to production.
 - Hibernate runs with `ddl-auto=validate` (never `update` or `create-drop`).
 
 ## Tests run on real PostgreSQL (no H2)

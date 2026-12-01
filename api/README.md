@@ -21,6 +21,20 @@ docker compose -f docker/docker-compose.yml up -d postgres postgres-test
 
 O gate roda no **JDK 25 local** (o Docker é usado apenas para subir o `postgres-test`, mantendo o ciclo rápido e simples — veja [docs/guidelines/quality.md](./docs/guidelines/quality.md)).
 
+### Recriar bancos locais (dev e teste)
+
+O serviço `postgres` (desenvolvimento, porta `5438`) persiste dados no volume `poente_local_postgres_data`, enquanto o `postgres-test` (porta `5439`) roda em `tmpfs` (zerado ao recriar o container). Se o histórico local do Flyway divergir (por exemplo, após uma consolidação de baseline antes de produção), remova os containers e volumes e suba novamente:
+
+```bash
+# A partir da raiz do monorepo
+docker compose -f api/docker/docker-compose.yml down -v && pnpm db:up
+
+# Ou a partir de api/
+docker compose -f docker/docker-compose.yml down -v && docker compose -f docker/docker-compose.yml up -d --wait postgres postgres-test
+```
+
+Após remover ou consolidar migrations, rode `./mvnw -ntp clean spotless:apply verify` (ou `./mvnw clean spring-boot:run`) para limpar arquivos antigos em `target/classes/db/migration/`.
+
 ## Variáveis de Ambiente Principais
 
 | Variável | Padrão (dev) | Obrigatória em `prod` | Descrição |
