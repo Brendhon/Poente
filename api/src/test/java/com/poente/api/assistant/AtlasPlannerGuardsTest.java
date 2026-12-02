@@ -455,4 +455,46 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var turn = turn(c, "Onde cabe a praia?");
         assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
     }
+
+    @Test
+    void guardsCreateTripTravelersAndMultiTravelerBatches() {
+        var dashboard = store.create(owner.id(), null).id();
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
+        var badCreate =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"createTrip\",\"args\":{\"name\":\"Petrópolis\",\"country\":{\"code\":\"BR\",\"name\":\"Brasil\"},\"startDate\":\"2027-07-17\",\"endDate\":\"2027-07-21\",\"travelers\":[{\"travelerId\":\"%s\",\"name\":\"Misturado\"}]}}]}"
+                                .formatted(UUID.randomUUID()));
+        planAnyStage().thenReturn(badCreate, badCreate);
+
+        var rejectedCreate = chat.reply(principal(), dashboard, turn(dashboard, "Cria"), ignored -> {});
+        assertThat(rejectedCreate.blocks()).isEmpty();
+
+        var tripConv = store.create(owner.id(), null).id();
+        proposeTrip(tripConv);
+
+        // Multiple addTraveler items are accepted in one proposal card.
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Carlos\",\"ageGroup\":\"adult\"}},{\"action\":\"addTraveler\",\"args\":{\"name\":\"Helena\",\"ageGroup\":\"adult\"}}]}"));
+        var multiAdd = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Carlos e Helena"), ignored -> {});
+        assertThat(multiAdd.blocks()).hasSize(1);
+        assertThat(multiAdd.blocks().getFirst().path("items")).hasSize(2);
+
+        // Mixing addTraveler with updateTrip.profile.travelerCount is still rejected.
+        var mixed =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Ana\"}},{\"action\":\"updateTrip\",\"args\":{\"profile\":{\"travelerCount\":3}}}]}");
+        planAnyStage().thenReturn(mixed, mixed);
+        var mixedCount = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Ana e ajusta"), ignored -> {});
+        assertThat(mixedCount.blocks()).isEmpty();
+
+        // updateTrip rejects inline travelers field.
+        var badUpdate =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateTrip\",\"args\":{\"travelers\":[{\"name\":\"Ana\"}]}}]}");
+        planAnyStage().thenReturn(badUpdate, badUpdate);
+        var rejectedUpdate = chat.reply(principal(), tripConv, turn(tripConv, "Coloca Ana"), ignored -> {});
+        assertThat(rejectedUpdate.blocks()).isEmpty();
+    }
 }

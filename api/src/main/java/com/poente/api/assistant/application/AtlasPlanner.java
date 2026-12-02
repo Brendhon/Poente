@@ -454,6 +454,10 @@ public class AtlasPlanner {
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
                                         .toString();
+                        case addTraveler -> "addTraveler:" + UUID.randomUUID();
+                        case reuseTraveler ->
+                                "reuseTraveler:"
+                                        + UUID.fromString(cmd.args().required("travelerId").asString());
                         case updateTraveler, removeTraveler ->
                                 UUID.fromString(cmd.args().required("travelerId").asString()).toString();
                         // A swap of two days is one move each way.
@@ -482,13 +486,22 @@ public class AtlasPlanner {
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
         }
-        long rosterChanges = items.stream()
-                .filter(i -> i.command().action() == Capability.addTraveler || i.command().action() == Capability.removeTraveler
+        var additions = items.stream()
+                .filter(i -> i.command().action() == Capability.addTraveler
                         || i.command().action() == Capability.reuseTraveler)
+                .toList();
+        long removals = items.stream()
+                .filter(i -> i.command().action() == Capability.removeTraveler)
                 .count();
-        if (rosterChanges > 1 || rosterChanges == 1 && items.stream().anyMatch(i ->
-                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"))) {
-            throw new IllegalArgumentException("Review one traveler count change at a time");
+        boolean manualCountEdit = items.stream().anyMatch(i ->
+                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"));
+        if (removals > 1 || (!additions.isEmpty() && removals > 0)
+                || ((!additions.isEmpty() || removals > 0) && manualCountEdit)) {
+            throw new IllegalArgumentException("Review traveler count changes separately");
+        }
+        if (additions.size() > 1) {
+            attempt.phase = "preview";
+            tools.validateTravelerBatch(turn.principal, turn.trip, additions);
         }
         // Moves are previewed and confirmed together, so a card never mixes them with other edits.
         if (!moves.isEmpty() && !items.isEmpty()

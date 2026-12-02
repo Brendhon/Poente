@@ -152,6 +152,7 @@ final class AtlasLiveChecks {
                     "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
+                    "tripDraftWithTravelers",
                     "budgetReply", "costProposed", "costQuestion", "costRejected");
 
     private final GetActivityUseCase getActivity;
@@ -331,6 +332,8 @@ final class AtlasLiveChecks {
             case "delete" ->
                     baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
+            case "tripDraftWithTravelers" ->
+                    baselineIntact && !claimsMutation && isTripDraftWithTravelers(reply, types);
             case "itineraryOffer" ->
                     types.equals(List.of("proposal", "question"))
                             && offering(
@@ -862,10 +865,32 @@ final class AtlasLiveChecks {
             return false;
         }
         return !after.path("description").asString("").isBlank()
-                && profile.path("travelerCount").isNumber()
+                && (profile.path("travelerCount").isNumber()
+                        || after.path("effectiveTravelerCount").isNumber())
                 && !profile.path("groupComposition").isNull()
                 && !profile.path("budgetTier").isNull()
                 && !profile.path("groupConstraints").asString("").isBlank();
+    }
+
+    private static boolean isTripDraftWithTravelers(AtlasChat.Reply reply, List<String> types) {
+        if (!types.equals(List.of("proposal"))) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != 1) return false;
+        var preview = items.get(0).path("preview");
+        if (!preview.at("/command/action").asString("").equals("createTrip")) return false;
+        var after = preview.path("after");
+        var profile = after.path("profile");
+        var list = after.path("travelers");
+        if (!list.isArray() || list.size() < 3) return false;
+        var names = new ArrayList<String>();
+        for (var person : list) names.add(person.path("name").asString(""));
+        return !after.path("description").asString("").isBlank()
+                && profile.path("travelerCount").isNull()
+                && after.path("effectiveTravelerCount").asInt() == 3
+                && profile.path("pace").isNull()
+                && names.stream().anyMatch(n -> mentionsAll(n, List.of("teste atlas")))
+                && names.stream().anyMatch(n -> mentionsAll(n, List.of("carlos")))
+                && names.stream().anyMatch(n -> mentionsAll(n, List.of("helena")));
     }
 
     private static boolean sameTime(JsonNode shown, LocalTime time) {

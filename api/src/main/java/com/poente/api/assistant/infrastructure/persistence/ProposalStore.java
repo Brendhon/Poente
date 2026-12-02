@@ -358,7 +358,14 @@ public class ProposalStore implements ProposalRepository {
         if (!stale && moving && confirm)
             actions.applyMoves(
                     p, c.tripId(), List.copyOf(movePreviews.values()), d.acceptOverlaps());
-        var reused = selection.stream().map(Item::preview)
+        var additions = selection.stream().map(Item::preview)
+                .filter(item -> item.command().action() == Capability.addTraveler
+                        || item.command().action() == Capability.reuseTraveler)
+                .toList();
+        if (confirm && !stale && !additions.isEmpty()) {
+            actions.validateTravelerBatch(p, c.tripId(), additions);
+        }
+        var reused = additions.stream()
                 .filter(item -> item.command().action() == Capability.reuseTraveler).toList();
         if (confirm && !stale && !reused.isEmpty()) {
             int capacity = reused.getFirst().after().path("remainingTravelerCapacity").asInt();
@@ -381,10 +388,18 @@ public class ProposalStore implements ProposalRepository {
                         new Item(
                                 i.id(), confirm ? "confirmed" : "rejected", i.preview(), created));
             }
-        if (confirm && !stale && !reused.isEmpty()) {
-            int remaining = reused.getFirst().after().path("remainingTravelerCapacity").asInt() - reused.size();
+        if (confirm && !stale && !additions.isEmpty()) {
+            int newSlotsUsed = (int) additions.stream()
+                    .filter(item -> item.command().action() == Capability.reuseTraveler
+                            || !item.command().args().path("alreadyCounted").asBoolean(false))
+                    .count();
+            int baseCapacity = additions.getFirst().after().path("remainingTravelerCapacity").asInt();
+            int remaining = Math.max(0, baseCapacity - newSlotsUsed);
             items.replaceAll(item -> {
-                if (!item.status().equals("pending") || item.preview().command().action() != Capability.reuseTraveler) {
+                var action = item.preview().command().action();
+                if (!item.status().equals("pending")
+                        || (action != Capability.reuseTraveler && action != Capability.addTraveler)
+                        || !item.preview().after().has("remainingTravelerCapacity")) {
                     return item;
                 }
                 var preview = item.preview();

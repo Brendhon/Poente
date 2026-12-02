@@ -929,4 +929,120 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(getActivity.execute(principal(), trip, boat.id()).startDate()).isEqualTo(firstDay);
         assertThat(getActivity.execute(principal(), trip, hike.id()).startDate()).isEqualTo(lastDay);
     }
+
+    @Test
+    void createTripSupportsSavedSelfAndInlineTravelersAtomicallyWithStaleAndIsolationChecks() {
+        var savedMom = savedTravelers.create(principal(), new TripTraveler.Details("Helena", "adult", "50+"));
+        var other =
+                users.upsertByGoogleIdentity(
+                        new GoogleIdentity(
+                                UUID.randomUUID().toString(),
+                                UUID.randomUUID() + "@example.com",
+                                "Outro",
+                                null));
+        var otherPrincipal = new AuthPrincipal(other.id(), other.email(), other.name());
+        var otherSaved = savedTravelers.create(otherPrincipal, new TripTraveler.Details("Intruso", "adult", null));
+
+        var isolatedArgs = (tools.jackson.databind.node.ObjectNode) json.readTree(
+                """
+                {"name":"Petrópolis","country":{"code":"BR","name":"Brasil"},"startDate":"2027-07-17","endDate":"2027-07-21","travelers":[{"travelerId":"%s"}]}
+                """.formatted(otherSaved.id()));
+        assertThatThrownBy(() -> actions.preview(
+                principal(),
+                null,
+                new AtlasActions.Command(AtlasActions.Capability.createTrip, isolatedArgs)))
+                .isInstanceOf(SavedTravelerNotFoundException.class);
+
+        var c = store.create(owner.id(), null).id();
+        var selfId = savedTravelers.self(principal()).reference().travelerId();
+        var card = offer(
+                c,
+                """
+                [{"action":"createTrip","args":{"name":"Viagem a Petrópolis","description":"Viagem de carro com meus pais.","country":{"code":"BR","name":"Brasil"},"destinations":["Petrópolis"],"startDate":"2027-07-17","endDate":"2027-07-21","profile":{"groupComposition":"GROUP","tripInterests":["nature","gastronomy"]},"travelers":[{"travelerId":"%s"},{"travelerId":"%s"},{"name":"Carlos","ageGroup":"adult","notes":"50+","preferredPace":"relaxed","mobilityAccessibility":"limited_walking","travelInterests":["history"],"saveForFuture":true}]}}]
+                """.formatted(selfId, savedMom.id()));
+        var item = card.items().getFirst();
+        var after = item.preview().after();
+        assertThat(after.path("effectiveTravelerCount").asInt()).isEqualTo(3);
+        assertThat(after.path("travelers")).hasSize(3);
+        assertThat(after.at("/travelers/0/reused").asBoolean()).isTrue();
+        assertThat(after.at("/travelers/1/name").asString()).isEqualTo("Helena");
+        assertThat(after.at("/travelers/2/saveForFuture").asBoolean()).isTrue();
+
+        // Editing the saved traveler before confirming triggers stale review (409).
+        savedTravelers.update(principal(), savedMom.id(), new TripTraveler.Details("Helena Silva", "adult", "50+"));
+        var stale = proposals.decide(principal(), card.id(), decision(card, "confirm", item), false);
+        assertThat(stale.stale()).isTrue();
+        var refreshed = (Card) stale.result();
+        assertThat(refreshed.items().getFirst().preview().after().at("/travelers/1/name").asString())
+                .isEqualTo("Helena Silva");
+
+        var confirmed = proposals.decide(
+                principal(),
+                refreshed.id(),
+                decision(refreshed, "confirm", refreshed.items().getFirst()),
+                false);
+        assertThat(confirmed.stale()).isFalse();
+        UUID tripId = store.owned(owner.id(), c, false).tripId();
+        assertThat(tripId).isNotNull();
+        var roster = travelers.getRoster(principal(), tripId);
+        assertThat(roster.trip().profile().travelerCount()).isNull();
+        assertThat(roster.travelers()).hasSize(3);
+        assertThat(roster.travelers())
+                .extracting(t -> t.details().name())
+                .containsExactly(owner.name(), "Helena Silva", "Carlos");
+        assertThat(roster.travelers().getLast().details().preferredPace()).isEqualTo("relaxed");
+        assertThat(roster.travelers().getLast().details().mobilityAccessibility()).isEqualTo("limited_walking");
+        assertThat(roster.travelers().getLast().details().travelInterests()).containsExactly("history");
+        assertThat(savedTravelers.list(principal(), 0, 20).items())
+                .extracting(s -> s.details().name())
+                .contains("Carlos");
+    }
+
+    @Test
+    void multiAddTravelerBatchSupportsPreferencesSaveForFutureAndCapacityGuards() {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var original = trips.execute(principal(), trip);
+        updateTrip.execute(principal(), trip, new TripDetails(
+                original.name(), original.description(), original.country(), original.destinations(),
+                original.startDate(), original.endDate(), original.profile().withTravelerCount(1), null));
+
+        var card = offer(
+                c,
+                """
+                [{"action":"addTraveler","args":{"name":"Carlos","ageGroup":"adult","notes":"50+","preferredPace":"relaxed","mobilityAccessibility":"limited_walking","travelInterests":["gastronomy"],"saveForFuture":true,"alreadyCounted":true}},
+                 {"action":"addTraveler","args":{"name":"Helena","ageGroup":"adult","notes":"50+"}}]
+                """);
+        assertThat(card.items()).hasSize(2);
+        assertThat(card.items().getFirst().preview().after().path("saveForFuture").asBoolean()).isTrue();
+        assertThat(card.items().getFirst().preview().after().path("remainingTravelerCapacity").asInt())
+                .isEqualTo(98);
+
+        var outcome = proposals.decide(
+                principal(),
+                card.id(),
+                decision(card, "confirm", card.items().get(0), card.items().get(1)),
+                false);
+        assertThat(outcome.stale()).isFalse();
+        var roster = travelers.getRoster(principal(), trip);
+        assertThat(roster.trip().profile().travelerCount()).isNull();
+        assertThat(roster.travelers())
+                .extracting(t -> t.details().name())
+                .containsExactly("Carlos", "Helena");
+        assertThat(savedTravelers.list(principal(), 0, 20).items())
+                .extracting(s -> s.details().name())
+                .contains("Carlos");
+
+        // Updating traveler preferences individually works through updateTraveler.
+        UUID helenaId = roster.travelers().getLast().id();
+        var edit = offer(
+                c,
+                """
+                [{"action":"updateTraveler","args":{"travelerId":"%s","preferredPace":"balanced","travelInterests":["culture"]}}]
+                """.formatted(helenaId));
+        proposals.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
+        var updatedHelena = travelers.getRoster(principal(), trip).travelers().getLast().details();
+        assertThat(updatedHelena.preferredPace()).isEqualTo("balanced");
+        assertThat(updatedHelena.travelInterests()).containsExactly("culture");
+    }
 }
