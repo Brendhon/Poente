@@ -301,11 +301,16 @@ public class AtlasActions {
                                 })
                         .toList();
             }
-            case placesText ->
-                    places.searchText(
+            case placesText -> {
+                try {
+                    yield places.searchText(
                             p,
                             new PlaceTextSearchQuery(
                                     a.required("textQuery").asString(), null, null));
+                } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
+                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                }
+            }
             case webSearch -> {
                 String query = a.required("query").asString().strip();
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
@@ -319,12 +324,16 @@ public class AtlasActions {
                 var anchor = activity.execute(p, t, id(a)).place();
                 if (anchor == null || anchor.latitude() == null)
                     throw new IllegalArgumentException();
-                yield places.searchNearby(
-                        p,
-                        new PlaceNearbySearchQuery(
-                                new GeoCircle(anchor.latitude(), anchor.longitude(), 2000),
-                                List.of(a.required("includedType").asString()),
-                                PlaceNearbySearchQuery.RankPreference.DISTANCE));
+                try {
+                    yield places.searchNearby(
+                            p,
+                            new PlaceNearbySearchQuery(
+                                    new GeoCircle(anchor.latitude(), anchor.longitude(), 2000),
+                                    List.of(a.required("includedType").asString()),
+                                    PlaceNearbySearchQuery.RankPreference.DISTANCE));
+                } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
+                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                }
             }
             case previousPlaces ->
                     previousPlaces.execute(p, t).stream()
