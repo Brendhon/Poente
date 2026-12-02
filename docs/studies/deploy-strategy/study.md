@@ -74,8 +74,12 @@
 - **Verified (AF-34):** an Atlas turn that continues on the server after client disconnect completes
   under Cloud Run request-based billing when the web polls every 2 s
   (`web/src/features/assistant/hooks/useAtlasConversation.ts:39-41`).
-- **`UNVERIFIED`:** real RAM use and startup time of the API at 512 MiB and 1 GiB, and first-open
-  time with both services cold.
+- **Verified (AF-32, AF-34, AF-35):** with the Java 25 AOT cache on 1 vCPU, API RAM stayed at
+  320.7 MiB (512 MiB limit) and 295.9 MiB (1 GiB limit). On Cloud Run `southamerica-east1` (1 vCPU,
+  1 GiB, startup CPU boost), API cold start takes 6.98–7.33 s Spring init (11.17–11.98 s total
+  process startup against Neon); `poente-web` (Nginx, 512 MiB) responds in < 1 s (5.6 ms once
+  running), putting cold first open of both services at ~12–13 s (well below the 30 s reopening
+  trigger).
 - **Risk:** Neon suspends idle compute; the first query after idle adds about a second and Hikari
   must tolerate dropped connections. Neon free sends no usage emails, so storage and compute
   limits surface only as API errors.
