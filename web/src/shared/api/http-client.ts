@@ -1,18 +1,18 @@
 import axios from 'axios';
 import { getAccessToken } from '@/shared/session/auth-session';
 
-const PUBLIC_AUTH_PATHS = ['/auth/google'];
+const PUBLIC_PATHS = ['/auth/google', '/actuator/health'];
 
 type UnauthorizedHandler = () => void;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
-function isPublicAuthRequest(url: string | undefined): boolean {
+function isPublicRequest(url: string | undefined): boolean {
   if (!url) {
     return false;
   }
   const normalized = url.startsWith('/') ? url : `/${url}`;
-  return PUBLIC_AUTH_PATHS.some(
+  return PUBLIC_PATHS.some(
     (path) =>
       normalized === path || normalized.startsWith(`${path}?`) || normalized.startsWith(`${path}/`),
   );
@@ -38,7 +38,7 @@ export function notifyUnauthorized(): void {
 }
 
 apiClient.interceptors.request.use((config) => {
-  if (!isPublicAuthRequest(config.url)) {
+  if (!isPublicRequest(config.url)) {
     // Read token per request so sign-in or sign-out in another tab takes effect immediately.
     const token = getAccessToken();
     if (token) {
@@ -54,7 +54,7 @@ apiClient.interceptors.response.use(
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
-      !isPublicAuthRequest(error.config?.url)
+      !isPublicRequest(error.config?.url)
     ) {
       unauthorizedHandler?.();
     }

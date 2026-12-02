@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { useApiReadiness } from '@/shared/providers';
 import {
   compactConversation,
   getActiveConversation,
@@ -54,9 +55,11 @@ export function useConversationHistory(conversationId: string | null) {
 
 /** The scope's active conversation and its history, oldest turn first. */
 export function useAtlasConversation(tripId: string | null) {
+  const { status: apiStatus } = useApiReadiness();
   const activeQuery = useQuery({
     queryKey: atlasKeys.active(tripId),
     queryFn: ({ signal }) => getActiveConversation(tripId, signal),
+    enabled: apiStatus === 'ready',
   });
   const conversation = activeQuery.data ?? null;
   const history = useConversationHistory(conversation?.id ?? null);

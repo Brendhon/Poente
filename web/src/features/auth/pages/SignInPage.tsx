@@ -1,7 +1,9 @@
 import { AlertCircle, ArrowRight, Compass, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { isApiWakeupError } from '@/shared/api/api-readiness';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
+import { useApiReadiness } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import { sanitizeNextPath, useAuth } from '@/shared/session';
 import { Skeleton } from '@/shared/ui';
@@ -30,6 +32,7 @@ const PLATFORM_HIGHLIGHTS = [
 
 export function SignInPage() {
   const { status, bootstrapError, signInWithSession } = useAuth();
+  const { waitUntilReady, notifyPossiblySleeping } = useApiReadiness();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,17 +52,46 @@ export function SignInPage() {
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      try {
+      const finish = (message: string | null) => {
+        if (message !== null) {
+          setErrorMessage(message);
+        }
+        submittingRef.current = false;
+        setIsSubmitting(false);
+      };
+
+      const attemptSignIn = async () => {
         const session = await signInWithGoogle(idToken);
         signInWithSession(session);
         navigate(nextPath, { replace: true });
+      };
+
+      try {
+        const ready = await waitUntilReady();
+        if (!ready) {
+          finish(null);
+          return;
+        }
+        await attemptSignIn();
       } catch (error: unknown) {
-        setErrorMessage(getSignInErrorMessage(error));
-        submittingRef.current = false;
-        setIsSubmitting(false);
+        if (isApiWakeupError(error)) {
+          const woke = await notifyPossiblySleeping();
+          if (!woke) {
+            finish(null);
+            return;
+          }
+          try {
+            await attemptSignIn();
+            return;
+          } catch (retryError: unknown) {
+            finish(getSignInErrorMessage(retryError));
+            return;
+          }
+        }
+        finish(getSignInErrorMessage(error));
       }
     },
-    [navigate, nextPath, signInWithSession],
+    [navigate, nextPath, notifyPossiblySleeping, signInWithSession, waitUntilReady],
   );
 
   if (status === 'authenticated') {

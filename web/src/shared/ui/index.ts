@@ -1,3 +1,4 @@
+export { ApiWakeupOverlay } from './ApiWakeupOverlay';
 export { Badge, type BadgeProps, type BadgeSize, type BadgeVariant } from './Badge';
 export {
   Button,

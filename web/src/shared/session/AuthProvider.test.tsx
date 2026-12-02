@@ -6,8 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
+import { ApiReadinessProvider, useApiReadiness } from '@/shared/providers';
 import { localStorageKeys } from '@/shared/storage/keys';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthProvider';
+import { RequireAuth } from './RequireAuth';
 import { getAccessToken, getCachedUser, saveAuthSession } from './auth-session';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -312,5 +315,153 @@ describe('AuthProvider', () => {
 
     expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated');
     expect(getAccessToken()).toBeNull();
+  });
+
+  it('waits for /actuator/health to succeed before calling /auth/me', async () => {
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    const queryClient = new QueryClient();
+    const callOrder: string[] = [];
+    let resolveHealth!: () => void;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      callOrder.push(config.url ?? '');
+      if (config.url === '/actuator/health') {
+        await new Promise<void>((resolve) => {
+          resolveHealth = resolve;
+        });
+        return {
+          data: { status: 'UP' },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <AuthProvider>
+            <AuthProbe />
+          </AuthProvider>
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId('status')).toHaveTextContent('loading');
+    await waitFor(() => {
+      expect(callOrder).toEqual(['/actuator/health']);
+    });
+
+    await act(async () => {
+      resolveHealth();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
+    });
+    expect(callOrder).toEqual(['/actuator/health', '/auth/me']);
+  });
+
+  it('keeps an already-authenticated RequireAuth route mounted when notifyPossiblySleeping triggers mid-session', async () => {
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+    });
+
+    let resolveSecondHealth!: () => void;
+    let healthCalls = 0;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/actuator/health') {
+        healthCalls += 1;
+        if (healthCalls === 2) {
+          await new Promise<void>((resolve) => {
+            resolveSecondHealth = resolve;
+          });
+        }
+        return {
+          data: { status: 'UP' },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      return {
+        data: {
+          id: 'u-1',
+          email: 'ana@example.com',
+          name: 'Ana Silva',
+          pictureUrl: null,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      };
+    };
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+
+    function ProtectedWorkspace() {
+      const { notifyPossiblySleeping } = useApiReadiness();
+      return (
+        <div>
+          <span>Conteúdo Montado</span>
+          <button type="button" onClick={() => void notifyPossiblySleeping()}>
+            Acordar novamente
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route element={<RequireAuth />}>
+                  <Route path="/" element={<ProtectedWorkspace />} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Conteúdo Montado')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Acordar novamente' }));
+    expect(screen.getByText('Conteúdo Montado')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveSecondHealth();
+    });
+    expect(screen.getByText('Conteúdo Montado')).toBeInTheDocument();
   });
 });

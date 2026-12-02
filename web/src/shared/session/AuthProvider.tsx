@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { readApiError } from '@/shared/api/error-reader';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
+import { useApiReadiness } from '@/shared/providers';
 import { localStorageKeys } from '@/shared/storage/keys';
 import {
   clearAuthSession,
@@ -75,6 +76,7 @@ export interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const queryClient = useQueryClient();
+  const { status: apiStatus } = useApiReadiness();
   const [status, setStatus] = useState<AuthStatus>(() =>
     getAccessToken() ? 'loading' : 'unauthenticated',
   );
@@ -87,17 +89,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Monotonic token to discard stale /auth/me responses after signOut, signIn, or account switch.
   const sessionVersionRef = useRef(0);
   const activeBootstrapControllerRef = useRef<AbortController | null>(null);
+  const statusRef = useRef<AuthStatus>(status);
+  const validatedTokenRef = useRef<string | null>(null);
+
+  const updateAuthStatus = useCallback((next: AuthStatus) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
 
   const clearSessionState = useCallback(() => {
     sessionVersionRef.current += 1;
+    validatedTokenRef.current = null;
     activeBootstrapControllerRef.current?.abort();
     activeBootstrapControllerRef.current = null;
     clearAuthSession();
     queryClient.clear();
     setUser(null);
     setBootstrapError(false);
-    setStatus('unauthenticated');
-  }, [queryClient]);
+    updateAuthStatus('unauthenticated');
+  }, [queryClient, updateAuthStatus]);
 
   useEffect(() => {
     setUnauthorizedHandler(clearSessionState);
@@ -109,8 +119,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     const token = getAccessToken();
     if (!token) {
-      setStatus('unauthenticated');
+      validatedTokenRef.current = null;
+      updateAuthStatus('unauthenticated');
       setUser(null);
+      setBootstrapError(false);
+      return;
+    }
+
+    // Keep an already-authenticated session mounted when the API briefly re-enters wakeup mid-session.
+    if (validatedTokenRef.current === token && statusRef.current === 'authenticated') {
+      return;
+    }
+
+    if (apiStatus !== 'ready') {
+      updateAuthStatus('loading');
       setBootstrapError(false);
       return;
     }
@@ -118,7 +140,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const version = ++sessionVersionRef.current;
     const controller = new AbortController();
     activeBootstrapControllerRef.current = controller;
-    setStatus('loading');
+    updateAuthStatus('loading');
     setBootstrapError(false);
 
     fetchCurrentUser(controller.signal)
@@ -126,9 +148,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (controller.signal.aborted || sessionVersionRef.current !== version) {
           return;
         }
+        validatedTokenRef.current = token;
         setCachedUser(freshUser);
         setUser(freshUser);
-        setStatus('authenticated');
+        updateAuthStatus('authenticated');
         setBootstrapError(false);
       })
       .catch((error: unknown) => {
@@ -149,7 +172,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         activeBootstrapControllerRef.current = null;
       }
     };
-  }, [bootstrapAttempt, clearSessionState]);
+  }, [apiStatus, bootstrapAttempt, clearSessionState, updateAuthStatus]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -189,11 +212,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const normalizedUser = mapAuthUser(session.user);
       queryClient.clear();
       saveAuthSession(session.accessToken, normalizedUser);
+      validatedTokenRef.current = session.accessToken;
       setUser(normalizedUser);
       setBootstrapError(false);
-      setStatus('authenticated');
+      updateAuthStatus('authenticated');
     },
-    [queryClient],
+    [queryClient, updateAuthStatus],
   );
 
   const refreshUser = useCallback(async (): Promise<AuthUser> => {
@@ -202,11 +226,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (sessionVersionRef.current === version) {
       setCachedUser(freshUser);
       setUser(freshUser);
-      setStatus('authenticated');
+      updateAuthStatus('authenticated');
       setBootstrapError(false);
     }
     return freshUser;
-  }, []);
+  }, [updateAuthStatus]);
 
   const signOut = useCallback(() => {
     tryDisableGoogleAutoSelect();
@@ -214,6 +238,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearSessionState]);
 
   const retryBootstrap = useCallback(() => {
+    validatedTokenRef.current = null;
     setBootstrapAttempt((current) => current + 1);
   }, []);
 

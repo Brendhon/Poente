@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe('apiClient interceptors', () => {
-  it('attaches Bearer token on protected endpoints and omits it on /auth/google', async () => {
+  it('attaches Bearer token on protected endpoints and omits it on /auth/google and /actuator/health', async () => {
     setAccessToken('jwt-token-123');
     const seenAuthHeaders: Array<string | undefined> = [];
 
@@ -31,8 +31,9 @@ describe('apiClient interceptors', () => {
 
     await apiClient.get('/auth/me');
     await apiClient.post('/auth/google', { idToken: 'google-token' });
+    await apiClient.get('/actuator/health');
 
-    expect(seenAuthHeaders).toEqual(['Bearer jwt-token-123', undefined]);
+    expect(seenAuthHeaders).toEqual(['Bearer jwt-token-123', undefined, undefined]);
   });
 
   it('invokes unauthorized handler on 401 from protected routes', async () => {
@@ -84,6 +85,34 @@ describe('apiClient interceptors', () => {
     };
 
     await expect(apiClient.post('/auth/google', { idToken: 'bad' })).rejects.toThrow();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('does not invoke unauthorized handler on 401 from /actuator/health', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError(
+        'Unauthorized',
+        'ERR_BAD_REQUEST',
+        config,
+        {},
+        {
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new AxiosHeaders(),
+          config,
+          data: {
+            error: 'Unauthorized',
+            code: 'UNAUTHORIZED',
+            message: 'Unauthorized',
+          },
+        },
+      );
+    };
+
+    await expect(apiClient.get('/actuator/health')).rejects.toThrow();
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });

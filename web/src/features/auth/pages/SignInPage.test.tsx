@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
 import * as runtimeConfig from '@/shared/environment/runtime-config';
+import { ApiReadinessProvider } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import { AuthProvider, getAccessToken, RequireAuth, saveAuthSession } from '@/shared/session';
 import type { GoogleCredentialResponse } from '../model/google-identity';
@@ -57,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   apiClient.defaults.adapter = originalAdapter;
   setUnauthorizedHandler(null);
@@ -251,5 +253,160 @@ describe('SignInPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Início Seguro')).toBeInTheDocument();
     });
+  });
+
+  it('waits for API wakeup and retries /auth/google after a 503 instead of showing an error', async () => {
+    const queryClient = new QueryClient();
+    let healthChecks = 0;
+    let googleSignInCalls = 0;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/actuator/health') {
+        healthChecks += 1;
+        return {
+          data: { status: 'UP' },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === '/auth/google') {
+        googleSignInCalls += 1;
+        if (googleSignInCalls === 1) {
+          throw new AxiosError(
+            'Service Unavailable',
+            'ERR_BAD_RESPONSE',
+            config,
+            {},
+            {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: new AxiosHeaders(),
+              config,
+              data: {},
+            },
+          );
+        }
+        return {
+          data: {
+            accessToken: 'poente-jwt-token',
+            tokenType: 'Bearer',
+            expiresAt: '2026-12-03T10:15:00Z',
+            user: {
+              id: '550e8400-e29b-41d4-a716-446655440000',
+              email: 'ana@example.com',
+              name: 'Ana Silva',
+              pictureUrl: null,
+            },
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+
+      throw new Error(`Unexpected request: ${config.url}`);
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[ROUTES.login]}>
+              <Routes>
+                <Route path={ROUTES.login} element={<SignInPage />} />
+                <Route element={<RequireAuth />}>
+                  <Route path={ROUTES.home} element={<div>Início Logado</div>} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(capturedCallback).not.toBeNull();
+    });
+
+    await act(async () => {
+      capturedCallback?.({ credential: 'google-id-token-xyz' });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Início Logado')).toBeInTheDocument();
+    });
+    expect(healthChecks).toBeGreaterThanOrEqual(2);
+    expect(googleSignInCalls).toBe(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('unlocks submission without duplicate alert when API wakeup times out after 503', async () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    let healthCount = 0;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/actuator/health') {
+        healthCount += 1;
+        if (healthCount === 1) {
+          return {
+            data: { status: 'UP' },
+            status: 200,
+            statusText: 'OK',
+            headers: new AxiosHeaders(),
+            config,
+          };
+        }
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
+      if (config.url === '/auth/google') {
+        throw new AxiosError(
+          'Service Unavailable',
+          'ERR_BAD_RESPONSE',
+          config,
+          {},
+          {
+            status: 503,
+            statusText: 'Service Unavailable',
+            headers: new AxiosHeaders(),
+            config,
+            data: {},
+          },
+        );
+      }
+      throw new Error(`Unexpected request: ${config.url}`);
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[ROUTES.login]}>
+              <Routes>
+                <Route path={ROUTES.login} element={<SignInPage />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(capturedCallback).not.toBeNull();
+
+    await act(async () => {
+      capturedCallback?.({ credential: 'google-id-token-xyz' });
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(screen.queryByText('Entrando na sua conta...')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

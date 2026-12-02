@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ApiReadinessProvider } from '@/shared/providers';
 import { AuthProvider } from '@/shared/session';
+import { ApiWakeupOverlay } from '@/shared/ui';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,7 +20,10 @@ interface AppProvidersProps {
 export function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <ApiReadinessProvider>
+        <AuthProvider>{children}</AuthProvider>
+        <ApiWakeupOverlay />
+      </ApiReadinessProvider>
     </QueryClientProvider>
   );
 }

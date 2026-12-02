@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { isApiWakeupError } from '@/shared/api/api-readiness';
+import { useApiReadiness } from '@/shared/providers';
 import { startConversation } from '../api/atlas-api';
 import { sendAtlasMessage } from '../api/atlas-stream';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
@@ -66,6 +68,7 @@ export function useAtlasSend(
   mode: AtlasMode = 'fast',
 ) {
   const queryClient = useQueryClient();
+  const { waitUntilReady, notifyPossiblySleeping } = useApiReadiness();
   const [live, setLive] = useState<LiveTurn | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const streamingIn = useRef<string | null>(null);
@@ -81,14 +84,32 @@ export function useAtlasSend(
     [queryClient],
   );
 
-  async function send(draft: AtlasDraft) {
-    if (live?.status === 'streaming') return;
+  async function send(draft: AtlasDraft, retriedAfterWakeup = false): Promise<void> {
+    if (!retriedAfterWakeup && live?.status === 'streaming') return;
     const controller = new AbortController();
     abortRef.current = controller;
     const question = questionOf(draft);
     setLive({ question, answer: '', status: 'streaming', draft });
+    let answer = '';
     try {
-      let target = conversation;
+      const ready = await waitUntilReady();
+      if (controller.signal.aborted) return;
+      if (!ready) {
+        setLive((current) =>
+          current
+            ? {
+                ...current,
+                status: 'failed',
+                error: 'O servidor demorou para responder. Tente enviar novamente.',
+              }
+            : current,
+        );
+        return;
+      }
+      let target =
+        conversation ??
+        queryClient.getQueryData<AtlasConversation | null>(atlasKeys.active(tripId)) ??
+        null;
       if (!target) {
         target = await startConversation(tripId);
         // A new conversation has no history yet; seeding it avoids a read racing this turn.
@@ -105,7 +126,6 @@ export function useAtlasSend(
         ...(draft.focus ? { focus: draft.focus } : {}),
         mode,
       };
-      let answer = '';
       streamingIn.current = target.id;
       for await (const event of sendAtlasMessage(target.id, body, controller.signal)) {
         if (event.type === 'status') {
@@ -149,6 +169,25 @@ export function useAtlasSend(
       setLive(null);
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (!retriedAfterWakeup && answer === '' && isApiWakeupError(error)) {
+        streamingIn.current = null;
+        const woke = await notifyPossiblySleeping();
+        if (controller.signal.aborted) return;
+        if (woke) {
+          await send(draft, true);
+          return;
+        }
+        setLive((current) =>
+          current
+            ? {
+                ...current,
+                status: 'failed',
+                error: 'O servidor demorou para responder. Tente enviar novamente.',
+              }
+            : current,
+        );
+        return;
+      }
       if (streamingIn.current) {
         void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(streamingIn.current) });
       }

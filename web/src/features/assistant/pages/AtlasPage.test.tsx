@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import { ApiReadinessProvider } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   controlledSse,
@@ -23,6 +27,7 @@ const originalAdapter = apiClient.defaults.adapter;
 beforeEach(stubRequestWithoutSignal);
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
 });
@@ -419,5 +424,211 @@ describe('AtlasPage', () => {
     await userEvent.type(screen.getByLabelText('Mensagem para o Atlas'), 'Obrigado{Enter}');
     expect(await screen.findByText('Combinado.')).toBeInTheDocument();
     expect(historyReads()).toBe(readsBefore + 1);
+  });
+
+  it('waits for API readiness before loading active conversation and retries send after a 503 wakeup', async () => {
+    const calls: string[] = [];
+    let resolveHealth!: () => void;
+    let healthCount = 0;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      calls.push(config.url ?? '');
+      if (config.url === '/actuator/health') {
+        healthCount += 1;
+        if (healthCount === 1) {
+          await new Promise<void>((resolve) => {
+            resolveHealth = resolve;
+          });
+        }
+        return {
+          data: { status: 'UP' },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === '/assistant/conversations/modes') {
+        return {
+          data: { modes: ['fast'] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url?.startsWith('/assistant/conversations/active')) {
+        return {
+          data: CONVERSATION,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url?.startsWith('/assistant/conversations/c1/messages')) {
+        return {
+          data: history([]),
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new AxiosError('Unexpected', 'ERR_BAD_REQUEST', config);
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 503 }))
+      .mockResolvedValueOnce(
+        sseResponse([['done', { id: 1, text: 'Acordei e respondi.', blocks: [] }]]),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { retry: false } },
+    });
+    const router = createMemoryRouter([{ path: ROUTES.assistant, element: <AtlasPage /> }], {
+      initialEntries: [ROUTES.assistant],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <RouterProvider router={router} />
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(calls).toContain('/actuator/health');
+    });
+    expect(calls.some((url) => url.startsWith('/assistant/conversations/active'))).toBe(false);
+
+    await act(async () => {
+      resolveHealth();
+    });
+
+    await userEvent.type(
+      await screen.findByLabelText('Mensagem para o Atlas'),
+      'Bate-volta em Pipa{Enter}',
+    );
+
+    expect(await screen.findByText('Acordei e respondi.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reuses newly created conversation on 503 retry and preserves message when wakeup times out', async () => {
+    let startCalls = 0;
+    let healthCalls = 0;
+    let activeCalls = 0;
+    let failHealth = false;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/actuator/health') {
+        healthCalls += 1;
+        if (failHealth) {
+          throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+        }
+        return {
+          data: { status: 'UP' },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === '/assistant/conversations/modes') {
+        return {
+          data: { modes: ['fast'] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url?.startsWith('/assistant/conversations/active')) {
+        activeCalls += 1;
+        return {
+          data: '',
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'post' && config.url === '/assistant/conversations') {
+        startCalls += 1;
+        return {
+          data: CONVERSATION,
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url?.startsWith('/assistant/conversations/c1/messages')) {
+        return {
+          data: history([]),
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new AxiosError('Unexpected', 'ERR_BAD_REQUEST', config);
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 503 }))
+      .mockResolvedValueOnce(
+        sseResponse([['done', { id: 1, text: 'Conversa única.', blocks: [] }]]),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { retry: false } },
+    });
+    const router = createMemoryRouter([{ path: ROUTES.assistant, element: <AtlasPage /> }], {
+      initialEntries: [ROUTES.assistant],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ApiReadinessProvider>
+          <RouterProvider router={router} />
+        </ApiReadinessProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(activeCalls).toBeGreaterThanOrEqual(1);
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Quero planejar uma viagem do zero' }),
+    );
+    expect(await screen.findByText('Conversa única.')).toBeInTheDocument();
+    expect(startCalls).toBe(1);
+    expect(healthCalls).toBeGreaterThanOrEqual(2);
+
+    vi.useFakeTimers();
+    failHealth = true;
+    const input = screen.getByLabelText('Mensagem para o Atlas');
+    await act(async () => {
+      fireEvent.change(input, { target: { value: 'Segunda mensagem' } });
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    vi.useRealTimers();
+
+    expect(screen.getByText('Segunda mensagem')).toBeInTheDocument();
+    expect(
+      screen.getByText('O servidor demorou para responder. Tente enviar novamente.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
 });

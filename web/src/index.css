@@ -95,6 +95,25 @@
   }
 }
 
+@keyframes poente-sun-rise {
+  0%,
+  100% {
+    transform: translate3d(0, 18%, 0);
+  }
+  50% {
+    transform: translate3d(0, -6%, 0);
+  }
+}
+
+@keyframes poente-progress-glide {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;
@@ -196,5 +215,27 @@
 
   .poente-enter-delay-3 {
     animation-delay: 210ms;
+  }
+
+  .poente-sun-rise {
+    animation: poente-sun-rise 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    will-change: transform;
+  }
+
+  .poente-progress-glide {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(224, 122, 75, 0.25) 18%,
+      var(--color-accent-solid) 42%,
+      #f5b37e 50%,
+      var(--color-accent-solid) 58%,
+      rgba(224, 122, 75, 0.25) 82%,
+      transparent 100%
+    );
+    background-size: 50% 100%;
+    background-repeat: repeat-x;
+    animation: poente-progress-glide 1.8s linear infinite;
+    will-change: transform;
   }
 }
