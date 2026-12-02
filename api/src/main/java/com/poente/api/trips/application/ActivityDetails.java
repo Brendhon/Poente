@@ -1,6 +1,7 @@
 package com.poente.api.trips.application;
 
 import com.poente.api.trips.domain.ActivityPlace;
+import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.ActivityType;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -15,4 +16,5 @@ public record ActivityDetails(
         LocalDate endDate,
         LocalTime startTime,
         LocalTime endTime,
-        String notes) {}
+        String notes,
+        ActivityStatus status) {}

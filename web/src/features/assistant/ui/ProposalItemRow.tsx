@@ -1,4 +1,7 @@
 import {
+  UserPlus,
+  UserRoundPen,
+  UserMinus,
   ArrowRight,
   CalendarClock,
   CalendarPlus,
@@ -25,6 +28,9 @@ const ACTION_ICONS: Record<ProposalAction, LucideIcon> = {
   updateActivity: Pencil,
   deleteActivity: Trash2,
   moveActivities: CalendarClock,
+  addTraveler: UserPlus,
+  updateTraveler: UserRoundPen,
+  removeTraveler: UserMinus,
   updateProfile: UserRound,
 };
 
@@ -62,7 +68,11 @@ export function ProposalItemRow({
   onConfirm,
   onReject,
 }: ProposalItemRowProps) {
-  const { action } = item.preview.command;
+  const { action, args } = item.preview.command;
+  const actionLabel =
+    action === 'addTraveler' && args?.alreadyCounted === true
+      ? 'Identificar viajante'
+      : ACTION_LABELS[action];
   const Icon = ACTION_ICONS[action];
   const changes = describeChanges(item);
   const decidable = item.status === 'pending' && !readOnly;
@@ -86,7 +96,7 @@ export function ProposalItemRow({
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <p className="text-xs font-medium text-text-secondary">{ACTION_LABELS[action]}</p>
+            <p className="text-xs font-medium text-text-secondary">{actionLabel}</p>
             <h3 className="break-words text-sm font-medium text-text-primary">{itemTitle(item)}</h3>
           </div>
         </div>

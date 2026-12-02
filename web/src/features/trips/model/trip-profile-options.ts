@@ -24,6 +24,8 @@ export interface TripInterestOption {
 
 export const EMPTY_TRIP_PROFILE: TripProfileDto = {
   travelerCount: null,
+  namedTravelerCount: 0,
+  manualTravelerCount: null,
   groupComposition: null,
   budgetTier: null,
   pace: null,

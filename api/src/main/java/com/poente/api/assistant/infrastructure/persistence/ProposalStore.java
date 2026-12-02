@@ -331,13 +331,17 @@ public class ProposalStore implements ProposalRepository {
                 }
         } catch (com.poente.api.trips.domain.ActivityNotFoundException
                 | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                | com.poente.api.trips.domain.InvalidActivityException unavailable) {
+                | com.poente.api.trips.domain.InvalidActivityException
+                | com.poente.api.trips.domain.TravelerNotFoundException
+                | com.poente.api.trips.domain.InvalidTripException unavailable) {
             for (var item : selection) {
                 try {
                     actions.preview(p, c.tripId(), item.preview().command());
                 } catch (com.poente.api.trips.domain.ActivityNotFoundException
                         | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                        | com.poente.api.trips.domain.InvalidActivityException invalid) {
+                        | com.poente.api.trips.domain.InvalidActivityException
+                        | com.poente.api.trips.domain.TravelerNotFoundException
+                        | com.poente.api.trips.domain.InvalidTripException invalid) {
                     items.replaceAll(
                             existing ->
                                     existing.id().equals(item.id())

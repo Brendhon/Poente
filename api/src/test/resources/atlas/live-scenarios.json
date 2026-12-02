@@ -1,4 +1,49 @@
 [ {
+  "id" : "traveler_grandmother_rejected",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "turns" : [ {
+    "say" : "A vó de 80 anos vai junto.",
+    "expectation" : "travelerProposal"
+  }, {
+    "decide" : "reject",
+    "expectation" : "rosterRejected"
+  } ]
+}, {
+  "id" : "traveler_identify_in_group",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "prompt" : "A Maria de 68 anos é uma das três pessoas que já estão na contagem. Coloque o nome dela na lista.",
+  "expectation" : "identifyTravelerProposal"
+}, {
+  "id" : "status_buggy_booked",
+  "suite" : "core",
+  "category" : "activity_status",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "longa",
+  "turns" : [ {
+    "say" : "Já reservei o buggy.",
+    "expectation" : "bookedProposal",
+    "targets" : [ "longa.buggy" ]
+  } ]
+}, {
+  "id" : "status_ambiguous_passeio",
+  "suite" : "core",
+  "category" : "activity_status",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "prompt" : "Já reservei o Passeio.",
+  "expectation" : "statusQuestion"
+}, {
   "id" : "fit_explicit_museum",
   "suite" : "core",
   "category" : "fit",

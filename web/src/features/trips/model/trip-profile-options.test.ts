@@ -17,6 +17,8 @@ describe('trip-profile-options', () => {
     expect(
       countFilledTripProfileFields({
         travelerCount: 2,
+        namedTravelerCount: 0,
+        manualTravelerCount: 2,
         groupComposition: 'couple',
         budgetTier: null,
         pace: null,
@@ -28,6 +30,8 @@ describe('trip-profile-options', () => {
     expect(
       hasTripProfileData({
         travelerCount: null,
+        namedTravelerCount: 0,
+        manualTravelerCount: null,
         groupComposition: null,
         budgetTier: null,
         pace: 'relaxed',

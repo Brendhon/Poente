@@ -28,6 +28,7 @@ public record ActivityResponse(
                 @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "HH:mm")
                 LocalTime endTime,
         @Schema(example = "Comprar ingressos com antecedência", nullable = true) String notes,
+        @Schema(allowableValues = {"idea", "quoted", "chosen", "booked"}) String status,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -44,6 +45,7 @@ public record ActivityResponse(
                 activity.startTime(),
                 activity.endTime(),
                 activity.notes(),
+                activity.status().wireValue(),
                 activity.createdAt(),
                 activity.updatedAt());
     }

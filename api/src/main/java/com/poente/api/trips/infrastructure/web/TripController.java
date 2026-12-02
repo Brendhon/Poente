@@ -6,7 +6,9 @@ import com.poente.api.trips.application.DeleteTripUseCase;
 import com.poente.api.trips.application.GetTripUseCase;
 import com.poente.api.trips.application.ListTripsUseCase;
 import com.poente.api.trips.application.TripCalendar;
+import com.poente.api.trips.application.TripTravelersUseCase;
 import com.poente.api.trips.application.UpdateTripUseCase;
+import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.Trip;
 import com.poente.api.trips.domain.TripFilter;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,10 +18,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +50,7 @@ public class TripController {
     private final UpdateTripUseCase updateTripUseCase;
     private final DeleteTripUseCase deleteTripUseCase;
     private final TripCalendar tripCalendar;
+    private final TripTravelersUseCase travelers;
 
     public TripController(
             CreateTripUseCase createTripUseCase,
@@ -52,28 +58,31 @@ public class TripController {
             GetTripUseCase getTripUseCase,
             UpdateTripUseCase updateTripUseCase,
             DeleteTripUseCase deleteTripUseCase,
-            TripCalendar tripCalendar) {
+            TripCalendar tripCalendar, TripTravelersUseCase travelers) {
         this.createTripUseCase = createTripUseCase;
         this.listTripsUseCase = listTripsUseCase;
         this.getTripUseCase = getTripUseCase;
         this.updateTripUseCase = updateTripUseCase;
         this.deleteTripUseCase = deleteTripUseCase;
         this.tripCalendar = tripCalendar;
+        this.travelers = travelers;
     }
 
     @PostMapping
     @Operation(summary = "Create a trip")
     public ResponseEntity<TripResponse> createTrip(
             @AuthenticationPrincipal AuthPrincipal principal, @Valid @RequestBody TripRequest request) {
-        Trip trip = createTripUseCase.execute(principal, request.toDetails());
+        var roster = request.toTravelerDetails();
+        Trip trip = createTripUseCase.execute(principal, request.toDetails(), roster);
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}")
                 .buildAndExpand(trip.id())
                 .toUri();
-        return ResponseEntity.created(location).body(TripResponse.from(trip, tripCalendar.resolve(null)));
+        return ResponseEntity.created(location).body(TripResponse.from(trip, tripCalendar.resolve(null), roster.size()));
     }
 
     @GetMapping
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Operation(summary = "List trips filtered by derived status")
     public TripPageResponse listTrips(
             @AuthenticationPrincipal AuthPrincipal principal,
@@ -97,11 +106,13 @@ public class TripController {
                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                     LocalDate today) {
         LocalDate referenceDate = tripCalendar.resolve(today);
-        return TripPageResponse.from(
-                listTripsUseCase.execute(principal, filter, referenceDate, page, size), referenceDate);
+        var result = listTripsUseCase.execute(principal, filter, referenceDate, page, size);
+        var counts = travelers.countsForTrips(result.items());
+        return TripPageResponse.from(result, referenceDate, counts);
     }
 
     @GetMapping("/{tripId}")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Operation(summary = "Fetch a trip")
     public TripResponse getTrip(
             @AuthenticationPrincipal AuthPrincipal principal,
@@ -110,17 +121,27 @@ public class TripController {
                     @RequestParam(required = false)
                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                     LocalDate today) {
-        return TripResponse.from(getTripUseCase.execute(principal, tripId), tripCalendar.resolve(today));
+        Trip trip = getTripUseCase.execute(principal, tripId);
+        return TripResponse.from(trip, tripCalendar.resolve(today), namedCount(trip));
     }
 
     @PutMapping("/{tripId}")
+    @Transactional
     @Operation(summary = "Replace every editable field of a trip")
     public TripResponse updateTrip(
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable UUID tripId,
             @Valid @RequestBody TripRequest request) {
-        Trip trip = updateTripUseCase.execute(principal, tripId, request.toDetails());
-        return TripResponse.from(trip, tripCalendar.resolve(null));
+        if (request.travelers() != null) {
+            throw new InvalidTripException("Update the named roster through the travelers resource");
+        }
+        boolean editManualCount = request.profile() != null && request.profile().manualTravelerCount() != null;
+        Trip trip = updateTripUseCase.execute(principal, tripId, request.toDetails(), editManualCount);
+        return TripResponse.from(trip, tripCalendar.resolve(null), namedCount(trip));
+    }
+
+    private int namedCount(Trip trip) {
+        return travelers.countsForTrips(List.of(trip)).getOrDefault(trip.id(), 0);
     }
 
     @DeleteMapping("/{tripId}")

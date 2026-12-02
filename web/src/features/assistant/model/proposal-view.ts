@@ -6,6 +6,9 @@ export const ACTION_LABELS: Record<ProposalAction, string> = {
   createTrip: 'Criar viagem',
   updateTrip: 'Alterar viagem',
   deleteTrip: 'Excluir viagem',
+  addTraveler: 'Adicionar viajante',
+  updateTraveler: 'Editar viajante',
+  removeTraveler: 'Remover viajante',
   createActivity: 'Nova atividade',
   updateActivity: 'Alterar atividade',
   deleteActivity: 'Excluir atividade',
@@ -27,6 +30,8 @@ const FIELD_LABELS: Record<string, string> = {
   subType: 'Tipo',
   place: 'Local',
   notes: 'Notas',
+  ageGroup: 'Faixa etária',
+  status: 'Status',
   travelerCount: 'Viajantes',
   groupComposition: 'Grupo',
   budgetTier: 'Orçamento',
@@ -41,6 +46,14 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 const VALUE_LABELS: Record<string, string> = {
+  idea: 'Ideia',
+  quoted: 'Cotada',
+  chosen: 'Escolhida',
+  booked: 'Reservada',
+  child: '0 a 12 anos',
+  teen: '13 a 17 anos',
+  adult: '18 a 59 anos',
+  older_adult: '60 anos ou mais',
   accommodation: 'Acomodação',
   transportation: 'Transporte',
   food: 'Alimentação',
@@ -135,11 +148,18 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     }
     return changes;
   }
-  const isDelete = action === 'deleteTrip' || action === 'deleteActivity';
-  const isCreate = action === 'createTrip' || action === 'createActivity';
+  const isDelete =
+    action === 'deleteTrip' || action === 'deleteActivity' || action === 'removeTraveler';
+  const isCreate =
+    action === 'createTrip' || action === 'createActivity' || action === 'addTraveler';
   const source = isDelete ? before : after;
-  return Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {
-    const label = FIELD_LABELS[key];
+  const changesRoster = action === 'addTraveler' || action === 'removeTraveler';
+  const changes = Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {
+    if (changesRoster && key === 'travelerCount') return [];
+    const label =
+      key === 'travelerCount' && after.effectiveTravelerCount !== undefined
+        ? 'Viajantes sem nome'
+        : FIELD_LABELS[key];
     if (isDelete || isCreate) {
       const sameDay = key === 'endDate' && source.endDate === source.startDate;
       return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
@@ -154,6 +174,27 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     }
     return [{ label, before: formatValue(before[key]), after: formatValue(after[key]) }];
   });
+  if (changesRoster && (before.travelerCount !== undefined || after.travelerCount !== undefined)) {
+    changes.push({
+      label: 'Total de viajantes',
+      before:
+        before.travelerCount === after.travelerCount
+          ? undefined
+          : formatValue(before.travelerCount),
+      after: formatValue(after.travelerCount),
+    });
+  }
+  if (
+    after.effectiveTravelerCount !== undefined &&
+    before.effectiveTravelerCount !== after.effectiveTravelerCount
+  ) {
+    changes.push({
+      label: 'Total de viajantes',
+      before: formatValue(before.effectiveTravelerCount),
+      after: formatValue(after.effectiveTravelerCount),
+    });
+  }
+  return changes;
 }
 
 export function itemTitle(item: ProposalItem): string {

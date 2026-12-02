@@ -58,6 +58,7 @@ const HOTEL_BANNER: ActivityDto = {
   startTime: '15:00',
   endTime: '11:00',
   notes: 'Check-in após 15h',
+  status: 'idea',
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };
@@ -74,6 +75,7 @@ const UNTIMED_ITEM: ActivityDto = {
   startTime: null,
   endTime: null,
   notes: 'Levar garrafa de água',
+  status: 'idea',
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };
@@ -109,6 +111,7 @@ const TIMED_MUSEUM: ActivityDto = {
   startTime: '10:00',
   endTime: '12:30',
   notes: 'Comprar ingresso online',
+  status: 'idea',
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };
@@ -125,6 +128,7 @@ const TIMED_CAFE_CONFLICT: ActivityDto = {
   startTime: '11:30',
   endTime: '12:15',
   notes: null,
+  status: 'idea',
   createdAt: '2026-11-26T00:00:00Z',
   updatedAt: '2026-11-26T00:00:00Z',
 };

@@ -35,6 +35,29 @@ public record TripProfile(
         return new TripProfile(null, null, null, null, List.of(), null);
     }
 
+    public Integer effectiveTravelerCount(int namedCount) {
+        if (namedCount == 0) return travelerCount;
+        return namedCount + (travelerCount == null ? 0 : travelerCount);
+    }
+
+    public void validateTravelerCount(int namedCount) {
+        Integer total = effectiveTravelerCount(namedCount);
+        if (total != null && total > TRAVELER_COUNT_MAX) {
+            throw new InvalidTripException("Total travelers must not exceed " + TRAVELER_COUNT_MAX);
+        }
+    }
+
+    public TripProfile withTravelerCount(Integer count) {
+        return new TripProfile(count, groupComposition, budgetTier, pace, tripInterests, groupConstraints);
+    }
+
+    public TripProfile identifyTraveler() {
+        if (travelerCount == null) {
+            throw new InvalidTripException("There are no unnamed travelers to identify");
+        }
+        return withTravelerCount(travelerCount == 1 ? null : travelerCount - 1);
+    }
+
     private static List<String> normalizeInterests(List<String> raw) {
         if (raw == null || raw.isEmpty()) {
             return List.of();

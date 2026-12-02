@@ -13,6 +13,7 @@ import {
 } from '../model/itinerary-formatters';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
+import { ActivityStatusBadge, ActivityStatusMenu } from './ActivityStatus';
 import { MoveActivitiesDialog } from './MoveActivitiesDialog';
 
 export interface ItineraryDaySectionProps {
@@ -146,44 +147,50 @@ export function ItineraryDaySection({
                   const subTypeLabel = getSubTypeLabel(banner.type, banner.subType);
 
                   return (
-                    <button
-                      key={banner.id}
-                      type="button"
-                      id={`activity-${banner.id}`}
-                      onClick={() => onSelectActivity(banner.id)}
-                      className={cn(
-                        'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3.5 text-left',
-                        'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant={category.badgeVariant} size="sm">
-                            <ActivityCategoryIcon type={banner.type} className="h-3 w-3 shrink-0" />
-                            <span>{subTypeLabel ?? category.label}</span>
-                          </Badge>
-                          <Badge variant="accent" size="sm">
-                            {roleLabel}
-                          </Badge>
+                    <div key={banner.id} className="relative min-w-0">
+                      <button
+                        type="button"
+                        id={`activity-${banner.id}`}
+                        onClick={() => onSelectActivity(banner.id)}
+                        className={cn(
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3.5 pr-14 text-left',
+                          'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={category.badgeVariant} size="sm">
+                              <ActivityCategoryIcon
+                                type={banner.type}
+                                className="h-3 w-3 shrink-0"
+                              />
+                              <span>{subTypeLabel ?? category.label}</span>
+                            </Badge>
+                            <ActivityStatusBadge status={banner.status} />
+                            <Badge variant="accent" size="sm">
+                              {roleLabel}
+                            </Badge>
+                          </div>
+                          <span className="text-xs text-text-secondary">
+                            {formatTripDateRange(banner.startDate, banner.endDate)}
+                          </span>
                         </div>
-                        <span className="text-xs text-text-secondary">
-                          {formatTripDateRange(banner.startDate, banner.endDate)}
-                        </span>
-                      </div>
 
-                      <h3 className="break-words text-base font-medium text-text-primary">
-                        {banner.title}
-                      </h3>
+                        <h3 className="break-words text-base font-medium text-text-primary">
+                          {banner.title}
+                        </h3>
 
-                      {banner.startTime || banner.endTime ? (
-                        <p className="text-xs text-text-secondary">
-                          {formatActivityTimeRange(banner.startTime, banner.endTime)}
-                        </p>
-                      ) : null}
+                        {banner.startTime || banner.endTime ? (
+                          <p className="text-xs text-text-secondary">
+                            {formatActivityTimeRange(banner.startTime, banner.endTime)}
+                          </p>
+                        ) : null}
 
-                      <ActivityPlaceSummary activity={banner} />
-                    </button>
+                        <ActivityPlaceSummary activity={banner} />
+                      </button>
+                      <ActivityStatusMenu activity={banner} />
+                    </div>
                   );
                 })}
               </div>
@@ -201,37 +208,40 @@ export function ItineraryDaySection({
                   const subTypeLabel = getSubTypeLabel(item.type, item.subType);
 
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      id={`activity-${item.id}`}
-                      onClick={() => onSelectActivity(item.id)}
-                      className={cn(
-                        'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3.5 text-left',
-                        'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Badge variant={category.badgeVariant} size="sm">
-                          <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
-                          <span>{subTypeLabel ?? category.label}</span>
-                        </Badge>
-                        <span className="text-xs text-text-secondary">Dia todo / livre</span>
-                      </div>
+                    <div key={item.id} className="relative min-w-0">
+                      <button
+                        type="button"
+                        id={`activity-${item.id}`}
+                        onClick={() => onSelectActivity(item.id)}
+                        className={cn(
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3.5 pr-14 text-left',
+                          'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Badge variant={category.badgeVariant} size="sm">
+                            <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
+                            <span>{subTypeLabel ?? category.label}</span>
+                          </Badge>
+                          <ActivityStatusBadge status={item.status} />
+                          <span className="text-xs text-text-secondary">Dia todo / livre</span>
+                        </div>
 
-                      <h3 className="break-words text-base font-medium text-text-primary">
-                        {item.title}
-                      </h3>
+                        <h3 className="break-words text-base font-medium text-text-primary">
+                          {item.title}
+                        </h3>
 
-                      <ActivityPlaceSummary activity={item} />
+                        <ActivityPlaceSummary activity={item} />
 
-                      {item.notes ? (
-                        <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
-                          {item.notes}
-                        </p>
-                      ) : null}
-                    </button>
+                        {item.notes ? (
+                          <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
+                            {item.notes}
+                          </p>
+                        ) : null}
+                      </button>
+                      <ActivityStatusMenu activity={item} />
+                    </div>
                   );
                 })}
               </div>
@@ -254,13 +264,13 @@ export function ItineraryDaySection({
                   );
 
                   return (
-                    <li key={activity.id}>
+                    <li key={activity.id} className="relative min-w-0">
                       <button
                         type="button"
                         id={`activity-${activity.id}`}
                         onClick={() => onSelectActivity(activity.id)}
                         className={cn(
-                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3.5 text-left sm:flex-row sm:items-start sm:gap-4',
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3.5 pr-14 text-left sm:flex-row sm:items-start sm:gap-4',
                           'transition-colors duration-150 motion-reduce:transition-none',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
                           scheduled.hasTimeConflict
@@ -288,6 +298,7 @@ export function ItineraryDaySection({
                               />
                               <span>{subTypeLabel ?? category.label}</span>
                             </Badge>
+                            <ActivityStatusBadge status={activity.status} />
 
                             {scheduled.hasTimeConflict ? (
                               <Badge variant="warning" size="sm">
@@ -316,6 +327,7 @@ export function ItineraryDaySection({
                           ) : null}
                         </div>
                       </button>
+                      <ActivityStatusMenu activity={activity} />
                     </li>
                   );
                 })}

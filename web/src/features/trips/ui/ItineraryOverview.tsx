@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ItineraryDayDto } from '../api/activities-api';
+import { ActivityStatusBadge } from './ActivityStatus';
 import { formatDurationMinutes, formatItineraryDayHeading } from '../model/itinerary-formatters';
 
 interface Props {
@@ -47,13 +48,16 @@ export function ItineraryOverview({ tripId, days, openDay }: Props) {
             {items.length ? (
               <ul className="space-y-2 border-t border-border-subtle pt-3 text-sm">
                 {items.slice(0, 2).map((item) => (
-                  <li key={item.id} className="truncate">
-                    {item.startTime && item.startDate === day.date && (
-                      <span className="mr-2 tabular-nums text-text-secondary">
-                        {item.startTime}
-                      </span>
-                    )}
-                    {item.title}
+                  <li key={item.id} className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.startTime && item.startDate === day.date && (
+                        <span className="mr-2 tabular-nums text-text-secondary">
+                          {item.startTime}
+                        </span>
+                      )}
+                      {item.title}
+                    </span>
+                    <ActivityStatusBadge status={item.status} />
                   </li>
                 ))}
                 {items.length > 2 && (

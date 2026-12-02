@@ -21,6 +21,7 @@ public record Activity(
         LocalTime startTime,
         LocalTime endTime,
         String notes,
+        ActivityStatus status,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -29,6 +30,7 @@ public record Activity(
     public static final int NOTES_MAX_LENGTH = 2000;
 
     public Activity {
+        status = status == null ? ActivityStatus.IDEA : status;
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(tripId, "tripId must not be null");
         Objects.requireNonNull(createdAt, "createdAt must not be null");
@@ -95,8 +97,15 @@ public record Activity(
                 newStartTime,
                 newEndTime,
                 newNotes,
+                status,
                 createdAt,
                 now);
+    }
+
+    public Activity withStatus(ActivityStatus newStatus, Instant now) {
+        if (status == newStatus) return this;
+        return new Activity(id, tripId, type, subType, title, place, startDate, endDate,
+                startTime, endTime, notes, newStatus, createdAt, now);
     }
 
     public void ensureWithinTripDates(LocalDate tripStartDate, LocalDate tripEndDate) {

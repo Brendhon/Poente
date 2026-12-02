@@ -121,7 +121,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 day,
                                 null,
                                 null,
-                                null));
+                                null, null));
         var read =
                 json.readValue(
                         json.writeValueAsString(

@@ -125,6 +125,7 @@ public class AtlasPlanner {
                     | ActivityNotFoundException
                     | InvalidActivityException
                     | InvalidTripException
+                    | com.poente.api.trips.domain.TravelerNotFoundException
                     | TripDatesConflictWithActivitiesException
                     | UserProfileValidationException
                     | InvalidPlaceQueryException invalid) {
@@ -415,6 +416,8 @@ public class AtlasPlanner {
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
                                         .toString();
+                        case updateTraveler, removeTraveler ->
+                                UUID.fromString(cmd.args().required("travelerId").asString()).toString();
                         // A swap of two days is one move each way.
                         case moveActivities ->
                                 cmd.args().path("sourceDate").asString("")
@@ -440,6 +443,13 @@ public class AtlasPlanner {
             }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
+        }
+        long rosterChanges = items.stream()
+                .filter(i -> i.command().action() == Capability.addTraveler || i.command().action() == Capability.removeTraveler)
+                .count();
+        if (rosterChanges > 1 || rosterChanges == 1 && items.stream().anyMatch(i ->
+                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"))) {
+            throw new IllegalArgumentException("Review one traveler count change at a time");
         }
         // Moves are previewed and confirmed together, so a card never mixes them with other edits.
         if (!moves.isEmpty() && !items.isEmpty()

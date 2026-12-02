@@ -360,6 +360,8 @@ describe('TripSettingsPage', () => {
       destinations: [],
       profile: {
         travelerCount: 2,
+        namedTravelerCount: 0,
+        manualTravelerCount: 2,
         groupComposition: 'couple',
         budgetTier: 'comfort',
         pace: 'balanced',
@@ -403,7 +405,8 @@ describe('TripSettingsPage', () => {
       'aria-expanded',
       'false',
     );
-    expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveValue('2');
+    await user.click(screen.getByRole('button', { name: 'Viajantes' }));
+    expect(screen.getByLabelText(/Viajantes sem nome/i)).toHaveValue('2');
     expect(screen.getByRole('button', { name: 'Casal' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
       'aria-pressed',
@@ -411,7 +414,7 @@ describe('TripSettingsPage', () => {
     );
 
     // Clear couple and gastronomy, change travelerCount to 4 and pace to relaxed
-    const countInput = screen.getByLabelText(/Quantidade de viajantes/i);
+    const countInput = screen.getByLabelText(/Viajantes sem nome/i);
     await user.clear(countInput);
     await user.type(countInput, '4');
     await user.click(screen.getByRole('button', { name: 'Casal' }));

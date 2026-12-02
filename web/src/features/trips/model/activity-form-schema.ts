@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { ActivityDto, ActivityMutationPayload, ActivityPlaceDto } from '../api/activities-api';
+import {
+  ACTIVITY_STATUSES,
+  type ActivityDto,
+  type ActivityMutationPayload,
+  type ActivityPlaceDto,
+  type ActivityStatus,
+} from '../api/activities-api';
 import { isValidActivitySubType } from './activity-categories';
 import { formatTripDateRange, parseIsoDate } from './trip-dates';
 
@@ -17,6 +23,7 @@ const ACTIVITY_TYPE_VALUES = [
 ] as const;
 
 export interface ActivityFormValues {
+  status: ActivityStatus;
   type: (typeof ACTIVITY_TYPE_VALUES)[number];
   subType: string;
   title: string;
@@ -47,6 +54,7 @@ export function createActivityFormSchema(tripBounds: TripDateBounds) {
   return z
     .object({
       type: z.enum(ACTIVITY_TYPE_VALUES),
+      status: z.enum(ACTIVITY_STATUSES),
       subType: z.string().trim(),
       title: z
         .string()
@@ -164,6 +172,7 @@ export function toActivityFormValues({
   if (activity) {
     return {
       type: activity.type,
+      status: activity.status ?? 'idea',
       subType: activity.subType ?? '',
       title: activity.title,
       place: activity.place,
@@ -185,6 +194,7 @@ export function toActivityFormValues({
 
   return {
     type: 'leisure',
+    status: 'idea',
     subType: '',
     title: '',
     place: null,
@@ -196,7 +206,10 @@ export function toActivityFormValues({
   };
 }
 
-export function toActivityMutationPayload(values: ActivityFormValues): ActivityMutationPayload {
+export function toActivityMutationPayload(
+  values: ActivityFormValues,
+  includeStatus = true,
+): ActivityMutationPayload {
   const trimmedSubType = values.subType.trim();
   const trimmedStartTime = values.startTime.trim();
   const trimmedEndTime = values.endTime.trim();
@@ -204,6 +217,7 @@ export function toActivityMutationPayload(values: ActivityFormValues): ActivityM
 
   return {
     type: values.type,
+    ...(includeStatus ? { status: values.status } : {}),
     subType: trimmedSubType.length > 0 ? trimmedSubType : null,
     title: values.title.trim(),
     place: values.place,

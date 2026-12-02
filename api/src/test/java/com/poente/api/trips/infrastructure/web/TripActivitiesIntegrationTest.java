@@ -3,6 +3,7 @@ package com.poente.api.trips.infrastructure.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,6 +49,45 @@ class TripActivitiesIntegrationTest {
 
     @Autowired
     private SessionTokenService sessionTokenService;
+
+    @Test
+    void updatesStatusInIsolationAndPreservesItDuringLegacyEdits() throws Exception {
+        String owner = bearerForNewUser();
+        String outsider = bearerForNewUser();
+        String tripId = createTrip(owner, TRIP_START, TRIP_END);
+        var body = activityBody("leisure", "Buggy", TRIP_START, TRIP_START);
+        String path = "/trips/" + tripId + "/activities";
+        String activityId = idOf(mockMvc.perform(post(path)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("idea"))
+                .andReturn());
+        String activityPath = path + "/" + activityId;
+        mockMvc.perform(patch(activityPath + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, outsider)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"booked\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch(activityPath + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"booked\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("booked"))
+                .andExpect(jsonPath("$.title").value("Buggy"));
+        body.put("title", "Passeio de buggy");
+        mockMvc.perform(put(activityPath)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Passeio de buggy"))
+                .andExpect(jsonPath("$.status").value("booked"));
+        mockMvc.perform(patch(activityPath + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"cancelled\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
 
     @Test
     void createFetchUpdateDeleteActivityWithPlaceSnapshotAndAllCategories() throws Exception {

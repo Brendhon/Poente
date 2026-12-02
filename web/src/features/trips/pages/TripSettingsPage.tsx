@@ -1,4 +1,4 @@
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2, UsersRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -147,7 +147,15 @@ export function TripSettingsPage() {
               {trip.country.name} · {formatTripDateRange(trip.startDate, trip.endDate)}
             </p>
           </div>
-          <TripStatusBadge status={trip.status} size="md" />
+          <div className="flex flex-wrap items-center gap-2">
+            <TripStatusBadge status={trip.status} size="md" />
+            <Link
+              to={ROUTES.tripTravelers(trip.id)}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              <UsersRound className="h-4 w-4" aria-hidden="true" /> Viajantes
+            </Link>
+          </div>
         </div>
       </div>
 

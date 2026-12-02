@@ -8,7 +8,9 @@ import {
   moveActivities,
   previewActivityMove,
   updateActivity,
+  updateActivityStatus,
   type ActivityMutationPayload,
+  type ActivityStatus,
   type ActivityMoveSelection,
   type ConfirmActivityMove,
 } from '../api/activities-api';
@@ -83,6 +85,22 @@ export function useUpdateActivityMutation(tripId: string, activityId: string) {
     onSuccess: async (updated) => {
       queryClient.setQueryData(tripKeys.activity(tripId, activityId), updated);
       await queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) });
+    },
+  });
+}
+
+export function useUpdateActivityStatusMutation(tripId: string, activityId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (status: ActivityStatus) => updateActivityStatus(tripId, activityId, status),
+    onSuccess: async (updated) => {
+      const key = tripKeys.activity(tripId, activityId);
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) }),
+        queryClient.invalidateQueries({ queryKey: tripKeys.movePreviews(tripId) }),
+      ]);
     },
   });
 }

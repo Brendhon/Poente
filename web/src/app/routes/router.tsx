@@ -31,6 +31,12 @@ const AtlasTripLayout = lazyWithRetry(() =>
   })),
 );
 
+const TripTravelersPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/TripTravelersPage').then((mod) => ({
+    default: mod.TripTravelersPage,
+  })),
+);
+
 const TripSettingsPage = lazyWithRetry(() =>
   import('@/features/trips/pages/TripSettingsPage').then((mod) => ({
     default: mod.TripSettingsPage,
@@ -81,6 +87,7 @@ export const router = createBrowserRouter([
             element: <AtlasTripLayout />,
             children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
           },
+          { path: ROUTES.tripTravelersPattern, element: <TripTravelersPage /> },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
           { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },
           { path: ROUTES.activityEditPattern, element: <EditActivityPage /> },

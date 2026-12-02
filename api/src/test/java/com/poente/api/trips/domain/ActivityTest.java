@@ -119,6 +119,7 @@ class ActivityTest {
                         null,
                         null,
                         "x".repeat(2001),
+                        null,
                         NOW,
                         NOW))
                 .isInstanceOf(InvalidActivityException.class)
@@ -269,6 +270,7 @@ class ActivityTest {
                 endDate,
                 startTime,
                 endTime,
+                null,
                 null,
                 NOW,
                 NOW);

@@ -28,7 +28,11 @@ public class JpaTripRepositoryAdapter implements TripRepository {
     @Override
     @Transactional
     public Trip save(Trip trip) {
-        return jpaRepository.save(TripEntity.fromDomain(trip)).toDomain();
+        var entity = TripEntity.fromDomain(trip);
+        return (trip.createdAt().equals(trip.updatedAt())
+                        ? jpaRepository.saveAndFlush(entity)
+                        : jpaRepository.save(entity))
+                .toDomain();
     }
 
     @Override

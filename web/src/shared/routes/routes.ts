@@ -33,6 +33,8 @@ export const ROUTES = {
     if (options?.focusActivity) query.set(ATLAS_PARAMS.focusActivity, options.focusActivity);
     return `/trips/details/${encodeURIComponent(tripId)}${query.size ? `?${query}` : ''}`;
   },
+  tripTravelersPattern: '/trips/travelers/:tripId',
+  tripTravelers: (tripId: string) => `/trips/travelers/${encodeURIComponent(tripId)}`,
   tripEditPattern: '/trips/edit/:tripId',
   tripEdit: (tripId: string) => `/trips/edit/${encodeURIComponent(tripId)}`,
   activityNewPattern: '/trips/activities/new/:tripId',

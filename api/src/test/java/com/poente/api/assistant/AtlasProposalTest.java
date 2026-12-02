@@ -37,6 +37,63 @@ import tools.jackson.databind.*;
 
 /** Proposal cards: review, selection, confirmation, conflicts and writes only after confirming. */
 class AtlasProposalTest extends AtlasTestSupport {
+    @Autowired TripTravelersUseCase travelers;
+
+    @Test
+    void travelerAndActivityStatusProposalsUseConfirmedChanges() {
+        var conversation = store.create(owner.id(), null).id();
+        var trip = proposeTrip(conversation);
+        var original = trips.execute(principal(), trip);
+        updateTrip.execute(principal(), trip, new TripDetails(
+                original.name(), original.description(), original.country(), original.destinations(),
+                original.startDate(), original.endDate(), original.profile().withTravelerCount(3)));
+        var buggy = activity(trip, "Buggy", java.time.LocalDate.of(2027, 3, 10));
+        var added = offer(conversation,
+                """
+                [{"action":"addTraveler","args":{"name":"Vó","ageGroup":"older_adult","notes":"Pausas"}},
+                 {"action":"updateActivity","args":{"activityId":"%s","status":"booked"}}]
+                """.formatted(buggy.id()));
+
+        assertThat(added.items().getFirst().preview().before().path("travelerCount").asInt()).isEqualTo(3);
+        assertThat(added.items().getFirst().preview().after().path("travelerCount").asInt()).isEqualTo(4);
+        assertThat(travelers.getRoster(principal(), trip).travelers()).isEmpty();
+        assertThat(getActivity.execute(principal(), trip, buggy.id()).status()).isEqualTo(ActivityStatus.IDEA);
+        proposals.decide(principal(), added.id(),
+                decision(added, "confirm", added.items().getFirst(), added.items().getLast()), false);
+        var traveler = travelers.getRoster(principal(), trip).travelers().getFirst();
+        assertThat(traveler.details()).isEqualTo(new TripTraveler.Details("Vó", "older_adult", "Pausas"));
+        assertThat(getActivity.execute(principal(), trip, buggy.id()).status()).isEqualTo(ActivityStatus.BOOKED);
+
+        var edit = offer(conversation,
+                """
+                [{"action":"updateTraveler","args":{"travelerId":"%s","notes":"Caminhadas curtas"}}]
+                """.formatted(traveler.id()));
+        travelers.update(principal(), trip, traveler.id(), new TripTraveler.Details("Vó Maria", "older_adult", "Pausas"));
+        var stale = proposals.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
+        assertThat(stale.stale()).isTrue();
+        var refreshed = (Card) stale.result();
+        proposals.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
+        assertThat(travelers.getRoster(principal(), trip).travelers().getFirst().details().notes()).isEqualTo("Caminhadas curtas");
+
+        var removal = offer(conversation,
+                """
+                [{"action":"removeTraveler","args":{"travelerId":"%s"}}]
+                """.formatted(traveler.id()));
+        proposals.decide(principal(), removal.id(), decision(removal, "reject", removal.items().getFirst()), false);
+        assertThat(travelers.getRoster(principal(), trip).travelers()).hasSize(1);
+
+        var identify = offer(conversation,
+                """
+                [{"action":"addTraveler","args":{"name":"Pedro","alreadyCounted":true}}]
+                """);
+        var identification = identify.items().getFirst();
+        assertThat(identification.preview().before().path("travelerCount").asInt()).isEqualTo(4);
+        assertThat(identification.preview().after().path("travelerCount").asInt()).isEqualTo(4);
+        proposals.decide(principal(), identify.id(), decision(identify, "confirm", identification), false);
+        assertThat(trips.execute(principal(), trip).profile().travelerCount()).isEqualTo(2);
+        assertThat(travelers.getRoster(principal(), trip).travelers()).hasSize(2);
+    }
+
     @Test
     void selectedChangesStaleReviewIsolationAndDeletionReplay() throws Exception {
         var c = store.create(owner.id(), null).id();
@@ -279,7 +336,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                             date,
                                             java.time.LocalTime.NOON,
                                             java.time.LocalTime.of(13, 0),
-                                            null))
+                                            null, null))
                             .id());
         }
         var card =
@@ -604,7 +661,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                 day2,
                                 java.time.LocalTime.NOON,
                                 java.time.LocalTime.of(14, 0),
-                                null));
+                                null, null));
         var card =
                 offer(
                         c,
@@ -699,7 +756,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         day,
                         null,
                         null,
-                        null));
+                        null, null));
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage()
                 .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{}}"))

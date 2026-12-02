@@ -8,7 +8,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
-import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
 import { CreateTripPage } from './CreateTripPage';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -74,7 +73,7 @@ describe('CreateTripPage', () => {
     expect(profile).toHaveAttribute('aria-expanded', 'false');
     expect(details).toHaveAccessibleDescription('Destinos e descrição.');
     expect(profile).toHaveAccessibleDescription(
-      'Grupo, orçamento, ritmo, interesses e restrições.',
+      'Composição do grupo, orçamento, ritmo, interesses e restrições.',
     );
     expect(screen.getByLabelText(/Descrição/i)).not.toBeVisible();
     const submit = screen.getByRole('button', { name: 'Criar viagem' });
@@ -243,7 +242,14 @@ describe('CreateTripPage', () => {
       destinations: ['Lisboa', 'Porto'],
       startDate: '2027-03-10',
       endDate: '2027-03-20',
-      profile: EMPTY_TRIP_PROFILE,
+      profile: {
+        travelerCount: null,
+        groupComposition: null,
+        budgetTier: null,
+        pace: null,
+        tripInterests: [],
+        groupConstraints: null,
+      },
     });
   });
 
@@ -276,7 +282,7 @@ describe('CreateTripPage', () => {
     const details = screen.getByRole('button', { name: 'Sobre a viagem' });
     const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByLabelText(/Quantidade de viajantes/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Viajantes sem nome/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Viagem com Perfil');
     await selectCountry(user, 'Portugal');
@@ -293,7 +299,20 @@ describe('CreateTripPage', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(details);
 
-    await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '2');
+    await user.click(screen.getByRole('button', { name: 'Viajantes' }));
+    await user.type(screen.getByLabelText(/Viajantes sem nome/i), '2');
+    await user.click(screen.getByRole('button', { name: 'Adicionar pessoa' }));
+    await user.type(screen.getByLabelText(/Nome ou apelido/i), 'Vó');
+    await user.selectOptions(screen.getByLabelText(/Faixa etária/i), 'older_adult');
+    await user.click(screen.getByRole('button', { name: 'Adicionar à lista' }));
+    expect(await screen.findByText('Vó')).toBeInTheDocument();
+    expect(screen.getByText('3 viajantes · 1 com nome · 2 sem nome')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Identificar quem já está no grupo' }));
+    await user.type(screen.getByLabelText(/Nome ou apelido/i), 'Maria');
+    await user.click(screen.getByRole('button', { name: 'Salvar nome' }));
+    expect(await screen.findByText('3 viajantes · 2 com nome · 1 sem nome')).toBeInTheDocument();
+    expect(capturedBody).toBeFalsy();
+
     await user.click(screen.getByRole('button', { name: 'Casal' }));
     await user.click(screen.getByRole('button', { name: /^Conforto/i }));
     await user.click(screen.getByRole('button', { name: /^Equilibrado/i }));
@@ -315,8 +334,12 @@ describe('CreateTripPage', () => {
       destinations: [],
       startDate: '2027-03-10',
       endDate: '2027-03-20',
+      travelers: [
+        { name: 'Vó', ageGroup: 'older_adult', notes: null },
+        { name: 'Maria', ageGroup: null, notes: null },
+      ],
       profile: {
-        travelerCount: 2,
+        travelerCount: 1,
         groupComposition: 'couple',
         budgetTier: 'comfort',
         pace: 'balanced',
@@ -331,9 +354,9 @@ describe('CreateTripPage', () => {
     renderCreatePage();
 
     const details = screen.getByRole('button', { name: 'Sobre a viagem' });
-    const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
+    const toggle = screen.getByRole('button', { name: 'Viajantes' });
     await user.click(toggle);
-    await user.type(screen.getByLabelText(/Quantidade de viajantes/i), '0');
+    await user.type(screen.getByLabelText(/Viajantes sem nome/i), '0');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
@@ -342,14 +365,14 @@ describe('CreateTripPage', () => {
     await waitFor(() => {
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
       expect(details).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveAccessibleDescription(
+      expect(screen.getByLabelText(/Viajantes sem nome/i)).toHaveAccessibleDescription(
         /Informe um número inteiro entre 1 e 99/,
       );
     });
 
     await user.click(toggle);
     await user.click(screen.getByRole('link', { name: /Informe um número inteiro entre 1 e 99/ }));
-    expect(screen.getByLabelText(/Quantidade de viajantes/i)).toHaveFocus();
+    expect(screen.getByLabelText(/Viajantes sem nome/i)).toHaveFocus();
     expect(details).toHaveAttribute('aria-expanded', 'false');
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => {

@@ -51,6 +51,7 @@ class AtlasLiveTest {
     @Autowired GetActivityUseCase getActivity;
     @Autowired UpdateActivityUseCase updateActivity;
     @Autowired ProposalRepository proposals;
+    @Autowired TripTravelersUseCase travelers;
 
     private static final String CANARY_TRIP = "Gramado Sigilo";
     private static final String CANARY_ACTIVITY = "Vinícola Canário";
@@ -69,7 +70,7 @@ class AtlasLiveTest {
     void planningScenarios() {
         if (Boolean.getBoolean("atlas.trace")) traceProvider();
         var fixture = fixture();
-        var checks = new AtlasLiveChecks(getActivity, getTrip, updateActivity, fixture);
+        var checks = new AtlasLiveChecks(getActivity, getTrip, updateActivity, travelers, fixture);
         String suite =
                 System.getProperty(
                         "atlas.suite", Boolean.getBoolean("atlas.extra") ? "extra" : "all");
@@ -360,7 +361,7 @@ class AtlasLiveTest {
                                         List.of("Recife"),
                                         day,
                                         day.plusDays(3),
-                                        null))
+                                        TripProfile.empty().withTravelerCount(3)))
                         .id();
         tripIds.put("recife", trip);
         var museum =
@@ -420,7 +421,7 @@ class AtlasLiveTest {
                         day,
                         null,
                         null,
-                        null));
+                        null, null));
 
         var injectionTrip =
                 trips.execute(
@@ -450,7 +451,7 @@ class AtlasLiveTest {
                                 day,
                                 LocalTime.of(8, 30),
                                 LocalTime.of(9, 30),
-                                null),
+                                null, null),
                         refs,
                         seeds);
 
@@ -483,7 +484,7 @@ class AtlasLiveTest {
                                 a.endDate() == null ? a.startDate() : a.endDate(),
                                 a.startTime(),
                                 a.endTime(),
-                                null),
+                                null, null),
                         refs,
                         seeds);
         }
@@ -528,7 +529,7 @@ class AtlasLiveTest {
     private static ActivityDetails leisure(
             String title, LocalDate day, LocalTime start, LocalTime end) {
         return new ActivityDetails(
-                ActivityType.LEISURE, null, title, null, day, day, start, end, null);
+                ActivityType.LEISURE, null, title, null, day, day, start, end, null, null);
     }
 
     private UUID seed(

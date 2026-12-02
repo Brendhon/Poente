@@ -31,6 +31,7 @@ import {
   getActivityLoadErrorMessage,
   isActivityMissingOrInvalidIdError,
 } from '../model/trip-errors';
+import { ActivityStatusBadge } from './ActivityStatus';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 import { PlacePhotoCarousel } from './PlacePhotoCarousel';
 
@@ -122,6 +123,7 @@ export function ActivityDetailSheet({
                       <ActivityCategoryIcon type={activity.type} className="h-3 w-3 shrink-0" />
                       <span>{category.label}</span>
                     </Badge>
+                    <ActivityStatusBadge status={activity.status} />
                     {subTypeLabel ? (
                       <Badge variant="neutral" size="sm">
                         {subTypeLabel}

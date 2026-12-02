@@ -161,10 +161,11 @@ export function toTripFormValues(trip?: TripDto): TripFormValues {
     endDate: trip?.endDate ?? '',
     destinations: trip?.destinations ?? [],
     description: trip?.description ?? '',
-    travelerCount:
-      profile?.travelerCount !== null && profile?.travelerCount !== undefined
-        ? String(profile.travelerCount)
-        : '',
+    travelerCount: String(
+      (profile?.manualTravelerCount === undefined
+        ? profile?.travelerCount
+        : profile.manualTravelerCount) ?? '',
+    ),
     groupComposition: profile?.groupComposition ?? '',
     budgetTier: profile?.budgetTier ?? '',
     pace: profile?.pace ?? '',

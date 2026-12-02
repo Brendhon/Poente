@@ -32,6 +32,7 @@ public class AtlasActions {
     private final DeleteActivityUseCase deleteActivity;
     private final UpdateUserProfileUseCase updateProfile;
     private final MoveActivitiesUseCase move;
+    private final TripTravelersUseCase travelers;
     private final AiProvider ai;
     private final ObjectMapper json;
 
@@ -51,6 +52,7 @@ public class AtlasActions {
             DeleteActivityUseCase deleteActivity,
             UpdateUserProfileUseCase updateProfile,
             MoveActivitiesUseCase move,
+            TripTravelersUseCase travelers,
             AiProvider ai,
             ObjectMapper json) {
         this.profile = profile;
@@ -68,6 +70,7 @@ public class AtlasActions {
         this.deleteActivity = deleteActivity;
         this.updateProfile = updateProfile;
         this.move = move;
+        this.travelers = travelers;
         this.ai = ai;
         this.json = json;
     }
@@ -81,6 +84,7 @@ public class AtlasActions {
     public enum Capability {
         profile("dados do viajante", Scope.ANY),
         trip("viagem e perfil", Scope.TRIP),
+        travelers("args {}; lista nominal com travelerId, nome, faixa etária e notas", Scope.TRIP),
         itinerary(
                 "args {} ou {date: AAAA-MM-DD}; devolve até 7 dias com IDs das atividades",
                 Scope.TRIP),
@@ -103,6 +107,9 @@ public class AtlasActions {
                         + TripFields.DETAILS,
                 Scope.TRIP),
         deleteTrip("exclusão dedicada", Scope.TRIP),
+        addTraveler("name, ageGroup (child,teen,adult,older_adult), notes, alreadyCounted (true só para identificar vaga sem nome); faixa e notas opcionais", Scope.TRIP),
+        updateTraveler("travelerId da lista e campos alterados: name, ageGroup, notes", Scope.TRIP),
+        removeTraveler("travelerId da lista", Scope.TRIP),
         updateProfile(
                 "travelInterests,preferredPace (RELAXED,BALANCED,INTENSE),mobilityAccessibility"
                     + " (NONE,LIMITED_WALKING,WHEELCHAIR,STROLLER,OTHER),mobilityAccessibilityNote",
@@ -112,7 +119,9 @@ public class AtlasActions {
                     + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes,"
                     + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP),
-        updateActivity("activityId e campos alterados da atividade", Scope.TRIP),
+        updateActivity(
+                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)",
+                Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
         moveActivities(
                 "sourceDate e destinationDate (AAAA-MM-DD), activityIds (lista de UUIDs do"
@@ -134,7 +143,7 @@ public class AtlasActions {
         }
 
         boolean acceptsEmptyRead() {
-            return this == profile || this == trip || this == itinerary || this == previousPlaces;
+            return this == profile || this == trip || this == travelers || this == itinerary || this == previousPlaces;
         }
 
         boolean available(UUID trip) {
@@ -150,7 +159,7 @@ public class AtlasActions {
      */
     private static final class TripFields {
         static final String DETAILS =
-                "description (10 a 1000 caracteres),profile:{travelerCount (1-99),groupComposition ("
+                "description (10 a 1000 caracteres),profile:{travelerCount (vagas sem nome, 1-99 ou null),groupComposition ("
                         + names(GroupComposition.values())
                         + "),budgetTier ("
                         + names(BudgetTier.values())
@@ -165,7 +174,7 @@ public class AtlasActions {
     }
 
     private static final Set<Capability> EDITS =
-            EnumSet.of(Capability.updateTrip, Capability.updateProfile, Capability.updateActivity);
+            EnumSet.of(Capability.updateTrip, Capability.updateProfile, Capability.updateActivity, Capability.updateTraveler);
 
     /** The createTrip argument saying the conversation already agreed activities by day. */
     public static final String ITINERARY_AGREED = "itineraryAgreed";
@@ -207,7 +216,18 @@ public class AtlasActions {
                 profileData.remove("birthDate");
                 yield profileData;
             }
-            case trip -> editable(trip.execute(p, t), TripDetails.class);
+            case trip -> {
+                var roster = travelers.getRoster(p, t);
+                var data = editable(roster.trip(), TripDetails.class);
+                int count = roster.travelers().size();
+                data.put("travelerCount", roster.trip().profile().effectiveTravelerCount(count));
+                data.put("namedTravelerCount", count);
+                yield data;
+            }
+            case travelers -> travelers.getRoster(p, t).travelers().stream().map(v -> {
+                var data = editable(v.details(), TripTraveler.Details.class);
+                return data.put("travelerId", v.id().toString());
+            }).toList();
             case itinerary -> {
                 var plan = itinerary.execute(p, t);
                 var start =
@@ -224,7 +244,7 @@ public class AtlasActions {
                                     day.put("date", d.date());
                                     day.put(
                                             "activityFields",
-                                            List.of("id", "title", "startTime", "endTime"));
+                                            List.of("id", "title", "startTime", "endTime", "status"));
                                     day.put(
                                             "activities",
                                             java.util.stream.Stream.of(
@@ -239,7 +259,8 @@ public class AtlasActions {
                                                                             v.id(),
                                                                             v.title(),
                                                                             v.startTime(),
-                                                                            v.endTime()))
+                                                                            v.endTime(),
+                                                                            v.status().wireValue()))
                                                     .toList());
                                     return day;
                                 })
@@ -390,6 +411,8 @@ public class AtlasActions {
             noRollbackFor = {
                 ActivityNotFoundException.class,
                 InvalidActivityException.class,
+                TravelerNotFoundException.class,
+                InvalidTripException.class,
                 TripDatesConflictWithActivitiesException.class
             })
     public Preview preview(AuthPrincipal p, UUID t, Command c) {
@@ -397,7 +420,7 @@ public class AtlasActions {
         var patch = c.args().deepCopy();
         if (EDITS.contains(c.action())
                 && patch.propertyNames().stream()
-                        .allMatch(k -> k.equals("activityId") || k.equals("allowDuplicate")))
+                        .allMatch(k -> k.equals("activityId") || k.equals("travelerId") || k.equals("allowDuplicate")))
             throw new IllegalArgumentException("Empty edit");
         ObjectNode before = json.createObjectNode();
         JsonNode after = json.createObjectNode();
@@ -405,12 +428,13 @@ public class AtlasActions {
             case updateTrip, createTrip -> {
                 // Kept in the command only: it decides whether confirming offers the itinerary.
                 patch.remove(ITINERARY_AGREED);
-                if (t != null) before = editable(trip.execute(p, t), TripDetails.class);
+                var roster = t == null ? null : travelers.getRoster(p, t);
+                if (roster != null) before = editable(roster.trip(), TripDetails.class);
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);
                 var checked =
                         t != null
-                                ? updateTrip.preview(p, t, v)
+                                ? updateTrip.preview(p, t, v, patch.path("profile").has("travelerCount"))
                                 : new Trip(
                                         p.userId(),
                                         p.userId(),
@@ -423,7 +447,49 @@ public class AtlasActions {
                                         v.profile(),
                                         Instant.EPOCH,
                                         Instant.EPOCH);
-                after = editable(checked, TripDetails.class);
+                var result = editable(checked, TripDetails.class);
+                if (roster != null && !roster.travelers().isEmpty() && patch.path("profile").has("travelerCount")) {
+                    int named = roster.travelers().size();
+                    before.put("effectiveTravelerCount", roster.trip().profile().effectiveTravelerCount(named));
+                    result.put("effectiveTravelerCount", checked.profile().effectiveTravelerCount(named));
+                }
+                after = result;
+            }
+            case addTraveler, updateTraveler, removeTraveler -> {
+                var group = travelers.getRoster(p, t);
+                var roster = group.travelers();
+                boolean alreadyCounted = false;
+                if (c.action() == Capability.addTraveler) {
+                    var flag = patch.remove("alreadyCounted");
+                    if (flag != null && !flag.isBoolean()) throw new IllegalArgumentException("Invalid alreadyCounted");
+                    alreadyCounted = flag != null && flag.asBoolean();
+                } else {
+                    UUID travelerId = UUID.fromString(patch.required("travelerId").asString());
+                    patch.remove("travelerId");
+                    var target = roster.stream()
+                            .filter(v -> v.id().equals(travelerId))
+                            .findFirst()
+                            .orElseThrow(TravelerNotFoundException::new);
+                    before = editable(target.details(), TripTraveler.Details.class);
+                }
+                var result = json.createObjectNode();
+                if (c.action() == Capability.removeTraveler && !patch.isEmpty()) {
+                    throw new IllegalArgumentException("Only travelerId is allowed for removal");
+                }
+                if (c.action() != Capability.removeTraveler) {
+                    var fields = merge(before, patch, TripTraveler.Details.class);
+                    var details = json.treeToValue(fields, TripTraveler.Details.class);
+                    result = editable(details, TripTraveler.Details.class);
+                }
+                if (c.action() != Capability.updateTraveler) {
+                    var profile = group.trip().profile();
+                    var nextProfile = alreadyCounted ? profile.identifyTraveler() : profile;
+                    int nextCount = roster.size() + (c.action() == Capability.addTraveler ? 1 : -1);
+                    nextProfile.validateTravelerCount(nextCount);
+                    before.put("travelerCount", profile.effectiveTravelerCount(roster.size()));
+                    result.put("travelerCount", nextProfile.effectiveTravelerCount(nextCount));
+                }
+                after = result;
             }
             case deleteTrip -> {
                 before = editable(trip.execute(p, t), TripDetails.class);
@@ -482,6 +548,9 @@ public class AtlasActions {
                                     || patch.has("endDate")
                                             && !patch.get("endDate").equals(before.get("endDate"))))
                         throw new IllegalArgumentException("Use moveActivities");
+                    if (patch.has("status")) {
+                        patch.put("status", ActivityStatus.fromWire(patch.path("status").asString("")).name());
+                    }
                     var v =
                             json.treeToValue(
                                     merge(before, patch, ActivityDetails.class),
@@ -499,6 +568,7 @@ public class AtlasActions {
                                     v.startTime(),
                                     v.endTime(),
                                     v.notes(),
+                                    v.status(),
                                     Instant.EPOCH,
                                     Instant.EPOCH);
                     var scope = trip.execute(p, t);
@@ -525,17 +595,31 @@ public class AtlasActions {
                 return createTrip.execute(p, json.treeToValue(v.after(), TripDetails.class)).id();
             }
             case updateTrip ->
-                    updateTrip.execute(p, t, json.treeToValue(v.after(), TripDetails.class));
+                    updateTrip.execute(p, t, json.treeToValue(editable(v.after(), TripDetails.class), TripDetails.class),
+                            c.args().path("profile").has("travelerCount"));
             case deleteTrip -> deleteTrip.execute(p, t);
+            case addTraveler -> travelers.add(p, t,
+                    json.treeToValue(editable(v.after(), TripTraveler.Details.class), TripTraveler.Details.class),
+                    c.args().path("alreadyCounted").asBoolean(false));
+            case updateTraveler -> travelers.update(p, t,
+                    UUID.fromString(c.args().required("travelerId").asString()),
+                    json.treeToValue(v.after(), TripTraveler.Details.class));
+            case removeTraveler -> travelers.remove(p, t,
+                    UUID.fromString(c.args().required("travelerId").asString()));
             case updateProfile ->
                     updateProfile.execute(
                             p, json.treeToValue(v.after(), UpdateUserProfileCommand.class));
             case createActivity ->
                     createActivity.execute(
                             p, t, json.treeToValue(v.after(), ActivityDetails.class));
-            case updateActivity ->
-                    updateActivity.execute(
-                            p, t, id(c.args()), json.treeToValue(v.after(), ActivityDetails.class));
+            case updateActivity -> {
+                var details = json.treeToValue(v.after(), ActivityDetails.class);
+                if (c.args().has("status") && c.args().size() == 2) {
+                    updateActivity.updateStatus(p, t, id(c.args()), details.status());
+                } else {
+                    updateActivity.execute(p, t, id(c.args()), details);
+                }
+            }
             case deleteActivity -> deleteActivity.execute(p, t, id(c.args()));
             case moveActivities -> applyMoves(p, t, List.of(v), overlaps);
             default -> throw new IllegalArgumentException();

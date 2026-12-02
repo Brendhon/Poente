@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Card, CardContent } from '@/shared/ui';
-import type { TripMutationPayload } from '../api/trips-api';
+import type { CreateTripPayload } from '../api/trips-api';
 import { useCreateTripMutation } from '../hooks/useTripsQueries';
 import { getTripSaveErrorMessage } from '../model/trip-errors';
 import { TripForm, type TripFormSubmitHelpers } from '../ui/TripForm';
@@ -14,7 +14,7 @@ export function CreateTripPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   async function handleSubmit(
-    payload: TripMutationPayload,
+    payload: CreateTripPayload,
     { allowNextNavigation }: TripFormSubmitHelpers,
   ) {
     setSubmitError(null);

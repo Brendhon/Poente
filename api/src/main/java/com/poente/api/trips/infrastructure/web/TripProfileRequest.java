@@ -12,7 +12,7 @@ import java.util.List;
 
 @Schema(description = "Optional trip planning profile (party size, composition, budget tier, pace, interests, constraints)")
 public record TripProfileRequest(
-        @Schema(example = "2", description = "Optional number of travelers (1-99)", nullable = true)
+        @Schema(example = "2", description = "Number of travelers without a name (1-99)", nullable = true)
                 @Min(value = TripProfile.TRAVELER_COUNT_MIN, message = "travelerCount must be between 1 and 99")
                 @Max(value = TripProfile.TRAVELER_COUNT_MAX, message = "travelerCount must be between 1 and 99")
                 Integer travelerCount,
@@ -52,7 +52,11 @@ public record TripProfileRequest(
                 @Size(
                         max = TripProfile.MAX_CONSTRAINTS_LENGTH,
                         message = "groupConstraints must not exceed 500 characters")
-                String groupConstraints) {
+                String groupConstraints,
+        @Schema(description = "Explicit unnamed count; zero clears it", nullable = true)
+                @Min(0)
+                @Max(TripProfile.TRAVELER_COUNT_MAX)
+                Integer manualTravelerCount) {
 
     TripProfile toDomain() {
         GroupComposition composition = groupComposition == null || groupComposition.isBlank()
@@ -60,7 +64,9 @@ public record TripProfileRequest(
                 : GroupComposition.fromCode(groupComposition);
         BudgetTier budget = budgetTier == null || budgetTier.isBlank() ? null : BudgetTier.fromCode(budgetTier);
         TripPace parsedPace = pace == null || pace.isBlank() ? null : TripPace.fromCode(pace);
+        Integer count = travelerCount;
+        if (manualTravelerCount != null) count = manualTravelerCount == 0 ? null : manualTravelerCount;
         return new TripProfile(
-                travelerCount, composition, budget, parsedPace, tripInterests, groupConstraints);
+                count, composition, budget, parsedPace, tripInterests, groupConstraints);
     }
 }

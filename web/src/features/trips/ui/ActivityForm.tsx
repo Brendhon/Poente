@@ -12,7 +12,12 @@ import {
   Select,
   UnsavedChangesDialog,
 } from '@/shared/ui';
-import type { ActivityDto, ActivityMutationPayload, ActivityPlaceDto } from '../api/activities-api';
+import {
+  ACTIVITY_STATUSES,
+  type ActivityDto,
+  type ActivityMutationPayload,
+  type ActivityPlaceDto,
+} from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
 import { ACTIVITY_CATEGORIES, isValidActivitySubType } from '../model/activity-categories';
 import {
@@ -21,6 +26,7 @@ import {
   toActivityMutationPayload,
   type ActivityFormValues,
 } from '../model/activity-form-schema';
+import { ACTIVITY_STATUS_LABELS } from '../model/activity-status';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityDetailsFields } from './ActivityDetailsFields';
 import { ActivityPlaceSearch } from './ActivityPlaceSearch';
@@ -89,18 +95,20 @@ export function ActivityForm({
       shouldFocusError: false,
     });
 
-  const { errors, isDirty } = formState;
+  const { errors, isDirty, dirtyFields } = formState;
   const [title, type, subType, place, startDate, startTime, endTime] = useWatch({
     control,
     name: ['title', 'type', 'subType', 'place', 'startDate', 'startTime', 'endTime'],
   });
   const guard = useUnsavedChangesGuard({ isDirty });
   const hasDetailsErrors = DETAIL_FIELDS.some((name) => errors[name]);
-  const issues = (['title', 'type', 'startDate', ...DETAIL_FIELDS] as const).flatMap((name) => {
-    const message = errors[name]?.message;
-    if (!message || (name === 'endDate' && !showEndDate)) return [];
-    return [{ id: `${idPrefix}-${name}`, message }];
-  });
+  const issues = (['title', 'type', 'startDate', 'status', ...DETAIL_FIELDS] as const).flatMap(
+    (name) => {
+      const message = errors[name]?.message;
+      if (!message || (name === 'endDate' && !showEndDate)) return [];
+      return [{ id: `${idPrefix}-${name}`, message }];
+    },
+  );
 
   function handleCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
     const nextCategory = event.target.value as ActivityFormValues['type'];
@@ -171,7 +179,10 @@ export function ActivityForm({
         onSubmit={handleSubmit(
           async (values) => {
             if (!isSubmitting && !isResolvingPlace) {
-              await onSubmit(toActivityMutationPayload(values), guard);
+              await onSubmit(
+                toActivityMutationPayload(values, mode === 'create' || !!dirtyFields.status),
+                guard,
+              );
             }
           },
           (invalidFields) => {
@@ -217,39 +228,6 @@ export function ActivityForm({
               {...register('title')}
             />
           </Field>
-          <FormDisclosure
-            id={`${idPrefix}-place`}
-            label={place ? `Local: ${place.displayName}` : 'Buscar local (opcional)'}
-            open={showPlaceSearch}
-            onToggle={() => {
-              if (showPlaceSearch) setIsResolvingPlace(false);
-              setShowPlaceSearch(!showPlaceSearch);
-            }}
-            keepMounted={false}
-            disabled={isSubmitting}
-          >
-            {place ? null : (
-              <div className="mb-4">
-                <PreviousPlacesList
-                  tripId={trip.id}
-                  disabled={isSubmitting || isResolvingPlace}
-                  onSelectPlace={handleSelectPlace}
-                />
-              </div>
-            )}
-            <ActivityPlaceSearch
-              activityType={type}
-              subType={subType}
-              selectedPlace={place}
-              tripCountryName={trip.country.name}
-              onSelectPlace={handleSelectPlace}
-              onClearPlace={() => setValue('place', null, { shouldDirty: true })}
-              onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}
-              onDetailsPendingChange={setIsResolvingPlace}
-              disabled={isSubmitting}
-            />
-          </FormDisclosure>
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
               label="Categoria"
@@ -284,11 +262,54 @@ export function ActivityForm({
               />
             </Field>
           </div>
-        </div>
-        <div className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <ActivityDayAgenda tripId={trip.id} date={startDate} activityId={initialActivity?.id} />
+          <Field
+            label="Status da atividade"
+            htmlFor={`${idPrefix}-status`}
+            error={errors.status?.message}
+          >
+            <Select disabled={isSubmitting} {...register('status')}>
+              {ACTIVITY_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {ACTIVITY_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
         <div className="min-w-0 space-y-4">
+          <FormDisclosure
+            id={`${idPrefix}-place`}
+            label={place ? `Local: ${place.displayName}` : 'Buscar local (opcional)'}
+            open={showPlaceSearch}
+            onToggle={() => {
+              if (showPlaceSearch) setIsResolvingPlace(false);
+              setShowPlaceSearch(!showPlaceSearch);
+            }}
+            keepMounted={false}
+            disabled={isSubmitting}
+          >
+            {place ? null : (
+              <div className="mb-4">
+                <PreviousPlacesList
+                  tripId={trip.id}
+                  disabled={isSubmitting || isResolvingPlace}
+                  onSelectPlace={handleSelectPlace}
+                />
+              </div>
+            )}
+            <ActivityPlaceSearch
+              activityType={type}
+              subType={subType}
+              selectedPlace={place}
+              tripCountryName={trip.country.name}
+              onSelectPlace={handleSelectPlace}
+              onClearPlace={() => setValue('place', null, { shouldDirty: true })}
+              onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}
+              onDetailsPendingChange={setIsResolvingPlace}
+              disabled={isSubmitting}
+            />
+          </FormDisclosure>
+
           <FormDisclosure
             label="Mais detalhes"
             description="Subtipo, data de término, horários e notas."
@@ -317,20 +338,22 @@ export function ActivityForm({
           {hasDetailsErrors && !detailsOpen ? (
             <p className="text-xs font-medium text-danger">Revise os campos em Mais detalhes.</p>
           ) : null}
-
-          <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSubmitting}
-              disabled={isResolvingPlace}
-            >
-              {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
-            </Button>
-            <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-              Cancelar
-            </Button>
-          </div>
+        </div>
+        <div className="min-w-0 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <ActivityDayAgenda tripId={trip.id} date={startDate} activityId={initialActivity?.id} />
+        </div>
+        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+          <Button
+            type="submit"
+            variant="primary"
+            isLoading={isSubmitting}
+            disabled={isResolvingPlace}
+          >
+            {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
+          </Button>
+          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+            Cancelar
+          </Button>
         </div>
       </form>
       <UnsavedChangesDialog guard={guard} />

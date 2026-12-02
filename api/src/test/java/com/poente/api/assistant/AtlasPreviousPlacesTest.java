@@ -228,6 +228,6 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         createActivity.execute(
                 principalOf(user),
                 trip,
-                new ActivityDetails(ActivityType.FOOD, null, name, place, DAY, DAY, null, null, null));
+                new ActivityDetails(ActivityType.FOOD, null, name, place, DAY, DAY, null, null, null, null));
     }
 }

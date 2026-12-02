@@ -6,7 +6,9 @@ import java.util.List;
 
 @Schema(description = "Optional planning profile attached to a trip")
 public record TripProfileResponse(
-        @Schema(example = "2", nullable = true) Integer travelerCount,
+        @Schema(example = "2", description = "Effective traveler count", nullable = true) Integer travelerCount,
+        @Schema(example = "0", description = "Number of named travelers") int namedTravelerCount,
+        @Schema(description = "Travelers whose names have not been entered", nullable = true) Integer manualTravelerCount,
         @Schema(
                         example = "couple",
                         allowableValues = {"solo", "couple", "family_with_kids", "friends", "group"},
@@ -26,8 +28,10 @@ public record TripProfileResponse(
                 List<String> tripInterests,
         @Schema(example = "Evitar escadarias longas", nullable = true) String groupConstraints) {
 
-    static TripProfileResponse from(TripProfile profile) {
+    static TripProfileResponse from(TripProfile profile, int namedTravelerCount) {
         return new TripProfileResponse(
+                profile.effectiveTravelerCount(namedTravelerCount),
+                namedTravelerCount,
                 profile.travelerCount(),
                 profile.groupComposition() != null ? profile.groupComposition().code() : null,
                 profile.budgetTier() != null ? profile.budgetTier().code() : null,

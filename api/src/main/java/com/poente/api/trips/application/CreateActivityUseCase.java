@@ -45,6 +45,7 @@ public class CreateActivityUseCase {
                 details.startTime(),
                 details.endTime(),
                 details.notes(),
+                details.status(),
                 now,
                 now);
         activity.ensureWithinTripDates(trip.startDate(), trip.endDate());

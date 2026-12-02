@@ -1,6 +1,7 @@
 package com.poente.api.trips.infrastructure.persistence;
 
 import com.poente.api.trips.domain.Activity;
+import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.ActivityType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,6 +53,9 @@ public class ActivityEntity {
     @Column(name = "notes", length = 2000)
     private String notes;
 
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -73,6 +77,7 @@ public class ActivityEntity {
         entity.startTime = activity.startTime();
         entity.endTime = activity.endTime();
         entity.notes = activity.notes();
+        entity.status = activity.status().wireValue();
         entity.createdAt = activity.createdAt();
         entity.updatedAt = activity.updatedAt();
         return entity;
@@ -91,6 +96,7 @@ public class ActivityEntity {
                 startTime,
                 endTime,
                 notes,
+                ActivityStatus.fromWire(status),
                 createdAt,
                 updatedAt);
     }

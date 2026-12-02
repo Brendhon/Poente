@@ -2,6 +2,9 @@ import { apiClient } from '@/shared/api/http-client';
 
 export type ActivityType = 'accommodation' | 'transportation' | 'food' | 'leisure' | 'other';
 
+export const ACTIVITY_STATUSES = ['idea', 'quoted', 'chosen', 'booked'] as const;
+export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
+
 export interface PlaceMoneyDto {
   currencyCode: string;
   amount: number;
@@ -57,11 +60,13 @@ export interface ActivityDto {
   startTime: string | null;
   endTime: string | null;
   notes: string | null;
+  status: ActivityStatus;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ActivityMutationPayload {
+  status?: ActivityStatus;
   type: ActivityType;
   subType: string | null;
   title: string;
@@ -150,6 +155,18 @@ export async function updateActivity(
   const { data } = await apiClient.put<ActivityDto>(
     `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityId)}`,
     payload,
+  );
+  return data;
+}
+
+export async function updateActivityStatus(
+  tripId: string,
+  activityId: string,
+  status: ActivityStatus,
+): Promise<ActivityDto> {
+  const { data } = await apiClient.patch<ActivityDto>(
+    `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityId)}/status`,
+    { status },
   );
   return data;
 }

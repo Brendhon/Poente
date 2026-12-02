@@ -473,6 +473,7 @@ describe('CreateActivityPage', () => {
     expect(requests.some((url) => url.startsWith('/places'))).toBe(false);
     expect(payload).toEqual({
       type: 'leisure',
+      status: 'idea',
       title: 'Caminhada',
       startDate: TRIP.endDate,
       endDate: TRIP.endDate,

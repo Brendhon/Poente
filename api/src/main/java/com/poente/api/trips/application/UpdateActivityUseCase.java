@@ -3,6 +3,7 @@ package com.poente.api.trips.application;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.Activity;
 import com.poente.api.trips.domain.ActivityNotFoundException;
+import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.Trip;
 import com.poente.api.trips.domain.TripNotFoundException;
 import com.poente.api.trips.domain.port.ActivityRepository;
@@ -33,9 +34,8 @@ public class UpdateActivityUseCase {
         Trip trip = tripRepository
                 .findByIdAndOwnerForUpdate(tripId, principal.userId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));
-        Activity existing = activityRepository
-                .findByIdAndTripId(activityId, tripId)
-                .orElseThrow(() -> new ActivityNotFoundException(activityId));
+        Activity existing = findActivity(tripId, activityId);
+        Instant now = Instant.now(clock);
         Activity updated = existing.withDetails(
                 details.type(),
                 details.subType(),
@@ -46,8 +46,23 @@ public class UpdateActivityUseCase {
                 details.startTime(),
                 details.endTime(),
                 details.notes(),
-                Instant.now(clock));
+                now);
+        if (details.status() != null) updated = updated.withStatus(details.status(), now);
         updated.ensureWithinTripDates(trip.startDate(), trip.endDate());
         return activityRepository.save(updated);
+    }
+
+    @Transactional
+    public Activity updateStatus(AuthPrincipal principal, UUID tripId, UUID activityId, ActivityStatus status) {
+        tripRepository.findByIdAndOwnerForUpdate(tripId, principal.userId())
+                .orElseThrow(() -> new TripNotFoundException(tripId));
+        Activity existing = findActivity(tripId, activityId);
+        Activity updated = existing.withStatus(status, Instant.now(clock));
+        return updated == existing ? existing : activityRepository.save(updated);
+    }
+
+    private Activity findActivity(UUID tripId, UUID activityId) {
+        return activityRepository.findByIdAndTripId(activityId, tripId)
+                .orElseThrow(() -> new ActivityNotFoundException(activityId));
     }
 }
