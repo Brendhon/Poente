@@ -126,6 +126,90 @@ class TripsIntegrationTest {
     }
 
     @Test
+    void addingIncreasesTotalAndIdentifyingConsumesAnUnnamedSlot() throws Exception {
+        String owner = bearerForNewUser();
+        String stranger = bearerForNewUser();
+        LocalDate day = LocalDate.now(APP_ZONE).plusDays(20);
+        var body = tripBody("Viagem com viajantes", day, day);
+        body.put("profile", Map.of("travelerCount", 3));
+        body.put("travelers", List.of(Map.of("name", "  Vó  ", "ageGroup", "older_adult", "notes", "Pausas")));
+        String tripId = idOf(mockMvc.perform(post("/trips")
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.profile.travelerCount").value(4))
+                .andExpect(jsonPath("$.profile.namedTravelerCount").value(1))
+                .andExpect(jsonPath("$.profile.manualTravelerCount").value(3))
+                .andReturn());
+
+        String tripPath = "/trips/" + tripId;
+        String rosterPath = tripPath + "/travelers";
+        var roster = mockMvc.perform(get(rosterPath).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].name").value("Vó"))
+                .andExpect(jsonPath("$.items[0].ageGroup").value("older_adult"))
+                .andExpect(jsonPath("$.items[0].notes").value("Pausas"))
+                .andReturn();
+        String first = objectMapper.readTree(roster.getResponse().getContentAsByteArray()).get("items").get(0).get("id").asString();
+        String second = idOf(mockMvc.perform(post(rosterPath)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Marina\",\"alreadyCounted\":true}"))
+                .andExpect(status().isCreated()).andReturn());
+        mockMvc.perform(put(rosterPath + "/" + second)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Mari\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Mari"));
+        mockMvc.perform(get(rosterPath).header(HttpHeaders.AUTHORIZATION, stranger))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+        mockMvc.perform(delete(rosterPath + "/" + first).header(HttpHeaders.AUTHORIZATION, stranger))
+                .andExpect(status().isNotFound());
+
+        body.remove("travelers");
+        body.put("profile", Map.of("travelerCount", 8));
+        mockMvc.perform(put(tripPath)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(4))
+                .andExpect(jsonPath("$.profile.manualTravelerCount").value(2));
+
+        body.put("profile", Map.of("manualTravelerCount", 1));
+        mockMvc.perform(put(tripPath)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(3))
+                .andExpect(jsonPath("$.profile.manualTravelerCount").value(1));
+
+        String third = idOf(mockMvc.perform(post(rosterPath)
+                        .header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"João\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        mockMvc.perform(get(tripPath).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(4));
+        mockMvc.perform(delete(rosterPath + "/" + third).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(rosterPath + "/" + first).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(rosterPath + "/" + second).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(tripPath).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.travelerCount").value(1))
+                .andExpect(jsonPath("$.profile.namedTravelerCount").value(0));
+    }
+
+    @Test
     void createAcceptsSameDayTripWithOnlyRequiredFields() throws Exception {
         String auth = bearerForNewUser();
         LocalDate day = LocalDate.of(2030, 5, 1);

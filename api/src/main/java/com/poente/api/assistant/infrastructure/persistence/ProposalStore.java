@@ -331,13 +331,21 @@ public class ProposalStore implements ProposalRepository {
                 }
         } catch (com.poente.api.trips.domain.ActivityNotFoundException
                 | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                | com.poente.api.trips.domain.InvalidActivityException unavailable) {
+                | com.poente.api.trips.domain.InvalidActivityException
+                | com.poente.api.trips.domain.TravelerNotFoundException
+                | com.poente.api.trips.domain.SavedTravelerNotFoundException
+                | com.poente.api.trips.domain.TripNotFoundException
+                | com.poente.api.trips.domain.InvalidTripException unavailable) {
             for (var item : selection) {
                 try {
                     actions.preview(p, c.tripId(), item.preview().command());
                 } catch (com.poente.api.trips.domain.ActivityNotFoundException
                         | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                        | com.poente.api.trips.domain.InvalidActivityException invalid) {
+                        | com.poente.api.trips.domain.InvalidActivityException
+                        | com.poente.api.trips.domain.TravelerNotFoundException
+                        | com.poente.api.trips.domain.SavedTravelerNotFoundException
+                        | com.poente.api.trips.domain.TripNotFoundException
+                        | com.poente.api.trips.domain.InvalidTripException invalid) {
                     items.replaceAll(
                             existing ->
                                     existing.id().equals(item.id())
@@ -350,11 +358,18 @@ public class ProposalStore implements ProposalRepository {
         if (!stale && moving && confirm)
             actions.applyMoves(
                     p, c.tripId(), List.copyOf(movePreviews.values()), d.acceptOverlaps());
+        var reused = selection.stream().map(Item::preview)
+                .filter(item -> item.command().action() == Capability.reuseTraveler).toList();
+        if (confirm && !stale && !reused.isEmpty()) {
+            int capacity = reused.getFirst().after().path("remainingTravelerCapacity").asInt();
+            if (reused.size() > capacity) throw new IllegalArgumentException("Select only the available traveler slots");
+            actions.applyTravelerReuse(p, c.tripId(), reused);
+        }
         boolean offerItinerary = false;
         if (!stale)
             for (var i : selection) {
                 UUID created = null;
-                if (confirm && !moving) {
+                if (confirm && !moving && i.preview().command().action() != Capability.reuseTraveler) {
                     created = actions.apply(p, c.tripId(), i.preview(), d.acceptOverlaps());
                     if (created != null) {
                         conversations.linkCreatedTrip(p.userId(), c.id(), created);
@@ -366,6 +381,18 @@ public class ProposalStore implements ProposalRepository {
                         new Item(
                                 i.id(), confirm ? "confirmed" : "rejected", i.preview(), created));
             }
+        if (confirm && !stale && !reused.isEmpty()) {
+            int remaining = reused.getFirst().after().path("remainingTravelerCapacity").asInt() - reused.size();
+            items.replaceAll(item -> {
+                if (!item.status().equals("pending") || item.preview().command().action() != Capability.reuseTraveler) {
+                    return item;
+                }
+                var preview = item.preview();
+                var after = (tools.jackson.databind.node.ObjectNode) preview.after().deepCopy();
+                after.put("remainingTravelerCapacity", remaining);
+                return new Item(item.id(), item.status(), new Preview(preview.command(), preview.before(), after));
+            });
+        }
         var card = new Card(ReplyBlock.PROPOSAL.type, id, s.revision() + 1, items);
         if (!deleting || !confirm || stale) {
             saveCard(card, s.message());

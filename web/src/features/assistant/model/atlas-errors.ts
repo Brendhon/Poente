@@ -17,6 +17,8 @@ export function getAtlasErrorMessage(error: unknown): string {
       return 'A mudança cria conflito de horário. Marque "Manter mesmo com conflito" para seguir.';
     case 'ACTIVITY_MOVE_PREVIEW_STALE':
       return 'O roteiro mudou desde a proposta. Peça ao Atlas para revisar a mudança.';
+    case 'TRAVELER_REVIEW_STALE':
+      return 'As preferências mudaram. Clique em confirmar para carregar a revisão atualizada.';
     case 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES':
       return 'Há atividades fora das novas datas. Ajuste ou mova essas atividades antes.';
     case 'VALIDATION_ERROR':

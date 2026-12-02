@@ -23,7 +23,7 @@ class AtlasSnapshotTest {
         var monday = LocalDate.of(2030, 6, 3);
         var now = Instant.parse("2030-06-01T12:00:00Z");
         var snapshot =
-                new AtlasSnapshot(trips, activities, profiles, Clock.fixed(now, ZoneOffset.UTC));
+                new AtlasSnapshot(trips, activities, profiles, mock(TripTravelerRepository.class), Clock.fixed(now, ZoneOffset.UTC));
         assertThat(snapshot.build(owner, null, "Olá")).isEmpty();
         when(profiles.findByUserId(owner))
                 .thenReturn(
@@ -71,6 +71,7 @@ class AtlasSnapshotTest {
                             LocalTime.NOON,
                             LocalTime.of(13, 0),
                             "Private notes",
+                            null,
                             now,
                             now));
         }
@@ -104,6 +105,7 @@ class AtlasSnapshotTest {
                         trips,
                         activities,
                         mock(UserProfileRepository.class),
+                        mock(TripTravelerRepository.class),
                         Clock.fixed(now, ZoneOffset.UTC));
         when(trips.findByIdAndOwner(id, owner))
                 .thenReturn(
@@ -173,6 +175,7 @@ class AtlasSnapshotTest {
                 date,
                 LocalTime.NOON,
                 LocalTime.of(13, 0),
+                null,
                 null,
                 now,
                 now);

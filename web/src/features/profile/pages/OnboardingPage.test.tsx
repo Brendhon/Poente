@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 describe('OnboardingPage', () => {
-  it('completes the 3-step onboarding flow, preserves selections when going back, and navigates to dashboard', async () => {
+  it('saves preferences in one form and focuses invalid fields before completion', async () => {
     const user = userEvent.setup();
     let capturedPutPayload: unknown = null;
     setupAuthSession();
@@ -136,21 +136,19 @@ describe('OnboardingPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
+        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
       ).toBeInTheDocument();
     });
 
     await user.type(screen.getByLabelText('Data de nascimento (opcional)'), '2099-01-01');
-    await user.click(screen.getByRole('button', { name: 'Próximo' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar preferências' }));
 
     await waitFor(() => {
       expect(
         screen.getByText('A data de nascimento não pode estar no futuro.'),
       ).toBeInTheDocument();
     });
-    expect(
-      screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dados básicos e mobilidade' })).toBeInTheDocument();
 
     const birthInput = screen.getByLabelText('Data de nascimento (opcional)');
     expect(birthInput).toHaveFocus();
@@ -161,46 +159,11 @@ describe('OnboardingPage', () => {
       screen.getByLabelText('Observação sobre mobilidade ou acessibilidade (opcional)'),
       'Preferir pausas',
     );
-    await user.click(screen.getByRole('button', { name: 'Próximo' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'O que você mais gosta nas viagens' }),
-      ).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByRole('heading', { name: 'O que você mais gosta nas viagens' }),
-    ).toHaveFocus();
-    expect(screen.getByText('Passo 2 de 3')).toHaveAttribute('aria-live', 'polite');
     await user.click(screen.getByRole('button', { name: 'Gastronomia' }));
     await user.click(screen.getByRole('button', { name: 'Cultura e museus' }));
-    await user.click(screen.getByRole('button', { name: 'Voltar' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
-      ).toBeInTheDocument();
-    });
-    expect(screen.getByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
-
-    await user.click(screen.getByRole('button', { name: 'Próximo' }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-    });
-    await user.click(screen.getByRole('button', { name: 'Próximo' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Qual ritmo combina com seu dia' }),
-      ).toBeInTheDocument();
-    });
-
     await user.click(screen.getByRole('radio', { name: /Equilibrado/i }));
-    await user.click(screen.getByRole('button', { name: 'Concluir perfil' }));
+    expect(birthInput).toHaveValue('1992-06-15');
+    await user.click(screen.getByRole('button', { name: 'Salvar preferências' }));
 
     await waitFor(() => {
       expect(screen.getByText('Painel Principal')).toBeInTheDocument();
@@ -216,7 +179,7 @@ describe('OnboardingPage', () => {
     });
   });
 
-  it('allows skipping onboarding at any step and navigates to intended route', async () => {
+  it('allows skipping onboarding directly and navigates to intended route', async () => {
     const user = userEvent.setup();
     let capturedPutPayload: unknown = null;
     setupAuthSession();
@@ -260,7 +223,7 @@ describe('OnboardingPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
+        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
       ).toBeInTheDocument();
     });
 
@@ -310,7 +273,7 @@ describe('OnboardingPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
+        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
       ).toBeInTheDocument();
     });
 
@@ -374,7 +337,7 @@ describe('OnboardingPage', () => {
     });
   });
 
-  it('shows inline error alert if completing onboarding fails', async () => {
+  it('shows inline error alert if skipping onboarding fails', async () => {
     const user = userEvent.setup();
     setupAuthSession();
 
@@ -407,7 +370,7 @@ describe('OnboardingPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('heading', { name: 'Sobre você e sua mobilidade' }),
+        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
       ).toBeInTheDocument();
     });
 

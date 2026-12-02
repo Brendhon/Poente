@@ -27,7 +27,7 @@ public record TripResponse(
         Instant createdAt,
         Instant updatedAt) {
 
-    static TripResponse from(Trip trip, LocalDate today) {
+    static TripResponse from(Trip trip, LocalDate today, int namedTravelerCount) {
         return new TripResponse(
                 trip.id(),
                 trip.name(),
@@ -37,7 +37,7 @@ public record TripResponse(
                 trip.startDate(),
                 trip.endDate(),
                 trip.status(today).name().toLowerCase(Locale.ROOT),
-                TripProfileResponse.from(trip.profile()),
+                TripProfileResponse.from(trip.profile(), namedTravelerCount),
                 trip.createdAt(),
                 trip.updatedAt());
     }

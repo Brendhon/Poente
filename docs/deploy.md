@@ -92,10 +92,73 @@ A conta de serviço da revisão do Cloud Run precisa do papel `roles/secretmanag
 - `GOOGLE_CLIENT_ID=<seu-google-client-id>`
 - `CORS_ALLOWED_ORIGINS=https://<origem-do-web>`
 
-### OAuth do Google e Faturamento
+### OAuth do Google
 
 - **Google OAuth Client:** adicionar a origem pública do web em **APIs e serviços → Credenciais → ID do cliente OAuth → Origens JavaScript autorizadas**.
-- **Orçamento:** manter alerta de orçamento ativo em **Faturamento → Orçamentos e alertas** no projeto `triphold`.
+
+---
+
+## Rollback (Cloud Run)
+
+Para voltar `poente-api` ou `poente-web` à revisão anterior saudável:
+
+- **Console GCP:** **Cloud Run** → serviço (`poente-api` ou `poente-web`) → aba **Revisões** → selecionar a revisão anterior saudável → **Gerenciar tráfego** → direcionar `100%` do tráfego.
+- **`gcloud` CLI:**
+
+```bash
+# Listar revisões recentes (substitua poente-api por poente-web quando aplicável)
+gcloud run revisions list \
+  --service=poente-api \
+  --region=southamerica-east1 \
+  --project=triphold
+
+# Direcionar 100% do tráfego para a revisão anterior saudável
+gcloud run services update-traffic poente-api \
+  --region=southamerica-east1 \
+  --project=triphold \
+  --to-revisions=<revisao-anterior>=100
+```
+
+> **Atenção a contratos e migrations:** se a release alterou o contrato HTTP entre `poente-api` e `poente-web`, reverta ambos os serviços. Reverter a revisão da `poente-api` não desfaz migrations Flyway já aplicadas no Neon; se o deploy defeituoso alterou o schema de forma incompatível, execute o rollback da `poente-api` **antes** do restore do banco para impedir que o próximo cold start reaplique a mesma migration.
+
+---
+
+## Backup e Restore do Banco (Neon)
+
+### Backup manual antes de deploy com migration (`pg_dump`)
+
+O plano Neon Free mantém histórico point-in-time de apenas **6 h**, e migrations Flyway em `api/src/main/resources/db/migration/` são imutáveis (*forward-only*). Antes de publicar um deploy que adicione migration, gere um dump manual usando o host direto do Neon (sem `-pooler` e com `?sslmode=require`):
+
+```bash
+pg_dump "postgresql://<usuario-neon>@<host-direto-neon>/poente?sslmode=require" \
+  --format=custom --file="poente-backup-$(date +%Y%m%d-%H%M).dump"
+```
+
+Para restaurar um backup manual fora da janela de 6 h, limpe antes os objetos criados após o dump (por exemplo, recriando o schema `public` com `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` ou restaurando em uma branch/banco limpo), pois `pg_restore --clean` remove apenas os objetos presentes no próprio dump e pode falhar em chaves estrangeiras adicionadas depois dele:
+
+```bash
+pg_restore --clean --if-exists --no-owner --no-privileges \
+  --dbname="postgresql://<usuario-neon>@<host-direto-neon>/poente?sslmode=require" \
+  poente-backup-<timestamp>.dump
+```
+
+### Restore point-in-time no Neon (janela de 6 h)
+
+No Console do Neon (**Branches → `production` (ou a branch principal do projeto) → Restore**), há duas opções dentro da janela de 6 h:
+
+1. **Restaurar a branch `production` para um horário:** reverte a branch diretamente para o timestamp escolhido (o Neon cria automaticamente uma branch de backup com o estado anterior).
+2. **Criar branch a partir de um horário:** cria uma nova branch no timestamp escolhido para inspecionar dados ou extrair registros sem interromper a produção.
+
+---
+
+## Monitoramento de Cotas e Custos
+
+| Serviço | Onde acompanhar | O que observar |
+|---|---|---|
+| **GCP** (`Cloud Run`, `Artifact Registry`, `Secret Manager`, egress) | Console GCP → **Faturamento → Relatórios** e **Faturamento → Orçamentos e alertas** (projeto `triphold`) | Manter alerta de orçamento ativo e acompanhar uso, descontos de free tier e egress de `southamerica-east1`. |
+| **Neon** (PostgreSQL Free) | Console Neon → **Project Dashboard / Usage** | Acompanhar horas mensais de compute e armazenamento; o plano Free não envia alertas por e-mail e limites aparecem como erro na API. |
+| **Google Places API (New)** | Console GCP → **APIs e serviços → APIs e serviços ativados → Places API (New) → Métricas / Cotas** (e **Faturamento → Relatórios**) | Acompanhar volume de requisições e custo por SKU da Places API. |
+| **Gemini API** (Atlas) | Google AI Studio (`aistudio.google.com`) → **Usage & Billing** / **API keys** | Acompanhar consumo de tokens, requisições e limites de taxa (*rate limits*). |
 
 ---
 

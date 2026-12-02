@@ -177,6 +177,7 @@ class TripItineraryTest {
                 startTime,
                 endTime,
                 null,
+                null,
                 createdAt,
                 createdAt);
     }

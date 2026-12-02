@@ -21,6 +21,14 @@ import {
 import type { UserProfile } from '../api/profile-api';
 import { ProfileSettingsPage } from './ProfileSettingsPage';
 
+const emptySavedResponse = (config: InternalAxiosRequestConfig) => ({
+  data: { items: [], total: 0, page: 0, size: 20 },
+  status: 200,
+  statusText: 'OK',
+  headers: new AxiosHeaders(),
+  config,
+});
+
 const originalAdapter = apiClient.defaults.adapter;
 const OriginalRequest = globalThis.Request;
 
@@ -95,6 +103,7 @@ async function setupAccountDeletion({
   const deletion = vi.fn();
   let challengeCount = 0;
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
     function response(data: unknown, status = 200) {
       return { data, status, statusText: String(status), headers: new AxiosHeaders(), config };
     }
@@ -163,6 +172,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -199,18 +209,12 @@ describe('ProfileSettingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
     expect(await screen.findByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
-    expect(screen.getByRole('radio', { name: /Caminhadas curtas/i })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: /Caminhadas curtas/i })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Cultura e museus' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('radio', { name: /Equilibrado/i })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: /Equilibrado/i })).toBeChecked();
   });
 
   it('saves updated preferences and resets dirty state', async () => {
@@ -219,6 +223,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -285,6 +290,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -334,6 +340,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -361,16 +368,10 @@ describe('ProfileSettingsPage', () => {
     renderProfileSettings();
 
     await user.click(await screen.findByRole('button', { name: 'Limpar ritmo' }));
-    expect(screen.getByRole('radio', { name: /Equilibrado/i })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
+    expect(screen.getByRole('radio', { name: /Equilibrado/i })).not.toBeChecked();
 
     await user.click(screen.getByRole('button', { name: 'Descartar alterações' }));
-    expect(screen.getByRole('radio', { name: /Equilibrado/i })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: /Equilibrado/i })).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: 'Natureza' }));
     await user.click(screen.getByRole('button', { name: 'Salvar preferências' }));

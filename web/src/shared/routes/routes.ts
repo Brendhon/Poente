@@ -10,6 +10,9 @@ export const ROUTES = {
   login: '/login',
   onboarding: '/onboarding',
   profile: '/profile',
+  savedTravelerNew: '/profile/saved-travelers/new',
+  savedTravelerEditPattern: '/profile/saved-travelers/edit/:travelerId',
+  savedTravelerEdit: (id: string) => `/profile/saved-travelers/edit/${encodeURIComponent(id)}`,
   tripNew: '/trips/new',
   tripDetailsPattern: '/trips/details/:tripId',
   assistant: '/assistant',
@@ -33,6 +36,8 @@ export const ROUTES = {
     if (options?.focusActivity) query.set(ATLAS_PARAMS.focusActivity, options.focusActivity);
     return `/trips/details/${encodeURIComponent(tripId)}${query.size ? `?${query}` : ''}`;
   },
+  tripTravelersPattern: '/trips/travelers/:tripId',
+  tripTravelers: (tripId: string) => `/trips/travelers/${encodeURIComponent(tripId)}`,
   tripEditPattern: '/trips/edit/:tripId',
   tripEdit: (tripId: string) => `/trips/edit/${encodeURIComponent(tripId)}`,
   activityNewPattern: '/trips/activities/new/:tripId',

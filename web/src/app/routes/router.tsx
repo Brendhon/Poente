@@ -31,6 +31,12 @@ const AtlasTripLayout = lazyWithRetry(() =>
   })),
 );
 
+const TripTravelersPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/TripTravelersPage').then((mod) => ({
+    default: mod.TripTravelersPage,
+  })),
+);
+
 const TripSettingsPage = lazyWithRetry(() =>
   import('@/features/trips/pages/TripSettingsPage').then((mod) => ({
     default: mod.TripSettingsPage,
@@ -61,6 +67,12 @@ const ProfileSettingsPage = lazyWithRetry(() =>
   })),
 );
 
+const SavedTravelerFormPage = lazyWithRetry(() =>
+  import('@/features/profile/pages/SavedTravelerFormPage').then((mod) => ({
+    default: mod.SavedTravelerFormPage,
+  })),
+);
+
 export const router = createBrowserRouter([
   {
     path: ROUTES.login,
@@ -75,12 +87,15 @@ export const router = createBrowserRouter([
           { path: ROUTES.home, element: <TripsDashboardPage /> },
           { path: ROUTES.onboarding, element: <OnboardingPage /> },
           { path: ROUTES.profile, element: <ProfileSettingsPage /> },
+          { path: ROUTES.savedTravelerNew, element: <SavedTravelerFormPage /> },
+          { path: ROUTES.savedTravelerEditPattern, element: <SavedTravelerFormPage /> },
           { path: ROUTES.tripNew, element: <CreateTripPage /> },
           { path: ROUTES.assistant, element: <AtlasPage /> },
           {
             element: <AtlasTripLayout />,
             children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
           },
+          { path: ROUTES.tripTravelersPattern, element: <TripTravelersPage /> },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
           { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },
           { path: ROUTES.activityEditPattern, element: <EditActivityPage /> },

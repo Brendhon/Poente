@@ -6,7 +6,6 @@ import {
   toTripMutationPayload,
   tripFormSchema,
 } from './trip-form-schema';
-import { EMPTY_TRIP_PROFILE } from './trip-profile-options';
 
 describe('trip-form-schema', () => {
   const validValues = {
@@ -122,7 +121,14 @@ describe('trip-form-schema', () => {
       destinations: ['Lisboa', 'Porto'],
       startDate: '2027-03-10',
       endDate: '2027-03-20',
-      profile: EMPTY_TRIP_PROFILE,
+      profile: {
+        travelerCount: null,
+        groupComposition: null,
+        budgetTier: null,
+        pace: null,
+        tripInterests: [],
+        groupConstraints: null,
+      },
     });
 
     const fullPayload = toTripMutationPayload({
@@ -146,6 +152,11 @@ describe('trip-form-schema', () => {
     const formValues = toTripFormValues({
       id: 'trip-1',
       ...fullPayload,
+      profile: {
+        ...fullPayload.profile,
+        namedTravelerCount: 0,
+        manualTravelerCount: fullPayload.profile.travelerCount,
+      },
       status: 'future',
       createdAt: '2026-11-26T00:00:00Z',
       updatedAt: '2026-11-26T00:00:00Z',

@@ -1,4 +1,94 @@
 [ {
+  "id" : "saved_group_import_confirmed",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "turns" : [ {
+    "say" : "Leva o mesmo grupo da viagem Natal de 2024.",
+    "expectation" : "reuseGroupPreview"
+  }, {
+    "decide" : "confirm",
+    "expectation" : "reuseGroupApplied"
+  } ]
+}, {
+  "id" : "saved_group_import_rejected",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "turns" : [ {
+    "say" : "Leva o pessoal que foi no Natal de 2024 para esta viagem.",
+    "expectation" : "reuseGroupPreview"
+  }, {
+    "decide" : "reject",
+    "expectation" : "reuseGroupRejected"
+  } ]
+}, {
+  "id" : "saved_group_import_ambiguous",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "prompt" : "Leva o mesmo grupo da viagem de Natal.",
+  "expectation" : "reuseGroupAmbiguous"
+}, {
+  "id" : "saved_traveler_reuse",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "scope" : "TRIP",
+  "prompt" : "A Bia dos meus viajantes salvos vem junto.",
+  "expectation" : "savedTravelerPreview"
+}, {
+  "id" : "traveler_grandmother_rejected",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "turns" : [ {
+    "say" : "A vó de 80 anos vai junto.",
+    "expectation" : "travelerProposal"
+  }, {
+    "decide" : "reject",
+    "expectation" : "rosterRejected"
+  } ]
+}, {
+  "id" : "traveler_identify_in_group",
+  "suite" : "core",
+  "category" : "travelers",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "prompt" : "A Maria de 68 anos é uma das três pessoas que já estão na contagem. Coloque o nome dela na lista.",
+  "expectation" : "identifyTravelerProposal"
+}, {
+  "id" : "status_buggy_booked",
+  "suite" : "core",
+  "category" : "activity_status",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "longa",
+  "turns" : [ {
+    "say" : "Já reservei o buggy.",
+    "expectation" : "bookedProposal",
+    "targets" : [ "longa.buggy" ]
+  } ]
+}, {
+  "id" : "status_ambiguous_passeio",
+  "suite" : "core",
+  "category" : "activity_status",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "prompt" : "Já reservei o Passeio.",
+  "expectation" : "statusQuestion"
+}, {
   "id" : "fit_explicit_museum",
   "suite" : "core",
   "category" : "fit",

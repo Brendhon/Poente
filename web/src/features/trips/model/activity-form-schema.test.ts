@@ -15,6 +15,7 @@ describe('activity-form-schema', () => {
 
   it('rejects dates outside trip bounds and endDate before startDate', () => {
     const outOfBounds = schema.safeParse({
+      status: 'idea',
       type: 'leisure',
       subType: 'museum',
       title: 'Museu do Prado',
@@ -33,6 +34,7 @@ describe('activity-form-schema', () => {
     }
 
     const reversedDates = schema.safeParse({
+      status: 'idea',
       type: 'leisure',
       subType: '',
       title: 'Passeio',
@@ -48,6 +50,7 @@ describe('activity-form-schema', () => {
 
   it('enforces startTime before endTime on the same day while allowing overnight stays', () => {
     const endWithoutStart = schema.safeParse({
+      status: 'idea',
       type: 'food',
       subType: 'restaurant',
       title: 'Jantar',
@@ -61,6 +64,7 @@ describe('activity-form-schema', () => {
     expect(endWithoutStart.success).toBe(false);
 
     const invalidSameDay = schema.safeParse({
+      status: 'idea',
       type: 'food',
       subType: 'restaurant',
       title: 'Almoço',
@@ -74,6 +78,7 @@ describe('activity-form-schema', () => {
     expect(invalidSameDay.success).toBe(false);
 
     const multiDayStay = schema.safeParse({
+      status: 'idea',
       type: 'accommodation',
       subType: 'hotel',
       title: 'Hotel Lisboa',
@@ -113,6 +118,7 @@ describe('activity-form-schema', () => {
         notes: '   ',
       }),
     ).toEqual({
+      status: 'idea',
       type: 'leisure',
       subType: null,
       title: 'Passeio livre',

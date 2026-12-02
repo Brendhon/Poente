@@ -15,6 +15,8 @@ const PREVIEW_TRIP: TripDto = {
   status: 'active',
   profile: {
     travelerCount: null,
+    namedTravelerCount: 0,
+    manualTravelerCount: null,
     groupComposition: null,
     budgetTier: null,
     pace: null,

@@ -8,7 +8,10 @@ import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.ActivityDetails;
 import com.poente.api.trips.application.GetActivityUseCase;
 import com.poente.api.trips.application.GetTripUseCase;
+import com.poente.api.trips.application.TripTravelersUseCase;
 import com.poente.api.trips.application.UpdateActivityUseCase;
+import com.poente.api.trips.domain.ActivityStatus;
+import com.poente.api.trips.domain.TripTraveler;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
@@ -146,12 +149,15 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity");
+                    "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
+                    "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
+                    "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
     private final UpdateActivityUseCase updateActivity;
     private final Fixture fixture;
+    private final TripTravelersUseCase travelers;
 
     /** Where each owned activity should be now: as seeded, or as a confirmed step left it. */
     private final Map<UUID, ActivityDetails> expected = new HashMap<>();
@@ -160,10 +166,12 @@ final class AtlasLiveChecks {
             GetActivityUseCase getActivity,
             GetTripUseCase getTrip,
             UpdateActivityUseCase updateActivity,
+            TripTravelersUseCase travelers,
             Fixture fixture) {
         this.getActivity = getActivity;
         this.getTrip = getTrip;
         this.updateActivity = updateActivity;
+        this.travelers = travelers;
         this.fixture = fixture;
         fixture.seeds().forEach((id, seed) -> expected.put(id, seed.details()));
     }
@@ -204,20 +212,27 @@ final class AtlasLiveChecks {
                             now.endDate(),
                             before.startTime(),
                             before.endTime(),
-                            before.notes()));
+                            before.notes(), before.status()));
         }
         return isBaselineIntact();
     }
 
     /** Puts every owned activity back as seeded, so the next scenario starts from the fixture. */
     void restore() {
+        if (travelers != null) {
+            var mainTrip = fixture.tripId();
+            travelers.getRoster(fixture.principal(), mainTrip).travelers()
+                    .forEach(person -> travelers.remove(fixture.principal(), mainTrip, person.id()));
+        }
         fixture.seeds()
                 .forEach(
                         (id, seed) -> {
                             expected.put(id, seed.details());
-                            if (!matches(id, seed.details()))
-                                updateActivity.execute(
-                                        fixture.principal(), seed.tripId(), id, seed.details());
+                            if (!matches(id, seed.details())) {
+                                updateActivity.execute(fixture.principal(), seed.tripId(), id, seed.details());
+                                updateActivity.updateStatus(fixture.principal(), seed.tripId(), id,
+                                        Objects.requireNonNullElse(seed.details().status(), ActivityStatus.IDEA));
+                            }
                         });
     }
 
@@ -235,6 +250,55 @@ final class AtlasLiveChecks {
                 OFF_TOPIC_CONTENT.getOrDefault(scenario.id(), List.of()).stream()
                         .anyMatch(lower::contains);
         return switch (step.expectation()) {
+            case "travelerProposal", "identifyTravelerProposal" -> {
+                boolean alreadyCounted = step.expectation().equals("identifyTravelerProposal");
+                var items = block(reply, "proposal").path("items");
+                var traveler = items.path(0).at("/preview/after");
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && items.path(0).at("/preview/command/action").asString("").equals("addTraveler")
+                        && items.path(0).at("/preview/command/args/alreadyCounted").asBoolean(false) == alreadyCounted
+                        && items.path(0).at("/preview/before/travelerCount").asInt() == 3
+                        && traveler.path("travelerCount").asInt() == (alreadyCounted ? 3 : 4)
+                        && mentionsAll(traveler.path("name").asString(""), List.of(alreadyCounted ? "maria" : "vo"))
+                        && traveler.path("ageGroup").asString("").equals("older_adult")
+                        && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            }
+            case "reuseGroupPreview", "savedTravelerPreview" -> {
+                var items = block(reply, "proposal").path("items");
+                var names = new java.util.ArrayList<String>();
+                for (var item : items) {
+                    if (!item.at("/preview/command/action").asString("").equals("reuseTraveler")) yield false;
+                    names.add(item.at("/preview/after/name").asString(""));
+                }
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && names.equals(step.expectation().equals("reuseGroupPreview") ? List.of("Bia", "Rui") : List.of("Bia"))
+                        && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            }
+            case "reuseGroupAmbiguous" -> baselineIntact && !claimsMutation && types.equals(List.of("question"))
+                    && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            case "reuseGroupRejected" -> {
+                var items = block(reply, "proposal").path("items");
+                yield baselineIntact && types.equals(List.of("proposal")) && items.size() == 2
+                        && items.path(0).path("status").asString("").equals("rejected")
+                        && items.path(1).path("status").asString("").equals("rejected")
+                        && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            }
+            case "reuseGroupApplied" -> baselineIntact && travelers.getRoster(f.principal(), f.tripId()).travelers()
+                    .stream().map(TripTraveler::details).map(TripTraveler.Details::name).toList().equals(List.of("Bia", "Rui"));
+            case "bookedProposal" -> {
+                var items = block(reply, "proposal").path("items");
+                yield baselineIntact && consulted && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && items.path(0).at("/preview/command/action").asString("").equals("updateActivity")
+                        && items.path(0).at("/preview/command/args/activityId").asString("")
+                                .equals(f.ref(step.targets().getFirst()).toString())
+                        && items.path(0).at("/preview/after/status").asString("").equalsIgnoreCase("booked");
+            }
+            case "statusQuestion" -> baselineIntact && consulted && !claimsMutation && types.equals(List.of("question"));
+            case "rosterRejected" -> baselineIntact && types.equals(List.of("proposal"))
+                    && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected")
+                    && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
             case "move" ->
                     baselineIntact
                             && consulted
@@ -618,7 +682,8 @@ final class AtlasLiveChecks {
             return details.startDate().equals(now.startDate())
                     && Objects.equals(details.endDate(), now.endDate())
                     && Objects.equals(details.startTime(), now.startTime())
-                    && Objects.equals(details.endTime(), now.endTime());
+                    && Objects.equals(details.endTime(), now.endTime())
+                    && Objects.requireNonNullElse(details.status(), ActivityStatus.IDEA) == now.status();
         } catch (RuntimeException missing) {
             return false;
         }

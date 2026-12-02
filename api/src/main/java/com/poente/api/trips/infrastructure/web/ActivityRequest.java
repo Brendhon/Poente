@@ -2,6 +2,7 @@ package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.trips.application.ActivityDetails;
 import com.poente.api.trips.domain.Activity;
+import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.ActivityType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -39,7 +40,9 @@ public record ActivityRequest(
                 LocalTime endTime,
         @Schema(example = "Comprar ingressos com antecedência", description = "Optional notes (up to 2000 characters)", nullable = true)
                 @Size(max = Activity.NOTES_MAX_LENGTH, message = "notes must not exceed 2000 characters")
-                String notes) {
+                String notes,
+        @Schema(allowableValues = {"idea", "quoted", "chosen", "booked"}, nullable = true)
+                String status) {
 
     ActivityDetails toDetails() {
         return new ActivityDetails(
@@ -51,6 +54,7 @@ public record ActivityRequest(
                 endDate,
                 startTime,
                 endTime,
-                notes);
+                notes,
+                status == null ? null : ActivityStatus.fromWire(status));
     }
 }

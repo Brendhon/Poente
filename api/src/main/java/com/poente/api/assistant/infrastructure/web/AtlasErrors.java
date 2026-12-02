@@ -55,6 +55,12 @@ public class AtlasErrors {
                                 "Há atividades fora das datas propostas."));
     }
 
+    @ExceptionHandler(com.poente.api.trips.domain.TravelerReviewStaleException.class)
+    ResponseEntity<ApiErrorResponse> travelerReview() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse("Conflict", "TRAVELER_REVIEW_STALE", "Traveler details changed since review"));
+    }
+
     @ExceptionHandler(ConversationFailure.class)
     ResponseEntity<ApiErrorResponse> handle(ConversationFailure failure) {
         HttpStatus status =

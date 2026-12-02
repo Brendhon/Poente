@@ -14,6 +14,10 @@ export const tripKeys = {
     [...tripKeys.lists(), { filter, page, today }] as const,
   details: () => [...tripKeys.all, 'detail'] as const,
   detail: (tripId: string, today: string) => [...tripKeys.details(), tripId, today] as const,
+  travelers: (tripId: string) => [...tripKeys.all, 'travelers', tripId] as const,
+  travelerSources: (query: string, page: number) =>
+    [...tripKeys.all, 'traveler-sources', query, page] as const,
+  travelerSourcePreview: (id: string) => [...tripKeys.all, 'traveler-source-preview', id] as const,
   itineraries: () => [...tripKeys.all, 'itinerary'] as const,
   itinerary: (tripId: string) => [...tripKeys.itineraries(), tripId] as const,
   movePreviews: (tripId: string) => [...tripKeys.all, 'move-preview', tripId] as const,

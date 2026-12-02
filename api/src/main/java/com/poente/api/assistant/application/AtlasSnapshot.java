@@ -9,23 +9,29 @@ import java.time.*;
 import java.time.format.TextStyle;
 import java.util.*;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class AtlasSnapshot {
     private final TripRepository trips;
     private final ActivityRepository activities;
     private final UserProfileRepository profiles;
     private final Clock clock;
+    private final TripTravelerRepository travelers;
 
     public AtlasSnapshot(
             TripRepository trips,
             ActivityRepository activities,
             UserProfileRepository profiles,
+            TripTravelerRepository travelers,
             Clock clock) {
         this.trips = trips;
         this.activities = activities;
         this.profiles = profiles;
         this.clock = clock;
+        this.travelers = travelers;
     }
 
     private static void field(StringBuilder out, String name, Object value) {
@@ -94,7 +100,18 @@ public class AtlasSnapshot {
         field(out, "destinos", trip.destinations());
         field(out, "período", trip.startDate() + " / " + trip.endDate());
         var profile = trip.profile();
-        field(out, "viajantes", profile.travelerCount());
+        var roster = travelers.findAll(tripId);
+        field(out, "total de viajantes", profile.effectiveTravelerCount(roster.size()));
+        field(out, "viajantes sem nome", profile.travelerCount());
+        for (var traveler : roster) {
+            var details = traveler.details();
+            field(out, "viajante " + traveler.id(), details.name());
+            field(out, "faixa etária", details.ageGroup());
+            field(out, "notas do viajante", details.notes());
+            field(out, "ritmo do viajante", details.preferredPace());
+            field(out, "mobilidade do viajante", details.mobilityAccessibility());
+            if (!details.travelInterests().isEmpty()) field(out, "interesses do viajante", details.travelInterests());
+        }
         field(out, "grupo", profile.groupComposition());
         field(out, "orçamento", profile.budgetTier());
         field(out, "ritmo do grupo", profile.pace());
@@ -164,7 +181,7 @@ public class AtlasSnapshot {
                             + (a.startTime() == null ? "" : a.startTime() + " ")
                             + (a.endTime() == null ? "" : a.endTime() + " ")
                             + a.title()
-                            + "\n";
+                            + " [" + a.status().wireValue() + "]\n";
             if (out.length() - agendaStart + row.length() > 2400) {
                 out.append(
                         "Agenda parcial. Outros compromissos podem ocupar os horários omitidos.");

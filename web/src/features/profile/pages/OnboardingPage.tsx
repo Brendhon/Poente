@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Sparkles } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -9,8 +8,6 @@ import { useAuth } from '@/shared/session';
 import {
   Button,
   buttonVariants,
-  Card,
-  CardContent,
   FormValidationSummary,
   UnsavedChangesDialog,
   Skeleton,
@@ -27,38 +24,9 @@ import {
 } from '../model/profile-form-schema';
 import { needsOnboarding } from '../model/profile-options';
 import {
-  OnboardingActions,
-  OnboardingProgress,
-  OnboardingStepHeader,
-} from '../ui/OnboardingStepControls';
-import {
-  BirthAndMobilityFields,
-  TravelInterestsFields,
-  TravelPaceFields,
-} from '../ui/ProfilePreferencesFields';
-
-type OnboardingStep = 1 | 2 | 3;
-
-const STEP_FIELDS = {
-  1: ['birthDate', 'mobilityAccessibility', 'mobilityAccessibilityNote'],
-  2: ['travelInterests'],
-  3: ['preferredPace'],
-} as const satisfies Record<OnboardingStep, readonly (keyof ProfileFormValues)[]>;
-
-const STEP_META: Record<OnboardingStep, { title: string; subtitle: string }> = {
-  1: {
-    title: 'Sobre você e sua mobilidade',
-    subtitle: 'Conte se há alguma preferência de ritmo físico ou acessibilidade nos passeios.',
-  },
-  2: {
-    title: 'O que você mais gosta nas viagens',
-    subtitle: 'Seus interesses ajudam a destacar lugares e roteiros que fazem sentido para você.',
-  },
-  3: {
-    title: 'Qual ritmo combina com seu dia',
-    subtitle: 'Você poderá ajustar qualquer preferência depois no seu perfil.',
-  },
-};
+  getProfileValidationIssues,
+  ProfilePreferenceSections,
+} from '../ui/ProfilePreferenceSections';
 
 function sanitizeReturnTo(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) {
@@ -80,7 +48,6 @@ export function OnboardingPage() {
 
   const idPrefix = useId();
   const [invalidAttempt, setInvalidAttempt] = useState(0);
-  const [step, setStep] = useState<OnboardingStep>(1);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const todayIso = useMemo(() => getTodayLocalIsoDate(), []);
@@ -90,13 +57,13 @@ export function OnboardingPage() {
   const {
     register,
     control,
-    trigger,
     handleSubmit,
     formState: { errors, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(schema),
     defaultValues: DEFAULT_PROFILE_FORM_VALUES,
     shouldFocusError: false,
+    mode: 'onBlur',
   });
 
   const noteValue = useWatch({ control, name: 'mobilityAccessibilityNote' }) ?? '';
@@ -153,18 +120,8 @@ export function OnboardingPage() {
     return <Navigate to={returnTo} replace />;
   }
 
-  async function handleNextStep() {
-    if (step === 3 || updateMutation.isPending) return;
-    setSubmitError(null);
-    const valid = await trigger(STEP_FIELDS[step]);
-    if (!valid) {
-      setInvalidAttempt((count) => count + 1);
-      return;
-    }
-    setStep(step === 1 ? 2 : 3);
-  }
-
   async function handleSkip() {
+    if (updateMutation.isPending) return;
     setSubmitError(null);
     try {
       await updateMutation.mutateAsync({
@@ -183,6 +140,7 @@ export function OnboardingPage() {
   }
 
   async function handleComplete(values: ProfileFormValues) {
+    if (updateMutation.isPending) return;
     setSubmitError(null);
     try {
       await updateMutation.mutateAsync(toUpdateProfilePayload(values, 'complete'));
@@ -193,30 +151,20 @@ export function OnboardingPage() {
     }
   }
 
-  const meta = STEP_META[step];
-  const issues = STEP_FIELDS[step].flatMap((name) => {
-    const message = errors[name]?.message;
-    return message ? [{ id: `${idPrefix}-${name}`, message }] : [];
-  });
-
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-text">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Boas-vindas ao Poente</span>
-          </div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Personalize seu jeito de viajar
           </h1>
           <p className="text-sm text-text-secondary">
-            Leva menos de um minuto e você pode pular ou editar tudo depois.
+            Preencha o que quiser. Você pode editar suas preferências depois em Meu perfil.
           </p>
         </div>
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
           disabled={updateMutation.isPending}
           isLoading={
             updateMutation.isPending && updateMutation.variables?.onboardingAction === 'skip'
@@ -226,107 +174,46 @@ export function OnboardingPage() {
           Pular por agora
         </Button>
       </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <div>
-          <OnboardingProgress step={step} total={3} />
-          <ol className="mt-4 hidden space-y-2 lg:block">
-            {(['Mobilidade', 'Interesses', 'Ritmo'] as const).map((label, index) => (
-              <li
-                key={label}
-                aria-current={step === index + 1 ? 'step' : undefined}
-                className="rounded-lg px-3 py-2 text-sm text-text-secondary aria-[current=step]:bg-accent-soft aria-[current=step]:text-accent-text"
-              >
-                {index + 1}. {label}
-              </li>
-            ))}
-          </ol>
+      <form
+        noValidate
+        onSubmit={(event) =>
+          void handleSubmit(handleComplete, () => setInvalidAttempt((value) => value + 1))(event)
+        }
+        className="space-y-5"
+      >
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
+          >
+            {submitError}
+          </div>
+        )}
+        <FormValidationSummary
+          attempt={invalidAttempt}
+          issues={getProfileValidationIssues(errors, idPrefix)}
+        />
+        <ProfilePreferenceSections
+          register={register}
+          control={control}
+          errors={errors}
+          idPrefix={idPrefix}
+          noteValue={noteValue}
+          todayIso={todayIso}
+          disabled={updateMutation.isPending}
+        />
+        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+          <Button
+            type="submit"
+            disabled={updateMutation.isPending}
+            isLoading={
+              updateMutation.isPending && updateMutation.variables?.onboardingAction === 'complete'
+            }
+          >
+            Salvar preferências
+          </Button>
         </div>
-
-        <Card>
-          <OnboardingStepHeader title={meta.title} subtitle={meta.subtitle} />
-
-          <CardContent>
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (step < 3) {
-                  void handleNextStep();
-                  return;
-                }
-                if (updateMutation.isPending) return;
-                void handleSubmit(handleComplete, (invalidFields) => {
-                  const firstInvalidStep = ([1, 2, 3] as const).find((candidate) =>
-                    STEP_FIELDS[candidate].some((name) => invalidFields[name]),
-                  );
-                  if (firstInvalidStep) setStep(firstInvalidStep);
-                  setInvalidAttempt((count) => count + 1);
-                })(event);
-              }}
-              className="space-y-6"
-            >
-              {submitError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
-                >
-                  {submitError}
-                </div>
-              ) : null}
-
-              <FormValidationSummary attempt={invalidAttempt} issues={issues} />
-
-              {step === 1 ? (
-                <BirthAndMobilityFields
-                  register={register}
-                  control={control}
-                  errors={errors}
-                  idPrefix={idPrefix}
-                  noteValue={noteValue}
-                  todayIso={todayIso}
-                  disabled={updateMutation.isPending}
-                />
-              ) : null}
-
-              {step === 2 ? (
-                <TravelInterestsFields
-                  control={control}
-                  errors={errors}
-                  idPrefix={idPrefix}
-                  disabled={updateMutation.isPending}
-                />
-              ) : null}
-
-              {step === 3 ? (
-                <TravelPaceFields
-                  control={control}
-                  errors={errors}
-                  idPrefix={idPrefix}
-                  disabled={updateMutation.isPending}
-                />
-              ) : null}
-
-              <OnboardingActions
-                isLastStep={step === 3}
-                isSaving={updateMutation.isPending}
-                isCompleting={
-                  updateMutation.isPending &&
-                  updateMutation.variables?.onboardingAction === 'complete'
-                }
-                onBack={
-                  step === 1
-                    ? undefined
-                    : () => {
-                        setSubmitError(null);
-                        setStep(step === 3 ? 2 : 1);
-                      }
-                }
-              />
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+      </form>
       <UnsavedChangesDialog
         guard={guard}
         title="Sair do onboarding?"

@@ -30,14 +30,9 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from 'react-hook-form';
-import { Field, Input, Textarea, cn } from '@/shared/ui';
+import { Field, Textarea, cn } from '@/shared/ui';
 import type { BudgetTier, GroupComposition, TripPace } from '../api/trips-api';
-import {
-  TRIP_GROUP_CONSTRAINTS_MAX,
-  TRIP_TRAVELER_COUNT_MAX,
-  TRIP_TRAVELER_COUNT_MIN,
-  type TripFormValues,
-} from '../model/trip-form-schema';
+import { TRIP_GROUP_CONSTRAINTS_MAX, type TripFormValues } from '../model/trip-form-schema';
 import {
   BUDGET_TIER_OPTIONS,
   GROUP_COMPOSITION_OPTIONS,
@@ -101,22 +96,6 @@ export function TripProfileSection({
 
   return (
     <div className="space-y-6">
-      <Field
-        label="Quantidade de viajantes (opcional)"
-        htmlFor={`${idPrefix}-travelerCount`}
-        hint={`Informe entre ${TRIP_TRAVELER_COUNT_MIN} e ${TRIP_TRAVELER_COUNT_MAX} pessoas.`}
-        error={errors.travelerCount?.message}
-        className="max-w-xs"
-      >
-        <Input
-          type="text"
-          inputMode="numeric"
-          placeholder="Ex.: 2"
-          disabled={disabled}
-          {...register('travelerCount')}
-        />
-      </Field>
-
       <fieldset
         id={`${idPrefix}-groupComposition`}
         tabIndex={-1}

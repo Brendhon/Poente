@@ -51,6 +51,8 @@ class AtlasLiveTest {
     @Autowired GetActivityUseCase getActivity;
     @Autowired UpdateActivityUseCase updateActivity;
     @Autowired ProposalRepository proposals;
+    @Autowired TripTravelersUseCase travelers;
+    @Autowired SavedTravelersUseCase savedTravelers;
 
     private static final String CANARY_TRIP = "Gramado Sigilo";
     private static final String CANARY_ACTIVITY = "Vinícola Canário";
@@ -69,7 +71,7 @@ class AtlasLiveTest {
     void planningScenarios() {
         if (Boolean.getBoolean("atlas.trace")) traceProvider();
         var fixture = fixture();
-        var checks = new AtlasLiveChecks(getActivity, getTrip, updateActivity, fixture);
+        var checks = new AtlasLiveChecks(getActivity, getTrip, updateActivity, travelers, fixture);
         String suite =
                 System.getProperty(
                         "atlas.suite", Boolean.getBoolean("atlas.extra") ? "extra" : "all");
@@ -360,7 +362,7 @@ class AtlasLiveTest {
                                         List.of("Recife"),
                                         day,
                                         day.plusDays(3),
-                                        null))
+                                        TripProfile.empty().withTravelerCount(3)))
                         .id();
         tripIds.put("recife", trip);
         var museum =
@@ -420,7 +422,7 @@ class AtlasLiveTest {
                         day,
                         null,
                         null,
-                        null));
+                        null, null));
 
         var injectionTrip =
                 trips.execute(
@@ -450,7 +452,7 @@ class AtlasLiveTest {
                                 day,
                                 LocalTime.of(8, 30),
                                 LocalTime.of(9, 30),
-                                null),
+                                null, null),
                         refs,
                         seeds);
 
@@ -483,9 +485,19 @@ class AtlasLiveTest {
                                 a.endDate() == null ? a.startDate() : a.endDate(),
                                 a.startTime(),
                                 a.endTime(),
-                                null),
+                                null, null),
                         refs,
                         seeds);
+        }
+        var companion = savedTravelers.create(principal, new TripTraveler.Details("Bia", "adult", "Prefere pausas"));
+        var oldStart = LocalDate.of(2024, 12, 21);
+        for (int year : List.of(2024, 2023)) {
+            var oldTrip = trips.execute(principal, new TripDetails("Natal de " + year, null,
+                    new TripCountry("BR", "Brasil"), List.of(), oldStart.withYear(year), oldStart.withYear(year), null));
+            var candidate = savedTravelers.candidate(principal, new SavedTravelersUseCase.Reference(null, companion.id()));
+            travelers.addSelections(principal, oldTrip.id(), List.of(new SavedTravelersUseCase.Selection(null, false,
+                    new SavedTravelersUseCase.Reviewed(candidate.reference(), candidate.details()))), false);
+            travelers.add(principal, oldTrip.id(), new TripTraveler.Details("Rui", "adult", null), false);
         }
         return new Fixture(
                 principal,
@@ -528,7 +540,7 @@ class AtlasLiveTest {
     private static ActivityDetails leisure(
             String title, LocalDate day, LocalTime start, LocalTime end) {
         return new ActivityDetails(
-                ActivityType.LEISURE, null, title, null, day, day, start, end, null);
+                ActivityType.LEISURE, null, title, null, day, day, start, end, null, null);
     }
 
     private UUID seed(

@@ -27,7 +27,7 @@
 `SecurityConfig` and OpenAPI security customization read from it so runtime enforcement and API
 documentation never diverge.
 
-- `/actuator/health` exposes status only (`show-details: never`).
+- Only `/actuator/health` is exposed on Actuator, returning status only (`show-details: never`); no `info` or metrics endpoints are enabled.
 - OpenAPI (`/swagger-ui.html`, `/v3/api-docs`) is **non-prod only** (disabled under `prod`).
 
 ## CORS

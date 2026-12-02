@@ -1,4 +1,4 @@
-import { ArrowLeft, Calendar, MapPin, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Plus, Settings, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -264,6 +264,13 @@ export function TripWorkspacePage() {
           </div>
 
           <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Link
+              to={ROUTES.tripTravelers(trip.id)}
+              className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
+            >
+              <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Viajantes</span>
+            </Link>
             <Link
               to={ROUTES.tripEdit(trip.id)}
               className={buttonVariants({

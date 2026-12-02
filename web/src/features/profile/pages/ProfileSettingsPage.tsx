@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Check } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
@@ -10,10 +10,8 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConfirmDialog,
+  FormValidationSummary,
   Skeleton,
   StateFeedback,
 } from '@/shared/ui';
@@ -27,12 +25,12 @@ import {
   toUpdateProfilePayload,
   type ProfileFormValues,
 } from '../model/profile-form-schema';
+import { SavedTravelersSection } from '../ui/SavedTravelersSection';
 import { AccountSettings } from '../ui/AccountSettings';
 import {
-  BirthAndMobilityFields,
-  TravelInterestsFields,
-  TravelPaceFields,
-} from '../ui/ProfilePreferencesFields';
+  getProfileValidationIssues,
+  ProfilePreferenceSections,
+} from '../ui/ProfilePreferenceSections';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -52,6 +50,8 @@ interface ProfileSettingsFormProps {
 
 function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSettingsFormProps) {
   const updateMutation = useUpdateUserProfileMutation();
+  const idPrefix = useId();
+  const [invalidAttempt, setInvalidAttempt] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
 
@@ -67,6 +67,8 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(schema),
     defaultValues: toProfileFormValues(initialProfile),
+    shouldFocusError: false,
+    mode: 'onBlur',
   });
 
   const noteValue = useWatch({ control, name: 'mobilityAccessibilityNote' }) ?? '';
@@ -94,7 +96,7 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
       <form
         noValidate
         onSubmit={(event) => {
-          void handleSubmit(onSubmit)(event);
+          void handleSubmit(onSubmit, () => setInvalidAttempt((value) => value + 1))(event);
         }}
         className="space-y-6"
       >
@@ -117,54 +119,29 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
           </div>
         ) : null}
 
-        <Card id="mobility" className="scroll-mt-20">
-          <CardHeader>
-            <CardTitle as="h2" className="font-display text-lg font-semibold">
-              Dados básicos e mobilidade
-            </CardTitle>
-            <CardDescription>
-              Informações usadas para adaptar sugestões de ritmo e acessibilidade.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <BirthAndMobilityFields
-              register={register}
-              control={control}
-              errors={errors}
-              noteValue={noteValue}
-              todayIso={todayIso}
-              disabled={updateMutation.isPending}
-            />
-          </CardContent>
-        </Card>
+        <FormValidationSummary
+          attempt={invalidAttempt}
+          issues={getProfileValidationIssues(errors, idPrefix)}
+        />
+        <ProfilePreferenceSections
+          register={register}
+          control={control}
+          errors={errors}
+          idPrefix={idPrefix}
+          noteValue={noteValue}
+          todayIso={todayIso}
+          disabled={updateMutation.isPending}
+        />
 
-        <Card id="preferences" className="scroll-mt-20">
-          <CardHeader>
-            <CardTitle as="h2" className="font-display text-lg font-semibold">
-              Interesses e ritmo de viagem
-            </CardTitle>
-            <CardDescription>
-              Defina seus temas favoritos e a intensidade ideal dos seus dias.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <TravelInterestsFields
-              control={control}
-              errors={errors}
-              disabled={updateMutation.isPending}
-            />
-
-            <div className="border-t border-border-subtle pt-6">
-              <TravelPaceFields
-                control={control}
-                errors={errors}
-                disabled={updateMutation.isPending}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+          <Button
+            type="submit"
+            variant="primary"
+            isLoading={updateMutation.isPending}
+            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+          >
+            Salvar preferências
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -176,14 +153,6 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
             }}
           >
             Descartar alterações
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={updateMutation.isPending}
-            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
-          >
-            Salvar preferências
           </Button>
         </div>
       </form>
@@ -286,6 +255,7 @@ export function ProfileSettingsPage() {
                     ['preferences', 'Interesses e ritmo'],
                   ]
                 : []),
+              ['saved-travelers', 'Viajantes salvos'],
               ['account', 'Conta'],
             ].map(([id, label]) => (
               <Link
@@ -318,6 +288,7 @@ export function ProfileSettingsPage() {
               resetNavigationGuard={resetNavigationGuard}
             />
           )}
+          {user ? <SavedTravelersSection /> : null}
           {user ? (
             <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
           ) : null}

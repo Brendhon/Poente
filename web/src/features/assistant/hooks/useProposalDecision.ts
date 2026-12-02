@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { savedTravelerKeys } from '@/features/profile';
 import { tripKeys } from '@/features/trips';
 import { decideProposal, type DecisionResult } from '../api/atlas-api';
 import type { ProposalBlock, ProposalDecisionBody } from '../model/atlas-types';
@@ -69,7 +70,16 @@ export function useProposalDecision(conversationId: string, card: ProposalBlock)
         if (result.card.items.some((item) => item.tripId)) {
           void queryClient.invalidateQueries({ queryKey: atlasKeys.history(conversationId) });
         }
-        await queryClient.invalidateQueries({ queryKey: tripKeys.all });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: tripKeys.all }),
+          result.card.items.some(
+            (item) =>
+              input.itemIds.includes(item.id) &&
+              item.preview.command.action === 'removeSavedTraveler',
+          )
+            ? queryClient.invalidateQueries({ queryKey: savedTravelerKeys.all })
+            : undefined,
+        ]);
       }
     },
   });

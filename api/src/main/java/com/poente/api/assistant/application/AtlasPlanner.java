@@ -11,6 +11,8 @@ import com.poente.api.places.domain.InvalidPlaceQueryException;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.*;
+import com.poente.api.trips.domain.port.SavedTravelerRepository.Page;
+import com.poente.api.trips.domain.port.SavedTravelerRepository.Source;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -66,6 +68,7 @@ public class AtlasPlanner {
         final Map<String, PlaceSearchResult> places = new HashMap<>();
         final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
+        final Set<Source> travelerSources = new LinkedHashSet<>();
         final Set<String> sentDays = new HashSet<>();
         /** Itinerary days already in the context, as the itinerary read returns them. */
         final List<Object> readDays = new ArrayList<>();
@@ -125,6 +128,9 @@ public class AtlasPlanner {
                     | ActivityNotFoundException
                     | InvalidActivityException
                     | InvalidTripException
+                    | com.poente.api.trips.domain.SavedTravelerNotFoundException
+                    | com.poente.api.trips.domain.TripNotFoundException
+                    | com.poente.api.trips.domain.TravelerNotFoundException
                     | TripDatesConflictWithActivitiesException
                     | UserProfileValidationException
                     | InvalidPlaceQueryException invalid) {
@@ -281,6 +287,9 @@ public class AtlasPlanner {
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
+        if (capability == Capability.travelerSources && data instanceof Page<?> page) {
+            page.items().stream().map(Source.class::cast).forEach(turn.travelerSources::add);
+        }
         if (capability == Capability.webSearch) turn.webSearched = true;
         // The planner reads the source titles only; the links go to the traveler in the sources
         // block.
@@ -336,8 +345,6 @@ public class AtlasPlanner {
 
     private Result onQuestion(PlanningTurn turn, PlanningStage stage, JsonNode n) {
         int offered = n.path("choices").size();
-        if (turn.trip != null && !turn.itineraryRead && offered > 0)
-            throw new Rejected(Rejection.UNGROUNDED_QUESTION);
         if (confirmationOnly(n.path("choices"))
                 && (stage != PlanningStage.GENERAL
                         || CONFIRMATION_TEXT.matcher(n.path("text").asString("")).find()))
@@ -349,6 +356,10 @@ public class AtlasPlanner {
         if (!Set.of("single", "multi").contains(mode)) throw new IllegalArgumentException();
         var labels = new ArrayList<String>();
         for (var v : array(n, "choices", 0, 8)) labels.add(label(v));
+        if (turn.trip != null && !turn.itineraryRead && offered > 0
+                && !groundedTravelerSources(turn, stage, labels)) {
+            throw new Rejected(Rejection.UNGROUNDED_QUESTION);
+        }
         // Choosing among same-titled activities may mean several of them, as the move allows.
         if (turn.intent == Intent.MOVE_ACTIVITY && labels.size() > 1) {
             // The planner may have read only the destination day; then the whole trip is checked.
@@ -365,6 +376,19 @@ public class AtlasPlanner {
             }
         }
         return question(prompt, mode, labels);
+    }
+
+    private static boolean groundedTravelerSources(PlanningTurn turn, PlanningStage stage, List<String> labels) {
+        if (stage != PlanningStage.GENERAL || turn.travelerSources.size() < 2) return false;
+        var matched = new HashSet<UUID>();
+        for (String label : labels) {
+            var lower = label.toLowerCase(Locale.ROOT);
+            var candidates = turn.travelerSources.stream()
+                    .filter(source -> lower.contains(source.name().toLowerCase(Locale.ROOT))).toList();
+            if (candidates.isEmpty()) return false;
+            candidates.forEach(source -> matched.add(source.id()));
+        }
+        return matched.size() >= 2;
     }
 
     private Result onOptions(PlanningTurn turn, JsonNode n) {
@@ -400,7 +424,8 @@ public class AtlasPlanner {
         var items = new ArrayList<Preview>();
         var moves = new ArrayList<Command>();
         var targets = new HashSet<String>();
-        for (var v : array(n, "items", 1, 12)) {
+        var planned = array(n, "items", 1, 12);
+        for (var v : planned) {
             var cmd = json.treeToValue(v, Command.class);
             attempt.capability = cmd.action();
             if (cmd.action() == null
@@ -408,6 +433,20 @@ public class AtlasPlanner {
                     || turn.intent == Intent.MOVE_ACTIVITY
                             && cmd.action() != Capability.moveActivities)
                 throw new IllegalArgumentException();
+            if (cmd.action() == Capability.importTravelers) {
+                if (n.path("items").size() != 1) throw new IllegalArgumentException("Review the imported group separately");
+                attempt.phase = "preview";
+                var review = tools.previewImport(turn.principal, turn.trip, cmd);
+                if (review.items().isEmpty()) {
+                    return new Result(List.of(), List.of(), review.full()
+                            ? "O grupo atingiu o limite de viajantes. Libere uma vaga para adicionar outra pessoa."
+                            : "Não há pessoas novas para adicionar dessa viagem. Você pode escolher outra viagem.");
+                }
+                return new Result(List.of(), review.items(), "Confira quem vai entrar no grupo e confirme as pessoas que deseja adicionar.");
+            }
+            if (cmd.action() == Capability.reuseTraveler && cmd.args().size() != 1) {
+                throw new IllegalArgumentException("Use importTravelers for groups from earlier trips");
+            }
             if (cmd.action() == Capability.moveActivities) cmd = withCanonicalIds(cmd);
             String target =
                     switch (cmd.action()) {
@@ -415,6 +454,8 @@ public class AtlasPlanner {
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
                                         .toString();
+                        case updateTraveler, removeTraveler ->
+                                UUID.fromString(cmd.args().required("travelerId").asString()).toString();
                         // A swap of two days is one move each way.
                         case moveActivities ->
                                 cmd.args().path("sourceDate").asString("")
@@ -440,6 +481,14 @@ public class AtlasPlanner {
             }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
+        }
+        long rosterChanges = items.stream()
+                .filter(i -> i.command().action() == Capability.addTraveler || i.command().action() == Capability.removeTraveler
+                        || i.command().action() == Capability.reuseTraveler)
+                .count();
+        if (rosterChanges > 1 || rosterChanges == 1 && items.stream().anyMatch(i ->
+                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"))) {
+            throw new IllegalArgumentException("Review one traveler count change at a time");
         }
         // Moves are previewed and confirmed together, so a card never mixes them with other edits.
         if (!moves.isEmpty() && !items.isEmpty()

@@ -1,9 +1,10 @@
+import { readApiError } from '@/shared/api/error-reader';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Card, CardContent } from '@/shared/ui';
-import type { TripMutationPayload } from '../api/trips-api';
+import type { CreateTripPayload } from '../api/trips-api';
 import { useCreateTripMutation } from '../hooks/useTripsQueries';
 import { getTripSaveErrorMessage } from '../model/trip-errors';
 import { TripForm, type TripFormSubmitHelpers } from '../ui/TripForm';
@@ -14,7 +15,7 @@ export function CreateTripPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   async function handleSubmit(
-    payload: TripMutationPayload,
+    payload: CreateTripPayload,
     { allowNextNavigation }: TripFormSubmitHelpers,
   ) {
     setSubmitError(null);
@@ -23,6 +24,14 @@ export function CreateTripPage() {
       allowNextNavigation();
       navigate(ROUTES.tripDetails(created.id));
     } catch (error) {
+      const parsed = readApiError(error);
+      if (
+        parsed.kind === 'api' &&
+        (parsed.code === 'TRAVELER_REVIEW_STALE' || parsed.status === 404) &&
+        payload.travelers?.some((item) => 'reuse' in item)
+      ) {
+        throw error;
+      }
       setSubmitError(getTripSaveErrorMessage(error));
     }
   }

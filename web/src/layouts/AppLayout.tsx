@@ -34,7 +34,8 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
   const showAvatarImage = Boolean(user?.pictureUrl) && failedPictureUrl !== user?.pictureUrl;
 
   const isOnOnboardingPage = location.pathname === ROUTES.onboarding;
-  const isOnProfilePage = location.pathname === ROUTES.profile;
+  const isOnProfilePage =
+    location.pathname === ROUTES.profile || location.pathname.startsWith(`${ROUTES.profile}/`);
 
   if (
     user &&

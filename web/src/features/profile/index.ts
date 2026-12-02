@@ -11,3 +11,14 @@ export { useUpdateUserProfileMutation, useUserProfileQuery } from './hooks/usePr
 export { needsOnboarding } from './model/profile-options';
 export { OnboardingPage } from './pages/OnboardingPage';
 export { ProfileSettingsPage } from './pages/ProfileSettingsPage';
+export {
+  getSavedTraveler,
+  listSavedTravelers,
+  type ReviewedTraveler,
+  type TravelerAgeGroup,
+  type TravelerCandidate,
+  type TravelerDetails,
+} from './api/saved-travelers-api';
+export { savedTravelerKeys, useSavedTravelers } from './hooks/useSavedTravelers';
+export { parseTravelerInterests } from './model/traveler-preferences';
+export { TravelerPreferenceFields, travelerPreferencesText } from './ui/TravelerPreferenceFields';
