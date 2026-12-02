@@ -142,28 +142,13 @@ Built on top of trips, profiles, and activities without breaking Phase 1–2 con
   trip-wide per-person estimate follows the trip headcount.
 
 ### Item lifecycle status
-- Added to `Activity` and `Option`: `idea` -> `quoted` -> `chosen` -> `booked`.
+- `Activity` progresses through `idea`, `quoted`, `chosen`, and `booked`.
 
-### Costs & automatic FX conversion
-- `Trip.defaultCurrency`: ISO currency code (e.g., `BRL`) for trip-wide totals.
-- Optional cost (`amount`, `currencyCode`) attached to activities and comparison options.
-- Automatic conversion into `Trip.defaultCurrency` via an outbound `ExchangeRateProvider` port in
-  `api/` backed by cached external exchange rates, computing total trip cost and per-person
-  breakdown. When the FX provider is unavailable, `web/` degrades gracefully by showing unconverted
-  totals grouped by currency.
-- **UNVERIFIED:** the specific free external FX rate provider to adapt behind
-  `ExchangeRateProvider` is not yet selected and should be settled in a short Mode 2 technical study
-  before implementing `AF-13`.
-
-### Decision slots, comparison options & conditions
-- **`DecisionSlot`:** a trip-scoped decision container (e.g., lodging in Lisbon, round-trip flight,
-  guided tour) holding multiple competing `Option` records before committing.
-- **`Option`:** candidate alternative tracking title, `source` (`agency` vs. `direct`), optional
-  place snapshot, cost (`amount`, `currencyCode`), lifecycle `status` (`idea..booked`), structured
-  `Conditions` (fare rules, baggage allowances, cancellation window, refundability, rescheduling
-  terms), and free-text notes.
-- **Promotion to itinerary:** marking an option as `chosen` or `booked` can promote or link it to an
-  itinerary `Activity`, keeping the itinerary clean while preserving compared quotes and conditions.
+### Trip budget
+- `Trip.defaultCurrency` is the ISO currency code for the trip budget. Activities can carry an
+  optional cost in that currency. A currency change must preserve the meaning of recorded amounts.
+- The budget sums recorded activity costs and divides that total by the trip headcount for the
+  per-traveler estimate.
 
 ### Assistant history
 - Conversations, messages, structured response blocks (`question`, `options`, `proposal`), and

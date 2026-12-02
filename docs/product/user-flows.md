@@ -115,11 +115,9 @@ overhead).
 
 ## 7. Rich Planning & Shareable Summary — Phase 3
 
-- **Costs:** view total trip cost and per-person breakdown automatically converted to
-  `Trip.defaultCurrency` (falling back to per-currency grouping if the FX provider is unavailable).
-- **Decision slots & options:** compare competing quotes (`agency` vs. `direct`) with structured
-  conditions (baggage, cancellation, refundability, rescheduling), update status (`idea..booked`),
-  and promote a chosen/booked option into an itinerary activity.
+- Enter an optional cost on each activity. The trip workspace shows the recorded total and
+  average per traveler in the [trip budget currency](./domain-model.md#trip-budget).
+
 ### Shareable summary
 
 Preview dates, destinations, itinerary, and costs before choosing **Copiar resumo**, then show

@@ -54,12 +54,9 @@ in natural language (`pt-BR`) like a real travel agent.
   relevant roster, ask when a person or activity is ambiguous, and preview the resulting
   participants before confirming a change from all travelers to a specific selection. Apply the
   same [participation rules](./domain-model.md#activity-participation) as the manual flow.
-- Compare `DecisionSlot` alternatives (`agency` vs. `direct`) with FX-converted total and
-  per-person costs.
-- Explain inclusions, fare rules, baggage allowances, cancellation windows, refundability, and
-  rescheduling conditions.
-- Support management of decision slots, options, conditions, and costs through proposals, and
-  follow the [shareable summary flow](./user-flows.md#shareable-summary).
+- Read the same [budget totals](./domain-model.md#trip-budget) shown in the trip workspace and
+  propose activity cost edits through the same use case as the manual flow.
+- Follow the [shareable summary flow](./user-flows.md#shareable-summary).
 
 ## Structured response protocol
 
