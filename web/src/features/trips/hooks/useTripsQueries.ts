@@ -1,3 +1,4 @@
+import { savedTravelerKeys, type ReviewedTraveler } from '@/features/profile';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createTrip,
@@ -7,6 +8,7 @@ import {
   listTripTravelers,
   saveTripTraveler,
   removeTripTraveler,
+  reuseTripTravelers,
   type TravelerPayload,
   updateTrip,
   type TripFilter,
@@ -49,8 +51,13 @@ export function useCreateTripMutation() {
 
   return useMutation({
     mutationFn: (payload: Parameters<typeof createTrip>[0]) => createTrip(payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: tripKeys.lists() });
+    onSuccess: async (_, payload) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: tripKeys.all }),
+        payload.travelers?.some((person) => 'saveForFuture' in person && person.saveForFuture)
+          ? queryClient.invalidateQueries({ queryKey: savedTravelerKeys.all })
+          : undefined,
+      ]);
     },
   });
 }
@@ -93,13 +100,22 @@ export function useTripTravelerMutation(tripId: string) {
   return useMutation({
     mutationFn: async (
       change:
-        { payload: TravelerPayload; id?: string; alreadyCounted?: boolean } | { remove: string },
+        | { payload: TravelerPayload; id?: string; alreadyCounted?: boolean }
+        | { remove: string }
+        | { reuse: ReviewedTraveler[]; alreadyCounted: boolean },
     ) => {
       if ('remove' in change) await removeTripTraveler(tripId, change.remove);
+      else if ('reuse' in change)
+        await reuseTripTravelers(tripId, change.reuse, change.alreadyCounted);
       else await saveTripTraveler(tripId, change.payload, change.id, change.alreadyCounted);
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: tripKeys.all });
+    onSuccess: async (_, change) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: tripKeys.all }),
+        'payload' in change && change.payload.saveForFuture
+          ? queryClient.invalidateQueries({ queryKey: savedTravelerKeys.all })
+          : undefined,
+      ]);
     },
   });
 }

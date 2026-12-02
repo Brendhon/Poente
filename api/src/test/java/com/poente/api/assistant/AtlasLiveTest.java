@@ -52,6 +52,7 @@ class AtlasLiveTest {
     @Autowired UpdateActivityUseCase updateActivity;
     @Autowired ProposalRepository proposals;
     @Autowired TripTravelersUseCase travelers;
+    @Autowired SavedTravelersUseCase savedTravelers;
 
     private static final String CANARY_TRIP = "Gramado Sigilo";
     private static final String CANARY_ACTIVITY = "Vinícola Canário";
@@ -487,6 +488,16 @@ class AtlasLiveTest {
                                 null, null),
                         refs,
                         seeds);
+        }
+        var companion = savedTravelers.create(principal, new TripTraveler.Details("Bia", "adult", "Prefere pausas"));
+        var oldStart = LocalDate.of(2024, 12, 21);
+        for (int year : List.of(2024, 2023)) {
+            var oldTrip = trips.execute(principal, new TripDetails("Natal de " + year, null,
+                    new TripCountry("BR", "Brasil"), List.of(), oldStart.withYear(year), oldStart.withYear(year), null));
+            var candidate = savedTravelers.candidate(principal, new SavedTravelersUseCase.Reference(null, companion.id()));
+            travelers.addSelections(principal, oldTrip.id(), List.of(new SavedTravelersUseCase.Selection(null, false,
+                    new SavedTravelersUseCase.Reviewed(candidate.reference(), candidate.details()))), false);
+            travelers.add(principal, oldTrip.id(), new TripTraveler.Details("Rui", "adult", null), false);
         }
         return new Fixture(
                 principal,

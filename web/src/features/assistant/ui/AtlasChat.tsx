@@ -55,6 +55,7 @@ export function AtlasChat({
   const [notice, setNotice] = useState('');
   const [archived, setArchived] = useState<Archived | null>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
+  const replyStatus = useRef<HTMLParagraphElement>(null);
 
   const last = turns.at(-1);
   const busy = live?.status === 'streaming' || last?.status === 'pending';
@@ -77,6 +78,7 @@ export function AtlasChat({
 
   function handleSend(draft: AtlasDraft) {
     setNotice('');
+    if (draft.choice) replyStatus.current?.focus({ preventScroll: true });
     void send({ ...draft, ...(focus ? { focus } : {}) });
   }
 
@@ -250,6 +252,8 @@ export function AtlasChat({
         <div className="border-t border-border-subtle px-4 pb-4 pt-3">
           <div className={cn(column, 'space-y-2')}>
             <p
+              ref={replyStatus}
+              tabIndex={-1}
               role="status"
               aria-live="polite"
               className={notice ? 'text-xs text-text-secondary' : 'sr-only'}

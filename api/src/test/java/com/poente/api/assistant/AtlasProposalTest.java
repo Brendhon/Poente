@@ -38,6 +38,45 @@ import tools.jackson.databind.*;
 /** Proposal cards: review, selection, confirmation, conflicts and writes only after confirming. */
 class AtlasProposalTest extends AtlasTestSupport {
     @Autowired TripTravelersUseCase travelers;
+    @Autowired SavedTravelersUseCase savedTravelers;
+    @Autowired CreateTripUseCase createTrip;
+
+    @Test
+    void reviewsEachImportedPersonAndPreservesTripCopiesWhenRemovingSavedProfiles() {
+        var conversation = store.create(owner.id(), null).id();
+        UUID target = proposeTrip(conversation);
+        var date = java.time.LocalDate.of(2024, 12, 21);
+        var source = createTrip.execute(principal(), new TripDetails("Natal", null, new TripCountry("BR", "Brasil"),
+                List.of(), date, date, null)).id();
+        var saved = savedTravelers.create(principal(), new TripTraveler.Details("Bia", null, "Pausas"));
+        var reference = new SavedTravelersUseCase.Reference(null, saved.id());
+        travelers.addSelections(principal(), source, List.of(new SavedTravelersUseCase.Selection(null, false,
+                new SavedTravelersUseCase.Reviewed(reference, saved.details()))), false);
+        travelers.add(principal(), source, new TripTraveler.Details("Rui", null, null), false);
+        var card = offer(conversation, """
+                [{"action":"importTravelers","args":{"sourceTripId":"%s"}}]
+                """.formatted(source));
+        assertThat(card.items()).hasSize(2);
+        assertThat(travelers.getRoster(principal(), target).travelers()).isEmpty();
+
+        savedTravelers.update(principal(), saved.id(), new TripTraveler.Details("Beatriz", null, "Pausas"));
+        var stale = proposals.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
+        assertThat(stale.stale()).isTrue();
+        var refreshed = (Card) stale.result();
+        assertThat(refreshed.items().getFirst().preview().after().path("name").asString()).isEqualTo("Beatriz");
+        var partial = (Card) proposals.decide(principal(), card.id(),
+                decision(refreshed, "confirm", refreshed.items().getFirst()), false).result();
+        assertThat(proposals.decide(principal(), card.id(),
+                decision(partial, "confirm", partial.items().getLast()), false).stale()).isFalse();
+        var removal = offer(conversation, """
+                [{"action":"removeSavedTraveler","args":{"travelerId":"%s"}}]
+                """.formatted(saved.id()));
+        assertThat(savedTravelers.get(principal(), saved.id()).details().name()).isEqualTo("Beatriz");
+        proposals.decide(principal(), removal.id(), decision(removal, "confirm", removal.items().getFirst()), false);
+        assertThatThrownBy(() -> savedTravelers.get(principal(), saved.id())).isInstanceOf(SavedTravelerNotFoundException.class);
+        assertThat(travelers.getRoster(principal(), target).travelers())
+                .extracting(person -> person.details().name()).containsExactly("Beatriz", "Rui");
+    }
 
     @Test
     void travelerAndActivityStatusProposalsUseConfirmedChanges() {

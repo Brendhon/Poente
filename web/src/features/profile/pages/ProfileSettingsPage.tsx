@@ -25,6 +25,7 @@ import {
   toUpdateProfilePayload,
   type ProfileFormValues,
 } from '../model/profile-form-schema';
+import { SavedTravelersSection } from '../ui/SavedTravelersSection';
 import { AccountSettings } from '../ui/AccountSettings';
 import {
   getProfileValidationIssues,
@@ -254,6 +255,7 @@ export function ProfileSettingsPage() {
                     ['preferences', 'Interesses e ritmo'],
                   ]
                 : []),
+              ['saved-travelers', 'Viajantes salvos'],
               ['account', 'Conta'],
             ].map(([id, label]) => (
               <Link
@@ -286,6 +288,7 @@ export function ProfileSettingsPage() {
               resetNavigationGuard={resetNavigationGuard}
             />
           )}
+          {user ? <SavedTravelersSection /> : null}
           {user ? (
             <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
           ) : null}

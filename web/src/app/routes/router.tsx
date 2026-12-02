@@ -67,6 +67,12 @@ const ProfileSettingsPage = lazyWithRetry(() =>
   })),
 );
 
+const SavedTravelerFormPage = lazyWithRetry(() =>
+  import('@/features/profile/pages/SavedTravelerFormPage').then((mod) => ({
+    default: mod.SavedTravelerFormPage,
+  })),
+);
+
 export const router = createBrowserRouter([
   {
     path: ROUTES.login,
@@ -81,6 +87,8 @@ export const router = createBrowserRouter([
           { path: ROUTES.home, element: <TripsDashboardPage /> },
           { path: ROUTES.onboarding, element: <OnboardingPage /> },
           { path: ROUTES.profile, element: <ProfileSettingsPage /> },
+          { path: ROUTES.savedTravelerNew, element: <SavedTravelerFormPage /> },
+          { path: ROUTES.savedTravelerEditPattern, element: <SavedTravelerFormPage /> },
           { path: ROUTES.tripNew, element: <CreateTripPage /> },
           { path: ROUTES.assistant, element: <AtlasPage /> },
           {

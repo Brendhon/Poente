@@ -37,6 +37,8 @@ import tools.jackson.databind.*;
 
 /** Planner guards outside moves: grounding, confirmations, advice, searches and repeated reads. */
 class AtlasPlannerGuardsTest extends AtlasTestSupport {
+    @Autowired TripTravelersUseCase travelerRosters;
+    @Autowired CreateTripUseCase createTrip;
     @Test
     void itinerarySuggestionUsesOwnerScheduleAndWritesNoProposal() {
         var c = store.create(owner.id(), null).id();
@@ -89,6 +91,37 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         assertThat(chat.reply(principal(), c, repeated, ignored -> {}).blocks()).isEmpty();
         // An identical repeated read is not executed again; the reply uses the first result.
         verify(places, times(1)).searchText(eq(principal()), any());
+    }
+
+    @Test
+    void choicesOfEarlierTripsAreGroundedWithoutReadingTheItinerary() {
+        var conversation = store.create(owner.id(), null).id();
+        proposeTrip(conversation);
+        var day = java.time.LocalDate.of(2024, 12, 21);
+        for (int year : List.of(2023, 2024)) {
+            var old = createTrip.execute(principal(), new TripDetails("Natal de " + year, null,
+                    new TripCountry("BR", "Brasil"), List.of(), day.withYear(year), day.withYear(year), null));
+            travelerRosters.add(principal(), old.id(), new TripTraveler.Details("Bia", null, null), false);
+        }
+        var readSources = step("""
+                {"type":"read","action":"travelerSources","args":{"query":"Natal"}}
+                """);
+        var options = step("""
+                {"type":"question","text":"Qual viagem?","mode":"single","choices":["Natal de 2024","Natal de 2023"]}
+                """);
+        planAnyStage().thenReturn(readSources, options);
+        var asked = chat.reply(principal(), conversation, turn(conversation, "Leva o grupo do Natal"), ignored -> {});
+        assertThat(asked.blocks()).singleElement().satisfies(block -> {
+            assertThat(block.path("type").asString()).isEqualTo("question");
+            assertThat(block.at("/choices/0/label").asString()).isEqualTo("Natal de 2024");
+        });
+
+        var ungrounded = step("""
+                {"type":"question","text":"Qual viagem?","mode":"single","choices":["Natal de 2024","Viagem inventada"]}
+                """);
+        planAnyStage().thenReturn(readSources, ungrounded, ungrounded);
+        var refused = chat.reply(principal(), conversation, turn(conversation, "Qual era o grupo?"), ignored -> {});
+        assertThat(refused.blocks()).isEmpty();
     }
 
     @Test

@@ -52,12 +52,19 @@ export function TripTravelersPage() {
           <CardContent className="pt-5">
             <TravelerRoster
               persisted
+              tripId={tripId}
               travelers={travelers.data.items}
               manualCount={travelers.data.manualTravelerCount}
               disabled={mutation.isPending}
               onDraftChange={setIsDirty}
               onSave={async (payload, id, alreadyCounted) => {
                 await mutation.mutateAsync({ payload, id, alreadyCounted });
+              }}
+              onPick={async (people, alreadyCounted) => {
+                await mutation.mutateAsync({
+                  reuse: people.map(({ reference, details }) => ({ reference, details })),
+                  alreadyCounted,
+                });
               }}
               onRemove={async (id) => {
                 await mutation.mutateAsync({ remove: id });

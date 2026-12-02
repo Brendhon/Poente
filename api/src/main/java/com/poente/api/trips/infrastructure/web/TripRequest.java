@@ -1,10 +1,10 @@
 package com.poente.api.trips.infrastructure.web;
 
+import com.poente.api.trips.application.SavedTravelersUseCase.Selection;
 import com.poente.api.trips.application.TripDetails;
 import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.TripCountry;
 import com.poente.api.trips.domain.TripProfile;
-import com.poente.api.trips.domain.TripTraveler;
 import com.poente.api.trips.infrastructure.web.TripTravelersController.Request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -50,12 +50,12 @@ public record TripRequest(
         @Size(max = TripProfile.TRAVELER_COUNT_MAX)
         List<@NotNull @Valid Request> travelers) {
 
-    List<TripTraveler.Details> toTravelerDetails() {
+    List<Selection> toTravelerSelections() {
         if (travelers == null) return List.of();
         if (travelers.stream().anyMatch(request -> Boolean.TRUE.equals(request.alreadyCounted()))) {
             throw new InvalidTripException("Send the remaining unnamed count when creating a trip");
         }
-        return travelers.stream().map(Request::toDetails).toList();
+        return travelers.stream().map(request -> request.toSelection(true)).toList();
     }
 
     TripDetails toDetails() {

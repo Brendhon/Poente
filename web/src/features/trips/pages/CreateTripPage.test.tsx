@@ -302,12 +302,20 @@ describe('CreateTripPage', () => {
     await user.click(screen.getByRole('button', { name: 'Viajantes' }));
     await user.type(screen.getByLabelText(/Viajantes sem nome/i), '2');
     await user.click(screen.getByRole('button', { name: 'Adicionar pessoa' }));
+    await user.click(screen.getByRole('button', { name: 'Cadastrar pessoa' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'Salvar para próximas viagens' }),
+    ).not.toBeChecked();
     await user.type(screen.getByLabelText(/Nome ou apelido/i), 'Vó');
     await user.selectOptions(screen.getByLabelText(/Faixa etária/i), 'older_adult');
     await user.click(screen.getByRole('button', { name: 'Adicionar à lista' }));
     expect(await screen.findByText('Vó')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Editar Vó' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Salvar para próximas viagens' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar viajante' }));
     expect(screen.getByText('3 viajantes · 1 com nome · 2 sem nome')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Identificar quem já está no grupo' }));
+    await user.click(screen.getByRole('button', { name: 'Cadastrar pessoa' }));
     await user.type(screen.getByLabelText(/Nome ou apelido/i), 'Maria');
     await user.click(screen.getByRole('button', { name: 'Salvar nome' }));
     expect(await screen.findByText('3 viajantes · 2 com nome · 1 sem nome')).toBeInTheDocument();
@@ -335,8 +343,14 @@ describe('CreateTripPage', () => {
       startDate: '2027-03-10',
       endDate: '2027-03-20',
       travelers: [
-        { name: 'Vó', ageGroup: 'older_adult', notes: null },
-        { name: 'Maria', ageGroup: null, notes: null },
+        {
+          name: 'Vó',
+          ageGroup: 'older_adult',
+          notes: null,
+          saveForFuture: true,
+          travelInterests: [],
+        },
+        { name: 'Maria', ageGroup: null, notes: null, saveForFuture: false, travelInterests: [] },
       ],
       profile: {
         travelerCount: 1,
@@ -347,6 +361,51 @@ describe('CreateTripPage', () => {
         groupConstraints: 'Evitar muitas escadas',
       },
     });
+  });
+
+  it('reviews an earlier roster before staging only the selected people', async () => {
+    const user = userEvent.setup();
+    const source = {
+      id: 'old',
+      name: 'Natal em família',
+      startDate: '2024-12-21',
+      endDate: '2024-12-26',
+    };
+    const candidate = (name: string, id: string) => ({
+      personKey: id,
+      reference: { sourceTripId: source.id, travelerId: id },
+      details: { name, ageGroup: null, notes: null },
+    });
+    const response = (data: unknown, config: InternalAxiosRequestConfig) => ({
+      data,
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+    const writes = vi.fn();
+    apiClient.defaults.adapter = async (config) => {
+      if (config.url === '/profile/saved-travelers')
+        return response({ items: [], total: 0, page: 0, size: 20 }, config);
+      if (config.url === '/trips/traveler-sources')
+        return response({ items: [source], total: 1, size: 20, page: 0 }, config);
+      if (config.url === '/trips/old/travelers/reuse-preview')
+        return response([candidate('Rui', 'rui'), candidate('Bia', 'bia')], config);
+      writes(config);
+      return response({ id: 'new' }, config);
+    };
+
+    renderCreatePage();
+    await user.click(screen.getByRole('button', { name: 'Viajantes' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar pessoa' }));
+    await user.click(screen.getByRole('button', { name: 'Usar viajantes de outra viagem' }));
+    await user.click(await screen.findByRole('button', { name: /Natal em família/ }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Rui' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar 1 pessoa' }));
+
+    expect(await screen.findByText('Bia')).toBeInTheDocument();
+    expect(screen.queryByText('Rui')).not.toBeInTheDocument();
+    expect(writes).not.toHaveBeenCalled();
   });
 
   it('validates invalid travelerCount, keeps section open on errors, and guards dirty profile changes', async () => {

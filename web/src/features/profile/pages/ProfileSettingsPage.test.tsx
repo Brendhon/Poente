@@ -21,6 +21,14 @@ import {
 import type { UserProfile } from '../api/profile-api';
 import { ProfileSettingsPage } from './ProfileSettingsPage';
 
+const emptySavedResponse = (config: InternalAxiosRequestConfig) => ({
+  data: { items: [], total: 0, page: 0, size: 20 },
+  status: 200,
+  statusText: 'OK',
+  headers: new AxiosHeaders(),
+  config,
+});
+
 const originalAdapter = apiClient.defaults.adapter;
 const OriginalRequest = globalThis.Request;
 
@@ -95,6 +103,7 @@ async function setupAccountDeletion({
   const deletion = vi.fn();
   let challengeCount = 0;
   apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
     function response(data: unknown, status = 200) {
       return { data, status, statusText: String(status), headers: new AxiosHeaders(), config };
     }
@@ -163,6 +172,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -213,6 +223,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -279,6 +290,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },
@@ -328,6 +340,7 @@ describe('ProfileSettingsPage', () => {
     setupAuthSession();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === '/profile/saved-travelers') return emptySavedResponse(config);
       if (config.url === '/auth/me') {
         return {
           data: { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null },

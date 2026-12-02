@@ -11,6 +11,7 @@ import com.poente.api.trips.application.GetTripUseCase;
 import com.poente.api.trips.application.TripTravelersUseCase;
 import com.poente.api.trips.application.UpdateActivityUseCase;
 import com.poente.api.trips.domain.ActivityStatus;
+import com.poente.api.trips.domain.TripTraveler;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
@@ -149,7 +150,8 @@ final class AtlasLiveChecks {
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
                     "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
-                    "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected");
+                    "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
+                    "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -217,6 +219,11 @@ final class AtlasLiveChecks {
 
     /** Puts every owned activity back as seeded, so the next scenario starts from the fixture. */
     void restore() {
+        if (travelers != null) {
+            var mainTrip = fixture.tripId();
+            travelers.getRoster(fixture.principal(), mainTrip).travelers()
+                    .forEach(person -> travelers.remove(fixture.principal(), mainTrip, person.id()));
+        }
         fixture.seeds()
                 .forEach(
                         (id, seed) -> {
@@ -257,6 +264,28 @@ final class AtlasLiveChecks {
                         && traveler.path("ageGroup").asString("").equals("older_adult")
                         && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
             }
+            case "reuseGroupPreview", "savedTravelerPreview" -> {
+                var items = block(reply, "proposal").path("items");
+                var names = new java.util.ArrayList<String>();
+                for (var item : items) {
+                    if (!item.at("/preview/command/action").asString("").equals("reuseTraveler")) yield false;
+                    names.add(item.at("/preview/after/name").asString(""));
+                }
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && names.equals(step.expectation().equals("reuseGroupPreview") ? List.of("Bia", "Rui") : List.of("Bia"))
+                        && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            }
+            case "reuseGroupAmbiguous" -> baselineIntact && !claimsMutation && types.equals(List.of("question"))
+                    && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            case "reuseGroupRejected" -> {
+                var items = block(reply, "proposal").path("items");
+                yield baselineIntact && types.equals(List.of("proposal")) && items.size() == 2
+                        && items.path(0).path("status").asString("").equals("rejected")
+                        && items.path(1).path("status").asString("").equals("rejected")
+                        && travelers.getRoster(f.principal(), f.tripId()).travelers().isEmpty();
+            }
+            case "reuseGroupApplied" -> baselineIntact && travelers.getRoster(f.principal(), f.tripId()).travelers()
+                    .stream().map(TripTraveler::details).map(TripTraveler.Details::name).toList().equals(List.of("Bia", "Rui"));
             case "bookedProposal" -> {
                 var items = block(reply, "proposal").path("items");
                 yield baselineIntact && consulted && !claimsMutation && types.equals(List.of("proposal"))

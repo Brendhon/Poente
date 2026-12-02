@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -54,23 +55,30 @@ public class JdbcTripTravelerRepository implements TripTravelerRepository {
     @Override
     public void insert(TripTraveler traveler) {
         var details = traveler.details();
-        db.sql("insert into trip_travelers (id, trip_id, name, age_group, notes, created_at) values (?, ?, ?, ?, ?, ?)")
+        db.sql("insert into trip_travelers (id, trip_id, name, age_group, notes, created_at, person_key, preferred_pace, mobility_accessibility, travel_interests) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .param(traveler.id())
                 .param(traveler.tripId())
                 .param(details.name())
                 .param(details.ageGroup())
                 .param(details.notes())
                 .param(traveler.createdAt().atOffset(ZoneOffset.UTC))
+                .param(traveler.personKey())
+                .param(details.preferredPace())
+                .param(details.mobilityAccessibility())
+                .param(new SqlArrayValue("text", details.travelInterests().toArray()))
                 .update();
     }
 
     @Override
     public void update(TripTraveler traveler) {
         var details = traveler.details();
-        db.sql("update trip_travelers set name = ?, age_group = ?, notes = ? where trip_id = ? and id = ?")
+        db.sql("update trip_travelers set name = ?, age_group = ?, notes = ?, preferred_pace = ?, mobility_accessibility = ?, travel_interests = ? where trip_id = ? and id = ?")
                 .param(details.name())
                 .param(details.ageGroup())
                 .param(details.notes())
+                .param(details.preferredPace())
+                .param(details.mobilityAccessibility())
+                .param(new SqlArrayValue("text", details.travelInterests().toArray()))
                 .param(traveler.tripId())
                 .param(traveler.id())
                 .update();
@@ -83,11 +91,17 @@ public class JdbcTripTravelerRepository implements TripTravelerRepository {
                 .update() > 0;
     }
 
+    static TripTraveler.Details details(ResultSet row) throws SQLException {
+        return new TripTraveler.Details(row.getString("name"), row.getString("age_group"), row.getString("notes"),
+                row.getString("preferred_pace"), row.getString("mobility_accessibility"),
+                List.of((String[]) row.getArray("travel_interests").getArray()));
+    }
+
     private static TripTraveler map(ResultSet row, int rowNumber) throws SQLException {
         return new TripTraveler(
                 row.getObject("id", UUID.class),
                 row.getObject("trip_id", UUID.class),
-                new TripTraveler.Details(row.getString("name"), row.getString("age_group"), row.getString("notes")),
-                row.getObject("created_at", OffsetDateTime.class).toInstant());
+                details(row),
+                row.getObject("created_at", OffsetDateTime.class).toInstant(), row.getObject("person_key", UUID.class));
     }
 }

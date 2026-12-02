@@ -108,6 +108,9 @@ public class AtlasSnapshot {
             field(out, "viajante " + traveler.id(), details.name());
             field(out, "faixa etária", details.ageGroup());
             field(out, "notas do viajante", details.notes());
+            field(out, "ritmo do viajante", details.preferredPace());
+            field(out, "mobilidade do viajante", details.mobilityAccessibility());
+            if (!details.travelInterests().isEmpty()) field(out, "interesses do viajante", details.travelInterests());
         }
         field(out, "grupo", profile.groupComposition());
         field(out, "orçamento", profile.budgetTier());

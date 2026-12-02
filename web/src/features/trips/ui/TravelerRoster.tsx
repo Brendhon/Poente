@@ -1,20 +1,23 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Plus } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import {
+  parseTravelerInterests,
+  TravelerPreferenceFields,
+  travelerPreferencesText,
+  type TravelerCandidate,
+} from '@/features/profile';
 import { readApiError } from '@/shared/api/error-reader';
-import { Button, ConfirmDialog, Field, Input, Select, Textarea } from '@/shared/ui';
-import type { TravelerAgeGroup, TravelerDto, TravelerPayload } from '../api/trips-api';
+import { Button, ConfirmDialog } from '@/shared/ui';
+import type { DraftTraveler, TravelerPayload } from '../api/trips-api';
 import { TRIP_TRAVELER_COUNT_MAX } from '../model/trip-form-schema';
 
-const AGE_GROUPS: Record<TravelerAgeGroup, string> = {
-  child: '0 a 12 anos',
-  teen: '13 a 17 anos',
-  adult: '18 a 59 anos',
-  older_adult: '60 anos ou mais',
-};
+import { TravelerPicker } from './TravelerPicker';
 
 interface Props {
-  travelers: readonly TravelerDto[];
+  travelers: readonly DraftTraveler[];
+  tripId?: string;
+  onPick: (people: TravelerCandidate[], alreadyCounted: boolean) => Promise<void> | void;
   manualCount?: number | null;
   onSave: (payload: TravelerPayload, id?: string, alreadyCounted?: boolean) => Promise<void> | void;
   onRemove: (id: string) => Promise<void> | void;
@@ -33,6 +36,8 @@ function getTravelerError(error: unknown) {
 
 export function TravelerRoster({
   travelers,
+  tripId,
+  onPick,
   manualCount,
   onSave,
   onRemove,
@@ -40,10 +45,12 @@ export function TravelerRoster({
   persisted,
   onDraftChange,
 }: Props) {
-  const [editor, setEditor] = useState<{ traveler?: TravelerDto; alreadyCounted?: boolean } | null>(
-    null,
-  );
-  const [removing, setRemoving] = useState<TravelerDto | null>(null);
+  const [editor, setEditor] = useState<{
+    traveler?: DraftTraveler;
+    alreadyCounted?: boolean;
+  } | null>(null);
+  const [picker, setPicker] = useState<{ alreadyCounted: boolean } | null>(null);
+  const [removing, setRemoving] = useState<DraftTraveler | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [removePending, setRemovePending] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -53,9 +60,22 @@ export function TravelerRoster({
   const unnamed = manualCount ?? 0;
   const total = travelers.length + unnamed;
 
-  function openEditor(trigger: HTMLButtonElement, traveler?: TravelerDto, alreadyCounted = false) {
+  function openEditor(
+    trigger: HTMLButtonElement,
+    traveler?: DraftTraveler,
+    alreadyCounted = false,
+  ) {
     opener.current = trigger;
     setEditor({ traveler, alreadyCounted });
+  }
+
+  function openPicker(trigger: HTMLButtonElement, alreadyCounted = false) {
+    opener.current = trigger;
+    setPicker({ alreadyCounted });
+  }
+
+  function restoreFocus() {
+    (opener.current?.isConnected ? opener.current : addButton.current)?.focus();
   }
 
   async function handleRemove() {
@@ -89,25 +109,25 @@ export function TravelerRoster({
             >
               <div className="min-w-0 flex-1 basis-28">
                 <p className="wrap-anywhere text-sm font-medium">{traveler.name}</p>
-                {traveler.ageGroup && (
-                  <p className="text-xs text-text-secondary">{AGE_GROUPS[traveler.ageGroup]}</p>
+                {traveler.reuseUnavailable && (
+                  <p className="text-xs text-warning">Pessoa indisponível para reaproveitar</p>
                 )}
-                {traveler.notes && (
-                  <p className="line-clamp-2 wrap-anywhere text-xs text-text-secondary">
-                    {traveler.notes}
-                  </p>
-                )}
+                <p className="wrap-anywhere text-xs text-text-secondary">
+                  {travelerPreferencesText(traveler)}
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={disabled || removePending}
-                  aria-label={`Editar ${traveler.name}`}
-                  onClick={(event) => openEditor(event.currentTarget, traveler)}
-                >
-                  Editar
-                </Button>
+                {!traveler.reuse && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disabled || removePending}
+                    aria-label={`Editar ${traveler.name}`}
+                    onClick={(event) => openEditor(event.currentTarget, traveler)}
+                  >
+                    Editar
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -137,7 +157,7 @@ export function TravelerRoster({
           variant="secondary"
           leftIcon={<Plus aria-hidden="true" size={16} />}
           disabled={disabled || total >= TRIP_TRAVELER_COUNT_MAX}
-          onClick={(event) => openEditor(event.currentTarget)}
+          onClick={(event) => openPicker(event.currentTarget)}
         >
           Adicionar pessoa
         </Button>
@@ -146,7 +166,7 @@ export function TravelerRoster({
             type="button"
             variant="secondary"
             disabled={disabled}
-            onClick={(event) => openEditor(event.currentTarget, undefined, true)}
+            onClick={(event) => openPicker(event.currentTarget, true)}
           >
             Identificar quem já está no grupo
           </Button>
@@ -154,6 +174,21 @@ export function TravelerRoster({
       </div>
       {total >= TRIP_TRAVELER_COUNT_MAX && (
         <p className="text-sm text-text-secondary">O grupo atingiu o limite de viajantes.</p>
+      )}
+      {picker && (
+        <TravelerPicker
+          tripId={tripId}
+          knownKeys={new Set(travelers.map((traveler) => traveler.personKey ?? traveler.id))}
+          alreadyCounted={picker.alreadyCounted}
+          capacity={picker.alreadyCounted ? 1 : TRIP_TRAVELER_COUNT_MAX - total}
+          onPick={(people) => onPick(people, picker.alreadyCounted)}
+          onCreate={() => {
+            setEditor({ alreadyCounted: picker.alreadyCounted });
+            setPicker(null);
+          }}
+          onClose={() => setPicker(null)}
+          restoreFocus={restoreFocus}
+        />
       )}
       {editor && (
         <TravelerEditor
@@ -165,9 +200,7 @@ export function TravelerRoster({
             onDraftChange?.(false);
             setEditor(null);
           }}
-          restoreFocus={() =>
-            (opener.current?.isConnected ? opener.current : addButton.current)?.focus()
-          }
+          restoreFocus={restoreFocus}
         />
       )}
       {persisted && (
@@ -204,16 +237,17 @@ function TravelerEditor({
   onClose,
   restoreFocus,
 }: Pick<Props, 'onSave' | 'onDraftChange'> & {
-  traveler?: TravelerDto;
+  traveler?: DraftTraveler;
   alreadyCounted?: boolean;
   onClose: () => void;
   restoreFocus: () => void;
 }) {
-  const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(traveler?.name ?? '');
-  const [ageGroup, setAgeGroup] = useState<TravelerAgeGroup | ''>(traveler?.ageGroup ?? '');
-  const [notes, setNotes] = useState(traveler?.notes ?? '');
+  const [details, setDetails] = useState<TravelerPayload>(
+    traveler ?? { name: '', ageGroup: null, notes: null },
+  );
+  const [interestText, setInterestText] = useState(details.travelInterests?.join(', ') ?? '');
+  const [saveForFuture, setSaveForFuture] = useState(Boolean(traveler?.saveForFuture));
   const [nameError, setNameError] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -222,16 +256,29 @@ function TravelerEditor({
     event.preventDefault();
     event.stopPropagation();
     if (pending) return;
-    if (!name.trim()) {
+    if (!details.name.trim()) {
       setNameError(true);
       nameInput.current?.focus();
+      return;
+    }
+    const interests = parseTravelerInterests(interestText);
+    if (!interests) {
+      setError('Use até 20 interesses, com no máximo 50 caracteres cada.');
       return;
     }
     setPending(true);
     setError(null);
     try {
       await onSave(
-        { name: name.trim(), ageGroup: ageGroup || null, notes: notes.trim() || null },
+        {
+          name: details.name.trim(),
+          ageGroup: details.ageGroup,
+          notes: details.notes?.trim() || null,
+          preferredPace: details.preferredPace,
+          mobilityAccessibility: details.mobilityAccessibility,
+          travelInterests: interests,
+          ...(traveler && traveler.saveForFuture === undefined ? {} : { saveForFuture }),
+        },
         traveler?.id,
         alreadyCounted,
       );
@@ -285,54 +332,31 @@ function TravelerEditor({
                 {error}
               </p>
             )}
-            <Field
-              htmlFor={`${id}-name`}
-              label="Nome ou apelido"
-              required
-              error={nameError ? 'Informe um nome ou apelido.' : undefined}
-            >
-              <Input
-                ref={nameInput}
-                autoFocus={!traveler}
-                value={name}
-                maxLength={100}
-                disabled={pending}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (nameError && event.target.value.trim()) setNameError(false);
-                }}
-                onBlur={() => {
-                  if (name.length && !name.trim()) setNameError(true);
-                }}
-              />
-            </Field>
-            <Field htmlFor={`${id}-age`} label="Faixa etária (opcional)">
-              <Select
-                value={ageGroup}
-                disabled={pending}
-                onChange={(event) => setAgeGroup(event.target.value as TravelerAgeGroup | '')}
-              >
-                <option value="">Não informada</option>
-                {Object.entries(AGE_GROUPS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              htmlFor={`${id}-notes`}
-              label="Preferências e necessidades (opcional)"
-              hint="Anote algo sobre ritmo, mobilidade ou interesses."
-            >
-              <Textarea
-                value={notes}
-                rows={3}
-                maxLength={500}
-                disabled={pending}
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            </Field>
+            <TravelerPreferenceFields
+              value={details}
+              onChange={(value) => {
+                setDetails(value);
+                if (value.name.trim()) setNameError(false);
+              }}
+              interestText={interestText}
+              onInterestChange={setInterestText}
+              disabled={pending}
+              nameError={nameError ? 'Informe um nome ou apelido.' : undefined}
+              nameInput={nameInput}
+              autoFocus={!traveler}
+            />
+            {(!traveler || traveler.saveForFuture !== undefined) && (
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-accent-solid focus-visible:ring-2 focus-visible:ring-accent-text"
+                  checked={saveForFuture}
+                  disabled={pending}
+                  onChange={(event) => setSaveForFuture(event.target.checked)}
+                />
+                Salvar para próximas viagens
+              </label>
+            )}
             <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
               <Button type="submit" isLoading={pending}>
                 {traveler

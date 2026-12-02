@@ -7,6 +7,9 @@ import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
+import com.poente.api.trips.application.SavedTravelersUseCase.Reference;
+import com.poente.api.trips.application.SavedTravelersUseCase.Reviewed;
+import com.poente.api.trips.application.SavedTravelersUseCase.Selection;
 import com.poente.api.trips.domain.*;
 import java.time.*;
 import java.util.*;
@@ -33,6 +36,7 @@ public class AtlasActions {
     private final UpdateUserProfileUseCase updateProfile;
     private final MoveActivitiesUseCase move;
     private final TripTravelersUseCase travelers;
+    private final SavedTravelersUseCase savedTravelers;
     private final AiProvider ai;
     private final ObjectMapper json;
 
@@ -53,6 +57,7 @@ public class AtlasActions {
             UpdateUserProfileUseCase updateProfile,
             MoveActivitiesUseCase move,
             TripTravelersUseCase travelers,
+            SavedTravelersUseCase savedTravelers,
             AiProvider ai,
             ObjectMapper json) {
         this.profile = profile;
@@ -71,6 +76,7 @@ public class AtlasActions {
         this.updateProfile = updateProfile;
         this.move = move;
         this.travelers = travelers;
+        this.savedTravelers = savedTravelers;
         this.ai = ai;
         this.json = json;
     }
@@ -85,6 +91,8 @@ public class AtlasActions {
         profile("dados do viajante", Scope.ANY),
         trip("viagem e perfil", Scope.TRIP),
         travelers("args {}; lista nominal com travelerId, nome, faixa etária e notas", Scope.TRIP),
+        savedTravelers("args {page?}; viajantes salvos da conta, incluindo Eu", Scope.ANY),
+        travelerSources("args {query, page?}; viagens encerradas com viajantes, por nome", Scope.TRIP),
         itinerary(
                 "args {} ou {date: AAAA-MM-DD}; devolve até 7 dias com IDs das atividades",
                 Scope.TRIP),
@@ -108,6 +116,9 @@ public class AtlasActions {
                 Scope.TRIP),
         deleteTrip("exclusão dedicada", Scope.TRIP),
         addTraveler("name, ageGroup (child,teen,adult,older_adult), notes, alreadyCounted (true só para identificar vaga sem nome); faixa e notas opcionais", Scope.TRIP),
+        reuseTraveler("travelerId lido em savedTravelers; inclui a pessoa na viagem", Scope.TRIP),
+        importTravelers("sourceTripId lido em travelerSources; propõe o grupo para revisão pessoa a pessoa", Scope.TRIP),
+        removeSavedTraveler("travelerId de savedTravelers; remove da lista salva e preserva as viagens", Scope.ANY),
         updateTraveler("travelerId da lista e campos alterados: name, ageGroup, notes", Scope.TRIP),
         removeTraveler("travelerId da lista", Scope.TRIP),
         updateProfile(
@@ -137,13 +148,14 @@ public class AtlasActions {
 
         public boolean readOnly() {
             return acceptsEmptyRead()
+                    || this == travelerSources
                     || this == placesText
                     || this == placesNearby
                     || this == webSearch;
         }
 
         boolean acceptsEmptyRead() {
-            return this == profile || this == trip || this == travelers || this == itinerary || this == previousPlaces;
+            return this == profile || this == savedTravelers || this == trip || this == travelers || this == itinerary || this == previousPlaces;
         }
 
         boolean available(UUID trip) {
@@ -228,6 +240,16 @@ public class AtlasActions {
                 var data = editable(v.details(), TripTraveler.Details.class);
                 return data.put("travelerId", v.id().toString());
             }).toList();
+            case savedTravelers -> {
+                var page = savedTravelers.list(p, a.path("page").asInt(0), 20);
+                yield Map.of("self", savedTravelers.self(p), "items", page.items(), "total", page.total(),
+                        "page", page.page(), "size", page.size());
+            }
+            case travelerSources -> {
+                String query = a.path("query").asString("").strip();
+                if (query.isEmpty() || query.length() > 100) throw new IllegalArgumentException("Expected a trip name");
+                yield savedTravelers.sources(p, query, a.path("page").asInt(0), 20);
+            }
             case itinerary -> {
                 var plan = itinerary.execute(p, t);
                 var start =
@@ -412,6 +434,8 @@ public class AtlasActions {
                 ActivityNotFoundException.class,
                 InvalidActivityException.class,
                 TravelerNotFoundException.class,
+                SavedTravelerNotFoundException.class,
+                TripNotFoundException.class,
                 InvalidTripException.class,
                 TripDatesConflictWithActivitiesException.class
             })
@@ -454,6 +478,25 @@ public class AtlasActions {
                     result.put("effectiveTravelerCount", checked.profile().effectiveTravelerCount(named));
                 }
                 after = result;
+            }
+            case reuseTraveler -> {
+                var person = savedTravelers.candidate(p, reuseReference(c));
+                var group = travelers.getRoster(p, t);
+                if (group.travelers().stream().anyMatch(existing -> existing.identity().equals(person.personKey()))) {
+                    throw new InvalidTripException("This person is already on the trip");
+                }
+                var result = editable(person.details(), TripTraveler.Details.class);
+                if (patch.has("sourceTrip")) result.set("sourceTrip", patch.get("sourceTrip"));
+                int count = group.travelers().size();
+                group.trip().profile().validateTravelerCount(count + 1);
+                result.put("remainingTravelerCapacity", TripProfile.TRAVELER_COUNT_MAX
+                        - Objects.requireNonNullElse(group.trip().profile().effectiveTravelerCount(count), 0));
+                after = result;
+            }
+            case removeSavedTraveler -> {
+                if (patch.size() != 1) throw new IllegalArgumentException("Only travelerId is allowed");
+                var person = savedTravelers.get(p, UUID.fromString(patch.required("travelerId").asString()));
+                before = editable(person.details(), TripTraveler.Details.class);
             }
             case addTraveler, updateTraveler, removeTraveler -> {
                 var group = travelers.getRoster(p, t);
@@ -588,6 +631,52 @@ public class AtlasActions {
         return new Preview(c, before, after);
     }
 
+    private static Reference reuseReference(Command command) {
+        var args = command.args();
+        UUID source = args.hasNonNull("sourceTripId") ? UUID.fromString(args.required("sourceTripId").asString()) : null;
+        return new Reference(source, UUID.fromString(args.required("travelerId").asString()));
+    }
+
+    public record ImportPreview(List<Preview> items, boolean full) {}
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true,
+            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public ImportPreview previewImport(AuthPrincipal p, UUID tripId, Command command) {
+        check(tripId, command);
+        if (command.args().size() != 1) throw new IllegalArgumentException("Only sourceTripId is allowed");
+        UUID sourceId = UUID.fromString(command.args().required("sourceTripId").asString());
+        if (sourceId.equals(tripId)) throw new InvalidTripException("A trip cannot import its own travelers");
+        var group = travelers.getRoster(p, tripId);
+        var known = group.travelers().stream().map(TripTraveler::identity).collect(Collectors.toSet());
+        int remaining = TripProfile.TRAVELER_COUNT_MAX - Objects.requireNonNullElse(
+                group.trip().profile().effectiveTravelerCount(group.travelers().size()), 0);
+        var sourceRoster = savedTravelers.source(p, sourceId);
+        if (sourceRoster.isEmpty()) return new ImportPreview(List.of(), false);
+        var sourceTrip = trip.execute(p, sourceId);
+        var source = json.createObjectNode().put("name", sourceTrip.name())
+                .put("startDate", sourceTrip.startDate().toString()).put("endDate", sourceTrip.endDate().toString());
+        source.set("alreadyOnTrip", json.valueToTree(sourceRoster.stream()
+                .filter(person -> known.contains(person.personKey())).map(person -> person.details().name()).toList()));
+        if (remaining == 0) return new ImportPreview(List.of(), true);
+        var results = sourceRoster.stream().filter(person -> !known.contains(person.personKey()))
+                .map(person -> {
+                    var args = json.createObjectNode().put("sourceTripId", sourceId.toString())
+                            .put("travelerId", person.reference().travelerId().toString());
+                    args.set("sourceTrip", source);
+                    var fields = editable(person.details(), TripTraveler.Details.class);
+                    fields.put("remainingTravelerCapacity", remaining);
+                    fields.set("sourceTrip", source);
+                    return new Preview(new Command(Capability.reuseTraveler, args), json.createObjectNode(), fields);
+                }).toList();
+        return new ImportPreview(results, false);
+    }
+
+    public void applyTravelerReuse(AuthPrincipal p, UUID tripId, List<Preview> reviewed) {
+        travelers.addSelections(p, tripId, reviewed.stream().map(item ->
+                new Selection(null, false, new Reviewed(reuseReference(item.command()), json.treeToValue(
+                        editable(item.after(), TripTraveler.Details.class), TripTraveler.Details.class)))).toList(), false);
+    }
+
     public UUID apply(AuthPrincipal p, UUID t, Preview v, boolean overlaps) {
         var c = v.command();
         switch (c.action()) {
@@ -604,6 +693,10 @@ public class AtlasActions {
             case updateTraveler -> travelers.update(p, t,
                     UUID.fromString(c.args().required("travelerId").asString()),
                     json.treeToValue(v.after(), TripTraveler.Details.class));
+            case reuseTraveler -> applyTravelerReuse(p, t, List.of(v));
+            case removeSavedTraveler -> savedTravelers.removeReviewed(p,
+                    UUID.fromString(c.args().required("travelerId").asString()),
+                    json.treeToValue(v.before(), TripTraveler.Details.class));
             case removeTraveler -> travelers.remove(p, t,
                     UUID.fromString(c.args().required("travelerId").asString()));
             case updateProfile ->

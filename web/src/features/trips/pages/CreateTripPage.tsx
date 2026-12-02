@@ -1,3 +1,4 @@
+import { readApiError } from '@/shared/api/error-reader';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -23,6 +24,14 @@ export function CreateTripPage() {
       allowNextNavigation();
       navigate(ROUTES.tripDetails(created.id));
     } catch (error) {
+      const parsed = readApiError(error);
+      if (
+        parsed.kind === 'api' &&
+        (parsed.code === 'TRAVELER_REVIEW_STALE' || parsed.status === 404) &&
+        payload.travelers?.some((item) => 'reuse' in item)
+      ) {
+        throw error;
+      }
       setSubmitError(getTripSaveErrorMessage(error));
     }
   }

@@ -8,7 +8,9 @@ export const ACTION_LABELS: Record<ProposalAction, string> = {
   deleteTrip: 'Excluir viagem',
   addTraveler: 'Adicionar viajante',
   updateTraveler: 'Editar viajante',
-  removeTraveler: 'Remover viajante',
+  removeTraveler: 'Remover da viagem',
+  reuseTraveler: 'Adicionar viajante',
+  removeSavedTraveler: 'Remover dos viajantes salvos',
   createActivity: 'Nova atividade',
   updateActivity: 'Alterar atividade',
   deleteActivity: 'Excluir atividade',
@@ -149,9 +151,15 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     return changes;
   }
   const isDelete =
-    action === 'deleteTrip' || action === 'deleteActivity' || action === 'removeTraveler';
+    action === 'deleteTrip' ||
+    action === 'deleteActivity' ||
+    action === 'removeTraveler' ||
+    action === 'removeSavedTraveler';
   const isCreate =
-    action === 'createTrip' || action === 'createActivity' || action === 'addTraveler';
+    action === 'createTrip' ||
+    action === 'createActivity' ||
+    action === 'addTraveler' ||
+    action === 'reuseTraveler';
   const source = isDelete ? before : after;
   const changesRoster = action === 'addTraveler' || action === 'removeTraveler';
   const changes = Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {

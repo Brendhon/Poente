@@ -216,6 +216,9 @@ class AccountDeletionIntegrationTest {
     private OwnedData createOwnedData(Session session) {
         UUID tripId = UUID.randomUUID();
         UUID activityId = UUID.randomUUID();
+        UUID savedId = UUID.randomUUID();
+        db.update("INSERT INTO saved_travelers (id, owner_user_id, name) VALUES (?, ?, ?)",
+                savedId, session.id(), "Viajante " + savedId);
         db.update("INSERT INTO user_profiles (user_id, created_at, updated_at) VALUES (?, now(), now())", session.id());
         db.update("""
                 INSERT INTO trips (id, owner_user_id, name, country_code, country_name,
@@ -226,7 +229,7 @@ class AccountDeletionIntegrationTest {
                 INSERT INTO trip_activities (id, trip_id, type, title, start_date, end_date, created_at, updated_at)
                 VALUES (?, ?, 'leisure', ?, CURRENT_DATE, CURRENT_DATE, now(), now())
                 """, activityId, tripId, "Atividade " + activityId);
-        return new OwnedData(session.id(), tripId, activityId);
+        return new OwnedData(session.id(), tripId, activityId, savedId);
     }
 
     private void assertData(OwnedData data, boolean present) {
@@ -234,6 +237,8 @@ class AccountDeletionIntegrationTest {
                 .isEqualTo(present);
         assertThat(db.queryForObject(
                         "SELECT EXISTS (SELECT 1 FROM user_profiles WHERE user_id = ?)", Boolean.class, data.userId()))
+                .isEqualTo(present);
+        assertThat(db.queryForObject("SELECT EXISTS (SELECT 1 FROM saved_travelers WHERE id = ?)", Boolean.class, data.savedId()))
                 .isEqualTo(present);
         assertThat(db.queryForObject("SELECT EXISTS (SELECT 1 FROM trips WHERE id = ?)", Boolean.class, data.tripId()))
                 .isEqualTo(present);
@@ -244,5 +249,5 @@ class AccountDeletionIntegrationTest {
 
     private record Session(UUID id, String bearer) {}
 
-    private record OwnedData(UUID userId, UUID tripId, UUID activityId) {}
+    private record OwnedData(UUID userId, UUID tripId, UUID activityId, UUID savedId) {}
 }

@@ -5,12 +5,15 @@ import com.poente.api.trips.application.CreateTripUseCase;
 import com.poente.api.trips.application.DeleteTripUseCase;
 import com.poente.api.trips.application.GetTripUseCase;
 import com.poente.api.trips.application.ListTripsUseCase;
+import com.poente.api.trips.application.SavedTravelersUseCase;
 import com.poente.api.trips.application.TripCalendar;
 import com.poente.api.trips.application.TripTravelersUseCase;
 import com.poente.api.trips.application.UpdateTripUseCase;
 import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.Trip;
 import com.poente.api.trips.domain.TripFilter;
+import com.poente.api.trips.domain.port.SavedTravelerRepository.Page;
+import com.poente.api.trips.domain.port.SavedTravelerRepository.Source;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,6 +53,7 @@ public class TripController {
     private final UpdateTripUseCase updateTripUseCase;
     private final DeleteTripUseCase deleteTripUseCase;
     private final TripCalendar tripCalendar;
+    private final SavedTravelersUseCase savedTravelers;
     private final TripTravelersUseCase travelers;
 
     public TripController(
@@ -58,7 +62,7 @@ public class TripController {
             GetTripUseCase getTripUseCase,
             UpdateTripUseCase updateTripUseCase,
             DeleteTripUseCase deleteTripUseCase,
-            TripCalendar tripCalendar, TripTravelersUseCase travelers) {
+            TripCalendar tripCalendar, TripTravelersUseCase travelers, SavedTravelersUseCase savedTravelers) {
         this.createTripUseCase = createTripUseCase;
         this.listTripsUseCase = listTripsUseCase;
         this.getTripUseCase = getTripUseCase;
@@ -66,19 +70,20 @@ public class TripController {
         this.deleteTripUseCase = deleteTripUseCase;
         this.tripCalendar = tripCalendar;
         this.travelers = travelers;
+        this.savedTravelers = savedTravelers;
     }
 
     @PostMapping
     @Operation(summary = "Create a trip")
     public ResponseEntity<TripResponse> createTrip(
             @AuthenticationPrincipal AuthPrincipal principal, @Valid @RequestBody TripRequest request) {
-        var roster = request.toTravelerDetails();
-        Trip trip = createTripUseCase.execute(principal, request.toDetails(), roster);
+        var created = createTripUseCase.executeWithTravelers(principal, request.toDetails(), request.toTravelerSelections());
+        Trip trip = created.trip();
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}")
                 .buildAndExpand(trip.id())
                 .toUri();
-        return ResponseEntity.created(location).body(TripResponse.from(trip, tripCalendar.resolve(null), roster.size()));
+        return ResponseEntity.created(location).body(TripResponse.from(trip, tripCalendar.resolve(null), created.namedCount()));
     }
 
     @GetMapping
@@ -109,6 +114,16 @@ public class TripController {
         var result = listTripsUseCase.execute(principal, filter, referenceDate, page, size);
         var counts = travelers.countsForTrips(result.items());
         return TripPageResponse.from(result, referenceDate, counts);
+    }
+
+    @GetMapping("/traveler-sources")
+    @Operation(summary = "List owned, ended trips that have named travelers to reuse")
+    public Page<Source> travelerSources(@AuthenticationPrincipal AuthPrincipal principal,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        if (q.length() > 100) throw new com.poente.api.trips.domain.InvalidTripException("Trip name query is too long");
+        return savedTravelers.sources(principal, q, page, size);
     }
 
     @GetMapping("/{tripId}")

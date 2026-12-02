@@ -4,6 +4,7 @@ import {
   updateUserProfile,
   type UpdateUserProfilePayload,
 } from '../api/profile-api';
+import { savedTravelerKeys } from './useSavedTravelers';
 import { profileKeys } from './profile-query-keys';
 
 export function useUserProfileQuery(enabled = true) {
@@ -23,6 +24,7 @@ export function useUpdateUserProfileMutation() {
     mutationFn: (payload: UpdateUserProfilePayload) => updateUserProfile(payload),
     onSuccess: (updatedProfile) => {
       queryClient.setQueryData(profileKeys.detail(), updatedProfile);
+      void queryClient.invalidateQueries({ queryKey: savedTravelerKeys.all });
     },
   });
 }

@@ -5,7 +5,9 @@ import com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictExcept
 import com.poente.api.trips.domain.ActivityNotFoundException;
 import com.poente.api.trips.domain.InvalidActivityException;
 import com.poente.api.trips.domain.InvalidTripException;
+import com.poente.api.trips.domain.SavedTravelerNotFoundException;
 import com.poente.api.trips.domain.TravelerNotFoundException;
+import com.poente.api.trips.domain.TravelerReviewStaleException;
 import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
 import java.util.Map;
@@ -37,6 +39,18 @@ public class TripsExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleTravelerNotFound(TravelerNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ApiErrorResponse("Not Found", "TRAVELER_NOT_FOUND", "Traveler not found"));
+    }
+
+    @ExceptionHandler(SavedTravelerNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleSavedTravelerNotFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("Not Found", "SAVED_TRAVELER_NOT_FOUND", "Saved traveler not found"));
+    }
+
+    @ExceptionHandler(TravelerReviewStaleException.class)
+    public ResponseEntity<ApiErrorResponse> handleTravelerReviewStale() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse("Conflict", "TRAVELER_REVIEW_STALE", "Traveler details changed since review"));
     }
 
     @ExceptionHandler(TripDatesConflictWithActivitiesException.class)

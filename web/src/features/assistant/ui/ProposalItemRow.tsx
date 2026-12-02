@@ -31,6 +31,8 @@ const ACTION_ICONS: Record<ProposalAction, LucideIcon> = {
   addTraveler: UserPlus,
   updateTraveler: UserRoundPen,
   removeTraveler: UserMinus,
+  reuseTraveler: UserPlus,
+  removeSavedTraveler: UserMinus,
   updateProfile: UserRound,
 };
 
@@ -91,7 +93,9 @@ export function ProposalItemRow({
           <Icon
             className={cn(
               'mt-0.5 h-4 w-4 shrink-0',
-              action.startsWith('delete') ? 'text-danger' : 'text-accent-text',
+              action.startsWith('delete') || action === 'removeSavedTraveler'
+                ? 'text-danger'
+                : 'text-accent-text',
             )}
             aria-hidden="true"
           />
@@ -125,6 +129,10 @@ export function ProposalItemRow({
           ))}
         </dl>
       ) : null}
+
+      {action === 'removeSavedTraveler' && (
+        <p className="text-xs text-text-secondary">As cópias nas viagens serão preservadas.</p>
+      )}
 
       {decidable && moveConflicts(item).length > 0 ? (
         <p className="text-xs text-warning">Cria conflito de horário com outra atividade.</p>

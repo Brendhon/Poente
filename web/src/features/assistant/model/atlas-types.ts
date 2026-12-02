@@ -51,6 +51,8 @@ export type ProposalAction =
   | 'addTraveler'
   | 'updateTraveler'
   | 'removeTraveler'
+  | 'reuseTraveler'
+  | 'removeSavedTraveler'
   | 'createActivity'
   | 'updateActivity'
   | 'deleteActivity'

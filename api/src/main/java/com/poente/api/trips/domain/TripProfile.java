@@ -58,7 +58,7 @@ public record TripProfile(
         return withTravelerCount(travelerCount == 1 ? null : travelerCount - 1);
     }
 
-    private static List<String> normalizeInterests(List<String> raw) {
+    static List<String> normalizeInterests(List<String> raw) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }
