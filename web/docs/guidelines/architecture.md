@@ -45,7 +45,7 @@ app | layouts -> features | pages -> shared
   directly outside `shared/environment/runtime-config.ts`, and never put secrets in `VITE_*`
   variables. When adding a new `VITE_*` variable, update `shared/environment/runtime-config.ts`,
   `src/vite-env.d.ts`, `web/.env.example`, `web/docker/Dockerfile`, `web/docker/scripts/build.sh`,
-  `web/docker/docker-compose.yml`, `.github/workflows/ci.yml`, and `web/README.md` together.
+  `web/docker/docker-compose.yml`, `.github/workflows/ci-cd.yml`, and `web/README.md` together.
 - **Read credentials on every request**, never cached inside a stale client instance, so sign-in
   or sign-out in another tab takes effect immediately. Public auth routes omit the bearer header.
 - **A `401` on any protected path ends the session**: clear user-scoped storage keys and redirect
