@@ -64,6 +64,9 @@ const PACE_ICONS: Record<TravelPace, LucideIcon> = {
 const FOCUS_RING_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas';
 
+const RADIO_FOCUS_RING_CLASS =
+  'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-text has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-bg-canvas';
+
 export interface BirthAndMobilityFieldsProps {
   register: UseFormRegister<ProfileFormValues>;
   control: Control<ProfileFormValues>;
@@ -121,27 +124,32 @@ export function BirthAndMobilityFields({
             <div
               role="radiogroup"
               aria-label="Mobilidade e acessibilidade"
-              className="grid gap-2.5"
+              className="grid gap-2.5 sm:grid-cols-2"
             >
               {MOBILITY_ACCESSIBILITY_OPTIONS.map((option) => {
                 const Icon = MOBILITY_ICONS[option.value];
                 const isSelected = field.value === option.value;
                 return (
-                  <button
+                  <label
                     key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={disabled}
-                    onClick={() => field.onChange(option.value)}
                     className={cn(
                       'flex min-h-11 w-full cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors duration-150 motion-reduce:transition-none',
-                      FOCUS_RING_CLASS,
+                      RADIO_FOCUS_RING_CLASS,
                       isSelected
                         ? 'border-accent-solid bg-accent-soft text-text-primary'
                         : 'border-border-subtle bg-bg-elevated/60 text-text-primary hover:border-border-strong hover:bg-bg-elevated',
                     )}
                   >
+                    <input
+                      type="radio"
+                      className="sr-only"
+                      name={field.name}
+                      value={option.value}
+                      checked={isSelected}
+                      disabled={disabled}
+                      onBlur={field.onBlur}
+                      onChange={() => field.onChange(option.value)}
+                    />
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -161,7 +169,7 @@ export function BirthAndMobilityFields({
                         {option.description}
                       </span>
                     </span>
-                  </button>
+                  </label>
                 );
               })}
             </div>
@@ -287,8 +295,8 @@ export function TravelPaceFields({
       className="space-y-3"
       disabled={disabled}
     >
+      <legend className="text-sm font-medium text-text-primary">Ritmo preferido</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <legend className="text-sm font-medium text-text-primary">Ritmo preferido</legend>
         <Controller
           name="preferredPace"
           control={control}
@@ -323,21 +331,26 @@ export function TravelPaceFields({
               const Icon = PACE_ICONS[option.value];
               const isSelected = field.value === option.value;
               return (
-                <button
+                <label
                   key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  disabled={disabled}
-                  onClick={() => field.onChange(option.value)}
                   className={cn(
                     'flex min-h-11 w-full cursor-pointer flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors duration-150 motion-reduce:transition-none',
-                    FOCUS_RING_CLASS,
+                    RADIO_FOCUS_RING_CLASS,
                     isSelected
                       ? 'border-accent-solid bg-accent-soft text-text-primary'
                       : 'border-border-subtle bg-bg-elevated/60 text-text-primary hover:border-border-strong hover:bg-bg-elevated',
                   )}
                 >
+                  <input
+                    type="radio"
+                    className="sr-only"
+                    name={field.name}
+                    value={option.value}
+                    checked={isSelected}
+                    disabled={disabled}
+                    onBlur={field.onBlur}
+                    onChange={() => field.onChange(option.value)}
+                  />
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -353,7 +366,7 @@ export function TravelPaceFields({
                   <span className="text-xs leading-relaxed text-text-secondary">
                     {option.description}
                   </span>
-                </button>
+                </label>
               );
             })}
           </div>
