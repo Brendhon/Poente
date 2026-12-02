@@ -135,20 +135,16 @@ describe('ApiReadinessProvider & ApiWakeupOverlay', () => {
     expect(screen.getByTestId('readiness-status')).toHaveTextContent('waking');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('heading', { name: 'Acordando o Poente…' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Preparando o Poente…' })).toBeInTheDocument();
     expect(
-      screen.getByText(/Para manter o Poente gratuito, nosso servidor tira um cochilo/),
+      screen.getByText(/Quando fica um tempo sem uso, o servidor entra em repouso/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Passando um café para o servidor abrir os olhos…'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Ligando o servidor…')).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_500);
     });
-    expect(
-      screen.getByText('Desdobrando os mapas e tirando a poeira da bússola…'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Carregando seus roteiros…')).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(API_HEALTH_RETRY_DELAY_MS * 3);
@@ -192,12 +188,12 @@ describe('ApiReadinessProvider & ApiWakeupOverlay', () => {
 
     expect(screen.getByTestId('readiness-status')).toHaveTextContent('unavailable');
     expect(
-      screen.getByRole('heading', { name: 'O Poente dormiu pesado hoje' }),
+      screen.getByRole('heading', { name: 'O servidor demorou para responder' }),
     ).toBeInTheDocument();
     expect(onWaitResult).toHaveBeenCalledWith(false);
 
     shouldSucceed = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar acordar de novo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -278,7 +274,7 @@ describe('ApiReadinessProvider & ApiWakeupOverlay', () => {
     });
 
     expect(screen.getByTestId('readiness-status')).toHaveTextContent('waking');
-    expect(screen.getByRole('heading', { name: 'Acordando o Poente…' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Preparando o Poente…' })).toBeInTheDocument();
 
     sleepMode = false;
     await act(async () => {

@@ -6,10 +6,9 @@ import { Button } from './Button';
 import { cn } from './cn';
 
 const WAKING_PHRASES = [
-  'Passando um café para o servidor abrir os olhos…',
-  'Desdobrando os mapas e tirando a poeira da bússola…',
-  'Aquecendo os motores para o próximo roteiro…',
-  'Quase lá — conferindo o passaporte na nuvem…',
+  'Ligando o servidor…',
+  'Carregando seus roteiros…',
+  'Quase pronto, só mais um instante…',
 ] as const;
 
 const PHRASE_ROTATION_MS = 3_500;
@@ -98,7 +97,7 @@ function WakingStatusBody() {
     <div className="mt-6 space-y-4">
       <Dialog.Title asChild>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
-          Acordando o Poente…
+          Preparando o Poente…
         </h1>
       </Dialog.Title>
 
@@ -112,8 +111,8 @@ function WakingStatusBody() {
       </p>
 
       <Dialog.Description className="text-sm leading-relaxed text-text-secondary">
-        Para manter o Poente gratuito, nosso servidor tira um cochilo quando ninguém está por aqui.
-        Ele costuma acordar em uns 15 segundos — já estamos tentando de novo automaticamente.
+        Quando fica um tempo sem uso, o servidor entra em repouso. Em cerca de 15 segundos tudo
+        volta ao normal — você não precisa recarregar a página.
       </Dialog.Description>
 
       <div
@@ -174,13 +173,13 @@ export function ApiWakeupOverlay() {
             <div role="alert" className="mt-6 space-y-4">
               <Dialog.Title asChild>
                 <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
-                  O Poente dormiu pesado hoje
+                  O servidor demorou para responder
                 </h1>
               </Dialog.Title>
 
               <Dialog.Description className="text-sm leading-relaxed text-text-secondary">
-                O servidor demorou mais do que o esperado para acordar. Pode ser um cochilo mais
-                fundo na nuvem ou sua conexão oscilando.
+                Não conseguimos conectar agora. Verifique sua conexão e tente novamente em alguns
+                segundos.
               </Dialog.Description>
 
               <div className="pt-2">
@@ -190,7 +189,7 @@ export function ApiWakeupOverlay() {
                   onClick={retry}
                   leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
                 >
-                  Tentar acordar de novo
+                  Tentar novamente
                 </Button>
               </div>
             </div>
