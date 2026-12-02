@@ -15,6 +15,29 @@ Documentação de implantação em produção do **Poente** no **Google Cloud Ru
 
 ---
 
+## Deploy Contínuo (GitHub Actions)
+
+O workflow [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) executa o CI em `push` e `pull_request` para `main` e `dev`, e executa o CD somente na `main`:
+
+- **Gatilho seletivo por módulo:** em `push` para `main`, o job `changes` detecta alterações em `api/**` e `web/**`. Cada módulo só é publicado e implantado se o próprio gate (`api` ou `web`) e o job `deploy` passarem.
+- **Redeploy manual:** `workflow_dispatch` na `main` aceita os inputs `deploy_api` e `deploy_web` para reimplantar sem alteração de código.
+- **Autenticação sem chave JSON:** os jobs de deploy usam **Workload Identity Federation (OIDC)** (`github-pool` / `github-provider`, restrito a `refs/heads/main`) assumindo a conta `github-actions-deploy` com `roles/artifactregistry.writer`, `roles/run.developer` e `roles/iam.serviceAccountUser` nas contas de runtime dos serviços.
+- **Tag fixa pela versão:** os próprios scripts `build.sh` e `push.sh` leem a versão de `api/pom.xml` e `web/package.json` (nunca `:latest`), portanto incremente a versão do módulo antes de mesclar na `main` para não sobrescrever a tag anterior no Artifact Registry.
+
+### Variáveis do repositório no GitHub (`Actions → Variables`)
+
+| Variável | Finalidade |
+|---|---|
+| `GCP_PROJECT_ID` | ID do projeto GCP (`triphold`) |
+| `GCP_REGION` | Região do Cloud Run e Artifact Registry (`southamerica-east1`) |
+| `GCP_ARTIFACT_REGISTRY` | Caminho do repositório Docker (`southamerica-east1-docker.pkg.dev/triphold/poente`) |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Resource name completo do provider OIDC (`projects/.../providers/github-provider`) |
+| `GCP_SERVICE_ACCOUNT` | E-mail da service account de deploy (`github-actions-deploy@triphold.iam.gserviceaccount.com`) |
+| `VITE_API_BASE_URL` | URL pública da `poente-api` (build arg público do `web`) |
+| `VITE_GOOGLE_CLIENT_ID` | Client ID público do OAuth Google (build arg público do `web`) |
+
+---
+
 ## Publicação Manual de Imagens
 
 ### 1. Autenticar `gcloud` e Docker (uma vez por máquina)
