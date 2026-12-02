@@ -37,11 +37,16 @@ Após remover ou consolidar migrations, rode `./mvnw -ntp clean spotless:apply v
 
 ## Variáveis de Ambiente Principais
 
+Para desenvolvimento local, copie [`.env.example`](./.env.example) para `api/.env` (ignorado pelo Git) e preencha só o que precisar. Deixe comentadas as chaves sem valor: uma chave vazia substitui o padrão do `application.yml` por `""`.
+
 | Variável | Padrão (dev) | Obrigatória em `prod` | Descrição |
 | :--- | :--- | :---: | :--- |
 | `PORT` / `SERVER_PORT` | `8080` | Não | Porta HTTP da API (`PORT` tem precedência sobre `SERVER_PORT`) |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `poente` | Sim | Endereço e nome do banco PostgreSQL |
-| `DB_USER` / `DB_PASSWORD` | `poente` / `poente` | Sim | Credenciais do banco |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | `localhost` / `5438` / `poente` | Sim¹ | Endereço e nome do banco PostgreSQL |
+| `DB_URL` | — | Não¹ | URL JDBC completa; substitui `DB_HOST`/`DB_PORT`/`DB_NAME` quando o banco exige parâmetros, como o Neon (`jdbc:postgresql://<host-direto>/<banco>?sslmode=require`, sem o host `-pooler`) |
+| `DB_USER` / `DB_PASSWORD` | `poente` / `poente` | Sim | Credenciais do banco (também usadas com `DB_URL`) |
+| `HIKARI_MIN_IDLE` / `HIKARI_MAX_POOL_SIZE` | `5` / `20` (em `prod`: `0` / `5`) | Não | Pool de conexões; em `prod` nenhuma conexão ociosa fica aberta, para o banco serverless poder suspender |
+| `HIKARI_IDLE_TIMEOUT` / `HIKARI_MAX_LIFETIME` / `HIKARI_CONNECTION_TIMEOUT` | padrão do Hikari (em `prod`: `60000` / `240000` / `15000` ms) | Não | Tempos do pool em `prod`; o tempo de vida curto renova conexões derrubadas quando o banco suspende |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | **Sim** | Origens permitidas para o front-end |
 | `SESSION_JWT_SECRET` | valor de dev | **Sim** | Segredo de assinatura do JWT de sessão |
 | `GOOGLE_CLIENT_ID` | valor de dev | **Sim** | Client ID OAuth2 do Google Sign-In |
@@ -50,9 +55,10 @@ Após remover ou consolidar migrations, rode `./mvnw -ntp clean spotless:apply v
 | `GEMINI_PLAN_MODEL` / `GEMINI_PLAN_THINKING_LEVEL` | `gemini-4-hydrogen` / `LOW` | Não | Modelo do planejamento (decide ações, propostas e perguntas) |
 | `GEMINI_REPLY_MODEL` / `GEMINI_REPLY_THINKING_LEVEL` | `gemini-4-hydrogen` / `MEDIUM` | Não | Modelo das respostas em prosa |
 | `GEMINI_DEEP_PLAN_MODEL` / `GEMINI_DEEP_PLAN_THINKING_LEVEL` / `GEMINI_DEEP_REPLY_MODEL` / `GEMINI_DEEP_REPLY_THINKING_LEVEL` | `gemini-4-hydrogen` / `HIGH` | Não | Modo **Caprichado**: substitui só o planejamento e a resposta; se só um for definido, ele serve aos dois; os dois vazios escondem o modo |
-
 | `GOOGLE_PLACES_API_KEY` | vazio | **Sim** | Chave da Google Places API v1 (servidor) |
 | `SPRING_PROFILES_ACTIVE` | — | `prod` | Desabilita Swagger/OpenAPI e exige segredos |
+
+¹ Em `prod`, informe `DB_HOST`/`DB_PORT`/`DB_NAME` **ou** `DB_URL`.
 
 Cada nível (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`, `XHIGH`) precisa ser aceito pelo seu modelo (o `gemini-4-hydrogen` rejeita `MINIMAL`); vazio mantém o padrão do modelo. As rotas por operação ficam em `app.gemini.routes` no [application.yml](src/main/resources/application.yml).
 
