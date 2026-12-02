@@ -18,7 +18,8 @@ public record Trip(
         LocalDate endDate,
         TripProfile profile,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        String defaultCurrency) {
 
     public static final int NAME_MIN_LENGTH = 3;
     public static final int NAME_MAX_LENGTH = 100;
@@ -58,7 +59,12 @@ public record Trip(
         if (endDate.isBefore(startDate)) {
             throw new InvalidTripException("endDate must be on or after startDate");
         }
+        defaultCurrency = TripBudget.currency(defaultCurrency == null ? TripBudget.DEFAULT_CURRENCY : defaultCurrency).getCurrencyCode();
         profile = profile == null ? TripProfile.empty() : profile;
+    }
+
+    public int currencyFractionDigits() {
+        return TripBudget.currency(defaultCurrency).getDefaultFractionDigits();
     }
 
     public TripStatus status(LocalDate today) {
@@ -74,7 +80,8 @@ public record Trip(
             LocalDate newStartDate,
             LocalDate newEndDate,
             TripProfile newProfile,
-            Instant now) {
+            Instant now,
+            String currency) {
         return new Trip(
                 id,
                 ownerUserId,
@@ -86,7 +93,8 @@ public record Trip(
                 newEndDate,
                 newProfile,
                 createdAt,
-                now);
+                now,
+                currency);
     }
 
     private static List<String> normalizeDestinations(List<String> raw) {

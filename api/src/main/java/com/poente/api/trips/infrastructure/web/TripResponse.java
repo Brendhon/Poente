@@ -25,7 +25,9 @@ public record TripResponse(
                 String status,
         TripProfileResponse profile,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        @Schema(example = "BRL") String defaultCurrency,
+        @Schema(example = "2") int currencyFractionDigits) {
 
     static TripResponse from(Trip trip, LocalDate today, int namedTravelerCount) {
         return new TripResponse(
@@ -39,6 +41,8 @@ public record TripResponse(
                 trip.status(today).name().toLowerCase(Locale.ROOT),
                 TripProfileResponse.from(trip.profile(), namedTravelerCount),
                 trip.createdAt(),
-                trip.updatedAt());
+                trip.updatedAt(),
+                trip.defaultCurrency(),
+                trip.currencyFractionDigits());
     }
 }

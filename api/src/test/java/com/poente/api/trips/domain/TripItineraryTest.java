@@ -30,7 +30,7 @@ class TripItineraryTest {
                 DAY_3,
                 TripProfile.empty(),
                 BASE_TIME,
-                BASE_TIME);
+                BASE_TIME, null);
 
         Activity hotel = activity(
                 tripId,
@@ -64,7 +64,7 @@ class TripItineraryTest {
                 tripId, ActivityType.FOOD, "Café", DAY_1, DAY_1, LocalTime.of(14, 0), null, 8);
 
         TripItinerary itinerary = TripItinerary.assemble(
-                trip, List.of(coffeeStartOnly, lunch, museum, morningLong, untimed, multiDayTour, singleDayAccommodation, hotel));
+                trip, List.of(coffeeStartOnly, lunch, museum, morningLong, untimed, multiDayTour, singleDayAccommodation, hotel), 0);
 
         assertThat(itinerary.days()).hasSize(3);
 
@@ -117,9 +117,9 @@ class TripItineraryTest {
                 DAY_2,
                 TripProfile.empty(),
                 BASE_TIME,
-                BASE_TIME);
+                BASE_TIME, null);
 
-        TripItinerary empty = TripItinerary.assemble(trip, List.of());
+        TripItinerary empty = TripItinerary.assemble(trip, List.of(), 0);
         assertThat(empty.days()).hasSize(2);
         assertThat(empty.days()).allSatisfy(day -> {
             assertThat(day.banners()).isEmpty();
@@ -138,7 +138,7 @@ class TripItineraryTest {
         Activity s1 = activity(tripId, ActivityType.FOOD, "S1", DAY_2, DAY_2, LocalTime.of(10, 0), null, 4);
         Activity s2 = activity(tripId, ActivityType.OTHER, "S2", DAY_2, DAY_2, LocalTime.of(10, 0), LocalTime.of(11, 0), 5);
 
-        TripItinerary itinerary = TripItinerary.assemble(trip, List.of(c, b, a, s2, s1));
+        TripItinerary itinerary = TripItinerary.assemble(trip, List.of(c, b, a, s2, s1), 0);
 
         ItineraryDay d1 = itinerary.days().get(0);
         assertThat(d1.timedItems().get(0).conflictingActivityIds()).containsExactly(b.id(), c.id());
@@ -179,6 +179,6 @@ class TripItineraryTest {
                 null,
                 null,
                 createdAt,
-                createdAt);
+                createdAt, null);
     }
 }

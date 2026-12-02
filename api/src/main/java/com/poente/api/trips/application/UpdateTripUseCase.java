@@ -3,6 +3,7 @@ package com.poente.api.trips.application;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.Trip;
+import com.poente.api.trips.domain.TripBudget.CurrencyLocked;
 import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
 import com.poente.api.trips.domain.TripProfile;
@@ -68,7 +69,11 @@ public class UpdateTripUseCase {
                 details.startDate(),
                 details.endDate(),
                 profile,
-                Instant.now(clock));
+                Instant.now(clock),
+                details.defaultCurrency() == null ? existing.defaultCurrency() : details.defaultCurrency());
+        if (!updated.defaultCurrency().equals(existing.defaultCurrency()) && activityRepository.hasRecordedCosts(existing.id())) {
+            throw new CurrencyLocked();
+        }
         long affectedActivitiesCount =
                 activityRepository.countOutsideDateRange(existing.id(), updated.startDate(), updated.endDate());
         if (affectedActivitiesCount > 0) {

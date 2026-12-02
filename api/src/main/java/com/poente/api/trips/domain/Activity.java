@@ -1,5 +1,6 @@
 package com.poente.api.trips.domain;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,7 +24,8 @@ public record Activity(
         String notes,
         ActivityStatus status,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        BigDecimal costAmount) {
 
     public static final int TITLE_MIN_LENGTH = 1;
     public static final int TITLE_MAX_LENGTH = 200;
@@ -84,7 +86,8 @@ public record Activity(
             LocalTime newStartTime,
             LocalTime newEndTime,
             String newNotes,
-            Instant now) {
+            Instant now,
+            BigDecimal newCostAmount) {
         return new Activity(
                 id,
                 tripId,
@@ -99,13 +102,14 @@ public record Activity(
                 newNotes,
                 status,
                 createdAt,
-                now);
+                now,
+                newCostAmount);
     }
 
     public Activity withStatus(ActivityStatus newStatus, Instant now) {
         if (status == newStatus) return this;
         return new Activity(id, tripId, type, subType, title, place, startDate, endDate,
-                startTime, endTime, notes, newStatus, createdAt, now);
+                startTime, endTime, notes, newStatus, createdAt, now, costAmount);
     }
 
     public void ensureWithinTripDates(LocalDate tripStartDate, LocalDate tripEndDate) {

@@ -101,7 +101,8 @@ class TripTest {
                 END,
                 END,
                 newProfile,
-                later);
+                later,
+                original.defaultCurrency());
 
         assertThat(updated.id()).isEqualTo(original.id());
         assertThat(updated.ownerUserId()).isEqualTo(original.ownerUserId());
@@ -126,7 +127,7 @@ class TripTest {
                 end,
                 null,
                 now,
-                now);
+                now, null);
     }
 
     private static Trip trip(TripCountry country) {
@@ -142,6 +143,6 @@ class TripTest {
                 END,
                 null,
                 now,
-                now);
+                now, null);
     }
 }

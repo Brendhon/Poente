@@ -220,7 +220,7 @@ public class AtlasPlanner {
                             : (turn.repeatedMoveRead || turn.reads >= 3
                                     ? PlanningStage.MOVE_RESOLUTION
                                     : PlanningStage.MOVE_DECISION);
-            case ITINERARY_ADVICE ->
+            case ITINERARY_ADVICE, ACTIVITY_COST ->
                     turn.itineraryRead ? PlanningStage.GENERAL : PlanningStage.ITINERARY_LOOKUP;
             case DESTINATION_INFO ->
                     turn.webSearched ? PlanningStage.GENERAL : PlanningStage.WEB_LOOKUP;

@@ -6,6 +6,7 @@ import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { resolveConflictingTitles } from '../model/itinerary-formatters';
 import {
   formatLocalIsoDate,
@@ -308,6 +309,31 @@ export function TripWorkspacePage() {
         />
       ) : (
         <>
+          <section
+            aria-label="Orçamento da viagem"
+            className="space-y-2 rounded-xl border border-border-subtle bg-bg-surface p-4"
+          >
+            <h2 className="text-sm font-semibold text-text-primary">
+              Orçamento · {itinerary.budget.currency}
+            </h2>
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <dt className="text-sm text-text-secondary">Total registrado</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-text-secondary">Média por viajante</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatBudgetAmount(
+                    itinerary.budget.averagePerTraveler,
+                    itinerary.budget.currency,
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </section>
           <div
             role="group"
             aria-label="Visualização do roteiro"

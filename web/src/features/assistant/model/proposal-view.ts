@@ -1,4 +1,5 @@
 import { format, isValid, parseISO } from 'date-fns';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ptBR } from 'date-fns/locale';
 import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
 
@@ -34,6 +35,7 @@ const FIELD_LABELS: Record<string, string> = {
   notes: 'Notas',
   ageGroup: 'Faixa etária',
   status: 'Status',
+  cost: 'Custo da atividade',
   travelerCount: 'Viajantes',
   groupComposition: 'Grupo',
   budgetTier: 'Orçamento',
@@ -107,6 +109,14 @@ export function formatValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(formatValue).join(', ');
   if (typeof value === 'object') {
     const record = value as JsonRecord;
+    if (
+      typeof record.currency === 'string' &&
+      /^[A-Z]{3}$/.test(record.currency) &&
+      typeof record.amount === 'string' &&
+      /^[0-9]+(?:\.[0-9]{1,4})?$/.test(record.amount)
+    ) {
+      return `${formatBudgetAmount(record.amount, record.currency)} (${record.currency})`;
+    }
     return String(record.displayName ?? record.name ?? '—');
   }
   if (typeof value === 'string') {

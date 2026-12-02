@@ -7,6 +7,7 @@ import {
   type ActivityStatus,
 } from '../api/activities-api';
 import { isValidActivitySubType } from './activity-categories';
+import { DEFAULT_TRIP_CURRENCY } from './trip-form-schema';
 import { formatTripDateRange, parseIsoDate } from './trip-dates';
 
 export const ACTIVITY_TITLE_MAX = 200;
@@ -33,6 +34,7 @@ export interface ActivityFormValues {
   startTime: string;
   endTime: string;
   notes: string;
+  costAmount: string;
 }
 
 export interface TripDateBounds {
@@ -48,7 +50,14 @@ function normalizeTimeValue(raw: string | null | undefined): string {
   return trimmed.length >= 5 ? trimmed.slice(0, 5) : trimmed;
 }
 
-export function createActivityFormSchema(tripBounds: TripDateBounds) {
+export function createActivityFormSchema(
+  tripBounds: TripDateBounds,
+  currency = DEFAULT_TRIP_CURRENCY,
+  fractionDigits = 2,
+) {
+  const costPattern = new RegExp(
+    fractionDigits === 0 ? '^[0-9]{1,12}$' : `^[0-9]{1,12}([.,][0-9]{1,${fractionDigits}})?$`,
+  );
   const rangeLabel = formatTripDateRange(tripBounds.startDate, tripBounds.endDate);
 
   return z
@@ -87,6 +96,15 @@ export function createActivityFormSchema(tripBounds: TripDateBounds) {
         .trim()
         .refine((value) => value === '' || TIME_PATTERN.test(value), {
           message: 'Informe um horário de término válido (HH:mm).',
+        }),
+      costAmount: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || costPattern.test(value), {
+          message:
+            fractionDigits === 0
+              ? `Informe um valor inteiro de até 12 dígitos em ${currency}.`
+              : `Informe um valor de até 12 dígitos inteiros e ${fractionDigits} casas decimais.`,
         }),
       notes: z.string().refine((value) => value.trim().length <= ACTIVITY_NOTES_MAX, {
         message: `As notas devem ter no máximo ${ACTIVITY_NOTES_MAX} caracteres.`,
@@ -181,6 +199,7 @@ export function toActivityFormValues({
       startTime: normalizeTimeValue(activity.startTime),
       endTime: normalizeTimeValue(activity.endTime),
       notes: activity.notes ?? '',
+      costAmount: activity.costAmount?.replace('.', ',') ?? '',
     };
   }
 
@@ -203,12 +222,14 @@ export function toActivityFormValues({
     startTime: '',
     endTime: '',
     notes: '',
+    costAmount: '',
   };
 }
 
 export function toActivityMutationPayload(
   values: ActivityFormValues,
   includeStatus = true,
+  costCurrency?: string,
 ): ActivityMutationPayload {
   const trimmedSubType = values.subType.trim();
   const trimmedStartTime = values.startTime.trim();
@@ -218,6 +239,14 @@ export function toActivityMutationPayload(
   return {
     type: values.type,
     ...(includeStatus ? { status: values.status } : {}),
+    ...(costCurrency
+      ? {
+          cost: {
+            amount: values.costAmount.trim().replace(',', '.') || null,
+            currency: costCurrency,
+          },
+        }
+      : {}),
     subType: trimmedSubType.length > 0 ? trimmedSubType : null,
     title: values.title.trim(),
     place: values.place,

@@ -22,6 +22,7 @@ import java.io.*;
 import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -47,7 +48,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         UUID target = proposeTrip(conversation);
         var date = java.time.LocalDate.of(2024, 12, 21);
         var source = createTrip.execute(principal(), new TripDetails("Natal", null, new TripCountry("BR", "Brasil"),
-                List.of(), date, date, null)).id();
+                List.of(), date, date, null, null)).id();
         var saved = savedTravelers.create(principal(), new TripTraveler.Details("Bia", null, "Pausas"));
         var reference = new SavedTravelersUseCase.Reference(null, saved.id());
         travelers.addSelections(principal(), source, List.of(new SavedTravelersUseCase.Selection(null, false,
@@ -85,7 +86,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var original = trips.execute(principal(), trip);
         updateTrip.execute(principal(), trip, new TripDetails(
                 original.name(), original.description(), original.country(), original.destinations(),
-                original.startDate(), original.endDate(), original.profile().withTravelerCount(3)));
+                original.startDate(), original.endDate(), original.profile().withTravelerCount(3), null));
         var buggy = activity(trip, "Buggy", java.time.LocalDate.of(2027, 3, 10));
         var added = offer(conversation,
                 """
@@ -156,7 +157,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         List.of(),
                         original.startDate(),
                         original.endDate(),
-                        original.profile()));
+                        original.profile(), null));
         var selection = decision(card, "confirm", card.items().get(0), card.items().get(1));
         var stale = proposals.decide(principal(), card.id(), selection, false);
         assertThat(stale.stale()).isTrue();
@@ -375,7 +376,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                             date,
                                             java.time.LocalTime.NOON,
                                             java.time.LocalTime.of(13, 0),
-                                            null, null))
+                                            null, null, null))
                             .id());
         }
         var card =
@@ -414,6 +415,44 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
                 .isEqualTo(day.plusDays(1));
         assertThat(getActivity.execute(principal(), trip, ids.get(1)).startDate()).isEqualTo(day);
+    }
+
+    @Test
+    void costProposalsRecheckTheRecordedAmountAndCurrencyBeforeConfirmation() {
+        var conversation = store.create(owner.id(), null).id();
+        var tripId = proposeTrip(conversation);
+        var activity = activity(tripId, "Buggy", LocalDate.of(2027, 3, 10));
+        String costProposal = """
+                [{"action":"updateActivity","args":{"activityId":"%s","cost":{"amount":"185.50","currency":"BRL"}}}]
+                """.formatted(activity.id());
+        var rejected = offer(conversation, costProposal);
+        assertThat(rejected.items().getFirst().preview().after().at("/cost/amount").asString()).isEqualTo("185.50");
+        proposals.decide(principal(), rejected.id(), decision(rejected, "reject", rejected.items().getFirst()), false);
+        assertThat(getActivity.execute(principal(), tripId, activity.id()).costAmount()).isNull();
+
+        var staleAmount = offer(conversation, costProposal);
+        var firstPrice = offer(conversation, costProposal.replace("185.50", "200"));
+        proposals.decide(principal(), firstPrice.id(), decision(firstPrice, "confirm", firstPrice.items().getFirst()), false);
+        var stale = proposals.decide(principal(), staleAmount.id(), decision(staleAmount, "confirm", staleAmount.items().getFirst()), false);
+        assertThat(stale.stale()).isTrue();
+        Card refreshed = (Card) stale.result();
+        assertThat(refreshed.items().getFirst().preview().before().at("/cost/amount").asString()).isEqualTo("200.00");
+        proposals.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
+        assertThat(getActivity.execute(principal(), tripId, activity.id()).costAmount()).isEqualByComparingTo("185.50");
+        assertThat(itinerary.execute(principal(), tripId).budget().averagePerTraveler()).isEqualTo("185.50");
+
+        var otherConversation = store.create(owner.id(), null).id();
+        var otherTrip = proposeTrip(otherConversation);
+        var otherActivity = activity(otherTrip, "Buggy", LocalDate.of(2027, 3, 10));
+        var staleCurrency = offer(otherConversation, costProposal.replace(activity.id().toString(), otherActivity.id().toString()));
+        var trip = trips.execute(principal(), otherTrip);
+        updateTrip.execute(principal(), otherTrip, new TripDetails(trip.name(), trip.description(), trip.country(),
+                trip.destinations(), trip.startDate(), trip.endDate(), trip.profile(), "EUR"));
+        var unavailable = proposals.decide(principal(), staleCurrency.id(),
+                decision(staleCurrency, "confirm", staleCurrency.items().getFirst()), false);
+        assertThat(unavailable.stale()).isTrue();
+        assertThat(((Card) unavailable.result()).items().getFirst().status()).isEqualTo("unavailable");
+        assertThat(getActivity.execute(principal(), otherTrip, otherActivity.id()).costAmount()).isNull();
     }
 
     @Test
@@ -700,7 +739,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                 day2,
                                 java.time.LocalTime.NOON,
                                 java.time.LocalTime.of(14, 0),
-                                null, null));
+                                null, null, null));
         var card =
                 offer(
                         c,
@@ -795,7 +834,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         day,
                         null,
                         null,
-                        null, null));
+                        null, null, null));
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
         planAnyStage()
                 .thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{}}"))

@@ -131,7 +131,8 @@ public class AtlasActions {
                     + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP),
         updateActivity(
-                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)",
+                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)"
+                        + " ou cost:{amount (string decimal com ponto),currency (moeda da viagem)}",
                 Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
         moveActivities(
@@ -266,7 +267,7 @@ public class AtlasActions {
                                     day.put("date", d.date());
                                     day.put(
                                             "activityFields",
-                                            List.of("id", "title", "startTime", "endTime", "status"));
+                                            List.of("id", "title", "startTime", "endTime", "status", "costAmount"));
                                     day.put(
                                             "activities",
                                             java.util.stream.Stream.of(
@@ -282,7 +283,8 @@ public class AtlasActions {
                                                                             v.title(),
                                                                             v.startTime(),
                                                                             v.endTime(),
-                                                                            v.status().wireValue()))
+                                                                            v.status().wireValue(),
+                                                                            v.costAmount() == null ? null : v.costAmount().toPlainString()))
                                                     .toList());
                                     return day;
                                 })
@@ -452,8 +454,12 @@ public class AtlasActions {
             case updateTrip, createTrip -> {
                 // Kept in the command only: it decides whether confirming offers the itinerary.
                 patch.remove(ITINERARY_AGREED);
+                if (patch.has("defaultCurrency")) throw new IllegalArgumentException("Change currency in trip settings");
                 var roster = t == null ? null : travelers.getRoster(p, t);
-                if (roster != null) before = editable(roster.trip(), TripDetails.class);
+                if (roster != null) {
+                    before = editable(roster.trip(), TripDetails.class);
+                    before.remove("defaultCurrency");
+                }
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);
                 var checked =
@@ -470,8 +476,10 @@ public class AtlasActions {
                                         v.endDate(),
                                         v.profile(),
                                         Instant.EPOCH,
-                                        Instant.EPOCH);
+                                        Instant.EPOCH,
+                                        v.defaultCurrency());
                 var result = editable(checked, TripDetails.class);
+                result.remove("defaultCurrency");
                 if (roster != null && !roster.travelers().isEmpty() && patch.path("profile").has("travelerCount")) {
                     int named = roster.travelers().size();
                     before.put("effectiveTravelerCount", roster.trip().profile().effectiveTravelerCount(named));
@@ -536,6 +544,7 @@ public class AtlasActions {
             }
             case deleteTrip -> {
                 before = editable(trip.execute(p, t), TripDetails.class);
+                before.remove("defaultCurrency");
                 before.set(
                         "activities",
                         json.valueToTree(
@@ -570,9 +579,21 @@ public class AtlasActions {
             case updateActivity, deleteActivity, createActivity -> {
                 boolean allowDuplicate = patch.path("allowDuplicate").asBoolean(false);
                 patch.remove("allowDuplicate");
+                var scope = trip.execute(p, t);
+                Activity existing = null;
                 if (c.action() != Capability.createActivity) {
-                    before = editable(activity.execute(p, t, id(patch)), ActivityDetails.class);
+                    existing = activity.execute(p, t, id(patch));
+                    before = editable(existing, ActivityDetails.class);
                     patch.remove("activityId");
+                }
+                var cost = patch.remove("cost");
+                if (cost != null && (c.action() != Capability.updateActivity || !cost.isObject()
+                        || cost.size() != 2 || !cost.path("amount").isString() || !cost.path("currency").isString())) {
+                    throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+                }
+                if ((cost != null || c.action() == Capability.deleteActivity) && existing.costAmount() != null) {
+                    before.set("cost", json.valueToTree(new TripBudget.Cost(
+                            existing.costAmount().setScale(scope.currencyFractionDigits()).toPlainString(), scope.defaultCurrency())));
                 }
                 if (c.action() != Capability.deleteActivity) {
                     if (patch.has("place")) throw new IllegalArgumentException();
@@ -598,6 +619,7 @@ public class AtlasActions {
                             json.treeToValue(
                                     merge(before, patch, ActivityDetails.class),
                                     ActivityDetails.class);
+                    var costChange = cost == null ? null : json.treeToValue(cost, TripBudget.Cost.class);
                     var checked =
                             new Activity(
                                     p.userId(),
@@ -613,14 +635,19 @@ public class AtlasActions {
                                     v.notes(),
                                     v.status(),
                                     Instant.EPOCH,
-                                    Instant.EPOCH);
-                    var scope = trip.execute(p, t);
+                                    Instant.EPOCH,
+                                    costChange == null ? null : costChange.resolve(scope.defaultCurrency()));
                     checked.ensureWithinTripDates(scope.startDate(), scope.endDate());
                     if (c.action() == Capability.createActivity
                             && !allowDuplicate
                             && hasTitleOn(p, t, v.startDate(), v.title()))
                         throw new DuplicateActivityException(v.title());
-                    after = editable(checked, ActivityDetails.class);
+                    var result = editable(checked, ActivityDetails.class);
+                    if (costChange != null) {
+                        result.set("cost", json.valueToTree(new TripBudget.Cost(
+                                checked.costAmount().toPlainString(), scope.defaultCurrency())));
+                    }
+                    after = result;
                 }
             }
             case moveActivities -> {

@@ -17,6 +17,8 @@ const originalAdapter = apiClient.defaults.adapter;
 const OriginalRequest = globalThis.Request;
 
 const TRIP: TripDto = {
+  defaultCurrency: 'BRL',
+  currencyFractionDigits: 2,
   id: '550e8400-e29b-41d4-a716-446655440000',
   name: 'Roteiro em Madri',
   description: 'Três dias explorando museus e cafés.',
@@ -31,6 +33,7 @@ const TRIP: TripDto = {
 };
 
 const HOTEL_BANNER: ActivityDto = {
+  costAmount: null,
   id: 'act-hotel-1',
   tripId: TRIP.id,
   type: 'accommodation',
@@ -64,6 +67,7 @@ const HOTEL_BANNER: ActivityDto = {
 };
 
 const UNTIMED_ITEM: ActivityDto = {
+  costAmount: null,
   id: 'act-untimed-1',
   tripId: TRIP.id,
   type: 'leisure',
@@ -81,6 +85,7 @@ const UNTIMED_ITEM: ActivityDto = {
 };
 
 const TIMED_MUSEUM: ActivityDto = {
+  costAmount: null,
   id: 'act-timed-1',
   tripId: TRIP.id,
   type: 'leisure',
@@ -117,6 +122,7 @@ const TIMED_MUSEUM: ActivityDto = {
 };
 
 const TIMED_CAFE_CONFLICT: ActivityDto = {
+  costAmount: null,
   id: 'act-timed-2',
   tripId: TRIP.id,
   type: 'food',
@@ -134,6 +140,7 @@ const TIMED_CAFE_CONFLICT: ActivityDto = {
 };
 
 const SAMPLE_ITINERARY: TripItineraryDto = {
+  budget: { currency: 'BRL', total: '101.00', averagePerTraveler: '50.50' },
   tripId: TRIP.id,
   startDate: TRIP.startDate,
   endDate: TRIP.endDate,
@@ -269,6 +276,11 @@ describe('TripWorkspacePage', () => {
 
     failItinerary = false;
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    const budget = await screen.findByRole('region', { name: 'Orçamento da viagem' });
+    expect(budget).toHaveTextContent(/BRL/);
+    expect(budget).toHaveTextContent(/Total registrado\s*R\$\s*101,00/);
+    expect(budget).toHaveTextContent(/Média por viajante\s*R\$\s*50,50/);
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Roteiro em Madri' })).toBeInTheDocument();
@@ -512,6 +524,7 @@ describe('TripWorkspacePage', () => {
             tripId: TRIP.id,
             startDate: TRIP.startDate,
             endDate: TRIP.endDate,
+            budget: { currency: 'BRL', total: '0.00', averagePerTraveler: '0.00' },
             days: [
               {
                 dayNumber: 1,

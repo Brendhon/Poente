@@ -11,6 +11,7 @@ describe('trip-form-schema', () => {
   const validValues = {
     name: 'Férias em Portugal',
     countryCode: 'PT',
+    defaultCurrency: 'BRL',
     startDate: '2027-03-10',
     endDate: '2027-03-20',
     destinations: ['Lisboa', 'Porto'],
@@ -152,6 +153,8 @@ describe('trip-form-schema', () => {
     const formValues = toTripFormValues({
       id: 'trip-1',
       ...fullPayload,
+      defaultCurrency: 'BRL',
+      currencyFractionDigits: 2,
       profile: {
         ...fullPayload.profile,
         namedTravelerCount: 0,

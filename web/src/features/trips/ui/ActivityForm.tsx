@@ -27,6 +27,7 @@ import {
   type ActivityFormValues,
 } from '../model/activity-form-schema';
 import { ACTIVITY_STATUS_LABELS } from '../model/activity-status';
+import { DEFAULT_TRIP_CURRENCY } from '../model/trip-form-schema';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityDetailsFields } from './ActivityDetailsFields';
 import { ActivityPlaceSearch } from './ActivityPlaceSearch';
@@ -60,6 +61,10 @@ export function ActivityForm({
   onCancel,
 }: ActivityFormProps) {
   const idPrefix = useId();
+  const [cost] = useState({
+    currency: trip.defaultCurrency ?? DEFAULT_TRIP_CURRENCY,
+    fractionDigits: trip.currencyFractionDigits ?? 2,
+  });
   const hasMultipleDays = Boolean(
     initialActivity && initialActivity.startDate !== initialActivity.endDate,
   );
@@ -80,8 +85,13 @@ export function ActivityForm({
   const [invalidAttempt, setInvalidAttempt] = useState(0);
 
   const schema = useMemo(
-    () => createActivityFormSchema({ startDate: trip.startDate, endDate: trip.endDate }),
-    [trip.startDate, trip.endDate],
+    () =>
+      createActivityFormSchema(
+        { startDate: trip.startDate, endDate: trip.endDate },
+        cost.currency,
+        cost.fractionDigits,
+      ),
+    [trip.startDate, trip.endDate, cost],
   );
   const { register, control, handleSubmit, setValue, getValues, setFocus, trigger, formState } =
     useForm<ActivityFormValues>({
@@ -102,13 +112,13 @@ export function ActivityForm({
   });
   const guard = useUnsavedChangesGuard({ isDirty });
   const hasDetailsErrors = DETAIL_FIELDS.some((name) => errors[name]);
-  const issues = (['title', 'type', 'startDate', 'status', ...DETAIL_FIELDS] as const).flatMap(
-    (name) => {
-      const message = errors[name]?.message;
-      if (!message || (name === 'endDate' && !showEndDate)) return [];
-      return [{ id: `${idPrefix}-${name}`, message }];
-    },
-  );
+  const issues = (
+    ['title', 'type', 'startDate', 'status', 'costAmount', ...DETAIL_FIELDS] as const
+  ).flatMap((name) => {
+    const message = errors[name]?.message;
+    if (!message || (name === 'endDate' && !showEndDate)) return [];
+    return [{ id: `${idPrefix}-${name}`, message }];
+  });
 
   function handleCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
     const nextCategory = event.target.value as ActivityFormValues['type'];
@@ -180,7 +190,11 @@ export function ActivityForm({
           async (values) => {
             if (!isSubmitting && !isResolvingPlace) {
               await onSubmit(
-                toActivityMutationPayload(values, mode === 'create' || !!dirtyFields.status),
+                toActivityMutationPayload(
+                  values,
+                  mode === 'create' || !!dirtyFields.status,
+                  dirtyFields.costAmount ? cost.currency : undefined,
+                ),
                 guard,
               );
             }
@@ -274,6 +288,19 @@ export function ActivityForm({
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field
+            label={`Custo da atividade em ${cost.currency} (opcional)`}
+            htmlFor={`${idPrefix}-costAmount`}
+            error={errors.costAmount?.message}
+          >
+            <Input
+              type="text"
+              inputMode="decimal"
+              maxLength={17}
+              disabled={isSubmitting}
+              {...register('costAmount')}
+            />
           </Field>
         </div>
         <div className="min-w-0 space-y-4">

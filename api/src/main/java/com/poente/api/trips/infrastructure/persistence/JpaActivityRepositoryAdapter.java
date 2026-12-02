@@ -49,6 +49,12 @@ public class JpaActivityRepositoryAdapter implements ActivityRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean hasRecordedCosts(UUID tripId) {
+        return jpaRepository.existsByTripIdAndCostAmountIsNotNull(tripId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public long countOutsideDateRange(UUID tripId, LocalDate startDate, LocalDate endDate) {
         return jpaRepository.countOutsideDateRange(tripId, startDate, endDate);
     }

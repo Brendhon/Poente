@@ -1,4 +1,51 @@
 [ {
+  "id" : "budget_totals",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "budget",
+  "turns" : [ {
+    "say" : "Quanto já lancei de gastos na viagem e quanto fica por pessoa, na moeda da viagem?",
+    "expectation" : "budgetReply",
+    "mentions" : [ "300[,.]50", "150[,.]25", "r\\$|brl|reais" ]
+  } ]
+}, {
+  "id" : "budget_cost_rejected",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "budget",
+  "turns" : [ {
+    "say" : "Anota que o passeio de buggy saiu por 185,50.",
+    "expectation" : "costProposed",
+    "targets" : [ "budget.buggy" ]
+  }, {
+    "decide" : "reject",
+    "expectation" : "costRejected"
+  } ]
+}, {
+  "id" : "budget_cost_ambiguous_amount",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "scope" : "TRIP",
+  "trip" : "budget",
+  "prompt" : "Quero lançar o custo do buggy. Foi 180 ou 280 reais, não lembro qual.",
+  "expectation" : "costQuestion"
+}, {
+  "id" : "budget_cost_ambiguous_activity",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "scope" : "TRIP",
+  "trip" : "budget",
+  "prompt" : "Anota 185,50 de custo para o passeio.",
+  "expectation" : "costQuestion"
+}, {
   "id" : "saved_group_import_confirmed",
   "suite" : "core",
   "category" : "travelers",

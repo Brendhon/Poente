@@ -188,7 +188,7 @@ public class MoveActivitiesUseCase {
     private static Activity reschedule(Activity activity, LocalDate destination, Instant updatedAt) {
         return activity.withDetails(
                 activity.type(), activity.subType(), activity.title(), activity.place(),
-                destination, destination, activity.startTime(), activity.endTime(), activity.notes(), updatedAt);
+                destination, destination, activity.startTime(), activity.endTime(), activity.notes(), updatedAt, activity.costAmount());
     }
 
     private static String token(

@@ -100,7 +100,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2024, 12, 21);
         for (int year : List.of(2023, 2024)) {
             var old = createTrip.execute(principal(), new TripDetails("Natal de " + year, null,
-                    new TripCountry("BR", "Brasil"), List.of(), day.withYear(year), day.withYear(year), null));
+                    new TripCountry("BR", "Brasil"), List.of(), day.withYear(year), day.withYear(year), null, null));
             travelerRosters.add(principal(), old.id(), new TripTraveler.Details("Bia", null, null), false);
         }
         var readSources = step("""
@@ -154,7 +154,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 day,
                                 null,
                                 null,
-                                null, null));
+                                null, null, null));
         var read =
                 json.readValue(
                         json.writeValueAsString(

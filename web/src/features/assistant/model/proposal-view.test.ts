@@ -32,6 +32,22 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('shows the proposed cost and currency without losing decimal precision', () => {
+    const edit = item({
+      before: { cost: { amount: '90.00', currency: 'BRL' } },
+      after: { cost: { amount: '185.50', currency: 'BRL' } },
+    });
+    const [change] = describeChanges(edit);
+    expect(change.label).toBe('Custo da atividade');
+    expect(change.before).toMatch(/R\$\s*90,00 \(BRL\)/);
+    expect(change.after).toMatch(/R\$\s*185,50 \(BRL\)/);
+  });
+
+  it('prints the API scale even when the browser defaults to zero decimal places', () => {
+    const edit = item({ after: { cost: { amount: '10.123', currency: 'IQD' } } });
+    expect(describeChanges(edit)[0].after).toMatch(/10,123.*\(IQD\)/);
+  });
+
   it('summarizes a creation, flattening the trip profile', () => {
     const create = item({
       command: { action: 'createTrip' },

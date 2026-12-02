@@ -121,7 +121,7 @@ class ActivityTest {
                         "x".repeat(2001),
                         null,
                         NOW,
-                        NOW))
+                        NOW, null))
                 .isInstanceOf(InvalidActivityException.class)
                 .hasMessageContaining("notes");
     }
@@ -273,6 +273,6 @@ class ActivityTest {
                 null,
                 null,
                 NOW,
-                NOW);
+                NOW, null);
     }
 }

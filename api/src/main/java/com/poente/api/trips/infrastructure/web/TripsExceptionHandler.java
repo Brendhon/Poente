@@ -8,6 +8,8 @@ import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.SavedTravelerNotFoundException;
 import com.poente.api.trips.domain.TravelerNotFoundException;
 import com.poente.api.trips.domain.TravelerReviewStaleException;
+import com.poente.api.trips.domain.TripBudget.CurrencyLocked;
+import com.poente.api.trips.domain.TripBudget.CurrencyMismatch;
 import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
 import java.util.Map;
@@ -67,6 +69,18 @@ public class TripsExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleMoveConflict(MoveConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiErrorResponse("Conflict", ex.reason().name(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(CurrencyLocked.class)
+    public ResponseEntity<ApiErrorResponse> handleCurrencyLocked(CurrencyLocked ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse("Conflict", "TRIP_CURRENCY_LOCKED", ex.getMessage()));
+    }
+
+    @ExceptionHandler(CurrencyMismatch.class)
+    public ResponseEntity<ApiErrorResponse> handleCurrencyMismatch(CurrencyMismatch ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse("Conflict", "ACTIVITY_COST_CURRENCY_MISMATCH", ex.getMessage()));
     }
 
     @ExceptionHandler({InvalidTripException.class, InvalidActivityException.class})

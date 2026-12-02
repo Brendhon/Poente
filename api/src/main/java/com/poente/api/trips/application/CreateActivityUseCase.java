@@ -47,7 +47,8 @@ public class CreateActivityUseCase {
                 details.notes(),
                 details.status(),
                 now,
-                now);
+                now,
+                details.cost() == null ? null : details.cost().resolve(trip.defaultCurrency()));
         activity.ensureWithinTripDates(trip.startDate(), trip.endDate());
         return activityRepository.save(activity);
     }

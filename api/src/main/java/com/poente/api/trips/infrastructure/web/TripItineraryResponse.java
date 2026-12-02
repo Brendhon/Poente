@@ -2,6 +2,7 @@ package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.trips.domain.ItineraryDay;
 import com.poente.api.trips.domain.ScheduledActivity;
+import com.poente.api.trips.domain.TripBudget;
 import com.poente.api.trips.domain.TripItinerary;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
@@ -13,7 +14,8 @@ public record TripItineraryResponse(
         @Schema(example = "550e8400-e29b-41d4-a716-446655440001") UUID tripId,
         @Schema(example = "2027-03-10") LocalDate startDate,
         @Schema(example = "2027-03-12") LocalDate endDate,
-        List<ItineraryDayResponse> days) {
+        List<ItineraryDayResponse> days,
+        TripBudget budget) {
 
     @Schema(description = "Single day in the trip itinerary")
     public record ItineraryDayResponse(
@@ -58,6 +60,7 @@ public record TripItineraryResponse(
                 itinerary.tripId(),
                 itinerary.startDate(),
                 itinerary.endDate(),
-                itinerary.days().stream().map(ItineraryDayResponse::from).toList());
+                itinerary.days().stream().map(ItineraryDayResponse::from).toList(),
+                itinerary.budget());
     }
 }

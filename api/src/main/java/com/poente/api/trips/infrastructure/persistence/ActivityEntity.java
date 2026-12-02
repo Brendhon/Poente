@@ -7,6 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -62,6 +63,9 @@ public class ActivityEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "cost_amount", precision = 16, scale = 4)
+    private BigDecimal costAmount;
+
     protected ActivityEntity() {}
 
     static ActivityEntity fromDomain(Activity activity) {
@@ -80,6 +84,7 @@ public class ActivityEntity {
         entity.status = activity.status().wireValue();
         entity.createdAt = activity.createdAt();
         entity.updatedAt = activity.updatedAt();
+        entity.costAmount = activity.costAmount();
         return entity;
     }
 
@@ -98,6 +103,7 @@ public class ActivityEntity {
                 notes,
                 ActivityStatus.fromWire(status),
                 createdAt,
-                updatedAt);
+                updatedAt,
+                costAmount == null ? null : costAmount.stripTrailingZeros());
     }
 }

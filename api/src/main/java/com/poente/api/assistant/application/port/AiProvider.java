@@ -20,7 +20,8 @@ public interface AiProvider {
         GENERAL,
         MOVE_ACTIVITY,
         ITINERARY_ADVICE,
-        DESTINATION_INFO
+        DESTINATION_INFO,
+        ACTIVITY_COST
     }
 
     /**

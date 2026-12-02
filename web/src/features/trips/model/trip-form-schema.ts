@@ -3,6 +3,7 @@ import type { TripCountryDto, TripDto, TripMutationPayload } from '../api/trips-
 import { findCountryByCode, isValidCountryCode } from './countries';
 import { parseIsoDate } from './trip-dates';
 
+export const DEFAULT_TRIP_CURRENCY = 'BRL';
 export const TRIP_NAME_MIN = 3;
 export const TRIP_NAME_MAX = 100;
 export const TRIP_DESCRIPTION_MIN = 10;
@@ -61,6 +62,11 @@ export const tripFormSchema = z
       .trim()
       .min(TRIP_NAME_MIN, `O nome deve ter pelo menos ${TRIP_NAME_MIN} caracteres.`)
       .max(TRIP_NAME_MAX, `O nome deve ter no máximo ${TRIP_NAME_MAX} caracteres.`),
+    defaultCurrency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Informe um código de moeda válido, como BRL ou EUR.'),
     countryCode: z
       .string()
       .trim()
@@ -156,6 +162,7 @@ export function toTripFormValues(trip?: TripDto): TripFormValues {
   const profile = trip?.profile;
   return {
     name: trip?.name ?? '',
+    defaultCurrency: trip?.defaultCurrency ?? DEFAULT_TRIP_CURRENCY,
     countryCode: trip?.country.code ?? '',
     startDate: trip?.startDate ?? '',
     endDate: trip?.endDate ?? '',

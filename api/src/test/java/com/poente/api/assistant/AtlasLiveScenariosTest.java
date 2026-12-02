@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
             Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation", "tripDraft",
-                    "miranteLastDayProposal", "placedActivity", "travelerProposal", "bookedProposal", "reuseGroupPreview");
+                    "miranteLastDayProposal", "placedActivity", "travelerProposal", "bookedProposal", "reuseGroupPreview", "costProposed");
 
     @Test
     void liveChecksKnowEveryReplyBlock() {

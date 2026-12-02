@@ -63,9 +63,11 @@ export interface ActivityDto {
   status: ActivityStatus;
   createdAt: string;
   updatedAt: string;
+  costAmount: string | null;
 }
 
 export interface ActivityMutationPayload {
+  cost?: { amount: string | null; currency: string };
   status?: ActivityStatus;
   type: ActivityType;
   subType: string | null;
@@ -100,6 +102,7 @@ export interface TripItineraryDto {
   startDate: string;
   endDate: string;
   days: ItineraryDayDto[];
+  budget: { currency: string; total: string; averagePerTraveler: string };
 }
 
 export async function getTripItinerary(

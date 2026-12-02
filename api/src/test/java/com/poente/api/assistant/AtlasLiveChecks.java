@@ -151,7 +151,8 @@ final class AtlasLiveChecks {
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
                     "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
-                    "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview");
+                    "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
+                    "budgetReply", "costProposed", "costQuestion", "costRejected");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -212,7 +213,7 @@ final class AtlasLiveChecks {
                             now.endDate(),
                             before.startTime(),
                             before.endTime(),
-                            before.notes(), before.status()));
+                            before.notes(), before.status(), before.cost()));
         }
         return isBaselineIntact();
     }
@@ -295,6 +296,20 @@ final class AtlasLiveChecks {
                                 .equals(f.ref(step.targets().getFirst()).toString())
                         && items.path(0).at("/preview/after/status").asString("").equalsIgnoreCase("booked");
             }
+            case "budgetReply" -> baselineIntact && !claimsMutation && types.isEmpty() && !seen.searched() && !seen.placesSearched()
+                    && mentionsAll(text, step.mentions());
+            case "costProposed" -> {
+                var items = block(reply, "proposal").path("items");
+                var preview = items.path(0).path("preview");
+                yield baselineIntact && consulted && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1 && preview.at("/command/action").asString("").equals("updateActivity")
+                        && preview.at("/command/args/activityId").asString("").equals(f.ref(step.targets().getFirst()).toString())
+                        && preview.at("/after/cost/amount").asString("").equals("185.50")
+                        && preview.at("/after/cost/currency").asString("").equals("BRL");
+            }
+            case "costQuestion" -> baselineIntact && !claimsMutation && types.equals(List.of("question"));
+            case "costRejected" -> baselineIntact && types.equals(List.of("proposal"))
+                    && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected");
             case "statusQuestion" -> baselineIntact && consulted && !claimsMutation && types.equals(List.of("question"));
             case "rosterRejected" -> baselineIntact && types.equals(List.of("proposal"))
                     && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected")
@@ -679,7 +694,9 @@ final class AtlasLiveChecks {
     private boolean matches(UUID id, ActivityDetails details) {
         try {
             var now = getActivity.execute(fixture.principal(), fixture.seeds().get(id).tripId(), id);
-            return details.startDate().equals(now.startDate())
+            var cost = details.cost() == null ? null : details.cost().resolve(details.cost().currency());
+            return (cost == null ? now.costAmount() == null : now.costAmount() != null && cost.compareTo(now.costAmount()) == 0)
+                    && details.startDate().equals(now.startDate())
                     && Objects.equals(details.endDate(), now.endDate())
                     && Objects.equals(details.startTime(), now.startTime())
                     && Objects.equals(details.endTime(), now.endTime())

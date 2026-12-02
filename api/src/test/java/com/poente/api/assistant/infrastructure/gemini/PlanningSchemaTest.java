@@ -36,7 +36,7 @@ class PlanningSchemaTest {
                                 .at("/properties/intent/enum")
                                 .toString())
                 .isEqualTo(
-                        "[\"GENERAL\",\"MOVE_ACTIVITY\",\"ITINERARY_ADVICE\",\"DESTINATION_INFO\"]");
+                        "[\"GENERAL\",\"MOVE_ACTIVITY\",\"ITINERARY_ADVICE\",\"DESTINATION_INFO\",\"ACTIVITY_COST\"]");
     }
 
     @Test
