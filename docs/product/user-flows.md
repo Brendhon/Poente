@@ -17,9 +17,8 @@ overhead).
 ## 2. User Profile & First-Access Onboarding — Phase 2
 
 - On first login after Google Sign-In (when neither `onboardingCompletedAt` nor
-  `onboardingSkippedAt` is set), `web/` presents a quick 2–3 step onboarding flow collecting
-  `birthDate`, accessibility/mobility level (+ optional note), travel interests/style chips, and
-  preferred pace (`relaxed` | `balanced` | `intense`).
+  `onboardingSkippedAt` is set), show optional birth date, mobility preferences, travel interests
+  and preferred pace on one page using the same field groups as Profile settings.
 - Includes a prominent **"Pular por agora"** action so visitors are never blocked from reaching the
   dashboard.
 - A Profile settings screen accessible from the App Shell lets users review or update these
@@ -45,41 +44,34 @@ overhead).
 
 ## 4. Trip Creation & Settings — Phase 1 (extended in Phases 2–3)
 
-- Form validated with React Hook Form + Zod (`name`, `country`, optional `destinations`,
-  `startDate`, `endDate`, optional `description`; Phase 2 adds an optional collapsible
-  **"Perfil da viagem"** section with `travelerCount`, `groupComposition`, `budgetTier`, `pace`,
-  `tripInterests`, and `groupConstraints`; Phase 3 adds `defaultCurrency` and individual traveler
-  profiles).
+- Show the name, country and dates first. Provide optional sections for trip details, travelers
+  and planning preferences.
 - Trip settings screen supports editing metadata/profile and deleting a trip behind explicit
   confirmation.
 - Attempting to narrow trip dates when activities exist outside the new range displays a clear
   validation message stating how many activities must be moved or removed first.
-- In Phase 3, **Viajantes** is available during trip creation and from the trip workspace.
-  Users can add a saved person, create someone in place, or use **Usar viajantes de outra viagem**
+- **Viajantes** is available during trip creation and from the trip workspace and settings. Add,
+  edit or remove one person at a time. **Adicionar pessoa** increases the total.
+  **Identificar quem já está no grupo** fills one of the unnamed places and keeps the total.
+- Reusable companions can be added from saved people or through **Usar viajantes de outra viagem**
   to review and select people from an earlier roster. **Salvar para próximas viagens** is optional
   for a trip-only traveler. **Remover da viagem** previews the impact on the itinerary before
   confirmation. See [traveler and roster rules](./domain-model.md#travelers).
 
-## 5. Day-Grouped Itinerary & Multi-Step Activity Creation — Phase 1 (extended in Phases 2–3)
+## 5. Day-Grouped Itinerary & Activity Forms
 
 - Trip detail screen displays each trip day in order:
   - Top-of-day banner/section for multi-day activities covering that date (notably `accommodation`).
   - All-day / unscheduled section for single-day activities without start/end times.
   - Chronological timed schedule showing daily duration (excluding `accommodation` and untimed
     items) and highlighting time overlaps.
-- Multi-step activity creation and edit flow:
-  1. Choose category (`Acomodação`, `Transporte`, `Alimentação`, `Lazer`, `Outro`) and optional
-     place subtype.
-  2. Optionally pick a place with Google Places Autocomplete and Place Details, or create a
-     manual activity without a Place ID. Use [Atlas](./ai-assistant.md) to discover places by text
-     or near an existing trip location.
-     In Phase 2, **Locais de viagens anteriores** lists [reusable places](./domain-model.md#reusing-a-place-phase-2)
-     by name and address, with matching destinations first. Selecting one keeps the day already
-     chosen in the form. Label any opening hours from the earlier lookup as historical.
-  3. Fill `title` (pre-filled when a place was chosen), dates (within trip bounds), optional
-     start/end times, and description/notes (Phase 3 adds lifecycle status and cost) with
-     cross-field validation (`endDate >= startDate`, `endTime > startTime` on the same day when
-     times are set).
+- Show title, category, date and status first. Keep place search, subtype, end date, times and
+  notes in optional sections. A day agenda follows the selected date.
+- Google Places Autocomplete and Place Details can supply the location and title. **Locais de
+  viagens anteriores** lists reusable places, with matching destinations first. Selecting one
+  keeps the date from the form and labels opening hours from the earlier lookup as historical.
+- Show the activity lifecycle status in the itinerary and let travelers update it in the activity
+  actions menu or edit form. A status update records the traveler's planning state.
 - Activity detail view displays place metadata (address, rating, opening hours, website) when
   present and allows editing or deletion.
 - **Adicionar neste dia** opens activity creation with the selected day filled in.

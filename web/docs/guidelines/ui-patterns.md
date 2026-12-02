@@ -21,6 +21,14 @@ High-signal UI conventions and React traps for **Poente**. Complements
 
 - **Create/edit belongs on its own page** (`/<resource>/new`, `/<resource>/edit/:id`); reserve
   dialogs for destructive confirmations or single-step inline actions (never `window.confirm`).
+- Start with the fields needed to save. Group additional fields by purpose and use disclosures
+  for optional work that can be skipped. Use a guided sequence when later choices depend on
+  earlier answers. Show progress and preserve values when moving between steps.
+- For repeatable records, show a list with an explicit add action and edit one record at a time.
+- Keep field order and action order consistent across breakpoints. Use a second desktop column
+  for related context or optional sections when the primary fields fit a readable measure.
+- Reveal sections with invalid inputs on submit. Focus a single invalid input directly or link
+  multiple errors from a focusable summary while retaining the inline errors.
 - Use `react-hook-form` + `zodResolver` for multi-field forms (with `noValidate` on `<form>` so
   Zod owns validation); simple single-input filters can stay controlled via `useState`.
 - Keep validation schemas in `features/<feature>/model/` so they stay testable without React.

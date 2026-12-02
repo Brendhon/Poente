@@ -105,7 +105,7 @@ assistant avoid repeating basic questions.
 ### Trip Profile (`TripProfile`)
 - Optional structured planning profile attached to `Trip` (optional on manual creation; fillable or
   updatable via trip settings or the AI assistant):
-  - `travelerCount`: optional positive integer (minimum 1 when set)
+  - `travelerCount`: optional number of unnamed travelers (minimum 1 when set)
   - `groupComposition`: optional (`solo` | `couple` | `family_with_kids` | `friends` | `group`)
   - `budgetTier`: optional (`budget` | `moderate` | `comfort` | `luxury`)
   - `pace`: optional trip-specific override (`relaxed` | `balanced` | `intense`)
@@ -125,8 +125,10 @@ Built on top of trips, profiles, and activities without breaking Phase 1–2 con
   copies their preferences into the trip. Editing or removing the saved profile preserves
   existing trip copies. Reusing a previous roster resolves linked people to their current saved
   profiles when available and copies trip-only people from the source trip.
-- A named roster supplies the headcount when defined. Trips can still use the aggregate
-  `TripProfile.travelerCount` without a roster. Use a minimum divisor of one for cost estimates.
+- The headcount sums the named roster and the unnamed count in `TripProfile.travelerCount`.
+  Identifying an unnamed traveler consumes one place in that count. Adding a new person increases
+  the total by one. Removing a named traveler removes that person from the group. Use a minimum
+  divisor of one for cost estimates.
 
 ### Activity participation
 - New activities default to all travelers. For future activities this selection follows the
