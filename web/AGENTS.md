@@ -1,7 +1,7 @@
 # AGENTS.md — Poente Web (`web/`)
 
 Frontend of **Poente** (personal travel planner). Single React + TypeScript + Vite + Tailwind CSS
-application consuming `api/` via runtime configuration (`/environment.json`).
+application consuming `api/` with build-time `VITE_*` configuration validated by Zod.
 
 ## Router (question -> file)
 
@@ -18,7 +18,7 @@ application consuming `api/` via runtime configuration (`/environment.json`).
 | Validation gate (`pnpm gate`), Vitest expectations, pre-PR checklist | [docs/guidelines/quality.md](docs/guidelines/quality.md) |
 | Fast routing and editorial policy | [docs/guidelines/README.md](docs/guidelines/README.md) |
 | Why an area is designed the way it is | [docs/design-notes/README.md](docs/design-notes/README.md) |
-| Nginx Docker image, `/environment.json`, build/push scripts | [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md) |
+| Nginx Docker image, `VITE_*` build args, build/push scripts | [../docs/guidelines/docker-images.md](../docs/guidelines/docker-images.md) |
 | Local run and overview (pt-BR) | [README.md](README.md) |
 
 ## Invariants
@@ -28,8 +28,9 @@ application consuming `api/` via runtime configuration (`/environment.json`).
   React-free -> `architecture.md`.
 - **Single HTTP client:** all API calls live in `features/<feature>/api/` over `shared/api`;
   never call raw `fetch`/`axios` directly -> `architecture.md`.
-- **Runtime API base URL:** read from `/environment.json` at bootstrap, never hardcoded at build
-  time -> `architecture.md`, `../docs/guidelines/docker-images.md`.
+- **Build-time configuration:** `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` are validated with
+  Zod during `vite build` and read exclusively through `shared/environment/runtime-config.ts`
+  (`getRuntimeConfig()`) -> `architecture.md`, `../docs/guidelines/docker-images.md`.
 - **Classify API errors by `code` and status**, never by parsing or displaying backend `message`
   prose -> `architecture.md`.
 - **Centralized routes and storage:** paths come from `shared/routes/routes.ts`; browser storage

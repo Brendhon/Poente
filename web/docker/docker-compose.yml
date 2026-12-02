@@ -1,4 +1,4 @@
-# Local containerized preview of poente-web (Nginx serving dist/ with mounted environment.json).
+# Local containerized preview of poente-web (Nginx serving dist/ with build-time VITE_* config).
 #
 #   docker compose -f docker/docker-compose.yml up -d --build
 
@@ -9,10 +9,11 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-CHANGE_ME_GOOGLE_CLIENT_ID}
     image: poente-web:dev
     container_name: poente-local-web
     restart: unless-stopped
-    volumes:
-      - ./environment.json.example:/usr/share/nginx/html/environment.json:ro
     ports:
       - '127.0.0.1:${WEB_PORT:-3000}:80'

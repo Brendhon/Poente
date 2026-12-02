@@ -6,8 +6,8 @@ overhead).
 ## 1. Authentication (Google Sign-In) — Phase 1
 
 - Public sign-in screen with "Entrar com Google" (Google Identity Services).
-- `web/` reads `googleClientId` alongside `apiBaseUrl` from `/environment.json` at runtime (zero
-  build-time secrets) and sends the Google ID token to `api/` (`POST /auth/google`).
+- `web/` reads public `VITE_GOOGLE_CLIENT_ID` alongside `VITE_API_BASE_URL` from build-time
+  configuration (zero build-time secrets) and sends the Google ID token to `api/` (`POST /auth/google`).
 - `api/` validates the Google token against `GOOGLE_CLIENT_ID`, upserts/resolves the user record,
   and issues a signed Poente session JWT (7-day expiry; no refresh token in MVP).
 - `web/` stores the JWT and user summary through `shared/session/` (`localStorage`), redirects

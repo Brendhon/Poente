@@ -8,7 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignInPage } from '@/features/auth';
 import { apiClient } from '@/shared/api/http-client';
-import { loadRuntimeConfig } from '@/shared/environment/runtime-config';
+import * as runtimeConfig from '@/shared/environment/runtime-config';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   AuthProvider,
@@ -72,13 +72,10 @@ async function setupAccountDeletion({
   unavailableProfile = false,
 }: { wrongAccount?: boolean; unavailableProfile?: boolean } = {}) {
   setupAuthSession();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      Response.json({ apiBaseUrl: 'http://localhost:8080', googleClientId: 'test-client' }),
-    ),
-  );
-  await loadRuntimeConfig();
+  vi.spyOn(runtimeConfig, 'getRuntimeConfig').mockReturnValue({
+    apiBaseUrl: 'http://localhost:8080',
+    googleClientId: 'test-client',
+  });
   const initialize = vi.fn();
   vi.stubGlobal('google', {
     accounts: {
@@ -153,6 +150,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
   window.localStorage.clear();

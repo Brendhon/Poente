@@ -54,14 +54,6 @@ function ensureWebSetup() {
       process.exit(res.status || 1);
     }
   }
-
-  const envFile = path.join(WEB_DIR, 'public', 'environment.json');
-  if (!fs.existsSync(envFile)) {
-    fs.copyFileSync(path.join(WEB_DIR, 'public', 'environment.json.example'), envFile);
-    process.stdout.write(
-      '[dev] Created web/public/environment.json from environment.json.example (fill googleClientId for Google Sign-In).\n',
-    );
-  }
 }
 
 function formatPrefix(name, colorCode) {

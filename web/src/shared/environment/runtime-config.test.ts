@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { parseRuntimeConfig } from './runtime-config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getRuntimeConfig, parseRuntimeConfig } from './runtime-config';
 
 describe('parseRuntimeConfig', () => {
-  it('accepts valid apiBaseUrl and googleClientId and normalizes values', () => {
+  it('accepts valid VITE_API_BASE_URL and VITE_GOOGLE_CLIENT_ID and trims and normalizes values', () => {
     const config = parseRuntimeConfig({
-      apiBaseUrl: 'https://api.poente.app///',
-      googleClientId: '  client-123.apps.googleusercontent.com  ',
+      VITE_API_BASE_URL: '  https://api.poente.app///  ',
+      VITE_GOOGLE_CLIENT_ID: '  client-123.apps.googleusercontent.com  ',
     });
     expect(config).toEqual({
       apiBaseUrl: 'https://api.poente.app',
@@ -13,21 +13,54 @@ describe('parseRuntimeConfig', () => {
     });
   });
 
-  it('rejects missing or invalid apiBaseUrl', () => {
-    expect(() => parseRuntimeConfig({ googleClientId: 'client-123' })).toThrow(
-      /Invalid \/environment\.json/,
+  it('rejects missing, invalid, or non-HTTP(S) VITE_API_BASE_URL', () => {
+    expect(() => parseRuntimeConfig({ VITE_GOOGLE_CLIENT_ID: 'client-123' })).toThrow(
+      /Invalid build environment/,
     );
     expect(() =>
-      parseRuntimeConfig({ apiBaseUrl: 'not-a-url', googleClientId: 'client-123' }),
-    ).toThrow(/Invalid \/environment\.json/);
+      parseRuntimeConfig({ VITE_API_BASE_URL: 'not-a-url', VITE_GOOGLE_CLIENT_ID: 'client-123' }),
+    ).toThrow(/Invalid build environment/);
+    expect(() =>
+      parseRuntimeConfig({
+        VITE_API_BASE_URL: 'javascript:alert(1)',
+        VITE_GOOGLE_CLIENT_ID: 'client-123',
+      }),
+    ).toThrow(/Invalid build environment/);
   });
 
-  it('rejects missing or blank googleClientId', () => {
-    expect(() => parseRuntimeConfig({ apiBaseUrl: 'https://api.poente.app' })).toThrow(
-      /Invalid \/environment\.json/,
+  it('rejects missing or blank VITE_GOOGLE_CLIENT_ID', () => {
+    expect(() => parseRuntimeConfig({ VITE_API_BASE_URL: 'https://api.poente.app' })).toThrow(
+      /Invalid build environment/,
     );
     expect(() =>
-      parseRuntimeConfig({ apiBaseUrl: 'https://api.poente.app', googleClientId: '   ' }),
-    ).toThrow(/Invalid \/environment\.json/);
+      parseRuntimeConfig({
+        VITE_API_BASE_URL: 'https://api.poente.app',
+        VITE_GOOGLE_CLIENT_ID: '   ',
+      }),
+    ).toThrow(/Invalid build environment/);
+  });
+});
+
+describe('getRuntimeConfig', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('reads from import.meta.env lazily and caches the parsed config', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.poente.app/');
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'client-xyz');
+
+    const mod = await import('./runtime-config');
+    const first = mod.getRuntimeConfig();
+    expect(first).toEqual({
+      apiBaseUrl: 'https://api.poente.app',
+      googleClientId: 'client-xyz',
+    });
+
+    vi.stubEnv('VITE_API_BASE_URL', 'https://other.poente.app');
+    expect(mod.getRuntimeConfig()).toBe(first);
+    expect(typeof getRuntimeConfig).toBe('function');
   });
 });

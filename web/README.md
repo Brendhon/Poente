@@ -4,15 +4,15 @@ Aplicação front-end do **Poente** em **pt-BR**, construída com **React**, **T
 
 ## Responsabilidade
 
-Interface do usuário para organização de viagens, roteiros agrupados por dia, busca de lugares, custos e chat com o assistente de IA, consumindo a API em [`../api`](../api/README.md) via configuração em runtime (`/environment.json`).
+Interface do usuário para organização de viagens, roteiros agrupados por dia, busca de lugares, custos e chat com o assistente de IA, consumindo a API em [`../api`](../api/README.md) via variáveis de ambiente de build (`VITE_*`).
 
 ## Como Executar
 
 ```bash
 cd web
 pnpm install
-cp public/environment.json.example public/environment.json  # preencha googleClientId
-pnpm dev          # http://localhost:3000
+cp .env.example .env.local  # preencha VITE_GOOGLE_CLIENT_ID
+pnpm dev                    # http://localhost:3000
 ```
 
 ### Scripts
@@ -25,26 +25,26 @@ pnpm dev          # http://localhost:3000
 | `pnpm type-check` / `pnpm lint` / `pnpm format:check` / `pnpm test` | Etapas individuais de validação |
 | `pnpm gate` | Validação completa (`type-check`, `lint`, `format:check`, `test`, `build`) |
 
-## Configuração em Runtime
+## Configuração de Ambiente (`VITE_*`)
 
-A aplicação lê `/environment.json` antes de renderizar o React, permitindo que uma única imagem Docker sirva qualquer ambiente:
+As variáveis abaixo são lidas pelo Vite em tempo de build/dev (via `web/.env.local` localmente ou build args no Docker) e validadas com Zod no `vite.config.ts` — qualquer variável ausente ou inválida **falha o build**:
 
-```json
-{
-  "apiBaseUrl": "http://localhost:8080",
-  "googleClientId": "CHANGE_ME_GOOGLE_CLIENT_ID"
-}
-```
+| Variável | Exemplo (dev) | Descrição |
+| :--- | :--- | :--- |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | URL base da API consumida pelo cliente HTTP |
+| `VITE_GOOGLE_CLIENT_ID` | `CHANGE_ME_GOOGLE_CLIENT_ID` | Client ID público do Google Identity Services |
 
 Para o login com Google em desenvolvimento local (Google Identity Services em modo popup), cadastre `http://localhost:3000` e `http://localhost` em **Origens JavaScript autorizadas** no Google Cloud Console (e `https://<WEB_HOST>` em produção).
 
 ## Imagem Docker
 
+A imagem do `web/` é construída **por ambiente**, com os valores `VITE_*` embutidos no bundle durante o build:
+
 ```bash
-web/docker/scripts/build.sh                                    # poente-web:<versão do package.json>
+VITE_API_BASE_URL=https://api.example.com VITE_GOOGLE_CLIENT_ID=... web/docker/scripts/build.sh
 DOCKER_USERNAME=u DOCKER_TOKEN=t web/docker/scripts/push.sh <org>
 
-# Preview local com Nginx montando environment.json.example
+# Preview local com Nginx (usa defaults locais se VITE_* não forem passados)
 docker compose -f web/docker/docker-compose.yml up -d --build
 ```
 

@@ -1,6 +1,6 @@
 # Multi-stage build for poente-web.
 # Build context = web/ directory:
-#   docker build -f docker/Dockerfile -t poente-web .
+#   docker build --build-arg VITE_API_BASE_URL=https://api.example.com --build-arg VITE_GOOGLE_CLIENT_ID=... -f docker/Dockerfile -t poente-web .
 
 FROM node:24-alpine AS builder
 
@@ -12,6 +12,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
+
+ARG VITE_API_BASE_URL
+ARG VITE_GOOGLE_CLIENT_ID
 RUN pnpm build
 
 FROM nginx:alpine AS production
@@ -19,8 +22,6 @@ FROM nginx:alpine AS production
 RUN rm /etc/nginx/conf.d/default.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
-# Remove development runtime config templates so deployments must mount their own /environment.json.
-RUN rm -f /usr/share/nginx/html/environment.json /usr/share/nginx/html/environment.json.example
 
 EXPOSE 80
 

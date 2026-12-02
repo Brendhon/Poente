@@ -25,6 +25,9 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm gate
+        env:
+          VITE_API_BASE_URL: http://localhost:8080
+          VITE_GOOGLE_CLIENT_ID: ci-placeholder-client-id
 
   api:
     name: API gate (Java 25 + PostgreSQL 16)

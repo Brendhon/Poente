@@ -68,11 +68,14 @@ No Windows, criar symlinks também exige o Modo de Desenvolvedor ativado ou um t
 pnpm install
 pnpm --dir web install
 
-# 2. Subir o ambiente híbrido completo (PostgreSQL no Docker + API em :8080 + Web em :3000)
+# 2. Copiar o .env local do front-end (preencha VITE_GOOGLE_CLIENT_ID para login com Google)
+cp web/.env.example web/.env.local
+
+# 3. Subir o ambiente híbrido completo (PostgreSQL no Docker + API em :8080 + Web em :3000)
 pnpm dev
 ```
 
-O comando `pnpm dev` aguarda o healthcheck do PostgreSQL local (`5438`), cria `web/public/environment.json` a partir de `environment.json.example` caso ainda não exista e executa a API e o Web em paralelo no mesmo terminal (`Ctrl+C` encerra ambos). Para configurar `googleClientId` ou chaves opcionais (`GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`, `GOOGLE_PLACES_API_KEY` em `api/.env`), consulte [`web/README.md`](./web/README.md) e [`api/README.md`](./api/README.md).
+O comando `pnpm dev` aguarda o healthcheck do PostgreSQL local (`5438`) e executa a API e o Web em paralelo no mesmo terminal (`Ctrl+C` encerra ambos). Para configurar `VITE_GOOGLE_CLIENT_ID` em `web/.env.local` ou chaves opcionais (`GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`, `GOOGLE_PLACES_API_KEY` em `api/.env`), consulte [`web/README.md`](./web/README.md) e [`api/README.md`](./api/README.md).
 
 ### Scripts da Raiz
 

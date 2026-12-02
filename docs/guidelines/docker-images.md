@@ -7,8 +7,12 @@ Canonical container image standard shared by `api/`, `web/`, and `deploy/`.
 - **Self-contained multi-stage builds:** both `api/` (Maven + JDK) and `web/` (Node + pnpm +
   Nginx) compile inside the Docker build stage so only the Docker daemon is required to build a
   release image.
-- **One image per environment:** never bake environment-specific URLs or secrets into an image.
-  Runtime configuration is mounted or injected via environment variables at deploy time.
+- **Environment configuration:**
+  - `api/` builds a single environment-agnostic image; runtime URLs and secrets are injected via
+    environment variables at deploy time.
+  - `web/` builds a per-environment image because `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID`
+    (both public) are baked into the Vite bundle at build time and validated with Zod before
+    emitting `dist/`.
 - **Pinned tags in production:** `deploy/` references explicit version tags, never floating
   `:latest` tags without deliberate version control.
 
@@ -18,7 +22,9 @@ Each buildable module (`api/docker/scripts/` and `web/docker/scripts/`) provides
 that resolve paths from their own location (runnable from any working directory):
 
 - **`build.sh [tag] [--no-cache]`** — builds the local image (`poente-api:<tag>` or
-  `poente-web:<tag>`). When no tag is passed, reads the project version automatically:
+  `poente-web:<tag>`). For `web/`, requires `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` in the
+  environment and passes them as `--build-arg`. When no tag is passed, reads the project version
+  automatically:
   - `api/`: from `api/pom.xml`, anchored on the module's own `<artifactId>` so the parent Spring
     Boot version is never read by mistake.
   - `web/`: from `web/package.json` (`"version"`).
@@ -31,12 +37,11 @@ that resolve paths from their own location (runnable from any working directory)
 ## `web/` image rules
 
 - **Build stage:** copy manifest files (`package.json`, `pnpm-lock.yaml`, `.npmrc`) before source
-  so the dependency layer stays cached; set `HUSKY=0` during container install.
+  so the dependency layer stays cached; set `HUSKY=0` during container install. Declare
+  `ARG VITE_API_BASE_URL` and `ARG VITE_GOOGLE_CLIENT_ID` before `RUN pnpm build` so missing or
+  invalid values fail the image build immediately.
 - **Runtime stage:** `nginx:alpine` serving `dist/` on port `80`, exposing `/health` for the
   container healthcheck.
-- **Strip dev runtime config:** delete `/usr/share/nginx/html/environment.json` in the
-  `Dockerfile` so a production deployment that forgets to mount its own fails loudly instead of
-  pointing at `localhost`.
 - **Healthcheck loopback:** probe `http://127.0.0.1/health`, never `localhost` (busybox `wget`
   in Alpine resolves `localhost` to `::1`, where Nginx may not listen).
 

@@ -1,4 +1,4 @@
-# Production stack for poente-web (Nginx serving built React bundle + mounted environment.json).
+# Production stack for poente-web (Nginx serving built React bundle with build-time config).
 # Start deploy/edge first so poente_network exists.
 #
 #   cd deploy/apps/web && docker compose up -d
@@ -17,8 +17,6 @@ services:
     logging: *default-logging
     expose:
       - "80"
-    volumes:
-      - ./environment.json:/usr/share/nginx/html/environment.json:ro
     networks:
       - poente-network
     labels:

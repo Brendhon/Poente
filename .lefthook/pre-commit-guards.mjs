@@ -35,9 +35,6 @@ function isForbiddenPath(posixPath) {
   if (FORBIDDEN_KEY_EXTS.has(ext)) {
     return `certificate or private key files (${ext}) must never be committed`;
   }
-  if (base === 'environment.json') {
-    return 'live environment.json must never be committed (use environment.json.example)';
-  }
   if (/^\.agents\/[^/]+\.local\.md$/.test(posixPath)) {
     return 'personal local agent config (*.local.md) must never be committed';
   }

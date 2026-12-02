@@ -18,8 +18,6 @@ Thumbs.db
 **/traefik/certs/*.key
 **/certs/*.pem
 **/certs/*.key
-deploy/**/environment.json
-web/public/environment.json
 
 # Logs
 *.log

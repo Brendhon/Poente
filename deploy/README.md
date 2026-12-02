@@ -10,20 +10,20 @@ deploy/
 ├── AGENTS.md                 # Regras de edição para agentes
 ├── docs/guidelines/          # Convenções detalhadas de implantação
 ├── scripts/
-│   └── configure.sh          # Gera .env e environment.json a partir dos *.example
+│   └── configure.sh          # Gera .env a partir dos environment.example
 ├── edge/
 │   ├── docker-compose.yml    # Traefik v3 (80/443, TLS) criando a rede poente_network
 │   ├── environment.example
 │   └── traefik/              # certs/ (gitignored) + dynamic/tls.yml
 └── apps/
     ├── api/                  # Compose da API + PostgreSQL em rede interna isolada + environment.example
-    └── web/                  # Compose do front-end + environment.example + environment.json.example
+    └── web/                  # Compose do front-end (imagem com VITE_* embutidos) + environment.example
 ```
 
 ## Preparação e Ordem de Subida
 
 ```bash
-# 1. Gerar os arquivos .env e environment.json a partir dos modelos (sem sobrescrever existentes)
+# 1. Gerar os arquivos .env a partir dos modelos (sem sobrescrever existentes)
 deploy/scripts/configure.sh
 
 # 2. Preencher os domínios, certificados (edge/traefik/certs/{cert,key}.pem) e chaves (Google/Gemini/Places)
@@ -36,7 +36,7 @@ deploy/scripts/configure.sh
 
 ## Convenções de Segurança e Operação
 
-- **Segredos fora do Git:** nunca versionar `.env`, chaves privadas, certificados TLS ou `environment.json` de ambiente; manter sempre os modelos `*.example`.
+- **Segredos fora do Git:** nunca versionar `.env`, chaves privadas ou certificados TLS; manter sempre os modelos `environment.example`.
 - **Portas internas por padrão:** usar `expose:` nos serviços de aplicação; apenas o Traefik publica `80/tcp` e `443/tcp`.
 - **Actuator mínimo:** a API expõe apenas `/actuator/health` sem detalhes (`show-details: never`), sem precisar de bloqueio extra na borda.
 - **Banco isolado:** o PostgreSQL fica restrito à rede interna `poente-api-internal` do compose da API.
