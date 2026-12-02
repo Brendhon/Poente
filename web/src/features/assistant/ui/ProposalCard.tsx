@@ -31,15 +31,18 @@ export function ProposalCard({
   const [stale, setStale] = useState(false);
   const [deleting, setDeleting] = useState<ProposalItem | null>(null);
   const pending = pendingItems(card);
-  const reusableTravelers = pending.filter(
-    (item) => item.preview.command.action === 'reuseTraveler',
+  const addedTravelers = pending.filter(
+    (item) =>
+      item.preview.command.action === 'reuseTraveler' ||
+      (item.preview.command.action === 'addTraveler' &&
+        item.preview.command.args?.alreadyCounted !== true),
   );
   const source = card.items.find((item) => item.preview.command.action === 'reuseTraveler')?.preview
     .after?.sourceTrip as
     { name?: string; startDate?: string; endDate?: string; alreadyOnTrip?: string[] } | undefined;
-  const availablePlaces = reusableTravelers[0]?.preview.after?.remainingTravelerCapacity;
+  const availablePlaces = addedTravelers[0]?.preview.after?.remainingTravelerCapacity;
   const groupOverCapacity =
-    typeof availablePlaces === 'number' && reusableTravelers.length > availablePlaces;
+    typeof availablePlaces === 'number' && addedTravelers.length > availablePlaces;
   const hasConflicts = !readOnly && pending.some((item) => moveConflicts(item).length > 0);
   const error = decision.isError ? getAtlasErrorMessage(decision.error) : null;
 

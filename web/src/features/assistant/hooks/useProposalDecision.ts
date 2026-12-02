@@ -70,13 +70,28 @@ export function useProposalDecision(conversationId: string, card: ProposalBlock)
         if (result.card.items.some((item) => item.tripId)) {
           void queryClient.invalidateQueries({ queryKey: atlasKeys.history(conversationId) });
         }
+        const savesTraveler = result.card.items.some((item) => {
+          if (!input.itemIds.includes(item.id)) return false;
+          const { action } = item.preview.command;
+          if (action === 'removeSavedTraveler') return true;
+          if (action === 'addTraveler') return item.preview.after?.saveForFuture === true;
+          if (action === 'createTrip') {
+            const travelers = item.preview.after?.travelers;
+            return (
+              Array.isArray(travelers) &&
+              travelers.some(
+                (entry) =>
+                  typeof entry === 'object' &&
+                  entry !== null &&
+                  (entry as Record<string, unknown>).saveForFuture === true,
+              )
+            );
+          }
+          return false;
+        });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: tripKeys.all }),
-          result.card.items.some(
-            (item) =>
-              input.itemIds.includes(item.id) &&
-              item.preview.command.action === 'removeSavedTraveler',
-          )
+          savesTraveler
             ? queryClient.invalidateQueries({ queryKey: savedTravelerKeys.all })
             : undefined,
         ]);

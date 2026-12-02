@@ -197,7 +197,7 @@ describe('Atlas conversations', () => {
     expect(changesOf(draft)).toMatchObject({
       Descrição: 'Praias tranquilas com as crianças.',
       Início: '10 de jul 2027',
-      Viajantes: '4',
+      'Viajantes sem nome': '4',
       Grupo: 'Família com crianças',
       Orçamento: 'Econômico',
       Restrições: 'Alergia a camarão',
@@ -213,11 +213,11 @@ describe('Atlas conversations', () => {
     server[2] = { ...server[2], blocks: [tripDraft('p1', 4, 'superseded')] };
     await userEvent.type(input(), 'Na verdade somos 5{Enter}');
     const old = (await screen.findByText('Substituída')).closest('li')!;
-    expect(changesOf(old)).toMatchObject({ Viajantes: '4' });
+    expect(changesOf(old)).toMatchObject({ 'Viajantes sem nome': '4' });
     expect(within(old).queryByRole('button')).not.toBeInTheDocument();
     const [, fresh] = screen.getAllByRole('heading', { name: 'Férias em Natal' });
     const freshRow = fresh.closest('li')!;
-    expect(changesOf(freshRow)).toMatchObject({ Viajantes: '5' });
+    expect(changesOf(freshRow)).toMatchObject({ 'Viajantes sem nome': '5' });
     expect(screen.getAllByRole('button', { name: 'Confirmar' })).toHaveLength(1);
 
     // 5. Confirming opens the new trip with the conversation.

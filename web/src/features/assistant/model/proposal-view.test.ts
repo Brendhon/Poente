@@ -5,6 +5,7 @@ import {
   describeChanges,
   itemTitle,
   moveConflicts,
+  proposedTravelers,
   readableDates,
   tripDeletionImpact,
 } from './proposal-view';
@@ -48,7 +49,7 @@ describe('describeChanges', () => {
     expect(describeChanges(edit)[0].after).toMatch(/10,123.*\(IQD\)/);
   });
 
-  it('summarizes a creation, flattening the trip profile', () => {
+  it('summarizes a creation, flattening the trip profile and translating interests', () => {
     const create = item({
       command: { action: 'createTrip' },
       before: {},
@@ -56,15 +57,71 @@ describe('describeChanges', () => {
         name: 'Recife',
         country: { code: 'BR', name: 'Brasil' },
         startDate: '2027-03-10',
-        profile: { travelerCount: 2, budgetTier: 'comfort', tripInterests: [] },
+        profile: {
+          travelerCount: 2,
+          budgetTier: 'comfort',
+          tripInterests: ['nature', 'culture', 'history', 'adventure', 'gastronomy'],
+        },
       },
     });
     expect(itemTitle(create)).toBe('Recife');
     expect(describeChanges(create)).toEqual([
       { label: 'País', after: 'Brasil' },
       { label: 'Início', after: '10 de mar 2027' },
-      { label: 'Viajantes', after: '2' },
+      { label: 'Viajantes sem nome', after: '2' },
       { label: 'Orçamento', after: 'Conforto' },
+      {
+        label: 'Interesses do grupo',
+        after: 'Natureza, Cultura e museus, História, Aventura, Gastronomia',
+      },
+    ]);
+  });
+
+  it('extracts proposed travelers for createTrip and effective headcount without before', () => {
+    const create = item({
+      command: { action: 'createTrip' },
+      before: {},
+      after: {
+        name: 'Petrópolis',
+        effectiveTravelerCount: 3,
+        profile: { travelerCount: null, tripInterests: [] },
+        travelers: [
+          { name: 'Lucas', ageGroup: 'adult', reused: true },
+          {
+            name: 'Carlos',
+            ageGroup: 'adult',
+            preferredPace: 'relaxed',
+            mobilityAccessibility: 'limited_walking',
+            travelInterests: ['history'],
+            notes: '50+',
+            reused: false,
+            saveForFuture: true,
+          },
+        ],
+      },
+    });
+    expect(describeChanges(create)).toEqual([{ label: 'Total de viajantes', after: '3' }]);
+    expect(proposedTravelers(create)).toEqual([
+      {
+        name: 'Lucas',
+        ageGroup: '18 a 59 anos',
+        preferredPace: undefined,
+        mobilityAccessibility: undefined,
+        travelInterests: undefined,
+        notes: undefined,
+        reused: true,
+        saveForFuture: false,
+      },
+      {
+        name: 'Carlos',
+        ageGroup: '18 a 59 anos',
+        preferredPace: 'Tranquilo',
+        mobilityAccessibility: 'Caminhada limitada',
+        travelInterests: 'História',
+        notes: '50+',
+        reused: false,
+        saveForFuture: true,
+      },
     ]);
   });
 

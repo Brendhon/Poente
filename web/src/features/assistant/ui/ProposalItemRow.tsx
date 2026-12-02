@@ -18,7 +18,13 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Button, cn } from '@/shared/ui';
 import type { ProposalAction, ProposalItem } from '../model/atlas-types';
-import { ACTION_LABELS, describeChanges, itemTitle, moveConflicts } from '../model/proposal-view';
+import {
+  ACTION_LABELS,
+  describeChanges,
+  itemTitle,
+  moveConflicts,
+  proposedTravelers,
+} from '../model/proposal-view';
 
 const ACTION_ICONS: Record<ProposalAction, LucideIcon> = {
   createTrip: Luggage,
@@ -77,6 +83,7 @@ export function ProposalItemRow({
       : ACTION_LABELS[action];
   const Icon = ACTION_ICONS[action];
   const changes = describeChanges(item);
+  const travelers = proposedTravelers(item);
   const decidable = item.status === 'pending' && !readOnly;
   const status = decidable ? null : STATUS_BADGES[item.status];
   const activityId = activityIdOf(item);
@@ -128,6 +135,49 @@ export function ProposalItemRow({
             </div>
           ))}
         </dl>
+      ) : null}
+
+      {travelers.length > 0 ? (
+        <div className="space-y-1.5 text-xs">
+          <p className="text-text-secondary">Viajantes</p>
+          <ul className="space-y-1.5">
+            {travelers.map((traveler, index) => {
+              const details = [
+                traveler.ageGroup,
+                traveler.preferredPace
+                  ? `Ritmo ${traveler.preferredPace.toLowerCase()}`
+                  : undefined,
+                traveler.mobilityAccessibility,
+                traveler.travelInterests,
+                traveler.notes,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <li
+                  key={`${traveler.name}-${index}`}
+                  className="rounded-md border border-border-subtle bg-bg-surface/70 px-2.5 py-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-medium text-text-primary">{traveler.name}</span>
+                    {traveler.reused ? (
+                      <Badge variant="neutral" size="sm">
+                        Perfil salvo
+                      </Badge>
+                    ) : traveler.saveForFuture ? (
+                      <Badge variant="neutral" size="sm">
+                        Salvar na conta
+                      </Badge>
+                    ) : null}
+                  </div>
+                  {details ? (
+                    <p className="mt-0.5 break-words text-text-secondary">{details}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ) : null}
 
       {action === 'removeSavedTraveler' && (

@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { savedTravelerKeys } from '@/features/profile';
 import { apiClient } from '@/shared/api/http-client';
 import { mockApi, renderAtPath, type Call } from '../atlas-test-utils';
 import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
@@ -227,7 +228,7 @@ describe('ProposalCard', () => {
       ['Destinos', 'Natal, Pipa'],
       ['Início', '10 de jul 2027'],
       ['Fim', '17 de jul 2027'],
-      ['Viajantes', '4'],
+      ['Viajantes sem nome', '4'],
       ['Grupo', 'Família com crianças'],
       ['Orçamento', 'Econômico'],
       ['Ritmo do grupo', 'Tranquilo'],
@@ -259,5 +260,103 @@ describe('ProposalCard', () => {
     );
     expect(screen.getByText('Substituída')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('renders proposed travelers in createTrip and invalidates saved travelers when saving for future', async () => {
+    const draft: ProposalBlock = {
+      type: 'proposal',
+      id: 'p6',
+      revision: 1,
+      items: [
+        {
+          id: 't2',
+          status: 'pending',
+          preview: {
+            command: { action: 'createTrip' },
+            before: {},
+            after: {
+              name: 'Viagem a Petrópolis',
+              country: { code: 'BR', name: 'Brasil' },
+              startDate: '2027-07-17',
+              endDate: '2027-07-21',
+              effectiveTravelerCount: 3,
+              profile: {
+                groupComposition: 'GROUP',
+                tripInterests: ['nature', 'culture'],
+              },
+              travelers: [
+                { name: 'Lucas', ageGroup: 'adult', reused: true },
+                {
+                  name: 'Carlos',
+                  ageGroup: 'adult',
+                  notes: '50+',
+                  reused: false,
+                  saveForFuture: true,
+                },
+                { name: 'Helena', ageGroup: 'adult', notes: '50+', reused: false },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    mockApi(() => [
+      200,
+      {
+        ...draft,
+        revision: 2,
+        items: [{ ...draft.items[0], status: 'confirmed', tripId: 't-petropolis' }],
+      },
+    ]);
+    const { queryClient } = renderAtPath(
+      <ProposalCard card={draft} conversationId="c1" tripId={null} />,
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    expect(screen.getByText('Natureza, Cultura e museus')).toBeInTheDocument();
+    expect(screen.getByText('Lucas')).toBeInTheDocument();
+    expect(screen.getByText('Perfil salvo')).toBeInTheDocument();
+    expect(screen.getByText('Carlos')).toBeInTheDocument();
+    expect(screen.getByText('Salvar na conta')).toBeInTheDocument();
+    expect(screen.getByText('Helena')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: savedTravelerKeys.all }),
+    );
+  });
+
+  it('disables batch confirm when addTraveler items exceed remaining traveler capacity', () => {
+    mockApi(() => [500, {}]);
+    const batch: ProposalBlock = {
+      type: 'proposal',
+      id: 'p7',
+      revision: 1,
+      items: [
+        {
+          id: 'a1',
+          status: 'pending',
+          preview: {
+            command: { action: 'addTraveler', args: { name: 'Carlos' } },
+            before: { travelerCount: 98 },
+            after: { name: 'Carlos', travelerCount: 99, remainingTravelerCapacity: 1 },
+          },
+        },
+        {
+          id: 'a2',
+          status: 'pending',
+          preview: {
+            command: { action: 'addTraveler', args: { name: 'Helena' } },
+            before: { travelerCount: 98 },
+            after: { name: 'Helena', travelerCount: 99, remainingTravelerCapacity: 1 },
+          },
+        },
+      ],
+    };
+    renderAtPath(<ProposalCard card={batch} conversationId="c1" tripId="t1" />);
+    expect(
+      screen.getByText('Há 1 vagas. Confirme as pessoas individualmente.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar todas' })).toBeDisabled();
   });
 });

@@ -47,6 +47,7 @@ const FIELD_LABELS: Record<string, string> = {
   mobilityAccessibilityNote: 'Acessibilidade',
   travelInterests: 'Interesses',
   preferredPace: 'Ritmo',
+  saveForFuture: 'Salvar na conta',
 };
 
 const VALUE_LABELS: Record<string, string> = {
@@ -79,6 +80,16 @@ const VALUE_LABELS: Record<string, string> = {
   limited_walking: 'Caminhada limitada',
   wheelchair: 'Cadeira de rodas',
   stroller: 'Carrinho de bebê',
+  nature: 'Natureza',
+  gastronomy: 'Gastronomia',
+  culture: 'Cultura e museus',
+  history: 'História',
+  beaches: 'Praias',
+  adventure: 'Aventura',
+  shopping: 'Compras',
+  family: 'Família',
+  wellness: 'Bem-estar',
+  nightlife: 'Vida noturna',
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -126,6 +137,7 @@ export function formatValue(value: unknown): string {
     // Previews carry enum names as the API serializes them (e.g. `FOOD`).
     return VALUE_LABELS[value.toLowerCase()] ?? value;
   }
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   return String(value);
 }
 
@@ -175,11 +187,15 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
   const changes = Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {
     if (changesRoster && key === 'travelerCount') return [];
     const label =
-      key === 'travelerCount' && after.effectiveTravelerCount !== undefined
+      key === 'travelerCount' &&
+      (action === 'createTrip' || after.effectiveTravelerCount !== undefined)
         ? 'Viajantes sem nome'
         : FIELD_LABELS[key];
     if (isDelete || isCreate) {
       const sameDay = key === 'endDate' && source.endDate === source.startDate;
+      if (action === 'addTraveler' && key === 'saveForFuture' && source[key] !== true) {
+        return [];
+      }
       return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
         ? []
         : [{ label, after: formatValue(source[key]) }];
@@ -208,11 +224,53 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
   ) {
     changes.push({
       label: 'Total de viajantes',
-      before: formatValue(before.effectiveTravelerCount),
+      ...(isCreate ? {} : { before: formatValue(before.effectiveTravelerCount) }),
       after: formatValue(after.effectiveTravelerCount),
     });
   }
   return changes;
+}
+
+export interface ProposedTraveler {
+  name: string;
+  ageGroup?: string;
+  preferredPace?: string;
+  mobilityAccessibility?: string;
+  travelInterests?: string;
+  notes?: string;
+  reused: boolean;
+  saveForFuture: boolean;
+}
+
+/** Named travelers included in a trip creation proposal, formatted for review. */
+export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
+  if (item.preview.command.action !== 'createTrip') return [];
+  const raw = item.preview.after?.travelers;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): ProposedTraveler[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const record = entry as JsonRecord;
+    const name = typeof record.name === 'string' ? record.name.trim() : '';
+    if (!name) return [];
+    return [
+      {
+        name,
+        ageGroup: isEmpty(record.ageGroup) ? undefined : formatValue(record.ageGroup),
+        preferredPace: isEmpty(record.preferredPace)
+          ? undefined
+          : formatValue(record.preferredPace),
+        mobilityAccessibility: isEmpty(record.mobilityAccessibility)
+          ? undefined
+          : formatValue(record.mobilityAccessibility),
+        travelInterests: isEmpty(record.travelInterests)
+          ? undefined
+          : formatValue(record.travelInterests),
+        notes: isEmpty(record.notes) ? undefined : String(record.notes),
+        reused: record.reused === true,
+        saveForFuture: record.saveForFuture === true,
+      },
+    ];
+  });
 }
 
 export function itemTitle(item: ProposalItem): string {
