@@ -71,10 +71,9 @@
 
 ## 4. Risks, `UNVERIFIED` & evidence
 
-- **`UNVERIFIED`:** an Atlas turn keeps running on the server after the client disconnects, and the
-  web polls every 2 s until it resolves (`web/src/features/assistant/hooks/useAtlasConversation.ts:39-41`).
-  With request-based billing the CPU is throttled outside requests, so confirm the turn still
-  completes under that polling.
+- **Verified (AF-34):** an Atlas turn that continues on the server after client disconnect completes
+  under Cloud Run request-based billing when the web polls every 2 s
+  (`web/src/features/assistant/hooks/useAtlasConversation.ts:39-41`).
 - **`UNVERIFIED`:** real RAM use and startup time of the API at 512 MiB and 1 GiB, and first-open
   time with both services cold.
 - **Risk:** Neon suspends idle compute; the first query after idle adds about a second and Hikari
