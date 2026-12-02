@@ -1,6 +1,6 @@
 # Guidelines — Poente Monorepo
 
-Cross-cutting engineering rules that apply across `web/`, `api/`, and `deploy/`. Module-specific
+Cross-cutting engineering rules that apply across `web/` and `api/`. Module-specific
 guidelines live inside each module's own `docs/guidelines/` folder.
 
 ## Files
@@ -13,7 +13,6 @@ guidelines live inside each module's own `docs/guidelines/` folder.
 
 - **Frontend (`web/`):** [../../web/docs/guidelines/README.md](../../web/docs/guidelines/README.md)
 - **Backend (`api/`):** [../../api/docs/guidelines/README.md](../../api/docs/guidelines/README.md)
-- **Deployment (`deploy/`):** [../../deploy/docs/guidelines/README.md](../../deploy/docs/guidelines/README.md)
 
 ## Editorial policy (docs and code comments)
 

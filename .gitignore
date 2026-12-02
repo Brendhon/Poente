@@ -14,8 +14,6 @@ Thumbs.db
 .env.*.local
 **/.env
 **/.env.local
-**/traefik/certs/*.pem
-**/traefik/certs/*.key
 **/certs/*.pem
 **/certs/*.key
 

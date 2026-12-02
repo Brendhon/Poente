@@ -79,18 +79,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Docker Compose configurations
         run: |
-          cp deploy/edge/environment.example deploy/edge/.env
-          cp deploy/apps/api/environment.example deploy/apps/api/.env
-          cp deploy/apps/web/environment.example deploy/apps/web/.env
-          docker compose -f deploy/edge/docker-compose.yml config -q
-          docker compose -f deploy/apps/api/docker-compose.yml config -q
-          docker compose -f deploy/apps/web/docker-compose.yml config -q
           docker compose -f api/docker/docker-compose.yml config -q
           docker compose -f web/docker/docker-compose.yml config -q
       - name: Lint shell scripts with shellcheck
         run: |
           shellcheck -x \
-            deploy/scripts/configure.sh \
             api/docker/app.sh \
             api/docker/scripts/build.sh \
             api/docker/scripts/push.sh \

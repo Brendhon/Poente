@@ -1,6 +1,6 @@
 # Docker Images — Build, Tagging & Publishing
 
-Canonical container image standard shared by `api/`, `web/`, and `deploy/`.
+Canonical container image standard shared by `api/` and `web/`.
 
 ## Core principles
 
@@ -13,8 +13,8 @@ Canonical container image standard shared by `api/`, `web/`, and `deploy/`.
   - `web/` builds a per-environment image because `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID`
     (both public) are baked into the Vite bundle at build time and validated with Zod before
     emitting `dist/`.
-- **Pinned tags in production:** `deploy/` references explicit version tags, never floating
-  `:latest` tags without deliberate version control.
+- **Pinned tags in production:** Cloud Run revisions reference explicit version tags, never
+  floating `:latest` tags without deliberate version control.
 
 ## Standardized build & push scripts
 
@@ -48,7 +48,7 @@ that resolve paths from their own location (runnable from any working directory)
 ## `api/` image rules
 
 - **Build stage:** compiles the fat JAR with `./mvnw` inside the builder stage and extracts it; runtime stage uses a minimal JRE image with a non-root user and trains a Java 25 AOT cache (`/app/app.aot`) offline during build to accelerate cold starts.
-- **Container memory discipline:** `deploy/` sets explicit CPU and memory limits on every JVM
-  service, paired with `JAVA_OPTS` containing `-XX:MaxRAMPercentage=75` so the heap scales to the
-  container ceiling rather than the host RAM.
+- **Container memory discipline:** Cloud Run (`poente-api`) sets explicit CPU and memory limits
+  on the JVM service, paired with `JAVA_OPTS` containing `-XX:MaxRAMPercentage=75` so the heap
+  scales to the container ceiling rather than the host RAM.
 - **Healthcheck:** probe `http://127.0.0.1:${PORT:-${SERVER_PORT:-8080}}/actuator/health`.

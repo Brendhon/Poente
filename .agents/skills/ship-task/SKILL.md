@@ -34,8 +34,8 @@ terminate finished subagents as soon as they report back.
 Read these **before** asking questions or drafting a plan so nothing contradicts existing code or
 rules:
 
-- Touched module `AGENTS.md` and `docs/guidelines/*` (`api/`, `web/`, `deploy/`), plus
-  `docs/product/*` when domain or user-flow rules apply.
+- Touched module `AGENTS.md` and `docs/guidelines/*` (`api/`, `web/`), plus
+  `docs/deploy.md` and `docs/product/*` when deploy, domain, or user-flow rules apply.
 - For `web/` UI changes: `web/docs/design-system/MASTER.md`, any matching
   `web/docs/design-system/pages/<page>.md` override, and reusable primitives in
   `web/src/shared/ui/`.
@@ -65,7 +65,7 @@ rules:
 - Present the implementation plan in **pt-BR** (using your client's plan/artifact mechanism if
   available, or directly in chat) covering:
   - locked acceptance criteria (from Notion or confirmed in Step 3) mapped 1-to-1 to test scenarios;
-  - files to create or modify per module (`api/`, `web/`, `deploy/`, `docs/`);
+  - files to create or modify per module (`api/`, `web/`, `docs/`);
   - verified API contract changes and new Flyway migrations (flagged explicitly);
   - verification targets (`browser-check` screens and module `gate` runs).
 - Enforce the simplicity budget ([../../../AGENTS.md](../../../AGENTS.md)): propose the simplest
@@ -98,7 +98,7 @@ rules:
 - **Browser check (when `web/` UI changed):** execute [../browser-check/SKILL.md](../browser-check/SKILL.md)
   first and resolve any functional, console, performance, accessibility, or mobile layout findings.
 - **Validation gate (always, after `browser-check` finishes):** execute
-  [../gate/SKILL.md](../gate/SKILL.md) for every touched module (`web/`, `api/`, `deploy/`). Never
+  [../gate/SKILL.md](../gate/SKILL.md) for every touched module (`web/`, `api/`, Docker). Never
   run `browser-check` and `gate` concurrently. If gate or review fixes alter code/UI, re-run the
   affected checks before finishing.
 

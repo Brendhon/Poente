@@ -1,7 +1,7 @@
 <h1 align="center">Poente</h1>
 
 <p align="center">
-  <strong>Planejador de viagens pessoal com assistente de IA embutido, estruturado em monorepo com front-end React, API em Java e pilha de produção Docker.</strong>
+  <strong>Planejador de viagens pessoal com assistente de IA embutido, estruturado em monorepo com front-end React e API em Java.</strong>
 </p>
 
 ---
@@ -18,8 +18,7 @@ O **Poente** centraliza o planejamento de viagens, roteiros dia a dia, busca de 
 Poente/
 ├── web/          # Aplicação front-end em React + TypeScript + Vite + Tailwind
 ├── api/          # API back-end em Java + Spring Boot (monolito modular hexagonal)
-├── deploy/       # Pilha de produção (Docker Compose + Traefik + scripts)
-├── docs/         # Especificação de produto, guidelines transversais e notas de design
+├── docs/         # Especificação de produto, guia de deploy, guidelines e design notes
 ├── .agents/      # Skills e hooks de automação para agentes
 ├── .claude/      # Symlink das skills de .agents/ para o Claude Code
 ├── .lefthook/    # Scripts dos Git hooks locais
@@ -34,8 +33,7 @@ Poente/
 | :--- | :--- | :--- | :--- |
 | `web/` | Interface web em React (pt-BR) | [web/README.md](./web/README.md) | [web/AGENTS.md](./web/AGENTS.md) |
 | `api/` | API REST em Java + PostgreSQL | [api/README.md](./api/README.md) | [api/AGENTS.md](./api/AGENTS.md) |
-| `deploy/` | Implantação em produção (Docker Compose + Traefik) | [deploy/README.md](./deploy/README.md) | [deploy/AGENTS.md](./deploy/AGENTS.md) |
-| `docs/` | Produto, política editorial, imagens Docker e design notes | [docs/product/README.md](./docs/product/README.md) | [AGENTS.md](./AGENTS.md) |
+| `docs/` | Produto, deploy ([docs/deploy.md](./docs/deploy.md)), política editorial e design notes | [docs/product/README.md](./docs/product/README.md) | [AGENTS.md](./AGENTS.md) |
 
 ---
 

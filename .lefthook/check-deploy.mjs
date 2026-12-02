@@ -4,21 +4,6 @@ import path from 'node:path';
 
 const STACKS = [
   {
-    dir: 'deploy/edge',
-    compose: 'deploy/edge/docker-compose.yml',
-    envExample: 'deploy/edge/environment.example',
-  },
-  {
-    dir: 'deploy/apps/api',
-    compose: 'deploy/apps/api/docker-compose.yml',
-    envExample: 'deploy/apps/api/environment.example',
-  },
-  {
-    dir: 'deploy/apps/web',
-    compose: 'deploy/apps/web/docker-compose.yml',
-    envExample: 'deploy/apps/web/environment.example',
-  },
-  {
     dir: 'api/docker',
     compose: 'api/docker/docker-compose.yml',
     envExample: null,

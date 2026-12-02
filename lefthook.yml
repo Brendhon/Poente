@@ -21,7 +21,7 @@ pre-commit:
       run: node .lefthook/run-api.mjs spotless {staged_files}
 
     - name: compose-config
-      glob: "{deploy/**/docker-compose.yml,deploy/**/environment.example,api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
+      glob: "{api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
       run: node .lefthook/check-deploy.mjs compose {staged_files}
 
     - name: shellcheck
@@ -48,7 +48,7 @@ pre-push:
 
     - name: compose-config
       files: node .lefthook/list-push-files.mjs
-      glob: "{deploy/**/docker-compose.yml,deploy/**/environment.example,api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
+      glob: "{api/docker/docker-compose.yml,web/docker/docker-compose.yml}"
       run: node .lefthook/check-deploy.mjs compose {files}
 
     - name: shellcheck

@@ -179,7 +179,7 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
   interactive `question` chips, animated one-at-a-time `options` deck, batch `proposal`
   confirmation cards, compaction controls ("Compactar conversa"), and "Nova conversa" action (see
   [user-flows.md](./user-flows.md)).
-- **`deploy/`:** `GEMINI_API_KEY` configured exclusively in `deploy/apps/api/.env` (required in
-  `prod`, no default).
+- **Production deploy:** `GEMINI_API_KEY` stored in Google Secret Manager and mounted into Cloud Run
+  (required in `prod`, no default; see [../deploy.md](../deploy.md)).
 - **Contract discipline:** streaming chat, compaction, and confirmation endpoints follow the
   `contract-first` skill before implementation.

@@ -1,15 +1,15 @@
 ---
 name: gate
 description: >-
-  Run the validation gate for every Poente module touched by a change (web/, api/, deploy/) and
-  report the real output and literal test counts before declaring work done. Use when finishing
-  any code, config, schema, or compose change, or when asked to validate or verify the repo.
+  Run the validation gate for every Poente module touched by a change (`web/`, `api/`, Docker
+  configs) and report the real output and literal test counts before declaring work done. Use when
+  finishing any code, config, schema, or compose change, or when asked to validate or verify the repo.
 ---
 
 # Poente — Validation Gate
 
 Run this **before** telling the user a task is done. Scope it to every module touched (`web/`,
-`api/`, `deploy/`) — targeted runs while iterating, broad runs before finishing.
+`api/`, Docker configs) — targeted runs while iterating, broad runs before finishing.
 
 ## MUST
 
@@ -64,11 +64,11 @@ Targeted iteration commands: `pnpm type-check`, `pnpm lint`, `pnpm format:check`
   evaluation the change requires ([api/docs/guidelines/quality.md](../../../api/docs/guidelines/quality.md),
   "Atlas live evaluation") and report its `Atlas live scenarios=N failures=M` line.
 
-### `deploy/` and Docker scripts
+### Docker Compose and Docker scripts
 
-- For any touched `docker-compose.yml`: validate with `docker compose config -q` using a temporary
-  `.env` copied from `environment.example` (never leave untracked `.env` files behind).
-- For any touched `.sh` script (`deploy/scripts/`, `web/docker/scripts/`, `api/docker/scripts/`):
+- For any touched `docker-compose.yml` (`api/docker/`, `web/docker/`): validate with
+  `docker compose config -q`.
+- For any touched `.sh` script (`web/docker/scripts/`, `api/docker/scripts/`, `api/docker/app.sh`):
   validate with `shellcheck -x` when available, or report if `shellcheck` is unavailable.
 
 ## Running long gates in a subagent
@@ -87,7 +87,7 @@ Finish with a per-module table:
 |---|---|---|---|---|---|
 | `web/` | ✅ / skipped | ✅ / skipped | ✅ N | — | ✅ / skipped |
 | `api/` | ✅ / skipped | ✅ / skipped | ✅ N | ✅ ArchUnit | ✅ / skipped |
-| `deploy/` | — | ✅ shellcheck | — | ✅ compose config | — |
+| `docker` | — | ✅ shellcheck | — | ✅ compose config | — |
 
 Follow with raw output for any failure and an explicit list of new untracked files.
 

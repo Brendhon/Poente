@@ -1,6 +1,6 @@
 # Poente — Monorepo Agent Guidelines
 
-Operational entry point for AI sessions in **Poente** (personal travel planner monorepo: React web app, Java API, and production deployment stack). Read this before making changes.
+Operational entry point for AI sessions in **Poente** (personal travel planner monorepo: React web app and Java API). Read this before making changes.
 
 ## Router (question -> file)
 
@@ -8,7 +8,7 @@ Operational entry point for AI sessions in **Poente** (personal travel planner m
 |---|---|
 | Frontend architecture, UI conventions, branding, storage, gate | [web/AGENTS.md](web/AGENTS.md) |
 | Backend architecture, persistence, security, OpenAPI, gate | [api/AGENTS.md](api/AGENTS.md) |
-| Production Docker Compose, Traefik edge, logging, env templates | [deploy/AGENTS.md](deploy/AGENTS.md) |
+| Production deployment guide (Cloud Run + Neon, pt-BR) | [docs/deploy.md](docs/deploy.md) |
 | Docker image build & publish scripts (`web/` and `api/`) | [docs/guidelines/docker-images.md](docs/guidelines/docker-images.md) |
 | Product domain model, user flows, Google Places & AI assistant spec | [docs/product/README.md](docs/product/README.md) |
 | Monorepo editorial policy for docs and code comments | [docs/guidelines/README.md](docs/guidelines/README.md) |
@@ -20,10 +20,10 @@ Operational entry point for AI sessions in **Poente** (personal travel planner m
 | Surface | Language |
 |---|---|
 | User conversation, plans, explanations, and walkthroughs | **pt-BR** |
-| All `README.md` files (`README.md`, `web/`, `api/`, `deploy/`) | **pt-BR** |
+| All `README.md` files (`README.md`, `web/`, `api/`) and `docs/deploy.md` | **pt-BR** |
 | Initial UI copy and user-facing product text | **pt-BR** |
 | Code, identifiers, code comments, Javadoc/JSDoc | **English** |
-| `AGENTS.md`, `docs/**`, `.agents/**`, studies/proposals | **English** |
+| `AGENTS.md`, `docs/**` (except `docs/deploy.md`), `.agents/**`, studies/proposals | **English** |
 | Git commit messages and PR descriptions | **English** |
 
 Never translate a file's language casually. Always speak with the user — including implementation plans and walkthroughs and final reports — in **pt-BR**.
@@ -56,6 +56,13 @@ Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, 
 - **Do not commit, branch, push, or revert unless explicitly asked.** Leave changes in the working tree and list every new untracked file.
 - **Clean up finished subagents:** if your client supports spawning subagents and requires explicit cleanup, terminate each subagent as soon as it returns its final result and no further follow-up is needed.
 - Re-read any file immediately before editing if it may have changed outside the session. If its content differs from what you last saw, report the change and re-plan.
+
+## Production deploy (Cloud Run + Neon)
+
+- **Never commit secrets or live env files** (`.env`, private keys, credentials, or production URLs in local config).
+- **Pinned image tags in production:** deploy explicit version tags (`poente-api:<tag>`, `poente-web:<tag>`), never floating `:latest`.
+- **Keep secrets in Google Secret Manager:** mount `DB_PASSWORD`, `SESSION_JWT_SECRET`, `GEMINI_API_KEY`, and `GOOGLE_PLACES_API_KEY` from Secret Manager rather than plaintext env vars; stay within the free-tier active version limit.
+- **API runtime invariants:** Cloud Run `poente-api` runs with `SPRING_PROFILES_ACTIVE=prod`, `-XX:MaxRAMPercentage=75`, and Neon's direct JDBC host with `sslmode=require` (never `-pooler`).
 
 ## Conflict resolution order
 
