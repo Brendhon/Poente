@@ -138,13 +138,14 @@ export function TripWorkspacePage() {
     requestedView === 'overview' || requestedView === 'agenda'
       ? requestedView
       : (preferredView ?? (today || !isDesktop ? 'agenda' : 'overview'));
-  const dayNavigation = useRef<'focus' | 'scroll' | null>(null);
+  // Opening a day from the overview lands on it; switching days inside the agenda keeps the scroll.
+  const focusDayHeading = useRef(false);
   useEffect(() => {
-    if (dayNavigation.current && day) {
+    if (focusDayHeading.current && day) {
       const heading = document.getElementById(`day-heading-${day.date}`);
-      if (dayNavigation.current === 'focus') heading?.focus({ preventScroll: true });
+      heading?.focus({ preventScroll: true });
       heading?.scrollIntoView?.({ block: 'start' });
-      dayNavigation.current = null;
+      focusDayHeading.current = false;
     }
   }, [day, view]);
 
@@ -163,14 +164,7 @@ export function TripWorkspacePage() {
       appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
     }
     const next = new URLSearchParams(searchParams);
-    dayNavigation.current =
-      nextView !== 'agenda'
-        ? null
-        : view === 'overview'
-          ? 'focus'
-          : date !== day?.date
-            ? 'scroll'
-            : null;
+    focusDayHeading.current = nextView === 'agenda' && view === 'overview';
     next.set('view', nextView);
     if (date) next.set('day', date);
     setSearchParams(next);

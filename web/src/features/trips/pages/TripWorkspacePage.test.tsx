@@ -522,11 +522,16 @@ describe('TripWorkspacePage', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     const jumpNav = screen.getByRole('navigation', { name: 'Dias da agenda' });
     const nextDay = within(jumpNav).getByRole('button', { name: /^Dia 2/ });
     await user.click(nextDay);
     expect(await screen.findByRole('heading', { name: 'Dia 2' })).toBeInTheDocument();
     expect(nextDay).toHaveAttribute('aria-current', 'date');
+    // Switching days inside the agenda keeps the reader's scroll position.
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
   it('shows an empty agenda for the selected day', async () => {
