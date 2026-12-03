@@ -5,6 +5,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import {
   Button,
+  FormActions,
   Field,
   FormDisclosure,
   FormValidationSummary,
@@ -286,6 +287,7 @@ export function ActivityForm({
           </Field>
           <Field
             label={`Custo da atividade em ${cost.currency} (opcional)`}
+            hint="Informe um valor para a estimativa da viagem."
             htmlFor={`${idPrefix}-costAmount`}
             error={errors.costAmount?.message}
           >
@@ -362,7 +364,10 @@ export function ActivityForm({
         <div className="min-w-0 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <ActivityDayAgenda tripId={trip.id} date={startDate} activityId={initialActivity?.id} />
         </div>
-        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+        <FormActions>
+          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+            Cancelar
+          </Button>
           <Button
             type="submit"
             variant="primary"
@@ -371,10 +376,7 @@ export function ActivityForm({
           >
             {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
           </Button>
-          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-            Cancelar
-          </Button>
-        </div>
+        </FormActions>
       </form>
       <UnsavedChangesDialog guard={guard} />
     </>

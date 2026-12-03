@@ -61,7 +61,7 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                     </span>
                     {item.costAmount !== null ? (
                       <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
-                        {formatBudgetAmount(item.costAmount, currency)}
+                        ≈ {formatBudgetAmount(item.costAmount, currency)}
                       </span>
                     ) : null}
                     <ActivityStatusBadge status={item.status} />

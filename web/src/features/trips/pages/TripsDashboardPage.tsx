@@ -53,7 +53,18 @@ export function TripsDashboardPage() {
   const showPagination = !tripsQuery.isLoading && !tripsQuery.isError && total > TRIPS_PAGE_SIZE;
 
   return (
-    <section className="flex flex-1 flex-col gap-6">
+    <section className="flex flex-1 flex-col gap-6 pb-20">
+      <Link
+        to={ROUTES.assistant}
+        className={buttonVariants({
+          variant: 'primary',
+          className:
+            'fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 rounded-full shadow-lg sm:right-6',
+        })}
+      >
+        <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+        Atlas
+      </Link>
       <title>Minhas viagens · Poente</title>
       <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto]">
         <div className="min-w-0 space-y-1.5">
@@ -66,16 +77,6 @@ export function TripsDashboardPage() {
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
-          <Link
-            to={ROUTES.assistant}
-            className={buttonVariants({
-              variant: 'secondary',
-              className: 'w-full sm:w-auto',
-            })}
-          >
-            <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-            <span>Planejar com Atlas</span>
-          </Link>
           <Link
             to={ROUTES.tripNew}
             className={buttonVariants({
@@ -111,10 +112,6 @@ export function TripsDashboardPage() {
           description="Crie sua primeira viagem para definir destino, datas e começar seu planejamento."
           action={
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <Link to={ROUTES.assistant} className={buttonVariants({ variant: 'secondary' })}>
-                <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                <span>Planejar com Atlas</span>
-              </Link>
               <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Criar primeira viagem</span>

@@ -209,13 +209,16 @@ describe('ProfileSettingsPage', () => {
     shouldFail = false;
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await screen.findByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
-    expect(screen.getByRole('radio', { name: /Caminhadas curtas/i })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Cultura e museus' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const preferences = await screen.findByRole('heading', {
+      name: 'Interesses e ritmo',
+    });
+    expect(preferences).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Dados e mobilidade' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Equilibrado/i })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Dados e mobilidade' }));
+    expect(screen.getByLabelText('Data de nascimento (opcional)')).toHaveValue('1992-06-15');
+    expect(screen.getByRole('radio', { name: /Caminhadas curtas/i })).toBeChecked();
+    expect(preferences).not.toBeVisible();
   });
 
   it('saves updated preferences and resets dirty state', async () => {
@@ -280,7 +283,7 @@ describe('ProfileSettingsPage', () => {
       preferredPace: 'relaxed',
     });
 
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar às minhas viagens' }));
     await waitFor(() => {
       expect(screen.getByText('Painel Principal')).toBeInTheDocument();
     });
@@ -316,7 +319,7 @@ describe('ProfileSettingsPage', () => {
     renderProfileSettings();
 
     await user.click(await screen.findByRole('button', { name: 'Praias' }));
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar às minhas viagens' }));
 
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
@@ -325,7 +328,7 @@ describe('ProfileSettingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
     expect(screen.getByRole('heading', { name: 'Configurações' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar às minhas viagens' }));
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações?')).toBeInTheDocument();
     });
@@ -385,6 +388,7 @@ describe('ProfileSettingsPage', () => {
   it('shows affected data and keeps the account on cancellation before or after Google', async () => {
     const user = userEvent.setup();
     const { deletion, initialize } = await setupAccountDeletion();
+    await user.click(await screen.findByRole('button', { name: 'Conta' }));
     const open = await screen.findByRole('button', { name: 'Excluir conta' });
 
     await user.click(open);
@@ -419,6 +423,7 @@ describe('ProfileSettingsPage', () => {
     });
 
     expect(await screen.findByText('Não foi possível carregar seu perfil')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Conta' }));
     await user.click(await screen.findByRole('button', { name: 'Excluir conta' }));
     await user.click(await screen.findByRole('button', { name: 'Entrar com o Google' }));
     await user.click(screen.getByRole('button', { name: 'Excluir conta definitivamente' }));
@@ -438,9 +443,12 @@ describe('ProfileSettingsPage', () => {
     const { deletion, queryClient, router } = await setupAccountDeletion();
     deletion.mockImplementationOnce(() => setAccessToken('new-jwt-for-the-same-account'));
     await user.click(await screen.findByRole('button', { name: 'Praias' }));
-    await user.click(screen.getByRole('link', { name: 'Conta' }));
+    await user.click(screen.getByRole('button', { name: 'Conta' }));
     expect(router.state.location.hash).toBe('#account');
+    expect(screen.queryByRole('button', { name: 'Praias' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Interesses e ritmo' }));
     expect(screen.getByRole('button', { name: 'Praias' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Conta' }));
     queryClient.setQueryData(['owned-data'], ['viagem']);
     await user.click(screen.getByRole('button', { name: 'Excluir conta' }));
     await user.click(await screen.findByRole('button', { name: 'Entrar com o Google' }));

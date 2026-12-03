@@ -1,12 +1,12 @@
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   buttonVariants,
   Card,
   CardContent,
+  PageHeader,
   Skeleton,
   StateFeedback,
   UnsavedChangesDialog,
@@ -20,6 +20,7 @@ import { TravelerRoster } from '../ui/TravelerRoster';
 
 export function TripTravelersPage() {
   const { tripId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const trip = useTripQuery(tripId);
   const travelers = useTripTravelersQuery(tripId, Boolean(trip.data));
   const mutation = useTripTravelerMutation(tripId);
@@ -27,15 +28,19 @@ export function TripTravelersPage() {
   const guard = useUnsavedChangesGuard({ isDirty });
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-5">
+    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
       <title>{trip.data ? `Viajantes · ${trip.data.name} · Poente` : 'Viajantes · Poente'}</title>
-      <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
-        <ArrowLeft size={16} aria-hidden="true" /> Voltar ao roteiro
-      </Link>
-      <div>
-        <h1 className="font-display text-2xl font-semibold md:text-3xl">Viajantes</h1>
-        {trip.data && <p className="mt-1 text-sm text-text-secondary">{trip.data.name}</p>}
-      </div>
+      <PageHeader
+        title="Viajantes"
+        description={trip.data?.name}
+        back={{
+          to: ROUTES.tripDetails(tripId, {
+            view: searchParams.get('view') ?? undefined,
+            day: searchParams.get('day') ?? undefined,
+          }),
+          label: 'Voltar ao roteiro',
+        }}
+      />
       {trip.isLoading || travelers.isLoading ? (
         <div role="status" aria-label="Carregando viajantes">
           <Skeleton className="h-48 w-full rounded-xl" />
@@ -58,6 +63,18 @@ export function TripTravelersPage() {
               manualCount={travelers.data.manualTravelerCount}
               disabled={mutation.isPending}
               onDraftChange={setIsDirty}
+              countSettings={
+                <Link
+                  to={{
+                    pathname: ROUTES.tripEdit(tripId),
+                    search: searchParams.toString(),
+                    hash: 'travelers-without-names',
+                  }}
+                  className={buttonVariants({ variant: 'ghost' })}
+                >
+                  Ajustar quantidade
+                </Link>
+              }
               onSave={async (payload, id, alreadyCounted) => {
                 await mutation.mutateAsync({ payload, id, alreadyCounted });
               }}

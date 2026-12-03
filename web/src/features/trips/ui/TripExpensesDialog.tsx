@@ -1,10 +1,21 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/routes/routes';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
-import { Badge, Button, Field, Input, Select, StateFeedback, Textarea } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Field,
+  FormActions,
+  Input,
+  Select,
+  StateFeedback,
+  Textarea,
+} from '@/shared/ui';
 import type { TripExpenseDto } from '../api/trip-expenses-api';
 import {
   useCreateTripExpenseMutation,
@@ -27,33 +38,33 @@ import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 interface TripExpensesDialogProps {
   tripId: string;
   currency: string;
+  total?: string;
+  average?: string;
+  showTravelerLink: boolean;
+  itinerarySearch: string;
   fractionDigits?: number;
   expenses: readonly TripExpenseDto[];
 }
 
-export function TripExpensesDialog({
-  tripId,
-  currency,
-  fractionDigits = 2,
-  expenses,
-}: TripExpensesDialogProps) {
+export function TripExpensesDialog(props: TripExpensesDialogProps) {
   const [open, setOpen] = useState(false);
+  const { currency, total } = props;
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary" size="sm">
-          {expenses.length > 0 ? `Custos gerais (${expenses.length})` : 'Custos gerais'}
+        <Button variant="ghost" className="min-h-11 gap-2 px-2">
+          <Wallet className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+          Orçamento
+          {total !== undefined && (
+            <span className="tabular-nums text-text-secondary">
+              · {formatBudgetAmount(total, currency)}
+            </span>
+          )}
+          <ChevronRight className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
         </Button>
       </Dialog.Trigger>
-      {open ? (
-        <TripExpensesDialogContent
-          tripId={tripId}
-          currency={currency}
-          fractionDigits={fractionDigits}
-          expenses={expenses}
-        />
-      ) : null}
+      {open && <TripExpensesDialogContent {...props} />}
     </Dialog.Root>
   );
 }
@@ -61,13 +72,15 @@ export function TripExpensesDialog({
 function TripExpensesDialogContent({
   tripId,
   currency,
+  total,
+  average,
+  showTravelerLink,
+  itinerarySearch,
   fractionDigits = 2,
   expenses,
 }: TripExpensesDialogProps) {
   const idPrefix = useId();
-  const [formTarget, setFormTarget] = useState<TripExpenseDto | 'new' | null>(
-    expenses.length === 0 ? 'new' : null,
-  );
+  const [formTarget, setFormTarget] = useState<TripExpenseDto | 'new' | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
 
@@ -131,11 +144,10 @@ function TripExpensesDialogContent({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <Dialog.Title className="font-display text-xl font-semibold text-text-primary">
-              Custos gerais da viagem
+              Orçamento da viagem
             </Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-text-secondary">
-              Despesas fora da agenda por horário, como combustível, pedágios, alimentação avulsa ou
-              seguro viagem.
+              A estimativa soma os itens da agenda e os custos gerais com valor informado.
             </Dialog.Description>
           </div>
           <Dialog.Close asChild>
@@ -151,7 +163,44 @@ function TripExpensesDialogContent({
           </Dialog.Close>
         </div>
 
-        <div className="mt-4 space-y-4">
+        <section
+          aria-label="Resumo do orçamento"
+          className="mt-4 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3"
+        >
+          {total === undefined ? (
+            <p className="text-sm text-text-secondary">Sem valores informados</p>
+          ) : (
+            <>
+              <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+                <div>
+                  <dt className="text-text-secondary">Total estimado</dt>
+                  <dd className="font-semibold tabular-nums">
+                    {formatBudgetAmount(total, currency)}
+                  </dd>
+                </div>
+                {average !== undefined && (
+                  <div>
+                    <dt className="text-text-secondary">Média estimada por pessoa</dt>
+                    <dd className="font-semibold tabular-nums">
+                      {formatBudgetAmount(average, currency)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {showTravelerLink && (
+                <Link
+                  to={{ pathname: ROUTES.tripTravelers(tripId), search: itinerarySearch }}
+                  className="inline-flex min-h-11 items-center text-sm text-accent-text underline"
+                >
+                  Preencher o grupo para ver a média
+                </Link>
+              )}
+            </>
+          )}
+        </section>
+
+        <div className="mt-5 space-y-4">
+          <h2 className="font-display text-base font-semibold">Custos gerais</h2>
           {actionError ? (
             <StateFeedback
               variant="error"
@@ -358,7 +407,7 @@ function TripExpenseForm({
         </Field>
 
         <Field
-          label={`Valor (${currency})`}
+          label={`Valor estimado (${currency})`}
           htmlFor={`${idPrefix}-costAmount`}
           required
           error={errors.costAmount?.message}
@@ -384,14 +433,14 @@ function TripExpenseForm({
         />
       </Field>
 
-      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+      <FormActions divided={false} className="gap-2 pt-1">
         <Button variant="secondary" size="sm" disabled={isSubmitting} onClick={onCancel}>
           Cancelar
         </Button>
         <Button type="submit" variant="primary" size="sm" isLoading={isSubmitting}>
           {isEditing ? 'Salvar alterações' : 'Adicionar custo'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

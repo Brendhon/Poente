@@ -1,17 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Check } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
+import { Check } from 'lucide-react';
+import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
 import { useAuth } from '@/shared/session';
 import {
   Button,
+  ChoiceMenu,
   Card,
   CardContent,
   ConfirmDialog,
+  FormActions,
   FormValidationSummary,
+  PageHeader,
+  SectionNav,
   Skeleton,
   StateFeedback,
 } from '@/shared/ui';
@@ -43,12 +47,26 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const PROFILE_SECTIONS = [
+  { value: 'mobility', label: 'Dados e mobilidade' },
+  { value: 'preferences', label: 'Interesses e ritmo' },
+  { value: 'saved-travelers', label: 'Viajantes salvos' },
+  { value: 'account', label: 'Conta' },
+] as const;
+
 interface ProfileSettingsFormProps {
   initialProfile: UserProfile;
+  activeSection: 'mobility' | 'preferences' | null;
+  onSelectSection: (section: string) => void;
   resetNavigationGuard: RefObject<boolean>;
 }
 
-function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSettingsFormProps) {
+function ProfileSettingsForm({
+  initialProfile,
+  activeSection,
+  onSelectSection,
+  resetNavigationGuard,
+}: ProfileSettingsFormProps) {
   const updateMutation = useUpdateUserProfileMutation();
   const idPrefix = useId();
   const [invalidAttempt, setInvalidAttempt] = useState(0);
@@ -91,12 +109,27 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
     }
   }
 
+  function revealIssue(id: string) {
+    const field = id.slice(idPrefix.length + 1);
+    const section =
+      field === 'birthDate' || field.startsWith('mobility') ? 'mobility' : 'preferences';
+    if (section !== activeSection) onSelectSection(section);
+  }
+
   return (
     <>
       <form
+        hidden={!activeSection}
         noValidate
         onSubmit={(event) => {
-          void handleSubmit(onSubmit, () => setInvalidAttempt((value) => value + 1))(event);
+          void handleSubmit(onSubmit, (validationErrors) => {
+            const [firstIssue, ...remaining] = getProfileValidationIssues(
+              validationErrors,
+              idPrefix,
+            );
+            if (firstIssue && remaining.length === 0) revealIssue(firstIssue.id);
+            setInvalidAttempt((value) => value + 1);
+          })(event);
         }}
         className="space-y-6"
       >
@@ -122,8 +155,10 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
         <FormValidationSummary
           attempt={invalidAttempt}
           issues={getProfileValidationIssues(errors, idPrefix)}
+          onRevealIssue={revealIssue}
         />
         <ProfilePreferenceSections
+          activeSection={activeSection}
           register={register}
           control={control}
           errors={errors}
@@ -133,15 +168,7 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
           disabled={updateMutation.isPending}
         />
 
-        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={updateMutation.isPending}
-            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
-          >
-            Salvar preferências
-          </Button>
+        <FormActions>
           <Button
             type="button"
             variant="secondary"
@@ -154,7 +181,15 @@ function ProfileSettingsForm({ initialProfile, resetNavigationGuard }: ProfileSe
           >
             Descartar alterações
           </Button>
-        </div>
+          <Button
+            type="submit"
+            variant="primary"
+            isLoading={updateMutation.isPending}
+            leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
+          >
+            Salvar preferências
+          </Button>
+        </FormActions>
       </form>
 
       <ConfirmDialog
@@ -180,16 +215,17 @@ export function ProfileSettingsPage() {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const profileQuery = useUserProfileQuery(Boolean(user));
+  const section =
+    PROFILE_SECTIONS.find(({ value }) => hash === `#${value}`)?.value ?? 'preferences';
+  const preferenceSection = section === 'mobility' || section === 'preferences' ? section : null;
+
+  function selectSection(value: string) {
+    void navigate({ hash: `#${value}` }, { flushSync: true, preventScrollReset: true });
+  }
   const [failedPictureUrl, setFailedPictureUrl] = useState<string | null>(null);
   const resetNavigationGuard = useRef(false);
 
   const showAvatarImage = Boolean(user?.pictureUrl) && failedPictureUrl !== user?.pictureUrl;
-
-  useEffect(() => {
-    if (hash) {
-      document.getElementById(hash.slice(1))?.scrollIntoView?.();
-    }
-  }, [hash, profileQuery.isSuccess, user?.id]);
 
   function handleAccountDeleted() {
     resetNavigationGuard.current = true;
@@ -200,24 +236,23 @@ export function ProfileSettingsPage() {
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <title>Meu perfil · Poente</title>
-      <div className="space-y-3">
-        <Link
-          to={ROUTES.home}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Voltar às viagens</span>
-        </Link>
+      <PageHeader
+        title="Configurações"
+        description="Gerencie suas preferências de viagem e sua conta."
+        back={{ to: ROUTES.home, label: 'Voltar às minhas viagens' }}
+      />
 
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
-            Configurações
-          </h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            Gerencie suas preferências de viagem e sua conta.
-          </p>
-        </div>
-      </div>
+      <nav
+        aria-label="Seção do perfil"
+        className="sticky top-[calc(4rem+1px)] z-[5] bg-bg-canvas py-1 lg:hidden"
+      >
+        <ChoiceMenu
+          label="Seção do perfil"
+          options={PROFILE_SECTIONS}
+          value={section}
+          onChange={selectSection}
+        />
+      </nav>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-4 lg:sticky lg:top-20">
@@ -248,49 +283,40 @@ export function ProfileSettingsPage() {
             </Card>
           ) : null}
 
-          <nav aria-label="Seções de configurações" className="flex flex-wrap gap-2 lg:flex-col">
-            {[
-              ...(profileQuery.isSuccess
-                ? [
-                    ['mobility', 'Dados e mobilidade'],
-                    ['preferences', 'Interesses e ritmo'],
-                  ]
-                : []),
-              ['saved-travelers', 'Viajantes salvos'],
-              ['account', 'Conta'],
-            ].map(([id, label]) => (
-              <Link
-                key={id}
-                to={{ hash: `#${id}` }}
-                className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-accent-text hover:bg-accent-soft"
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <SectionNav
+            label="Seções de configurações"
+            options={PROFILE_SECTIONS}
+            value={section}
+            onChange={selectSection}
+            className="hidden lg:block"
+          />
         </aside>
         <div className="min-w-0 space-y-6">
-          {profileQuery.isLoading ? (
-            <div role="status" aria-label="Carregando perfil" className="space-y-6">
-              <Skeleton className="h-24 w-full rounded-xl" />
-              <Skeleton className="h-80 w-full rounded-xl" />
-            </div>
-          ) : profileQuery.isError || !profileQuery.data ? (
-            <StateFeedback
-              variant="error"
-              title="Não foi possível carregar seu perfil"
-              description={getProfileLoadErrorMessage(profileQuery.error)}
-              actionLabel="Tentar novamente"
-              onAction={() => void profileQuery.refetch()}
-            />
-          ) : (
+          {profileQuery.data ? (
             <ProfileSettingsForm
               initialProfile={profileQuery.data}
+              activeSection={preferenceSection}
+              onSelectSection={selectSection}
               resetNavigationGuard={resetNavigationGuard}
             />
+          ) : (
+            preferenceSection &&
+            (profileQuery.isLoading ? (
+              <div role="status" aria-label="Carregando perfil">
+                <Skeleton className="h-64 w-full rounded-xl" />
+              </div>
+            ) : (
+              <StateFeedback
+                variant="error"
+                title="Não foi possível carregar seu perfil"
+                description={getProfileLoadErrorMessage(profileQuery.error)}
+                actionLabel="Tentar novamente"
+                onAction={() => void profileQuery.refetch()}
+              />
+            ))
           )}
-          {user ? <SavedTravelersSection /> : null}
-          {user ? (
+          {user && section === 'saved-travelers' ? <SavedTravelersSection /> : null}
+          {user && section === 'account' ? (
             <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
           ) : null}
         </div>

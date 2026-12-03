@@ -166,7 +166,7 @@ describe('CreateTripPage', () => {
     renderCreatePage();
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), 'Rascunho');
-    await user.click(screen.getByRole('link', { name: 'Voltar às viagens' }));
+    await user.click(screen.getByRole('link', { name: 'Voltar às minhas viagens' }));
 
     await waitFor(() => {
       expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
@@ -306,8 +306,22 @@ describe('CreateTripPage', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Salvar para próximas viagens' }),
     ).not.toBeChecked();
-    await user.type(screen.getByLabelText(/Nome ou apelido/i), 'Vó');
-    await user.selectOptions(screen.getByLabelText(/Faixa etária/i), 'older_adult');
+    await user.click(screen.getByRole('button', { name: 'Mobilidade' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar à lista' }));
+    expect(await screen.findByText('Informe um nome ou apelido.')).toBeInTheDocument();
+    const nameInput = screen.getByLabelText(/Nome ou apelido/i);
+    await waitFor(() => expect(nameInput).toHaveFocus());
+    await user.type(nameInput, 'Vó');
+    await user.click(screen.getByRole('radio', { name: '60 anos ou mais' }));
+    await user.click(screen.getByRole('button', { name: 'Mobilidade' }));
+    await user.click(screen.getByRole('radio', { name: /Caminhadas curtas/ }));
+    await user.click(screen.getByRole('button', { name: 'Interesses e ritmo' }));
+    await user.click(screen.getByRole('radio', { name: /Tranquilo/ }));
+    await user.click(screen.getByRole('button', { name: 'Limpar ritmo' }));
+    expect(screen.getByRole('radio', { name: /Tranquilo/ })).not.toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Equilibrado/ }));
+    await user.click(screen.getByRole('button', { name: 'Natureza' }));
+    await user.type(screen.getByLabelText('Outros interesses (opcional)'), 'Fotografia');
     await user.click(screen.getByRole('button', { name: 'Adicionar à lista' }));
     expect(await screen.findByText('Vó')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Editar Vó' }));
@@ -348,7 +362,9 @@ describe('CreateTripPage', () => {
           ageGroup: 'older_adult',
           notes: null,
           saveForFuture: true,
-          travelInterests: [],
+          preferredPace: 'balanced',
+          mobilityAccessibility: 'limited_walking',
+          travelInterests: ['nature', 'Fotografia'],
         },
         { name: 'Maria', ageGroup: null, notes: null, saveForFuture: false, travelInterests: [] },
       ],

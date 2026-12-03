@@ -42,7 +42,7 @@ function ActivityCostBadge({
   return (
     <Badge variant="neutral" size="sm" className="whitespace-nowrap tabular-nums">
       <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>{formatBudgetAmount(costAmount, currency)}</span>
+      <span>≈ {formatBudgetAmount(costAmount, currency)}</span>
     </Badge>
   );
 }
@@ -87,7 +87,7 @@ export function ItineraryDaySection({
                 <h2
                   id={`day-heading-${day.date}`}
                   tabIndex={-1}
-                  className="scroll-mt-24 font-display text-lg font-semibold text-text-primary md:text-xl"
+                  className="scroll-mt-[calc(var(--itinerary-sticky-top,4rem)+var(--itinerary-day-offset,7rem))] font-display text-lg font-semibold text-text-primary md:text-xl"
                 >
                   Dia {day.dayNumber}
                 </h2>

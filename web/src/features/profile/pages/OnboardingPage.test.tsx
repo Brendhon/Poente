@@ -135,9 +135,7 @@ describe('OnboardingPage', () => {
     renderOnboarding();
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dados e mobilidade' })).toBeInTheDocument();
     });
 
     await user.type(screen.getByLabelText('Data de nascimento (opcional)'), '2099-01-01');
@@ -148,7 +146,7 @@ describe('OnboardingPage', () => {
         screen.getByText('A data de nascimento não pode estar no futuro.'),
       ).toBeInTheDocument();
     });
-    expect(screen.getByRole('heading', { name: 'Dados básicos e mobilidade' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dados e mobilidade' })).toBeInTheDocument();
 
     const birthInput = screen.getByLabelText('Data de nascimento (opcional)');
     expect(birthInput).toHaveFocus();
@@ -222,9 +220,7 @@ describe('OnboardingPage', () => {
     renderOnboarding({ from: ROUTES.tripNew });
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dados e mobilidade' })).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: 'Pular por agora' }));
@@ -272,9 +268,7 @@ describe('OnboardingPage', () => {
     renderOnboarding();
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dados e mobilidade' })).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('radio', { name: /Cadeira de rodas/i }));
@@ -369,9 +363,7 @@ describe('OnboardingPage', () => {
     renderOnboarding();
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { name: 'Dados básicos e mobilidade' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dados e mobilidade' })).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: 'Pular por agora' }));

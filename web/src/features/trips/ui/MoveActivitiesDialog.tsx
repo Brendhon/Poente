@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { readApiError } from '@/shared/api/error-reader';
-import { Button, Field, Select } from '@/shared/ui';
+import { Button, Field, FormActions, Select } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { tripKeys } from '../hooks/trip-query-keys';
 import { useActivityMovePreview, useMoveActivitiesMutation } from '../hooks/useActivitiesQueries';
@@ -315,7 +315,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
               {saveError}
             </p>
           ) : null}
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions divided={false} className="gap-2">
             <Dialog.Close asChild>
               <Button variant="secondary" disabled={move.isPending}>
                 Cancelar
@@ -333,7 +333,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
             >
               Confirmar mudança
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog.Content>
     </Dialog.Portal>

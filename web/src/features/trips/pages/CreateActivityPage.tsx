@@ -1,8 +1,14 @@
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { buttonVariants, Card, CardContent, Skeleton, StateFeedback } from '@/shared/ui';
+import {
+  buttonVariants,
+  Card,
+  CardContent,
+  PageHeader,
+  Skeleton,
+  StateFeedback,
+} from '@/shared/ui';
 import type { ActivityMutationPayload } from '../api/activities-api';
 import { useCreateActivityMutation } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
@@ -94,25 +100,16 @@ export function CreateActivityPage() {
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <title>{`Nova atividade · ${trip.name} · Poente`}</title>
-      <div className="space-y-3">
-        <Link
-          to={ROUTES.tripDetails(trip.id, context)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas motion-reduce:transition-none"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Voltar ao roteiro</span>
-        </Link>
-
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
-            Nova atividade
-          </h1>
-          <p className="text-sm leading-relaxed text-text-secondary">
+      <PageHeader
+        title="Nova atividade"
+        description={
+          <>
             Adicione uma hospedagem, deslocamento, refeição ou passeio em{' '}
             <span className="font-medium text-text-primary">{trip.name}</span>.
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        back={{ to: ROUTES.tripDetails(trip.id, context), label: 'Voltar ao roteiro' }}
+      />
 
       <Card>
         <CardContent>

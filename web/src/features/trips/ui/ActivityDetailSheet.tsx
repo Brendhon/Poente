@@ -280,7 +280,7 @@ export function ActivityDetailSheet({
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-text-secondary">Custo</p>
+                          <p className="text-xs font-medium text-text-secondary">Custo estimado</p>
                           <p className="text-sm font-medium tabular-nums text-text-primary">
                             {formatBudgetAmount(activity.costAmount, currency)}
                           </p>
