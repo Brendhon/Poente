@@ -499,4 +499,141 @@ describe('CreateTripPage', () => {
       expect(screen.getByText('Descartar alterações não salvas?')).toBeInTheDocument();
     });
   });
+
+  describe('when a reused traveler changed before the trip was created', () => {
+    const LEO = { id: 'leo', details: { name: 'Léo', ageGroup: 'teen', notes: null } };
+
+    /**
+     * Serves the saved list from `savedList` (a status number fails the read), answers creation
+     * with TRAVELER_REVIEW_STALE once, and records each creation payload.
+     */
+    function serveStaleReview(savedList: () => unknown) {
+      const creations: unknown[] = [];
+      let stale = true;
+      apiClient.defaults.adapter = async (config) => {
+        const reply = (data: unknown) => ({
+          data,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        });
+        const fail = (status: number, code: string) =>
+          new AxiosError(
+            'Request failed',
+            'ERR_BAD_REQUEST',
+            config,
+            {},
+            {
+              status,
+              statusText: 'Error',
+              headers: new AxiosHeaders(),
+              config,
+              data: { error: 'Error', code, message: 'backend detail' },
+            },
+          );
+        if (config.url === '/profile/saved-travelers') {
+          const list = savedList();
+          if (typeof list === 'number') throw fail(list, 'INTERNAL_ERROR');
+          return reply(list);
+        }
+        if (config.url === '/profile/saved-travelers/leo') throw fail(404, 'NOT_FOUND');
+        if (config.url === '/trips') {
+          creations.push(JSON.parse(config.data as string));
+          if (stale) {
+            stale = false;
+            throw fail(409, 'TRAVELER_REVIEW_STALE');
+          }
+          return reply({ id: 'new' });
+        }
+        throw new Error(`Unexpected request ${config.url}`);
+      };
+      return creations;
+    }
+
+    function page(items: unknown[]) {
+      return { items, total: items.length, page: 0, size: 20, self: null };
+    }
+
+    async function createWithLeo(user: ReturnType<typeof userEvent.setup>) {
+      renderCreatePage();
+      await user.type(screen.getByLabelText(/Nome da viagem/i), 'Recife');
+      await selectCountry(user, 'Brasil');
+      fireEvent.change(screen.getByLabelText(/Data de início/i), {
+        target: { value: '2027-03-10' },
+      });
+      fireEvent.change(screen.getByLabelText(/Data de término/i), {
+        target: { value: '2027-03-12' },
+      });
+      await user.click(screen.getByRole('button', { name: 'Viajantes' }));
+      await user.click(screen.getByRole('button', { name: 'Adicionar pessoa' }));
+      await user.click(await screen.findByRole('button', { name: 'Adicionar Léo' }));
+      await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+    }
+
+    it('refreshes the staged details and sends them on the next attempt', async () => {
+      const user = userEvent.setup();
+      const updated = { ...LEO, details: { ...LEO.details, notes: 'Vegetariano' } };
+      let reads = 0;
+      const creations = serveStaleReview(() => page([reads++ === 0 ? LEO : updated]));
+
+      await createWithLeo(user);
+
+      expect(await screen.findByText(/As preferências mudaram/)).toHaveTextContent(
+        'As preferências mudaram. Confira a lista atualizada antes de criar a viagem.',
+      );
+      expect(creations[0]).toMatchObject({
+        travelers: [{ reuse: { reference: { travelerId: 'leo' }, details: LEO.details } }],
+      });
+      await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+      expect(await screen.findByText('Roteiro da Viagem')).toBeInTheDocument();
+      expect(creations[1]).toMatchObject({
+        travelers: [{ reuse: { reference: { travelerId: 'leo' }, details: updated.details } }],
+      });
+    });
+
+    it('marks a person who is gone and blocks creation until they are removed', async () => {
+      const user = userEvent.setup();
+      let reads = 0;
+      const creations = serveStaleReview(() => page(reads++ === 0 ? [LEO] : []));
+
+      await createWithLeo(user);
+
+      expect(
+        await screen.findByText(
+          'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Pessoa indisponível para reaproveitar')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+      expect(creations).toHaveLength(1);
+      // A late request from that blocked click would also show up as creations[1] below, with
+      // travelers, instead of the creation sent after removing Léo.
+
+      await user.click(screen.getByRole('button', { name: 'Remover Léo' }));
+      expect(
+        screen.queryByText(
+          'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.',
+        ),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Criar viagem' }));
+      expect(await screen.findByText('Roteiro da Viagem')).toBeInTheDocument();
+      expect(creations[1]).not.toHaveProperty('travelers');
+    });
+
+    it('asks to try again when the refresh itself fails', async () => {
+      const user = userEvent.setup();
+      let reads = 0;
+      serveStaleReview(() => (reads++ === 0 ? page([LEO]) : 500));
+
+      await createWithLeo(user);
+
+      expect(
+        await screen.findByText(
+          'Não foi possível atualizar as preferências. Tente criar a viagem novamente.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Léo')).toBeInTheDocument();
+    });
+  });
 });
