@@ -4,7 +4,7 @@ import jakartaSemiboldUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta
 import { CalendarDays, MapPin, Printer } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
-import { Button, Skeleton } from '@/shared/ui';
+import { Button, ChoiceMenu, Skeleton } from '@/shared/ui';
 import type { SharedItinerary, SharedItineraryItem } from '../api/trip-sharing-api';
 import { getCategoryMeta } from '../model/activity-categories';
 import { formatTripDateRange, parseIsoDate } from '../model/trip-dates';
@@ -107,7 +107,6 @@ export function SharedItineraryDocument({
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const headingPrefix = useId();
-  const daySelectId = useId();
   const Title = embedded ? 'h3' : 'h1';
   const DayHeading = embedded ? 'h4' : 'h2';
   const isCollapsed = compact && !expanded;
@@ -207,24 +206,59 @@ export function SharedItineraryDocument({
             <CalendarDays size={17} className="shrink-0 text-accent-text" aria-hidden="true" />
             {formatTripDateRange(itinerary.startDate, itinerary.endDate)}
           </p>
-          {itinerary.budget ? (
-            <p className="shared-itinerary-total text-sm font-semibold">
-              Total registrado{' '}
-              {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
-            </p>
-          ) : null}
+          {itinerary.travelers && (
+            <div className="text-sm">
+              <p className="font-semibold">
+                {itinerary.travelers.count === undefined
+                  ? 'Quantidade de viajantes ainda não informada'
+                  : `${itinerary.travelers.count} ${itinerary.travelers.count === 1 ? 'viajante' : 'viajantes'}`}
+              </p>
+              {Boolean(itinerary.travelers.names?.length) && (
+                <p className="wrap-anywhere text-text-secondary">
+                  {itinerary.travelers.names?.join(', ')}
+                </p>
+              )}
+            </div>
+          )}
+          {itinerary.budget && (
+            <div className="shared-itinerary-total space-y-1 text-sm">
+              {itinerary.budget.hasCosts === false ? (
+                <p>Sem valores informados</p>
+              ) : (
+                <>
+                  <p className="font-semibold">
+                    Total estimado{' '}
+                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                  </p>
+                  {itinerary.budget.averagePerTraveler !== undefined && (
+                    <p className="font-semibold">
+                      Média estimada por pessoa{' '}
+                      {formatBudgetAmount(
+                        itinerary.budget.averagePerTraveler,
+                        itinerary.budget.currency,
+                      )}
+                    </p>
+                  )}
+                  <p className="text-text-secondary">
+                    A estimativa soma os itens com valor informado.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
         </header>
         <div className="shared-itinerary-print-hide flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-5">
           {!isCollapsed && itinerary.days.length > 1 ? (
             <div className="w-full min-w-0 sm:w-auto">
-              <label htmlFor={daySelectId} className="mb-1 block text-sm font-medium">
-                Ir para o dia
-              </label>
-              <select
-                id={daySelectId}
-                value=""
-                onChange={(event) => {
-                  const target = document.getElementById(`${headingPrefix}-${event.target.value}`);
+              <ChoiceMenu
+                label="Ir para o dia"
+                restoreFocusOnSelect={false}
+                options={itinerary.days.map(({ date }) => ({
+                  value: date,
+                  label: formatDay(date),
+                }))}
+                onChange={(date) => {
+                  const target = document.getElementById(`${headingPrefix}-${date}`);
                   const reducedMotion =
                     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
                   target?.scrollIntoView?.({
@@ -233,17 +267,7 @@ export function SharedItineraryDocument({
                   });
                   target?.focus({ preventScroll: true });
                 }}
-                className="min-h-11 w-full max-w-full rounded-lg border border-border-strong bg-bg-elevated px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-accent-text"
-              >
-                <option value="" disabled>
-                  Escolha uma data
-                </option>
-                {itinerary.days.map(({ date }) => (
-                  <option key={date} value={date}>
-                    {formatDay(date)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">

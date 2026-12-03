@@ -115,14 +115,16 @@ overhead).
 
 ## 7. Rich Planning & Shareable Summary — Phase 3
 
-- Enter an optional cost on each activity. The trip workspace shows the recorded total and
-  average per traveler in the [trip budget currency](./domain-model.md#trip-budget).
+- Enter an optional cost on each activity. The workspace and Atlas present the total of entries
+  with an amount as an estimate in the [trip budget currency](./domain-model.md#trip-budget).
+  The traveler count is required to present an estimated average.
 
 ### Shareable summary
 
 In **Compartilhar roteiro** (accessible directly from the trip workspace header), the owner previews
-the public itinerary and controls whether it includes costs. Make access by anyone with the link
-clear before activation. An active link can be shared with trip title and dates through the system
+the public itinerary and can include cost estimates independently of roster visibility. The owner
+can hide the roster, share the count, or share the count and names. Sharing names exposes the live
+roster to anyone with the link. An active link can be shared with trip title and dates through the system
 share sheet, copied as a raw URL, or copied as a ready-to-paste invitation message; guests opening
 `/itinerary#<token>` can also forward or copy the link and see a read-only live-updated indicator.
 Calendar subscriptions offer one-tap `webcal://` subscription and native sharing alongside manual

@@ -53,9 +53,12 @@ describe('SharedItineraryDocument', () => {
     const heading = screen.getByRole('heading', { name: 'sábado, 13 de março' });
     const scrollIntoView = vi.fn();
     heading.scrollIntoView = scrollIntoView;
-    await userEvent.selectOptions(screen.getByLabelText('Ir para o dia'), '2027-03-13');
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para o dia' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /13 de março/ }));
 
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    await waitFor(() =>
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }),
+    );
     expect(heading).toHaveFocus();
     expect(window.location.pathname + window.location.hash).toBe(url);
   });
@@ -69,9 +72,12 @@ describe('SharedItineraryDocument', () => {
     const heading = screen.getByRole('heading', { name: 'sábado, 13 de março' });
     const scrollIntoView = vi.fn();
     heading.scrollIntoView = scrollIntoView;
-    await userEvent.selectOptions(screen.getByLabelText('Ir para o dia'), '2027-03-13');
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para o dia' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /13 de março/ }));
 
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    await waitFor(() =>
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' }),
+    );
     expect(heading).toHaveFocus();
   });
 
@@ -100,7 +106,7 @@ describe('SharedItineraryDocument', () => {
     const printable = frame?.contentDocument?.body;
     expect(printable).toHaveTextContent('Passeio no parque');
     expect(printable).toHaveTextContent('Pausa para café');
-    expect(printable).toHaveTextContent('Total registrado R$ 25,00');
+    expect(printable).toHaveTextContent('Total estimado R$ 25,00');
     expect(printable?.querySelector('[hidden]')).toBeNull();
     expect(printable?.querySelector('a')?.getAttribute('href')).toContain('google.com/maps');
     expect(printable).not.toHaveTextContent(/Local do Google Places|Endereço do Google/);
