@@ -130,6 +130,11 @@ export function ActivityDetailSheet({
   const historicalHoursNote = formatHistoricalHoursNote(place?.openingHoursAsOf);
   const websiteHref = toSafeExternalHref(place?.websiteUri);
   const priceLabel = place ? formatPlacePriceLevel(place.priceLevel, place.priceRange) : null;
+  const isMissing = activityQuery.isError && isActivityMissingOrInvalidIdError(activityQuery.error);
+  const cost =
+    activity && activity.costAmount !== null && currency
+      ? formatBudgetAmount(activity.costAmount, currency)
+      : null;
 
   return (
     <>
@@ -205,22 +210,14 @@ export function ActivityDetailSheet({
                 </div>
               ) : !activity && activityQuery.isError ? (
                 <StateFeedback
-                  variant={
-                    isActivityMissingOrInvalidIdError(activityQuery.error) ? 'empty' : 'error'
-                  }
+                  variant={isMissing ? 'empty' : 'error'}
                   title={
-                    isActivityMissingOrInvalidIdError(activityQuery.error)
-                      ? 'Atividade não encontrada'
-                      : 'Não foi possível carregar a atividade'
+                    isMissing ? 'Atividade não encontrada' : 'Não foi possível carregar a atividade'
                   }
                   description={getActivityLoadErrorMessage(activityQuery.error)}
-                  actionLabel={
-                    isActivityMissingOrInvalidIdError(activityQuery.error)
-                      ? 'Fechar'
-                      : 'Tentar novamente'
-                  }
+                  actionLabel={isMissing ? 'Fechar' : 'Tentar novamente'}
                   onAction={() => {
-                    if (isActivityMissingOrInvalidIdError(activityQuery.error)) {
+                    if (isMissing) {
                       onClose();
                     } else {
                       void activityQuery.refetch();
@@ -242,9 +239,7 @@ export function ActivityDetailSheet({
                   <div
                     className={cn(
                       'grid grid-cols-1 gap-3 rounded-xl border border-border-subtle bg-bg-elevated/50 p-4',
-                      activity.costAmount !== null && currency
-                        ? 'sm:grid-cols-3'
-                        : 'sm:grid-cols-2',
+                      cost ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
                     )}
                   >
                     <div className="flex items-start gap-2.5">
@@ -273,7 +268,7 @@ export function ActivityDetailSheet({
                       </div>
                     </div>
 
-                    {activity.costAmount !== null && currency ? (
+                    {cost ? (
                       <div className="flex items-start gap-2.5">
                         <Wallet
                           className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
@@ -282,7 +277,7 @@ export function ActivityDetailSheet({
                         <div className="min-w-0">
                           <p className="text-xs font-medium text-text-secondary">Custo estimado</p>
                           <p className="text-sm font-medium tabular-nums text-text-primary">
-                            {formatBudgetAmount(activity.costAmount, currency)}
+                            {cost}
                           </p>
                         </div>
                       </div>
