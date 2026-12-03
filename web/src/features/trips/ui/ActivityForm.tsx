@@ -48,7 +48,7 @@ interface ActivityFormProps {
   onCancel: () => void;
 }
 
-const DETAIL_FIELDS = ['subType', 'endDate', 'startTime', 'endTime', 'notes'] as const;
+const DETAIL_FIELDS = ['endDate', 'startTime', 'endTime', 'notes'] as const;
 
 export function ActivityForm({
   mode,
@@ -75,12 +75,7 @@ export function ActivityForm({
   const [isResolvingPlace, setIsResolvingPlace] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(
     hasMultipleDays ||
-      Boolean(
-        initialActivity?.subType ||
-        initialActivity?.startTime ||
-        initialActivity?.endTime ||
-        initialActivity?.notes,
-      ),
+      Boolean(initialActivity?.startTime || initialActivity?.endTime || initialActivity?.notes),
   );
   const [invalidAttempt, setInvalidAttempt] = useState(0);
 
@@ -106,9 +101,9 @@ export function ActivityForm({
     });
 
   const { errors, isDirty, dirtyFields } = formState;
-  const [title, type, subType, place, startDate, startTime, endTime] = useWatch({
+  const [title, type, place, startDate, startTime, endTime] = useWatch({
     control,
-    name: ['title', 'type', 'subType', 'place', 'startDate', 'startTime', 'endTime'],
+    name: ['title', 'type', 'place', 'startDate', 'startTime', 'endTime'],
   });
   const guard = useUnsavedChangesGuard({ isDirty });
   const hasDetailsErrors = DETAIL_FIELDS.some((name) => errors[name]);
@@ -326,7 +321,6 @@ export function ActivityForm({
             )}
             <ActivityPlaceSearch
               activityType={type}
-              subType={subType}
               selectedPlace={place}
               tripCountryName={trip.country.name}
               onSelectPlace={handleSelectPlace}
@@ -339,7 +333,7 @@ export function ActivityForm({
 
           <FormDisclosure
             label="Mais detalhes"
-            description="Subtipo, data de término, horários e notas."
+            description="Data de término, horários e notas."
             open={detailsOpen}
             onToggle={() => setDetailsOpen(!detailsOpen)}
             disabled={isSubmitting}
@@ -348,7 +342,6 @@ export function ActivityForm({
               register={register}
               errors={errors}
               idPrefix={idPrefix}
-              type={type}
               startDate={startDate || trip.startDate}
               tripEndDate={trip.endDate}
               showEndDate={showEndDate}
