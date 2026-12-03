@@ -1,3 +1,6 @@
+import loraFontUrl from '@fontsource/lora/files/lora-latin-600-normal.woff2?url';
+import jakartaFontUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
+import jakartaSemiboldUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
 import { CalendarDays, MapPin, Printer } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
@@ -11,13 +14,23 @@ const dayFormat = new Intl.DateTimeFormat('pt-BR', {
   day: 'numeric',
   month: 'long',
 });
+const printDayFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
+const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
 
 function formatDay(date: string) {
   const parsed = parseIsoDate(date);
   return parsed ? dayFormat.format(parsed) : date;
 }
 
-function SharedItem({ item, currency }: { item: SharedItineraryItem; currency?: string }) {
+function SharedItem({
+  item,
+  currency,
+  hidden,
+}: {
+  item: SharedItineraryItem;
+  currency?: string;
+  hidden: boolean;
+}) {
   const isMultiDay = item.startDate !== item.endDate;
   const hours = item.startTime
     ? [item.startTime, item.endTime].filter(Boolean).join(' – ')
@@ -29,8 +42,12 @@ function SharedItem({ item, currency }: { item: SharedItineraryItem; currency?: 
     : null;
 
   return (
-    <li className="shared-itinerary-item grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-4">
-      <p className="text-sm text-text-secondary tabular-nums">
+    <li
+      hidden={hidden}
+      data-print-show={hidden || undefined}
+      className="shared-itinerary-item grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-4"
+    >
+      <p className="shared-itinerary-item-time text-sm text-text-secondary tabular-nums">
         {isMultiDay ? (
           <span className="block">{formatTripDateRange(item.startDate, item.endDate)}</span>
         ) : null}
@@ -39,7 +56,7 @@ function SharedItem({ item, currency }: { item: SharedItineraryItem; currency?: 
       <div className="min-w-0">
         <p className="shared-itinerary-item-title font-semibold wrap-anywhere">{item.title}</p>
         {item.place && placeSearch ? (
-          <div className="mt-1 text-sm wrap-anywhere text-text-secondary">
+          <div className="shared-itinerary-place mt-1 text-sm wrap-anywhere text-text-secondary">
             <p className="shared-itinerary-print-hide">
               {[item.place.name, item.place.address].filter(Boolean).join(' · ')}
               <span className="block text-xs">Dados do Google Maps</span>
@@ -57,7 +74,7 @@ function SharedItem({ item, currency }: { item: SharedItineraryItem; currency?: 
         ) : null}
       </div>
       {currency && item.costAmount !== undefined ? (
-        <p className="text-sm font-semibold wrap-anywhere tabular-nums">
+        <p className="shared-itinerary-item-cost text-sm font-semibold wrap-anywhere tabular-nums">
           {formatBudgetAmount(item.costAmount, currency)}
         </p>
       ) : null}
@@ -77,21 +94,30 @@ export function SharedItineraryLoading() {
 export function SharedItineraryDocument({
   itinerary,
   embedded = false,
+  compact = false,
 }: {
   itinerary: SharedItinerary;
   embedded?: boolean;
+  compact?: boolean;
 }) {
   const content = useRef<HTMLElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
   const [printError, setPrintError] = useState(false);
+  const [isPreparingPrint, setIsPreparingPrint] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const headingPrefix = useId();
   const daySelectId = useId();
-  const Title = embedded ? 'h2' : 'h1';
-  const DayHeading = embedded ? 'h3' : 'h2';
+  const Title = embedded ? 'h3' : 'h1';
+  const DayHeading = embedded ? 'h4' : 'h2';
+  const isCollapsed = compact && !expanded;
+  const firstDay = itinerary.days[0];
+  const canExpand =
+    itinerary.days.length > 1 ||
+    (firstDay && firstDay.spans.length + firstDay.timed.length + firstDay.untimed.length > 1);
 
   useEffect(() => () => printFrame.current?.remove(), []);
 
-  function print() {
+  async function print() {
     const article = content.current;
     if (!article) return;
     setPrintError(false);
@@ -112,119 +138,184 @@ export function SharedItineraryDocument({
     }
 
     const style = target.createElement('style');
-    style.textContent = printStyles;
+    style.textContent = `
+      @font-face { font-family: Lora; src: url("${loraFontUrl}") format("woff2"); font-weight: 600; }
+      @font-face { font-family: Jakarta; src: url("${jakartaFontUrl}") format("woff2"); font-weight: 400; }
+      @font-face { font-family: Jakarta; src: url("${jakartaSemiboldUrl}") format("woff2"); font-weight: 600; }
+      ${printStyles}
+      @page { @top-left { content: "${itinerary.title.replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&')}"; } }
+      @page :first { @top-left { content: none; } }
+    `;
     target.documentElement.lang = 'pt-BR';
     target.title = 'Roteiro Poente';
     target.head.append(style);
     const printable = target.importNode(article, true);
     printable.querySelectorAll('.shared-itinerary-print-hide').forEach((node) => node.remove());
+    printable.querySelectorAll('[data-print-show]').forEach((node) => {
+      node.removeAttribute('hidden');
+      node.removeAttribute('data-print-show');
+    });
     printable.querySelectorAll('a').forEach((link) => link.removeAttribute('aria-label'));
     target.body.append(printable);
     printWindow.addEventListener('afterprint', () => frame.remove(), { once: true });
+    setIsPreparingPrint(true);
     try {
-      printWindow.print();
+      await Promise.allSettled([
+        target.fonts?.load('600 24pt Lora'),
+        target.fonts?.load('400 11pt Jakarta'),
+        target.fonts?.load('600 11pt Jakarta'),
+        printable.querySelector('img')?.decode?.(),
+      ]);
+      if (frame.isConnected) printWindow.print();
     } catch {
       frame.remove();
       setPrintError(true);
+    } finally {
+      if (printFrame.current === frame) setIsPreparingPrint(false);
     }
   }
 
   return (
-    <div className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        {itinerary.days.length > 1 ? (
-          <div className="min-w-0">
-            <label htmlFor={daySelectId} className="mb-1 block text-sm font-medium">
-              Ir para o dia
-            </label>
-            <select
-              id={daySelectId}
-              value=""
-              onChange={(event) =>
-                document.getElementById(`${headingPrefix}-${event.target.value}`)?.focus()
-              }
-              className="min-h-11 max-w-full rounded-lg border border-border-strong bg-bg-elevated px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-accent-text"
-            >
-              <option value="" disabled>
-                Escolha uma data
-              </option>
-              {itinerary.days.map(({ date }) => (
-                <option key={date} value={date}>
-                  {formatDay(date)}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        <Button
-          variant="secondary"
-          onClick={print}
-          leftIcon={<Printer size={17} aria-hidden="true" />}
-        >
-          Imprimir ou salvar em PDF
-        </Button>
-      </div>
-      {printError ? (
-        <p role="alert" className="text-sm text-danger">
-          Não foi possível abrir a impressão neste navegador.
-        </p>
-      ) : null}
+    <div className="min-w-0 space-y-4">
       <article
         ref={content}
         aria-labelledby={`${headingPrefix}-title`}
         className="shared-itinerary space-y-6"
       >
-        <header className="space-y-3 border-b border-border-subtle pb-6">
+        <header className="shared-itinerary-header space-y-3">
+          <div className="shared-itinerary-print-brand" hidden data-print-show>
+            <img src="/logo.svg" alt="" width="32" height="32" />
+            <span>Poente</span>
+          </div>
           <Title
             id={`${headingPrefix}-title`}
             className="shared-itinerary-title font-display text-3xl font-semibold wrap-anywhere md:text-4xl"
           >
             {itinerary.title}
           </Title>
-          <p className="flex items-start gap-2 text-sm wrap-anywhere text-text-secondary">
+          <p className="shared-itinerary-meta flex items-start gap-2 text-sm wrap-anywhere text-text-secondary">
             <MapPin size={17} className="mt-0.5 shrink-0 text-accent-text" aria-hidden="true" />
             {[...itinerary.destinations, itinerary.country].join(' · ')}
           </p>
-          <p className="flex items-center gap-2 text-sm text-text-secondary">
+          <p className="shared-itinerary-meta flex items-center gap-2 text-sm text-text-secondary">
             <CalendarDays size={17} className="shrink-0 text-accent-text" aria-hidden="true" />
             {formatTripDateRange(itinerary.startDate, itinerary.endDate)}
           </p>
           {itinerary.budget ? (
-            <p className="text-sm font-semibold">
+            <p className="shared-itinerary-total text-sm font-semibold">
               Total registrado{' '}
               {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
             </p>
           ) : null}
         </header>
-        {itinerary.days.map((day) => {
-          const items = [...day.spans, ...day.timed, ...day.untimed];
-          const headingId = `${headingPrefix}-${day.date}`;
-          return (
-            <section key={day.date} aria-labelledby={headingId} className="shared-itinerary-day">
-              <DayHeading
-                id={headingId}
-                tabIndex={-1}
-                className="shared-itinerary-day-heading scroll-mt-24 rounded-sm font-display text-xl font-semibold focus-visible:outline-2 focus-visible:outline-accent-text"
+        <div className="shared-itinerary-print-hide flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-5">
+          {!isCollapsed && itinerary.days.length > 1 ? (
+            <div className="w-full min-w-0 sm:w-auto">
+              <label htmlFor={daySelectId} className="mb-1 block text-sm font-medium">
+                Ir para o dia
+              </label>
+              <select
+                id={daySelectId}
+                value=""
+                onChange={(event) =>
+                  document.getElementById(`${headingPrefix}-${event.target.value}`)?.focus()
+                }
+                className="min-h-11 w-full max-w-full rounded-lg border border-border-strong bg-bg-elevated px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-accent-text"
               >
-                <time dateTime={day.date} className="capitalize">
-                  {formatDay(day.date)}
-                </time>
-              </DayHeading>
-              {items.length ? (
-                <ul
-                  role="list"
-                  className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-bg-surface px-4"
+                <option value="" disabled>
+                  Escolha uma data
+                </option>
+                {itinerary.days.map(({ date }) => (
+                  <option key={date} value={date}>
+                    {formatDay(date)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => void print()}
+              isLoading={isPreparingPrint}
+              leftIcon={<Printer size={17} aria-hidden="true" />}
+            >
+              Imprimir ou salvar em PDF
+            </Button>
+            {compact && canExpand ? (
+              <Button
+                variant="ghost"
+                aria-expanded={expanded}
+                aria-controls={`${headingPrefix}-days`}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? 'Recolher prévia' : 'Ver roteiro completo'}
+              </Button>
+            ) : null}
+          </div>
+          {printError ? (
+            <p role="alert" className="w-full text-sm text-danger">
+              Não foi possível abrir a impressão neste navegador.
+            </p>
+          ) : null}
+        </div>
+        <div id={`${headingPrefix}-days`} className="space-y-6">
+          {itinerary.days.map((day, dayIndex) => {
+            const items = [...day.spans, ...day.timed, ...day.untimed];
+            const headingId = `${headingPrefix}-${day.date}`;
+            const hidden = isCollapsed && dayIndex > 0;
+            const date = parseIsoDate(day.date);
+            return (
+              <section
+                key={day.date}
+                hidden={hidden}
+                data-print-show={hidden || undefined}
+                aria-labelledby={headingId}
+                className="shared-itinerary-day"
+              >
+                <DayHeading
+                  id={headingId}
+                  tabIndex={-1}
+                  className="shared-itinerary-day-heading scroll-mt-24 rounded-sm font-display text-xl font-semibold focus-visible:outline-2 focus-visible:outline-accent-text"
                 >
-                  {items.map((item, index) => (
-                    <SharedItem key={index} item={item} currency={itinerary.budget?.currency} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-text-secondary">Sem atividades programadas.</p>
-              )}
-            </section>
-          );
-        })}
+                  <time dateTime={day.date} className="shared-itinerary-print-hide capitalize">
+                    {formatDay(day.date)}
+                  </time>
+                  <time
+                    dateTime={day.date}
+                    className="shared-itinerary-print-date"
+                    hidden
+                    data-print-show
+                  >
+                    {date
+                      ? printDayFormat.format(date).replace(/\./g, '').replace(' de ', ' ')
+                      : day.date}
+                  </time>
+                  <span className="shared-itinerary-print-day" hidden data-print-show>
+                    {date ? `${weekdayFormat.format(date)} · ` : ''}Dia {dayIndex + 1}
+                  </span>
+                </DayHeading>
+                {items.length ? (
+                  <ul
+                    role="list"
+                    className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-bg-surface px-4"
+                  >
+                    {items.map((item, index) => (
+                      <SharedItem
+                        key={index}
+                        item={item}
+                        currency={itinerary.budget?.currency}
+                        hidden={isCollapsed && index > 0}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-text-secondary">Sem atividades programadas.</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
       </article>
     </div>
   );
