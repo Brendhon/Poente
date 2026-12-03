@@ -121,11 +121,13 @@ export function AtlasTripLayout() {
                   ref={atlasButton}
                   variant="secondary"
                   aria-haspopup={panel.docked ? undefined : 'dialog'}
-                  leftIcon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  leftIcon={
+                    <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                  }
                   className="w-full px-3 sm:w-auto"
                   onClick={panel.open}
                 >
-                  Atlas
+                  Planejar com Atlas
                 </Button>
               ) : null
             }

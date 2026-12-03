@@ -113,7 +113,7 @@ describe('AtlasTripLayout', () => {
     renderTrip();
     await screen.findByRole('heading', { name: 'Roteiro em Madri', level: 1 });
     expect(screen.queryByRole('complementary', { name: 'Atlas' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Atlas' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Planejar com Atlas' }));
     expect(await screen.findByRole('complementary', { name: 'Atlas' })).toBeInTheDocument();
   });
 
