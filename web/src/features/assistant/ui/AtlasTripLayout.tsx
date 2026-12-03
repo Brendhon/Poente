@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useTripItineraryQuery, useTripQuery } from '@/features/trips';
@@ -55,6 +55,21 @@ export function AtlasTripLayout() {
   const overlayOpener = useRef<HTMLElement | null>(null);
   const tripQuery = useTripQuery(tripId);
   const trip = tripQuery.data;
+  const docked = !tripQuery.isError && panel.docked && panel.isOpen;
+  const atlasAside = useRef<HTMLElement>(null);
+  const itineraryPane = useRef<HTMLDivElement>(null);
+  const scrollPosition = useRef(0);
+
+  useLayoutEffect(() => {
+    const pane = itineraryPane.current;
+    if (docked && pane) {
+      pane.scrollTop = scrollPosition.current;
+      if (document.activeElement === document.body)
+        atlasAside.current?.focus({ preventScroll: true });
+    }
+    if (!docked && scrollPosition.current) window.scrollTo(0, scrollPosition.current);
+  }, [docked]);
+
   const resolved = useResolvedFocus(tripId, panel.focus);
 
   // Same tree before and after the trip loads, so the workspace below never remounts.
@@ -80,8 +95,10 @@ export function AtlasTripLayout() {
           size="icon"
           aria-label="Fechar Atlas"
           onClick={() => {
+            if (docked) scrollPosition.current = itineraryPane.current?.scrollTop ?? 0;
             panel.close();
-            if (panel.docked) requestAnimationFrame(() => atlasButton.current?.focus());
+            if (docked)
+              requestAnimationFrame(() => atlasButton.current?.focus({ preventScroll: true }));
           }}
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -89,9 +106,6 @@ export function AtlasTripLayout() {
       }
     />
   ) : null;
-
-  // Split from the first frame while the trip loads, so the workspace does not shift.
-  const docked = !tripQuery.isError && panel.docked && panel.isOpen;
 
   // Docked, the workspace fills the viewport below the app header so the page never scrolls:
   // the itinerary and Atlas each scroll in their own pane, side by side with a gutter. The
@@ -109,25 +123,29 @@ export function AtlasTripLayout() {
         )}
       >
         <div
+          ref={itineraryPane}
           className={cn(
             'flex min-w-0 flex-1 flex-col',
-            docked && 'relative overflow-y-auto overscroll-contain pr-2',
+            docked &&
+              'relative overflow-y-auto overscroll-contain pr-2 [--itinerary-sticky-top:0px]',
           )}
         >
           <Outlet
             context={
-              chat && !docked ? (
+              chat && !panel.isOpen ? (
                 <Button
                   ref={atlasButton}
-                  variant="secondary"
+                  variant="primary"
                   aria-haspopup={panel.docked ? undefined : 'dialog'}
-                  leftIcon={
-                    <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                  }
-                  className="px-3"
-                  onClick={panel.open}
+                  leftIcon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 rounded-full shadow-lg sm:right-6"
+                  onClick={() => {
+                    scrollPosition.current = window.scrollY;
+                    overlayOpener.current = document.activeElement as HTMLElement | null;
+                    panel.open();
+                  }}
                 >
-                  Planejar com Atlas
+                  Atlas
                 </Button>
               ) : null
             }
@@ -136,6 +154,8 @@ export function AtlasTripLayout() {
 
         {docked ? (
           <aside
+            ref={atlasAside}
+            tabIndex={-1}
             aria-label="Atlas"
             className="flex w-[26rem] shrink-0 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-bg-surface 2xl:w-[30rem]"
           >
@@ -152,13 +172,20 @@ export function AtlasTripLayout() {
               aria-describedby={undefined}
               className="fixed inset-0 z-30 flex flex-col bg-bg-surface focus:outline-none md:left-auto md:w-[28rem] md:border-l md:border-border-subtle md:shadow-2xl"
               onOpenAutoFocus={() => {
-                overlayOpener.current = document.activeElement as HTMLElement | null;
+                if (
+                  document.activeElement instanceof HTMLElement &&
+                  document.activeElement !== document.body
+                ) {
+                  overlayOpener.current = document.activeElement;
+                }
               }}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 const opener = overlayOpener.current;
-                if (opener?.isConnected && opener !== document.body) opener.focus();
-                else atlasButton.current?.focus();
+                overlayOpener.current = null;
+                if (opener?.isConnected && opener !== document.body)
+                  opener.focus({ preventScroll: true });
+                else atlasButton.current?.focus({ preventScroll: true });
               }}
             >
               <Dialog.Title className="sr-only">Atlas</Dialog.Title>
