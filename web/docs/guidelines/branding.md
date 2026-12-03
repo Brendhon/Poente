@@ -30,16 +30,24 @@ Semantic feedback colors (error, success, warning, info) must maintain WCAG AA c
 
 ## Brand assets (`web/public/`)
 
-All brand assets live self-contained inside `web/public/` and are generated from the canonical
-vector mark (`logo.svg` — setting sun resting over a quiet horizon and open-journal path lines):
+All brand assets live self-contained inside `web/public/` and derive from the canonical vector mark
+(`logo.svg` — setting sun resting over a quiet horizon and open-journal path lines):
 
 | File | Usage |
 |---|---|
 | `web/public/logo.svg` | Canonical vector brand mark (header, auth screen, SVG favicon) |
-| `web/public/logo.png` | Rasterized high-resolution brand mark (512x512) |
-| `web/public/favicon.ico` | Browser tab fallback favicon (multi-size) |
-| `web/public/icon-192.png` | Web manifest / installable icon (192x192) |
-| `web/public/icon-512.png` | Web manifest / splash icon (512x512) |
+| `web/public/logo.png` | Rasterized transparent-corner brand mark (512×512) |
+| `web/public/favicon.ico` | Browser tab fallback favicon (16×16, 32×32, 48×48) |
+| `web/public/icon-192.png` | Web manifest standard icon (`purpose: "any"`, 192×192) |
+| `web/public/icon-512.png` | Web manifest splash icon (`purpose: "any"`, 512×512) |
+| `web/public/apple-touch-icon.png` | iOS home-screen icon (180×180 opaque full-bleed RGB, no rounded transparency) |
+| `web/public/icon-maskable-192.png` | Android adaptive manifest icon (`purpose: "maskable"`, 192×192 opaque full-bleed, artwork inside 80% safe zone) |
+| `web/public/icon-maskable-512.png` | Android adaptive manifest icon (`purpose: "maskable"`, 512×512 opaque full-bleed, artwork inside 80% safe zone) |
+| `web/public/og-image.png` | Default Open Graph / Twitter share preview card (1200×630 opaque RGB) |
+| `web/public/og-itinerary.png` | Shared itinerary Open Graph / Twitter preview card for `/itinerary` (1200×630 opaque RGB) |
 
-When updating the brand mark in the future, update `logo.svg` first and regenerate the raster files
-in place so HTML metadata, manifests, and components keep working without path churn.
+Invariants when updating brand assets:
+- Never give `apple-touch-icon.png`, `icon-maskable-*.png`, or `og-*.png` transparent corners: iOS and Android apply their own masks, and transparent maskable icons cause Android launchers to wrap the mark in a white circle.
+- Keep all critical maskable artwork inside the centered 80% diameter safe-zone circle.
+- Keep `og-*.png` payloads well below 300 KB so strict messenger crawlers (WhatsApp) never time out or drop the preview card.
+- Update `logo.svg` first and regenerate the raster files in place so HTML metadata, manifests, and components keep working without path churn.

@@ -45,16 +45,34 @@ afterEach(() => {
 });
 
 describe('SharedItineraryDocument', () => {
-  it('focuses the chosen public day and preserves the public link fragment', async () => {
+  it('focuses and smoothly scrolls to the chosen public day while preserving the public link fragment', async () => {
     const url = '/itinerary#' + 'a'.repeat(43);
     window.history.replaceState(null, '', url);
     render(<SharedItineraryDocument itinerary={ITINERARY} />);
 
     const heading = screen.getByRole('heading', { name: 'sábado, 13 de março' });
+    const scrollIntoView = vi.fn();
+    heading.scrollIntoView = scrollIntoView;
     await userEvent.selectOptions(screen.getByLabelText('Ir para o dia'), '2027-03-13');
 
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
     expect(heading).toHaveFocus();
     expect(window.location.pathname + window.location.hash).toBe(url);
+  });
+
+  it('uses instant scroll when prefers-reduced-motion is enabled', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+    render(<SharedItineraryDocument itinerary={ITINERARY} />);
+
+    const heading = screen.getByRole('heading', { name: 'sábado, 13 de março' });
+    const scrollIntoView = vi.fn();
+    heading.scrollIntoView = scrollIntoView;
+    await userEvent.selectOptions(screen.getByLabelText('Ir para o dia'), '2027-03-13');
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    expect(heading).toHaveFocus();
   });
 
   it('prints every activity from a collapsed preview and keeps the printable projection clean', async () => {

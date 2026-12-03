@@ -100,6 +100,7 @@ export function SignInPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-bg-canvas text-text-primary">
+      <title>Poente — Planejador de Viagens</title>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="poente-horizon-glow absolute -left-32 -top-36 h-[30rem] w-[30rem] rounded-full blur-3xl motion-reduce:animate-none"

@@ -807,7 +807,7 @@ describe('TripWorkspacePage', () => {
     expect(enrichCalls).toBe(1);
   });
 
-  it('orders header actions consistently and places Compartilhar inside Mais menu', async () => {
+  it('orders header actions consistently with Compartilhar promoted alongside Mais', async () => {
     const user = userEvent.setup();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -829,25 +829,24 @@ describe('TripWorkspacePage', () => {
     renderWorkspace();
 
     const moreButton = await screen.findByRole('button', { name: 'Mais ações da viagem' });
+    const shareLink = screen.getByRole('link', { name: 'Compartilhar' });
     const calendarLink = screen.getByRole('link', { name: 'Adicionar à agenda' });
     const newActivityLink = screen.getByRole('link', { name: 'Nova atividade' });
 
     expect(
-      moreButton.compareDocumentPosition(calendarLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+      moreButton.compareDocumentPosition(shareLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      shareLink.compareDocumentPosition(calendarLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       calendarLink.compareDocumentPosition(newActivityLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Compartilhar' })).not.toBeInTheDocument();
+    expect(shareLink).toHaveAttribute('href', ROUTES.tripSharing(TRIP.id));
 
     await user.click(moreButton);
     const menu = await screen.findByRole('menu');
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
-      'Compartilhar',
-      'Viajantes',
-      'Configurações',
-    ]);
-    expect(items[0]).toHaveAttribute('href', ROUTES.tripSharing(TRIP.id));
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['Viajantes', 'Configurações']);
   });
 });

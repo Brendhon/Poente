@@ -83,6 +83,7 @@ As variáveis são lidas pelo Vite em dev/build (via `web/.env.local` ou build a
 
 | Variável | Exemplo (dev) | Descrição |
 | :--- | :--- | :--- |
+| `VITE_APP_URL` | `http://localhost:3000` | URL pública do front-end (usada em Open Graph e metadados estáticos) |
 | `VITE_API_BASE_URL` | `http://localhost:8080` | URL base da API |
 | `VITE_GOOGLE_CLIENT_ID` | `CHANGE_ME_GOOGLE_CLIENT_ID` | Client ID público do Google Identity Services |
 
@@ -95,7 +96,7 @@ Para o login com Google em desenvolvimento (Google Identity Services em modo pop
 A imagem é construída **por ambiente**, com os valores `VITE_*` embutidos no bundle e servida por Nginx:
 
 ```bash
-VITE_API_BASE_URL=https://api.example.com VITE_GOOGLE_CLIENT_ID=... web/docker/scripts/build.sh
+VITE_APP_URL=https://poente.example.com VITE_API_BASE_URL=https://api.example.com VITE_GOOGLE_CLIENT_ID=... web/docker/scripts/build.sh
 DOCKER_USERNAME=u DOCKER_TOKEN=t web/docker/scripts/push.sh <org>
 
 # Preview local com Nginx (usa defaults locais se VITE_* não forem passados)

@@ -29,6 +29,7 @@ export function AtlasPage() {
 
   return (
     <section className="-mx-4 -my-6 flex h-[calc(100dvh-4rem-1px)] flex-col md:-mx-6 md:-my-8 lg:-mx-8">
+      <title>Atlas · Poente</title>
       <AtlasChat
         tripId={null}
         title="Atlas"

@@ -193,6 +193,11 @@ export function SharedItineraryDocument({
           >
             {itinerary.title}
           </Title>
+          {!embedded ? (
+            <p className="shared-itinerary-print-hide text-xs font-medium text-text-secondary">
+              Roteiro somente leitura · atualizado ao vivo
+            </p>
+          ) : null}
           <p className="shared-itinerary-meta flex items-start gap-2 text-sm wrap-anywhere text-text-secondary">
             <MapPin size={17} className="mt-0.5 shrink-0 text-accent-text" aria-hidden="true" />
             {[...itinerary.destinations, itinerary.country].join(' · ')}
@@ -217,9 +222,16 @@ export function SharedItineraryDocument({
               <select
                 id={daySelectId}
                 value=""
-                onChange={(event) =>
-                  document.getElementById(`${headingPrefix}-${event.target.value}`)?.focus()
-                }
+                onChange={(event) => {
+                  const target = document.getElementById(`${headingPrefix}-${event.target.value}`);
+                  const reducedMotion =
+                    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+                  target?.scrollIntoView?.({
+                    behavior: reducedMotion ? 'auto' : 'smooth',
+                    block: 'start',
+                  });
+                  target?.focus({ preventScroll: true });
+                }}
                 className="min-h-11 w-full max-w-full rounded-lg border border-border-strong bg-bg-elevated px-3 text-sm text-text-primary focus-visible:outline-2 focus-visible:outline-accent-text"
               >
                 <option value="" disabled>

@@ -5,6 +5,7 @@ import { buttonVariants } from '@/shared/ui';
 export function NotFoundPage() {
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+      <title>Página não encontrada · Poente</title>
       <p className="text-sm font-medium text-accent-text">404</p>
       <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
         Página não encontrada

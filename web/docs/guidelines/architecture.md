@@ -38,14 +38,16 @@ app | layouts -> features | pages -> shared
   Streaming responses (SSE) go through `shared/api/sse-stream.ts`, the one `fetch` wrapper, because
   axios cannot stream a response body in the browser; it reuses the client's base URL, bearer token
   and 401 handling.
-- **Build-time environment configuration (`VITE_*`):** `VITE_API_BASE_URL` and
-  `VITE_GOOGLE_CLIENT_ID` (both public) are read from `import.meta.env`, validated with Zod by
+- **Build-time environment configuration (`VITE_*`):** `VITE_APP_URL`, `VITE_API_BASE_URL`, and
+  `VITE_GOOGLE_CLIENT_ID` (all public) are read from `import.meta.env`, validated with Zod by
   `parseRuntimeConfig` during `vite build` / dev startup (missing or invalid values fail the build),
   and read anywhere in app code solely via `getRuntimeConfig()`. Never read `import.meta.env.VITE_*`
   directly outside `shared/environment/runtime-config.ts`, and never put secrets in `VITE_*`
-  variables. When adding a new `VITE_*` variable, update `shared/environment/runtime-config.ts`,
-  `src/vite-env.d.ts`, `web/.env.example`, `web/docker/Dockerfile`, `web/docker/scripts/build.sh`,
-  `web/docker/docker-compose.yml`, `.github/workflows/ci-cd.yml`, and `web/README.md` together.
+  variables. `VITE_APP_URL` is also injected into static Open Graph/canonical metadata and used to
+  emit `dist/itinerary.html` via `shared/environment/html-meta.ts`. When adding a new `VITE_*`
+  variable, update `shared/environment/runtime-config.ts`, `src/vite-env.d.ts`, `web/.env.example`,
+  `web/docker/Dockerfile`, `web/docker/scripts/build.sh`, `web/docker/docker-compose.yml`,
+  `.github/workflows/ci-cd.yml`, and `web/README.md` together.
 - **Read credentials on every request**, never cached inside a stale client instance, so sign-in
   or sign-out in another tab takes effect immediately. Public auth routes omit the bearer header.
 - **A `401` on any protected path ends the session**: clear user-scoped storage keys and redirect
