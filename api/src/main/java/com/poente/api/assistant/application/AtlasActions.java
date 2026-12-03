@@ -1,7 +1,9 @@
 package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.port.AiProvider;
+import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.application.*;
+import com.poente.api.auth.domain.UserProfile;
 import com.poente.api.places.application.GetPlaceDetailsUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
@@ -11,10 +13,15 @@ import com.poente.api.trips.application.SavedTravelersUseCase.Reference;
 import com.poente.api.trips.application.SavedTravelersUseCase.Reviewed;
 import com.poente.api.trips.application.SavedTravelersUseCase.Selection;
 import com.poente.api.trips.domain.*;
+import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -307,7 +314,7 @@ public class AtlasActions {
                                             List.of("id", "title", "startTime", "endTime", "status", "costAmount"));
                                     day.put(
                                             "activities",
-                                            java.util.stream.Stream.of(
+                                            Stream.of(
                                                             d.banners().stream(),
                                                             d.untimedItems().stream(),
                                                             d.timedItems().stream()
@@ -342,7 +349,7 @@ public class AtlasActions {
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
                 try {
                     yield ai.search(query);
-                } catch (com.poente.api.assistant.domain.ConversationFailure unavailable) {
+                } catch (ConversationFailure unavailable) {
                     yield Map.of("summary", "A busca na web está indisponível agora.");
                 }
             }
@@ -444,7 +451,7 @@ public class AtlasActions {
                 .filter(d -> d.date().equals(date))
                 .flatMap(
                         d ->
-                                java.util.stream.Stream.of(
+                                Stream.of(
                                                 d.banners().stream(),
                                                 d.untimedItems().stream(),
                                                 d.timedItems().stream()
@@ -464,7 +471,7 @@ public class AtlasActions {
     private ObjectNode expenseSnapshot(
             String title,
             ActivityType category,
-            java.math.BigDecimal costAmount,
+            BigDecimal costAmount,
             String notes,
             Trip scope) {
         var cost = new TripBudget.Cost(
@@ -490,7 +497,7 @@ public class AtlasActions {
         ObjectNode n = json.valueToTree(data);
         n.retain(
                 Arrays.stream(type.getRecordComponents())
-                        .map(java.lang.reflect.RecordComponent::getName)
+                        .map(RecordComponent::getName)
                         .toList());
         return n;
     }
@@ -498,7 +505,7 @@ public class AtlasActions {
     private ObjectNode merge(ObjectNode before, ObjectNode patch, Class<?> type) {
         var allowed =
                 Arrays.stream(type.getRecordComponents())
-                        .map(java.lang.reflect.RecordComponent::getName)
+                        .map(RecordComponent::getName)
                         .toList();
         var result = before.deepCopy();
         for (var e : patch.properties()) {
@@ -512,9 +519,9 @@ public class AtlasActions {
         return result;
     }
 
-    @org.springframework.transaction.annotation.Transactional(
+    @Transactional(
             readOnly = true,
-            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            isolation = Isolation.REPEATABLE_READ,
             noRollbackFor = {
                 ActivityNotFoundException.class,
                 InvalidActivityException.class,
@@ -662,7 +669,7 @@ public class AtlasActions {
                                 itinerary.execute(p, t).days().stream()
                                         .flatMap(
                                                 d ->
-                                                        java.util.stream.Stream.of(
+                                                        Stream.of(
                                                                         d.banners().stream(),
                                                                         d.untimedItems().stream(),
                                                                         d.timedItems().stream()
@@ -681,9 +688,9 @@ public class AtlasActions {
                         json.treeToValue(
                                 merge(before, patch, UpdateUserProfileCommand.class),
                                 UpdateUserProfileCommand.class);
-                com.poente.api.auth.domain.UserProfile.normalizeNote(
+                UserProfile.normalizeNote(
                         command.mobilityAccessibilityNote());
-                com.poente.api.auth.domain.UserProfile.normalizeInterests(
+                UserProfile.normalizeInterests(
                         command.travelInterests());
                 after = json.valueToTree(command);
             }
@@ -903,8 +910,8 @@ public class AtlasActions {
 
     public record ImportPreview(List<Preview> items, boolean full) {}
 
-    @org.springframework.transaction.annotation.Transactional(readOnly = true,
-            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true,
+            isolation = Isolation.REPEATABLE_READ)
     public ImportPreview previewImport(AuthPrincipal p, UUID tripId, Command command) {
         check(tripId, command);
         if (command.args().size() != 1) throw new IllegalArgumentException("Only sourceTripId is allowed");
@@ -1016,9 +1023,9 @@ public class AtlasActions {
      * Previews moves that are confirmed together, as a swap of two days needs, in order; each
      * keeps the shape of a single move's preview, and all share one token.
      */
-    @org.springframework.transaction.annotation.Transactional(
+    @Transactional(
             readOnly = true,
-            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            isolation = Isolation.REPEATABLE_READ,
             noRollbackFor = {ActivityNotFoundException.class, InvalidActivityException.class})
     public List<Preview> previewMoves(AuthPrincipal p, UUID t, List<Command> moves) {
         var selections = new ArrayList<MoveActivitiesUseCase.Selection>();

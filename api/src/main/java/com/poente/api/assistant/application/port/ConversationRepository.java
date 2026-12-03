@@ -1,7 +1,9 @@
 package com.poente.api.assistant.application.port;
 
 import com.poente.api.assistant.domain.*;
+import java.time.OffsetDateTime;
 import java.util.*;
+import tools.jackson.databind.JsonNode;
 
 public interface ConversationRepository {
     record Page<T>(List<T> items, long total, int page, int size) {}
@@ -19,8 +21,8 @@ public interface ConversationRepository {
             String question,
             String answer,
             String status,
-            java.time.OffsetDateTime createdAt,
-            List<tools.jackson.databind.JsonNode> blocks) {}
+            OffsetDateTime createdAt,
+            List<JsonNode> blocks) {}
 
     record Reservation(Turn turn, boolean fresh) {}
 
@@ -28,7 +30,7 @@ public interface ConversationRepository {
     record ArchivedConversation(
             UUID id,
             UUID tripId,
-            java.time.OffsetDateTime updatedAt,
+            OffsetDateTime updatedAt,
             String preview,
             long messageCount) {}
 
@@ -41,7 +43,7 @@ public interface ConversationRepository {
     record UsageRow(
             Long messageId,
             String status,
-            java.time.OffsetDateTime createdAt,
+            OffsetDateTime createdAt,
             UsageMeter.Usage usage) {}
 
     Optional<Conversation> active(UUID owner, UUID trip);

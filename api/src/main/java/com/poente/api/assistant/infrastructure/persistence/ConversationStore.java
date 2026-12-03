@@ -7,10 +7,13 @@ import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.trips.domain.port.TripRepository;
+import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class ConversationStore implements ConversationRepository {
@@ -21,10 +24,10 @@ public class ConversationStore implements ConversationRepository {
                     + " expires_at<=now() then 'failed' else status end as status, created_at";
     private final JdbcClient db;
     private final TripRepository trips;
-    private final tools.jackson.databind.ObjectMapper json;
+    private final ObjectMapper json;
 
     public ConversationStore(
-            JdbcClient db, TripRepository trips, tools.jackson.databind.ObjectMapper json) {
+            JdbcClient db, TripRepository trips, ObjectMapper json) {
         this.json = json;
         this.db = db;
         this.trips = trips;
@@ -161,11 +164,11 @@ public class ConversationStore implements ConversationRepository {
                                                 r.getString(3),
                                                 r.getString(4),
                                                 r.getString(5),
-                                                r.getObject(6, java.time.OffsetDateTime.class),
+                                                r.getObject(6, OffsetDateTime.class),
                                                 List.of(
                                                         json.readValue(
                                                                 r.getString(7),
-                                                                tools.jackson.databind.JsonNode[]
+                                                                JsonNode[]
                                                                         .class))))
                         .list();
         long total =
@@ -363,7 +366,7 @@ public class ConversationStore implements ConversationRepository {
                                 new UsageRow(
                                         r.getObject(1, Long.class),
                                         r.getString(2),
-                                        r.getObject(3, java.time.OffsetDateTime.class),
+                                        r.getObject(3, OffsetDateTime.class),
                                         new UsageMeter.Usage(
                                                 AiProvider.Operation.valueOf(r.getString(4)),
                                                 r.getString(5),

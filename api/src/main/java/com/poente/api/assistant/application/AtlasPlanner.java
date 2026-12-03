@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.*;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class AtlasPlanner {
@@ -118,7 +120,7 @@ public class AtlasPlanner {
             try {
                 var result = step(turn, attempt);
                 if (result != null) return withFollowUp(turn, withSources(turn, result));
-            } catch (tools.jackson.core.JacksonException
+            } catch (JacksonException
                     | IllegalArgumentException
                     | DateTimeException
                     | ActivityNotFoundException
@@ -126,9 +128,9 @@ public class AtlasPlanner {
                     | TripExpenseNotFoundException
                     | InvalidTripExpenseException
                     | InvalidTripException
-                    | com.poente.api.trips.domain.SavedTravelerNotFoundException
-                    | com.poente.api.trips.domain.TripNotFoundException
-                    | com.poente.api.trips.domain.TravelerNotFoundException
+                    | SavedTravelerNotFoundException
+                    | TripNotFoundException
+                    | TravelerNotFoundException
                     | TripDatesConflictWithActivitiesException
                     | UserProfileValidationException
                     | InvalidPlaceQueryException invalid) {
@@ -567,7 +569,7 @@ public class AtlasPlanner {
      */
     private Command withCanonicalIds(Command move) {
         if (!move.args().path("activityIds").isArray()) return move;
-        var args = (tools.jackson.databind.node.ObjectNode) move.args().deepCopy();
+        var args = (ObjectNode) move.args().deepCopy();
         var ids = args.putArray("activityIds");
         for (var id : move.args().path("activityIds")) {
             String text = id.asString("");

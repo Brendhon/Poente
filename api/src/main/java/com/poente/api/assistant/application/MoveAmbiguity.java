@@ -2,9 +2,11 @@ package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.domain.AssistantMessage;
+import java.text.Normalizer;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.regex.Pattern;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Server-side check that a move says which of several same-titled activities on its source day it
@@ -75,7 +77,7 @@ final class MoveAmbiguity {
             for (var a : same) changed |= picked.contains(a) ? ids.add(a.id()) : ids.remove(a.id());
         }
         if (!changed) return move;
-        var args = (tools.jackson.databind.node.ObjectNode) move.args().deepCopy();
+        var args = (ObjectNode) move.args().deepCopy();
         var list = args.putArray("activityIds");
         ids.forEach(list::add);
         return new Command(move.action(), args);
@@ -189,7 +191,7 @@ final class MoveAmbiguity {
 
     /** Lower case without accents or brackets, so "Trilha (sem horário)" reads as its words. */
     private static String normalize(String text) {
-        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        return Normalizer.normalize(text, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .replaceAll("[()\\[\\]{}\"*_]", " ")
                 .replaceAll("\\s+", " ")

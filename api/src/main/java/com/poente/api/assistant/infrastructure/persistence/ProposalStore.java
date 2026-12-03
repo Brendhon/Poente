@@ -9,11 +9,22 @@ import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.shared.security.AuthPrincipal;
+import com.poente.api.trips.domain.ActivityNotFoundException;
+import com.poente.api.trips.domain.InvalidActivityException;
+import com.poente.api.trips.domain.InvalidTripException;
+import com.poente.api.trips.domain.InvalidTripExpenseException;
+import com.poente.api.trips.domain.SavedTravelerNotFoundException;
+import com.poente.api.trips.domain.TravelerNotFoundException;
+import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
+import com.poente.api.trips.domain.TripExpenseNotFoundException;
+import com.poente.api.trips.domain.TripNotFoundException;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.*;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Repository
 public class ProposalStore implements ProposalRepository {
@@ -79,7 +90,7 @@ public class ProposalStore implements ProposalRepository {
                 // A block that only carried suggestions has nothing left to keep.
                 if (block.path("sources").isEmpty()) continue;
                 block = block.deepCopy();
-                ((tools.jackson.databind.node.ObjectNode) block)
+                ((ObjectNode) block)
                         .remove(AtlasPlanner.SEARCH_SUGGESTIONS);
             }
             stored.add(block);
@@ -137,7 +148,7 @@ public class ProposalStore implements ProposalRepository {
 
     private Preview deletionImpact(AuthPrincipal principal, UUID trip, Preview preview) {
         if (preview.command().action() != Capability.deleteTrip) return preview;
-        var before = (tools.jackson.databind.node.ObjectNode) preview.before().deepCopy();
+        var before = (ObjectNode) preview.before().deepCopy();
         db.sql(
                         "select count(distinct c.id), count(m.id) from assistant_conversations c"
                                 + " left join assistant_messages m on m.conversation_id=c.id where"
@@ -159,7 +170,7 @@ public class ProposalStore implements ProposalRepository {
      */
     private LinkedHashMap<String, Preview> movePreviews(
             AuthPrincipal p, UUID trip, List<Item> selection) {
-        var groups = new LinkedHashMap<String, tools.jackson.databind.node.ObjectNode>();
+        var groups = new LinkedHashMap<String, ObjectNode>();
         for (var item : selection) {
             var args =
                     groups.computeIfAbsent(
@@ -169,7 +180,7 @@ public class ProposalStore implements ProposalRepository {
                                 copy.putArray("activityIds");
                                 return copy;
                             });
-            ((tools.jackson.databind.node.ArrayNode) args.get("activityIds"))
+            ((ArrayNode) args.get("activityIds"))
                     .add(item.id().toString());
         }
         var previews =
@@ -194,18 +205,18 @@ public class ProposalStore implements ProposalRepository {
     private Preview moveItem(Preview group, UUID activityId) {
         var args = group.command().args().deepCopy();
         args.set("activityIds", json.valueToTree(List.of(activityId)));
-        var after = (tools.jackson.databind.node.ObjectNode) group.after().deepCopy();
+        var after = (ObjectNode) group.after().deepCopy();
         var conflicts = json.createArrayNode();
         for (var entry : after.required("schedule")) {
             if (entry.required("id").asString().equals(activityId.toString()))
                 conflicts.addAll(
-                        (tools.jackson.databind.node.ArrayNode) entry.required("conflicts"));
+                        (ArrayNode) entry.required("conflicts"));
         }
         after.remove("schedule");
         after.set("conflicts", conflicts);
         for (var activity : group.before().required("activities")) {
             if (activity.required("id").asString().equals(activityId.toString())) {
-                var before = (tools.jackson.databind.node.ObjectNode) activity.deepCopy();
+                var before = (ObjectNode) activity.deepCopy();
                 before.retain("id", "title", "startDate", "endDate", "startTime", "endTime");
                 return new Preview(new Command(Capability.moveActivities, args), before, after);
             }
@@ -329,27 +340,27 @@ public class ProposalStore implements ProposalRepository {
                         stale = true;
                     }
                 }
-        } catch (com.poente.api.trips.domain.ActivityNotFoundException
-                | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                | com.poente.api.trips.domain.InvalidActivityException
-                | com.poente.api.trips.domain.TripExpenseNotFoundException
-                | com.poente.api.trips.domain.InvalidTripExpenseException
-                | com.poente.api.trips.domain.TravelerNotFoundException
-                | com.poente.api.trips.domain.SavedTravelerNotFoundException
-                | com.poente.api.trips.domain.TripNotFoundException
-                | com.poente.api.trips.domain.InvalidTripException unavailable) {
+        } catch (ActivityNotFoundException
+                | TripDatesConflictWithActivitiesException
+                | InvalidActivityException
+                | TripExpenseNotFoundException
+                | InvalidTripExpenseException
+                | TravelerNotFoundException
+                | SavedTravelerNotFoundException
+                | TripNotFoundException
+                | InvalidTripException unavailable) {
             for (var item : selection) {
                 try {
                     actions.preview(p, c.tripId(), item.preview().command());
-                } catch (com.poente.api.trips.domain.ActivityNotFoundException
-                        | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
-                        | com.poente.api.trips.domain.InvalidActivityException
-                        | com.poente.api.trips.domain.TripExpenseNotFoundException
-                        | com.poente.api.trips.domain.InvalidTripExpenseException
-                        | com.poente.api.trips.domain.TravelerNotFoundException
-                        | com.poente.api.trips.domain.SavedTravelerNotFoundException
-                        | com.poente.api.trips.domain.TripNotFoundException
-                        | com.poente.api.trips.domain.InvalidTripException invalid) {
+                } catch (ActivityNotFoundException
+                        | TripDatesConflictWithActivitiesException
+                        | InvalidActivityException
+                        | TripExpenseNotFoundException
+                        | InvalidTripExpenseException
+                        | TravelerNotFoundException
+                        | SavedTravelerNotFoundException
+                        | TripNotFoundException
+                        | InvalidTripException invalid) {
                     items.replaceAll(
                             existing ->
                                     existing.id().equals(item.id())
@@ -407,7 +418,7 @@ public class ProposalStore implements ProposalRepository {
                     return item;
                 }
                 var preview = item.preview();
-                var after = (tools.jackson.databind.node.ObjectNode) preview.after().deepCopy();
+                var after = (ObjectNode) preview.after().deepCopy();
                 after.put("remainingTravelerCapacity", remaining);
                 return new Item(item.id(), item.status(), new Preview(preview.command(), preview.before(), after));
             });

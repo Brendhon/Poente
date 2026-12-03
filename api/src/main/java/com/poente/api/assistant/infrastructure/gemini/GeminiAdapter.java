@@ -17,8 +17,10 @@ import java.util.*;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @EnableConfigurationProperties(GeminiRoutes.class)
@@ -31,7 +33,7 @@ public class GeminiAdapter implements AiProvider {
     private final GeminiRoutes routes;
     private final UsageMeter meter;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public GeminiAdapter(GeminiRoutes routes, UsageMeter meter) {
         this(
                 routes,
@@ -94,7 +96,7 @@ public class GeminiAdapter implements AiProvider {
                         4096,
                         ignored -> {},
                         PlanningSchema.intent());
-        return tools.jackson.databind.json.JsonMapper.shared()
+        return JsonMapper.shared()
                 .readValue(raw, Classification.class);
     }
 
@@ -113,7 +115,7 @@ public class GeminiAdapter implements AiProvider {
                         4096,
                         ignored -> {},
                         PlanningSchema.forStage(capabilities, hasPlaceOptions, stage));
-        return tools.jackson.databind.json.JsonMapper.shared().readValue(raw, Step.class);
+        return JsonMapper.shared().readValue(raw, Step.class);
     }
 
     public String streamReply(

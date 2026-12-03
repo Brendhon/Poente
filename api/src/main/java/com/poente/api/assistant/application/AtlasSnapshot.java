@@ -8,6 +8,7 @@ import com.poente.api.trips.domain.port.*;
 import java.time.*;
 import java.time.format.TextStyle;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -129,7 +130,7 @@ public class AtlasSnapshot {
                 weekdays.add(day);
         var dates = new HashSet<LocalDate>();
         var dateMatches =
-                java.util.regex.Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b").matcher(query);
+                Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b").matcher(query);
         while (dateMatches.find())
             try {
                 dates.add(LocalDate.parse(dateMatches.group()));

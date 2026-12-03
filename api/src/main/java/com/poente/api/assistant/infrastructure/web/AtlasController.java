@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -302,7 +303,7 @@ public class AtlasController {
                 var out = response.getOutputStream();
                 out.write(
                         ("event: " + event + "\ndata: " + json.writeValueAsString(data) + "\n\n")
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                                .getBytes(StandardCharsets.UTF_8));
                 response.flushBuffer();
             } catch (IOException ex) {
                 disconnected = true;
