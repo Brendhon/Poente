@@ -12,7 +12,9 @@ public interface TripShareRepository {
 
     void revoke(UUID tripId);
 
-    record Link(String token, boolean includeCosts) {}
+    enum TravelerVisibility { none, count, names }
 
-    record Access(UUID tripId, UUID ownerId, boolean includeCosts) {}
+    record Link(String token, boolean includeCosts, TravelerVisibility travelerVisibility) {}
+
+    record Access(UUID tripId, UUID ownerId, boolean includeCosts, TravelerVisibility travelerVisibility) {}
 }
