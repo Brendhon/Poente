@@ -8,6 +8,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
+import { localStorageKeys } from '@/shared/storage/keys';
+import { appLocalStorage } from '@/shared/storage/storage';
 import type { ActivityDto, TripItineraryDto } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
 import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
@@ -212,6 +214,7 @@ function renderWorkspace(initialEntry = ROUTES.tripDetails(TRIP.id)) {
 }
 
 beforeEach(() => {
+  appLocalStorage.removeItem(localStorageKeys.itineraryView);
   vi.stubGlobal(
     'Request',
     class extends OriginalRequest {
@@ -230,6 +233,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  appLocalStorage.removeItem(localStorageKeys.itineraryView);
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
 });
@@ -605,5 +609,201 @@ describe('TripWorkspacePage', () => {
 
     const detailsElement = summary.closest('details');
     expect(detailsElement).toHaveClass('min-w-0', 'max-w-full');
+  });
+
+  it('displays activity costs on cards and detail sheet, and persists preferred itinerary view', async () => {
+    const user = userEvent.setup();
+    const pricedHotel: ActivityDto = { ...HOTEL_BANNER, costAmount: '1520.00' };
+    const itineraryWithCost: TripItineraryDto = {
+      ...SAMPLE_ITINERARY,
+      budget: { currency: 'BRL', total: '1520.00', averagePerTraveler: '506.67' },
+      days: SAMPLE_ITINERARY.days.map((d) => ({
+        ...d,
+        banners: d.banners.map((b) => (b.id === HOTEL_BANNER.id ? pricedHotel : b)),
+      })),
+    };
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: itineraryWithCost,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/activities/${pricedHotel.id}`) {
+        return {
+          data: pricedHotel,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/places/${pricedHotel.place!.placeId}/photos`) {
+        return {
+          data: { photos: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    const firstRender = renderWorkspace();
+
+    const hotelHeading = await screen.findByText('Hotel Gran Vía', { selector: 'h3' });
+    const hotelCard = hotelHeading.closest('button');
+    expect(hotelCard).not.toBeNull();
+    expect(hotelCard).toHaveTextContent(/R\$\s*1\.520,00/);
+
+    await user.click(hotelCard!);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Custo')).toBeInTheDocument();
+    expect(within(dialog).getByText(/R\$\s*1\.520,00/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar detalhes da atividade' }));
+
+    await user.click(screen.getByRole('button', { name: 'Visão geral' }));
+    expect(appLocalStorage.getItem(localStorageKeys.itineraryView)).toBe('overview');
+    const day2OverviewButton = screen.getByRole('button', { name: /^Dia 2 / });
+    expect(day2OverviewButton.closest('article')).toHaveTextContent(/R\$\s*1\.520,00/);
+
+    // Re-mounting without ?view= should honor the persisted preference ('overview').
+    firstRender.unmount();
+    renderWorkspace();
+    expect(await screen.findByRole('button', { name: /^Dia 1 / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Visão geral' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Explicit ?view=agenda overrides saved preference.
+    cleanup();
+    renderWorkspace(ROUTES.tripDetails(TRIP.id, { view: 'agenda' }));
+    expect(await screen.findByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
+  });
+
+  it('automatically enriches an eligible activity without a place once when opened', async () => {
+    const user = userEvent.setup();
+    let enrichCalls = 0;
+    const unplaced: ActivityDto = {
+      ...UNTIMED_ITEM,
+      canEnrichPlace: true,
+    };
+    const enriched: ActivityDto = {
+      ...UNTIMED_ITEM,
+      canEnrichPlace: false,
+      place: {
+        placeId: 'place-retiro',
+        displayName: 'Parque do Retiro',
+        formattedAddress: 'Retiro, Madri',
+        latitude: 40.415,
+        longitude: -3.684,
+        primaryType: 'park',
+        types: ['park'],
+        rating: 4.9,
+        userRatingCount: 50000,
+        weekdayDescriptions: [],
+        priceLevel: null,
+        priceRange: null,
+        websiteUri: null,
+        internationalPhoneNumber: null,
+        googleMapsUri: 'https://maps.google.com/?cid=77',
+      },
+    };
+    const itineraryState: TripItineraryDto = {
+      ...SAMPLE_ITINERARY,
+      days: [
+        {
+          ...SAMPLE_ITINERARY.days[0],
+          untimedItems: [unplaced],
+        },
+        ...SAMPLE_ITINERARY.days.slice(1),
+      ],
+    };
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data:
+            enrichCalls > 0
+              ? {
+                  ...itineraryState,
+                  days: [
+                    { ...itineraryState.days[0], untimedItems: [enriched] },
+                    ...itineraryState.days.slice(1),
+                  ],
+                }
+              : itineraryState,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/trips/${TRIP.id}/activities/${unplaced.id}` && config.method === 'get') {
+        return {
+          data: enrichCalls > 0 ? enriched : unplaced,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (
+        config.url === `/trips/${TRIP.id}/activities/${unplaced.id}/enrich-place` &&
+        config.method === 'post'
+      ) {
+        enrichCalls += 1;
+        return {
+          data: enriched,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.url === `/places/place-retiro/photos`) {
+        return {
+          data: { photos: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    const untimedHeading = await screen.findByText('Caminhada pelo Parque do Retiro', {
+      selector: 'h3',
+    });
+    await user.click(untimedHeading.closest('button')!);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Retiro, Madri')).toBeInTheDocument();
+    expect(enrichCalls).toBe(1);
+
+    // Reopening the activity must not call enrich-place again.
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar detalhes da atividade' }));
+    const reopenedHeading = await screen.findByText('Caminhada pelo Parque do Retiro', {
+      selector: 'h3',
+    });
+    await user.click(reopenedHeading.closest('button')!);
+    expect(
+      await within(screen.getByRole('dialog')).findByText('Retiro, Madri'),
+    ).toBeInTheDocument();
+    expect(enrichCalls).toBe(1);
   });
 });

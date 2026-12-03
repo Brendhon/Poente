@@ -1,7 +1,9 @@
-import { ArrowLeft, Calendar, MapPin, Plus, Settings, UsersRound } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Plus, Settings, UsersRound, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
+import { localStorageKeys } from '@/shared/storage/keys';
+import { appLocalStorage } from '@/shared/storage/storage';
 import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
@@ -92,12 +94,12 @@ export function TripWorkspacePage() {
     today ??
     itinerary?.days[0];
   const requestedView = searchParams.get('view');
+  const savedView = appLocalStorage.getItem(localStorageKeys.itineraryView);
+  const preferredView = savedView === 'overview' || savedView === 'agenda' ? savedView : null;
   const view =
     requestedView === 'overview' || requestedView === 'agenda'
       ? requestedView
-      : today || !isDesktop
-        ? 'agenda'
-        : 'overview';
+      : (preferredView ?? (today || !isDesktop ? 'agenda' : 'overview'));
   const focusDay = useRef(false);
   useEffect(() => {
     if (focusDay.current && day) {
@@ -118,7 +120,10 @@ export function TripWorkspacePage() {
     return () => cancelAnimationFrame(frame);
   }, [day?.date, moveFeedback]);
 
-  function showView(nextView: string, date = day?.date) {
+  function showView(nextView: 'overview' | 'agenda', date = day?.date, persist = false) {
+    if (persist) {
+      appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
+    }
     const next = new URLSearchParams(searchParams);
     focusDay.current = view === 'overview' && nextView === 'agenda';
     next.set('view', nextView);
@@ -309,47 +314,54 @@ export function TripWorkspacePage() {
         />
       ) : (
         <>
-          <section
-            aria-label="Orçamento da viagem"
-            className="space-y-2 rounded-xl border border-border-subtle bg-bg-surface p-4"
-          >
-            <h2 className="text-sm font-semibold text-text-primary">
-              Orçamento · {itinerary.budget.currency}
-            </h2>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm text-text-secondary">Total registrado</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
-                </dd>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="group"
+              aria-label="Visualização do roteiro"
+              className="flex w-fit gap-1 rounded-xl border border-border-subtle bg-bg-surface p-1"
+            >
+              {(['overview', 'agenda'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={view === mode}
+                  onClick={() => showView(mode, day?.date, true)}
+                  className="min-h-11 rounded-lg px-4 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+                >
+                  {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
+                </button>
+              ))}
+            </div>
+
+            <section
+              aria-label="Orçamento da viagem"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3.5 py-2 text-xs"
+            >
+              <div className="flex items-center gap-1.5 text-text-secondary">
+                <Wallet className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                <h2 className="font-medium text-text-primary">
+                  Orçamento · {itinerary.budget.currency}
+                </h2>
               </div>
-              <div>
-                <dt className="text-sm text-text-secondary">Média por viajante</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatBudgetAmount(
-                    itinerary.budget.averagePerTraveler,
-                    itinerary.budget.currency,
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </section>
-          <div
-            role="group"
-            aria-label="Visualização do roteiro"
-            className="flex w-fit gap-1 rounded-xl border border-border-subtle bg-bg-surface p-1"
-          >
-            {(['overview', 'agenda'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => showView(mode)}
-                className="min-h-11 rounded-lg px-4 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
-              >
-                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
-              </button>
-            ))}
+              <dl className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <dt className="text-text-secondary">Total registrado</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                  </dd>
+                </div>
+                <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-subtle sm:block" />
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <dt className="text-text-secondary">Média por viajante</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                    {formatBudgetAmount(
+                      itinerary.budget.averagePerTraveler,
+                      itinerary.budget.currency,
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </section>
           </div>
           <p role="status" className={moveFeedback ? 'text-sm text-text-secondary' : 'sr-only'}>
             {moveFeedback &&
@@ -361,6 +373,7 @@ export function TripWorkspacePage() {
             <ItineraryOverview
               tripId={trip.id}
               days={itinerary.days}
+              currency={itinerary.budget.currency}
               openDay={(date) => showView('agenda', date)}
             />
           ) : (
@@ -375,6 +388,7 @@ export function TripWorkspacePage() {
                   tripId={trip.id}
                   day={day}
                   days={itinerary.days}
+                  currency={itinerary.budget.currency}
                   onMoved={(date, count) => {
                     setMoveFeedback({ date, count });
                     showView('agenda', date);
@@ -392,6 +406,7 @@ export function TripWorkspacePage() {
         tripId={trip.id}
         activityId={selectedActivityId}
         initialActivity={selectedContext.activity}
+        currency={itinerary?.budget.currency}
         conflictWarning={selectedContext.conflictWarning}
         onClose={handleCloseActivity}
       />

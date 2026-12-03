@@ -64,6 +64,7 @@ export interface ActivityDto {
   createdAt: string;
   updatedAt: string;
   costAmount: string | null;
+  canEnrichPlace?: boolean;
 }
 
 export interface ActivityMutationPayload {
@@ -170,6 +171,16 @@ export async function updateActivityStatus(
   const { data } = await apiClient.patch<ActivityDto>(
     `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityId)}/status`,
     { status },
+  );
+  return data;
+}
+
+export async function enrichActivityPlace(
+  tripId: string,
+  activityId: string,
+): Promise<ActivityDto> {
+  const { data } = await apiClient.post<ActivityDto>(
+    `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityId)}/enrich-place`,
   );
   return data;
 }

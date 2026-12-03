@@ -5,6 +5,7 @@ export const localStorageKeys = {
   user: `${APP_STORAGE_PREFIX}user`,
   atlasPanelClosed: `${APP_STORAGE_PREFIX}atlasPanelClosed`,
   atlasMode: `${APP_STORAGE_PREFIX}atlasMode`,
+  itineraryView: `${APP_STORAGE_PREFIX}itineraryView`,
 } as const;
 
 export const sessionStorageKeys = {

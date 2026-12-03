@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createActivity,
   deleteActivity,
+  enrichActivityPlace,
   getActivity,
   getPreviousPlaces,
   getTripItinerary,
@@ -101,6 +102,19 @@ export function useUpdateActivityStatusMutation(tripId: string, activityId: stri
         queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) }),
         queryClient.invalidateQueries({ queryKey: tripKeys.movePreviews(tripId) }),
       ]);
+    },
+  });
+}
+
+export function useEnrichActivityPlaceMutation(tripId: string, activityId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => enrichActivityPlace(tripId, activityId),
+    onSuccess: async (updated) => {
+      const key = tripKeys.activity(tripId, activityId);
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, updated);
+      await queryClient.invalidateQueries({ queryKey: tripKeys.itinerary(tripId) });
     },
   });
 }
