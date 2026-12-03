@@ -849,4 +849,137 @@ describe('TripWorkspacePage', () => {
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.textContent?.trim())).toEqual(['Viajantes', 'Configurações']);
   });
+
+  it('lists, creates, edits, and deletes general trip expenses from the budget region', async () => {
+    const user = userEvent.setup();
+    let expenses = [
+      {
+        id: 'exp-1',
+        tripId: TRIP.id,
+        title: 'Combustível e pedágios',
+        category: 'transportation' as const,
+        costAmount: '640',
+        notes: 'Onix 1.0',
+        createdAt: '2027-03-01T10:00:00Z',
+        updatedAt: '2027-03-01T10:00:00Z',
+      },
+    ];
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        const total = expenses.reduce((sum, item) => sum + Number(item.costAmount), 0);
+        return {
+          data: {
+            ...SAMPLE_ITINERARY,
+            budget: {
+              currency: 'BRL',
+              total: total.toFixed(2),
+              averagePerTraveler: (total / 2).toFixed(2),
+            },
+            expenses,
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'post' && config.url === `/trips/${TRIP.id}/expenses`) {
+        const payload = JSON.parse(String(config.data));
+        const created = {
+          id: 'exp-2',
+          tripId: TRIP.id,
+          title: payload.title,
+          category: payload.category,
+          costAmount: payload.cost.amount,
+          notes: payload.notes,
+          createdAt: '2027-03-01T11:00:00Z',
+          updatedAt: '2027-03-01T11:00:00Z',
+        };
+        expenses = [...expenses, created];
+        return {
+          data: created,
+          status: 201,
+          statusText: 'Created',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put' && config.url === `/trips/${TRIP.id}/expenses/exp-1`) {
+        const payload = JSON.parse(String(config.data));
+        expenses = expenses.map((item) =>
+          item.id === 'exp-1'
+            ? {
+                ...item,
+                title: payload.title,
+                category: payload.category,
+                costAmount: payload.cost.amount,
+                notes: payload.notes,
+              }
+            : item,
+        );
+        return {
+          data: expenses[0],
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'delete' && config.url === `/trips/${TRIP.id}/expenses/exp-2`) {
+        expenses = expenses.filter((item) => item.id !== 'exp-2');
+        return {
+          data: null,
+          status: 204,
+          statusText: 'No Content',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    const trigger = await screen.findByRole('button', { name: 'Custos gerais (1)' });
+    await user.click(trigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Combustível e pedágios')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar custo geral' }));
+    await user.type(within(dialog).getByLabelText(/Descrição/), 'Alimentação avulsa');
+    await user.selectOptions(within(dialog).getByLabelText(/Categoria/), 'food');
+    await user.type(within(dialog).getByLabelText(/Valor \(BRL\)/), '450,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar custo' }));
+
+    expect(await within(dialog).findByText('Alimentação avulsa')).toBeInTheDocument();
+
+    const firstRow = within(dialog).getByText('Combustível e pedágios').closest('li')!;
+    await user.click(within(firstRow).getByRole('button', { name: 'Editar' }));
+    const valueInput = within(dialog).getByLabelText(/Valor \(BRL\)/);
+    await user.clear(valueInput);
+    await user.type(valueInput, '600,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(await within(dialog).findByText(/R\$\s*600,00/)).toBeInTheDocument();
+
+    const secondRow = within(dialog).getByText('Alimentação avulsa').closest('li')!;
+    await user.click(within(secondRow).getByRole('button', { name: 'Excluir' }));
+    await user.click(within(secondRow).getByRole('button', { name: 'Confirmar exclusão' }));
+
+    await waitFor(() =>
+      expect(within(dialog).queryByText('Alimentação avulsa')).not.toBeInTheDocument(),
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Orçamento da viagem' })).toHaveTextContent(
+        /R\$\s*600,00/,
+      ),
+    );
+  });
 });

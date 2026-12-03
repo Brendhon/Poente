@@ -404,7 +404,7 @@ export function TripForm({
               htmlFor={`${idPrefix}-defaultCurrency`}
               hint={
                 mode === 'edit'
-                  ? 'A moeda pode mudar enquanto todas as atividades estiverem sem custo.'
+                  ? 'A moeda pode mudar enquanto não houver custos registrados nas atividades nem nos custos gerais.'
                   : undefined
               }
               error={errors.defaultCurrency?.message}

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { Button, Skeleton } from '@/shared/ui';
 import type { SharedItinerary, SharedItineraryItem } from '../api/trip-sharing-api';
+import { getCategoryMeta } from '../model/activity-categories';
 import { formatTripDateRange, parseIsoDate } from '../model/trip-dates';
 import printStyles from './shared-itinerary-print.css?inline';
 
@@ -328,6 +329,44 @@ export function SharedItineraryDocument({
             );
           })}
         </div>
+        {itinerary.budget && itinerary.expenses && itinerary.expenses.length > 0 ? (
+          <section
+            aria-label="Custos gerais"
+            className="shared-itinerary-day mt-8 border-t border-border-subtle pt-6"
+          >
+            <DayHeading className="shared-itinerary-day-heading font-display text-xl font-semibold">
+              Custos gerais
+            </DayHeading>
+            <ul
+              role="list"
+              className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-bg-surface px-4"
+            >
+              {itinerary.expenses.map((expense, index) => (
+                <li
+                  key={`${expense.title}-${index}`}
+                  className="shared-itinerary-expense flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="shared-itinerary-item-title font-medium wrap-anywhere">
+                      {expense.title}{' '}
+                      <span className="shared-itinerary-meta text-xs font-normal text-text-secondary">
+                        · {getCategoryMeta(expense.category).label}
+                      </span>
+                    </p>
+                    {expense.notes ? (
+                      <p className="shared-itinerary-meta text-xs text-text-secondary wrap-anywhere">
+                        {expense.notes}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="shared-itinerary-item-cost shrink-0 font-semibold tabular-nums">
+                    {formatBudgetAmount(expense.costAmount, itinerary.budget!.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </article>
     </div>
   );

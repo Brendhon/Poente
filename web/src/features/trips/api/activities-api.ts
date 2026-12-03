@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api/http-client';
+import type { TripExpenseDto } from './trip-expenses-api';
 
 export type ActivityType = 'accommodation' | 'transportation' | 'food' | 'leisure' | 'other';
 
@@ -104,6 +105,7 @@ export interface TripItineraryDto {
   endDate: string;
   days: ItineraryDayDto[];
   budget: { currency: string; total: string; averagePerTraveler: string };
+  expenses?: TripExpenseDto[];
 }
 
 export async function getTripItinerary(

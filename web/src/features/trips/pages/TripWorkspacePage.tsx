@@ -38,6 +38,7 @@ import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
 import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
+import { TripExpensesDialog } from '../ui/TripExpensesDialog';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
 
 const tripMenuItemClass =
@@ -423,6 +424,12 @@ export function TripWorkspacePage() {
                   </dd>
                 </div>
               </dl>
+              <TripExpensesDialog
+                tripId={trip.id}
+                currency={itinerary.budget.currency}
+                fractionDigits={trip.currencyFractionDigits ?? 2}
+                expenses={itinerary.expenses ?? []}
+              />
             </section>
           </div>
           {view === 'overview' ? (
