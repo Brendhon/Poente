@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -31,7 +31,7 @@ const EXISTING_TRIP: TripDto = {
   updatedAt: '2026-11-26T00:00:00Z',
 };
 
-function renderSettings(tripId = EXISTING_TRIP.id) {
+function renderSettings(tripId = EXISTING_TRIP.id, search = '') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 } },
   });
@@ -41,7 +41,7 @@ function renderSettings(tripId = EXISTING_TRIP.id) {
       { path: ROUTES.tripDetailsPattern, element: <div>Roteiro da Viagem</div> },
       { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
     ],
-    { initialEntries: [ROUTES.tripEdit(tripId)] },
+    { initialEntries: [`${ROUTES.tripEdit(tripId)}${search}`] },
   );
 
   return render(
@@ -49,6 +49,21 @@ function renderSettings(tripId = EXISTING_TRIP.id) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+}
+
+function sectionButton(name: string) {
+  return within(screen.getByRole('navigation', { name: 'Seções das configurações' })).getByRole(
+    'button',
+    { name },
+  );
+}
+
+function deleteTripButton() {
+  const button = screen
+    .getAllByRole('button', { name: 'Excluir viagem' })
+    .find((candidate) => !candidate.closest('nav'));
+  if (!button) throw new Error('Delete button not rendered');
+  return button;
 }
 
 beforeEach(() => {
@@ -104,6 +119,48 @@ describe('TripSettingsPage', () => {
     );
   });
 
+  it('keeps the itinerary view and day on the back and travelers links', async () => {
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: EXISTING_TRIP,
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    renderSettings(EXISTING_TRIP.id, '?view=agenda&day=2027-01-11');
+
+    const context = 'view=agenda&day=2027-01-11';
+    expect(await screen.findByRole('link', { name: 'Voltar ao roteiro' })).toHaveAttribute(
+      'href',
+      `${ROUTES.tripDetails(EXISTING_TRIP.id)}?${context}`,
+    );
+    expect(screen.getByRole('link', { name: 'Viajantes' })).toHaveAttribute(
+      'href',
+      `${ROUTES.tripTravelers(EXISTING_TRIP.id)}?${context}`,
+    );
+  });
+
+  it('switches to the section holding the first invalid field on save', async () => {
+    const user = userEvent.setup();
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: EXISTING_TRIP,
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    renderSettings();
+
+    await user.clear(await screen.findByLabelText(/Nome da viagem/i));
+    await user.click(sectionButton('Viajantes'));
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(sectionButton('Dados da viagem')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'Dados da viagem' })).toBeVisible();
+  });
+
   it('edits trip metadata via PUT and clears dirty state on success', async () => {
     const user = userEvent.setup();
     let updatedPayload: unknown = null;
@@ -137,14 +194,8 @@ describe('TripSettingsPage', () => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
     expect(screen.getByRole('combobox', { name: 'País principal' })).toHaveValue('Portugal');
-    expect(screen.getByRole('button', { name: 'Sobre a viagem' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Dados da viagem' })).toBeVisible();
+    expect(sectionButton('Dados da viagem')).toHaveAttribute('aria-current', 'true');
 
     const nameInput = screen.getByLabelText(/Nome da viagem/i);
     await user.clear(nameInput);
@@ -210,10 +261,6 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
 
     const endDateInput = screen.getByLabelText(/Data de término/i);
     await user.clear(endDateInput);
@@ -267,21 +314,18 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
 
     // Make form dirty to verify confirmed deletion still navigates cleanly without discard prompt.
     await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
 
-    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    await user.click(sectionButton('Excluir viagem'));
+    await user.click(deleteTripButton());
     expect(screen.getByText('Excluir viagem?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(deleteCalled).toBe(false);
 
-    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    await user.click(deleteTripButton());
     const dialogButtons = screen.getAllByRole('button', { name: 'Excluir viagem' });
     await user.click(dialogButtons[dialogButtons.length - 1]);
 
@@ -327,10 +371,6 @@ describe('TripSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Perfil da viagem/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
 
     await user.type(screen.getByLabelText(/Nome da viagem/i), ' Editada');
 
@@ -339,7 +379,8 @@ describe('TripSettingsPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor');
     });
 
-    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }));
+    await user.click(sectionButton('Excluir viagem'));
+    await user.click(deleteTripButton());
     const dialogButtons = screen.getAllByRole('button', { name: 'Excluir viagem' });
     await user.click(dialogButtons[dialogButtons.length - 1]);
     await waitFor(() => {
@@ -352,7 +393,7 @@ describe('TripSettingsPage', () => {
     });
   });
 
-  it('auto-expands trip profile when filled and supports editing and clearing profile fields', async () => {
+  it('shows saved trip profile values in their section and supports editing and clearing profile fields', async () => {
     const user = userEvent.setup();
     let updatedPayload: unknown = null;
 
@@ -401,24 +442,20 @@ describe('TripSettingsPage', () => {
       expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
     });
 
-    const toggle = screen.getByRole('button', { name: 'Perfil da viagem' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Sobre a viagem' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await user.click(screen.getByRole('button', { name: 'Viajantes' }));
+    await user.click(sectionButton('Viajantes'));
     expect(screen.getByLabelText(/Viajantes sem nome/i)).toHaveValue('2');
-    expect(screen.getByRole('button', { name: 'Casal' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
 
     // Clear couple and gastronomy, change travelerCount to 4 and pace to relaxed
     const countInput = screen.getByLabelText(/Viajantes sem nome/i);
     await user.clear(countInput);
     await user.type(countInput, '4');
+    await user.click(sectionButton('Perfil da viagem'));
+    expect(sectionButton('Perfil da viagem')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Casal' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Gastronomia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await user.click(screen.getByRole('button', { name: 'Casal' }));
     await user.click(screen.getByRole('button', { name: /^Tranquilo/i }));
     await user.click(screen.getByRole('button', { name: 'Gastronomia' }));

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { readApiError } from '@/shared/api/error-reader';
-import { Button, Field, Select } from '@/shared/ui';
+import { Button, Field, FormActions, Select } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { tripKeys } from '../hooks/trip-query-keys';
 import { useActivityMovePreview, useMoveActivitiesMutation } from '../hooks/useActivitiesQueries';
@@ -184,7 +184,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
             </Select>
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <fieldset disabled={move.isPending} className="min-w-0">
               <legend className="mb-2 text-sm font-semibold">
                 Origem · Dia {day.dayNumber} · {formatItineraryDayHeading(day.date).shortLabel}
@@ -220,7 +220,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
                               setSaveError('');
                             }}
                           />
-                          <span className="min-w-0 space-y-0.5 text-sm wrap-break-word">
+                          <span className="min-w-0 space-y-0.5 text-sm wrap-anywhere">
                             <span className="block font-medium">{current.title}</span>
                             <span className="block text-xs text-text-secondary">
                               {formatActivityTimeRange(current.startTime, current.endTime)}
@@ -275,7 +275,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
                   {destinationItems.map((activity) => (
                     <li
                       key={activity.id}
-                      className="rounded-lg border border-border-subtle px-3 py-2 text-sm wrap-break-word"
+                      className="rounded-lg border border-border-subtle px-3 py-2 text-sm wrap-anywhere"
                     >
                       <span className="block font-medium">{activity.title}</span>
                       <span className="block text-xs text-text-secondary">
@@ -315,7 +315,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
               {saveError}
             </p>
           ) : null}
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions divided={false} className="gap-2">
             <Dialog.Close asChild>
               <Button variant="secondary" disabled={move.isPending}>
                 Cancelar
@@ -333,7 +333,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
             >
               Confirmar mudança
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog.Content>
     </Dialog.Portal>

@@ -53,6 +53,7 @@ class TripSharingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false))
                 .andExpect(jsonPath("$.includeCosts").value(false))
+                .andExpect(jsonPath("$.travelerVisibility").value("none"))
                 .andExpect(jsonPath("$.token").doesNotExist());
         mvc.perform(get(sharing)).andExpect(status().isUnauthorized());
         mvc.perform(get(sharing + "/preview")).andExpect(status().isUnauthorized());
@@ -85,6 +86,12 @@ class TripSharingIntegrationTest {
                          "cost":{"amount":"24.50","currency":"EUR"}}
                         """))
                 .andExpect(status().isCreated());
+        mvc.perform(post(trip + "/expenses").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Combustível e pedágios","category":"transportation",
+                         "cost":{"amount":"75.50","currency":"EUR"},"notes":"Ida e volta"}
+                        """))
+                .andExpect(status().isCreated());
 
         JsonNode draft = body(mvc.perform(get(sharing + "/preview").param("includeCosts", "true")
                         .header(HttpHeaders.AUTHORIZATION, owner))
@@ -106,6 +113,7 @@ class TripSharingIntegrationTest {
                 .andExpect(jsonPath("$.days[0].timed[0].costAmount").doesNotExist())
                 .andExpect(jsonPath("$.days[0].timed[0].notes").doesNotExist())
                 .andExpect(jsonPath("$.budget").doesNotExist())
+                .andExpect(jsonPath("$.expenses").doesNotExist())
                 .andExpect(jsonPath("$.description").doesNotExist())
                 .andExpect(jsonPath("$.profile").doesNotExist())
                 .andExpect(jsonPath("$.travelers").doesNotExist())
@@ -117,14 +125,102 @@ class TripSharingIntegrationTest {
                         """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").value(token));
         var published = body(publicRead(token).andExpect(status().isOk())
-                .andExpect(jsonPath("$.budget.total").value("24.50"))
+                .andExpect(jsonPath("$.budget.total").value("100.00"))
                 .andExpect(jsonPath("$.budget.averagePerTraveler").doesNotExist())
                 .andExpect(jsonPath("$.days[0].timed[0].costAmount").value("24.50"))
+                .andExpect(jsonPath("$.expenses[0].title").value("Combustível e pedágios"))
+                .andExpect(jsonPath("$.expenses[0].category").value("transportation"))
+                .andExpect(jsonPath("$.expenses[0].costAmount").value("75.50"))
                 .andReturn());
         assertThat(published).isEqualTo(draft);
 
         mvc.perform(put(PUBLIC_PATH).header(TOKEN_HEADER, token))
                 .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void sharesOnlyTheChosenTravelerProjectionAndKeepsItLive() throws Exception {
+        String owner = bearer();
+        String trip = createTrip(owner, 1);
+        String sharing = trip + "/sharing";
+        mvc.perform(get(sharing + "/preview").param("includeCosts", "true")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budget.hasCosts").value(false))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").doesNotExist());
+        mvc.perform(post(trip + "/expenses").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Entrada gratuita","category":"leisure","cost":{"amount":"0.00","currency":"EUR"}}
+                        """))
+                .andExpect(status().isCreated());
+        mvc.perform(get(sharing + "/preview").param("includeCosts", "true")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budget.hasCosts").value(true))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").value("0.00"));
+        mvc.perform(post(trip + "/expenses").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Hospedagem","category":"accommodation","cost":{"amount":"100.00","currency":"EUR"}}
+                        """))
+                .andExpect(status().isCreated());
+        addTraveler(trip, owner, "Ana");
+        addTraveler(trip, owner, "Bruno");
+        String token = body(enable(sharing, owner, SHARING_OFF).andExpect(status().isOk()).andReturn())
+                .path("token").asString();
+
+        for (String visibility : new String[] {"none", "count", "names"}) {
+            for (boolean includeCosts : new boolean[] {false, true}) {
+                var settings = Map.of("includeCosts", includeCosts, "travelerVisibility", visibility);
+                mvc.perform(put(sharing).header(HttpHeaders.AUTHORIZATION, owner).header(TOKEN_HEADER, token)
+                                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(settings)))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.token").value(token))
+                        .andExpect(jsonPath("$.travelerVisibility").value(visibility));
+                var preview = mvc.perform(get(sharing + "/preview").header(HttpHeaders.AUTHORIZATION, owner)
+                                .param("includeCosts", String.valueOf(includeCosts)).param("travelerVisibility", visibility))
+                        .andExpect(status().isOk()).andReturn();
+                var read = publicRead(token).andExpect(status().isOk());
+                if (visibility.equals("none")) read.andExpect(jsonPath("$.travelers").doesNotExist());
+                else read.andExpect(jsonPath("$.travelers.count").value(3));
+                if (visibility.equals("names")) {
+                    read.andExpect(jsonPath("$.travelers.names.length()").value(2))
+                            .andExpect(jsonPath("$.travelers.notes").doesNotExist());
+                } else read.andExpect(jsonPath("$.travelers.names").doesNotExist());
+                if (includeCosts) read.andExpect(jsonPath("$.budget.averagePerTraveler").value("33.33"));
+                else read.andExpect(jsonPath("$.budget").doesNotExist());
+                assertThat(body(read.andReturn())).isEqualTo(body(preview));
+            }
+        }
+        String newTraveler = addTraveler(trip, owner, "Clara");
+        publicRead(token).andExpect(jsonPath("$.travelers.count").value(4))
+                .andExpect(jsonPath("$.travelers.names.length()").value(3))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").value("25.00"));
+        mvc.perform(delete(trip + "/travelers/" + newTraveler).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(sharing).header(HttpHeaders.AUTHORIZATION, owner).header(TOKEN_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(SHARING_OFF))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.travelerVisibility").value("names"));
+        publicRead(token).andExpect(jsonPath("$.travelers.count").value(3))
+                .andExpect(jsonPath("$.travelers.names.length()").value(2))
+                .andExpect(jsonPath("$.budget").doesNotExist());
+        mvc.perform(put(sharing).header(HttpHeaders.AUTHORIZATION, owner).header(TOKEN_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"includeCosts":false,"travelerVisibility":"none"}
+                        """))
+                .andExpect(status().isOk());
+        assertStale(mvc.perform(put(sharing).header(HttpHeaders.AUTHORIZATION, owner).header(TOKEN_HEADER, token)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"includeCosts":true,"travelerVisibility":"names",
+                 "expectedSettings":{"includeCosts":false,"travelerVisibility":"names"}}
+                """)));
+        publicRead(token).andExpect(jsonPath("$.travelers").doesNotExist())
+                .andExpect(jsonPath("$.budget").doesNotExist());
+    }
+
+    private String addTraveler(String trip, String owner, String name) throws Exception {
+        return body(mvc.perform(post(trip + "/travelers").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("name", name, "notes", "Nota pessoal"))))
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
     }
 
     @Test
@@ -200,12 +296,17 @@ class TripSharingIntegrationTest {
     }
 
     private String createTrip(String owner) throws Exception {
+        return createTrip(owner, null);
+    }
+
+    private String createTrip(String owner, Integer manualCount) throws Exception {
         var trip = body(mvc.perform(post("/trips").header(HttpHeaders.AUTHORIZATION, owner)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Roteiro de Lisboa","description":"Planejamento particular",
                          "country":{"code":"PT","name":"Portugal"},"destinations":["Lisboa"],
-                         "startDate":"2030-06-01","endDate":"2030-06-03","defaultCurrency":"EUR"}
-                        """))
+                         "startDate":"2030-06-01","endDate":"2030-06-03","defaultCurrency":"EUR",
+                         "profile":{"travelerCount":%s}}
+                        """.formatted(manualCount)))
                 .andExpect(status().isCreated()).andReturn());
         return "/trips/" + trip.path("id").asString();
     }

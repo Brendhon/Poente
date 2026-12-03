@@ -1,15 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  CalendarPlus,
-  Clock,
-  Copy,
-  ExternalLink,
-  LocateFixed,
-  Share2,
-} from 'lucide-react';
+import { CalendarPlus, Clock, Copy, ExternalLink, LocateFixed, Share2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
@@ -19,7 +11,9 @@ import {
   Card,
   ConfirmDialog,
   Field,
+  FormActions,
   Input,
+  PageHeader,
   Skeleton,
   StateFeedback,
   UnsavedChangesDialog,
@@ -49,6 +43,7 @@ type CalendarChange = { kind: 'configure'; timeZone: string } | { kind: 'rotate'
 
 export function TripCalendarPage() {
   const { tripId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const queryKey = ['trip-calendar', tripId];
   const calendar = useQuery({
     queryKey,
@@ -58,22 +53,23 @@ export function TripCalendarPage() {
   const tripQuery = useTripQuery(tripId);
 
   return (
-    <section className="mx-auto w-full max-w-2xl space-y-6">
+    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
       <title>
         {tripQuery.data
           ? `Agenda · ${tripQuery.data.name} · Poente`
           : 'Adicionar à agenda · Poente'}
       </title>
-      <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
-        <ArrowLeft size={17} aria-hidden="true" /> Voltar ao roteiro
-      </Link>
-      <header className="space-y-2">
-        <h1 className="font-display text-2xl font-semibold md:text-3xl">Adicionar à agenda</h1>
-        <p className="text-sm leading-relaxed text-text-secondary">
-          Assine o roteiro para acompanhar as atividades da viagem no Google Calendar, Apple ou
-          Outlook.
-        </p>
-      </header>
+      <PageHeader
+        title="Adicionar à agenda"
+        description="Assine o roteiro para acompanhar as atividades da viagem no Google Calendar, Apple ou Outlook."
+        back={{
+          to: ROUTES.tripDetails(tripId, {
+            view: searchParams.get('view') ?? undefined,
+            day: searchParams.get('day') ?? undefined,
+          }),
+          label: 'Voltar ao roteiro',
+        }}
+      />
       {calendar.isPending ? (
         <Skeleton className="h-48 w-full" />
       ) : calendar.isError ? (
@@ -305,15 +301,16 @@ function CalendarSettings({
             </p>
           )}
 
-          <Button
-            type="submit"
-            className="min-h-11 w-full sm:w-auto"
-            disabled={!canSubmit || change.isPending}
-            isLoading={change.isPending && change.variables.kind === 'configure'}
-            leftIcon={<CalendarPlus size={17} aria-hidden="true" />}
-          >
-            {status.active ? 'Salvar fuso' : 'Gerar link da agenda'}
-          </Button>
+          <FormActions>
+            <Button
+              type="submit"
+              disabled={!canSubmit || change.isPending}
+              isLoading={change.isPending && change.variables.kind === 'configure'}
+              leftIcon={<CalendarPlus size={17} aria-hidden="true" />}
+            >
+              {status.active ? 'Salvar fuso' : 'Gerar link da agenda'}
+            </Button>
+          </FormActions>
         </form>
         {generalError && !confirmation && (
           <p role="alert" className="text-sm text-danger">

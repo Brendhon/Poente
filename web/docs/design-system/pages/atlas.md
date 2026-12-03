@@ -16,15 +16,15 @@ Screen-specific rules extending [../MASTER.md](../MASTER.md) for `features/assis
     competing with the chat scroll. A centered `max-w-[100rem]` row keeps side gutters
     (`px-6 lg:px-8`, `gap-6`), and Atlas is a full-height rounded card (`w-[26rem]`,
     `2xl:w-[30rem]`), so each confirmed change shows in the itinerary beside the chat.
-  - It is open by default. Closing it stores `atlasPanelClosed`, an explicit device preference,
-    and the workspace returns to the regular page layout.
+  - The panel opens through `?atlas=1` and closes back into the regular workspace.
+    Transfer scroll position when switching between the window and the itinerary pane.
   - Below `xl`, the itinerary plus a fixed column would squeeze the day agenda, so the panel is
     not docked there.
 - **Overlay (below `1280px`):**
   - The same chat opens in a Radix dialog: full screen on mobile, a right `28rem` sheet from `md`.
   - It opens only through `?atlas=1`, so browser Back closes it.
-  - A floating `Atlas` button (`z-20`) opens it. When that button shows, the workspace reserves
-    bottom space so the button never covers the last content.
+- The floating **Atlas** launcher opens the trip conversation in the workspace and the trip-less
+  conversation on the dashboard. Reserve space below the last content while the launcher is visible.
 - **Options deck motion:** `.poente-slide-forward` / `.poente-slide-back` (200ms, `opacity` +
   `translateX` only) re-run per card through a `key`; the global reduced-motion rule disables them.
 - **Search Suggestions:** rendered only from a live reply, unmodified, in a sandboxed `srcdoc`

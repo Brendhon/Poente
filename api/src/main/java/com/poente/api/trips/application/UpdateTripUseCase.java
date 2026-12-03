@@ -8,6 +8,7 @@ import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import com.poente.api.trips.domain.TripNotFoundException;
 import com.poente.api.trips.domain.TripProfile;
 import com.poente.api.trips.domain.port.ActivityRepository;
+import com.poente.api.trips.domain.port.TripExpenseRepository;
 import com.poente.api.trips.domain.port.TripRepository;
 import com.poente.api.trips.domain.port.TripTravelerRepository;
 import java.time.Clock;
@@ -23,13 +24,19 @@ public class UpdateTripUseCase {
 
     private final TripRepository tripRepository;
     private final ActivityRepository activityRepository;
+    private final TripExpenseRepository expenseRepository;
     private final Clock clock;
     private final TripTravelerRepository travelers;
 
     public UpdateTripUseCase(
-            TripRepository tripRepository, ActivityRepository activityRepository, TripTravelerRepository travelers, Clock clock) {
+            TripRepository tripRepository,
+            ActivityRepository activityRepository,
+            TripExpenseRepository expenseRepository,
+            TripTravelerRepository travelers,
+            Clock clock) {
         this.tripRepository = tripRepository;
         this.activityRepository = activityRepository;
+        this.expenseRepository = expenseRepository;
         this.clock = clock;
         this.travelers = travelers;
     }
@@ -71,7 +78,9 @@ public class UpdateTripUseCase {
                 profile,
                 Instant.now(clock),
                 details.defaultCurrency() == null ? existing.defaultCurrency() : details.defaultCurrency());
-        if (!updated.defaultCurrency().equals(existing.defaultCurrency()) && activityRepository.hasRecordedCosts(existing.id())) {
+        if (!updated.defaultCurrency().equals(existing.defaultCurrency())
+                && (activityRepository.hasRecordedCosts(existing.id())
+                        || expenseRepository.hasRecordedCosts(existing.id()))) {
             throw new CurrencyLocked();
         }
         long affectedActivitiesCount =

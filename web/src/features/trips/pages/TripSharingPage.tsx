@@ -1,15 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Share2 } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Copy, Share2 } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
 import { ROUTES } from '@/shared/routes/routes';
-import { Badge, Button, ConfirmDialog, StateFeedback, buttonVariants } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  ChoiceMenu,
+  ConfirmDialog,
+  PageHeader,
+  StateFeedback,
+  buttonVariants,
+} from '@/shared/ui';
 import {
   enableTripSharing,
   getTripSharing,
   getTripSharingPreview,
   revokeTripSharing,
+  type TravelerVisibility,
+  type TripSharingSettings,
   type TripSharingStatus,
 } from '../api/trip-sharing-api';
 import { buildItineraryShareData, formatItineraryShareMessage } from '../model/trip-share-message';
@@ -17,6 +27,7 @@ import { SharedItineraryDocument, SharedItineraryLoading } from '../ui/SharedIti
 
 export function TripSharingPage() {
   const { tripId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const statusQuery = useQuery({
     queryKey: ['trip-sharing', tripId],
     queryFn: ({ signal }) => getTripSharing(tripId, signal),
@@ -24,14 +35,18 @@ export function TripSharingPage() {
   });
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-6">
+    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
       {!statusQuery.isSuccess ? <title>Compartilhar roteiro · Poente</title> : null}
-      <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
-        <ArrowLeft size={17} aria-hidden="true" /> Voltar ao roteiro
-      </Link>
-      <div className="space-y-2">
-        <h1 className="font-display text-2xl font-semibold md:text-3xl">Compartilhar roteiro</h1>
-      </div>
+      <PageHeader
+        title="Compartilhar roteiro"
+        back={{
+          to: ROUTES.tripDetails(tripId, {
+            view: searchParams.get('view') ?? undefined,
+            day: searchParams.get('day') ?? undefined,
+          }),
+          label: 'Voltar ao roteiro',
+        }}
+      />
       {statusQuery.isPending ? (
         <SharedItineraryLoading />
       ) : statusQuery.isError ? (
@@ -49,6 +64,8 @@ export function TripSharingPage() {
 
 function SharingSettings({ tripId, status }: { tripId: string; status: TripSharingStatus }) {
   const [draftCosts, setDraftCosts] = useState<boolean | null>(null);
+  const [draftTravelers, setDraftTravelers] = useState<TravelerVisibility | null>(null);
+  const travelerVisibilityHint = useId();
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [wasRevoked, setWasRevoked] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -59,44 +76,51 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
   const copyField = useRef<HTMLInputElement>(null);
   const copyMessageField = useRef<HTMLTextAreaElement>(null);
   const includeCosts = draftCosts ?? status.includeCosts;
-  const hasUnsavedCosts = status.active && includeCosts !== status.includeCosts;
+  const travelerVisibility = draftTravelers ?? status.travelerVisibility ?? 'none';
+  const settings = { includeCosts, travelerVisibility };
+  const hasUnsavedSettings =
+    status.active &&
+    (includeCosts !== status.includeCosts ||
+      travelerVisibility !== (status.travelerVisibility ?? 'none'));
   const queryClient = useQueryClient();
   const preview = useQuery({
-    queryKey: ['trip-sharing', tripId, 'preview', includeCosts],
-    queryFn: ({ signal }) => getTripSharingPreview(tripId, includeCosts, signal),
+    queryKey: ['trip-sharing', tripId, 'preview', includeCosts, travelerVisibility],
+    queryFn: ({ signal }) => getTripSharingPreview(tripId, settings, signal),
   });
 
   const changeSharing = useMutation({
-    mutationFn: async (nextCosts: boolean | null): Promise<TripSharingStatus> => {
-      if (nextCosts !== null)
-        return enableTripSharing(tripId, nextCosts, status.active ? status.token : undefined);
+    mutationFn: async (nextSettings: TripSharingSettings | null): Promise<TripSharingStatus> => {
+      if (nextSettings !== null)
+        return enableTripSharing(tripId, nextSettings, status.active ? status : undefined);
       if (status.active) await revokeTripSharing(tripId, status.token);
-      return { active: false, includeCosts: false };
+      return { active: false, includeCosts: false, travelerVisibility: 'none' };
     },
-    onSuccess: (updated, nextCosts) => {
+    onSuccess: (updated, nextSettings) => {
       queryClient.setQueryData(['trip-sharing', tripId], updated);
       setDraftCosts(null);
+      setDraftTravelers(null);
       setRevokeOpen(false);
       setCopyFallback(null);
-      setWasRevoked(nextCosts === null);
+      setWasRevoked(nextSettings === null);
       requestAnimationFrame(() => {
-        if (nextCosts === null || !status.active) sharingHeading.current?.focus();
+        if (nextSettings === null || !status.active) sharingHeading.current?.focus();
         else costsCheckbox.current?.focus();
       });
       setFeedback(
-        nextCosts === null
+        nextSettings === null
           ? 'Link desativado.'
           : status.active
-            ? 'Visibilidade dos custos atualizada no mesmo link.'
+            ? 'Visibilidade atualizada no mesmo link.'
             : 'Link ativado.',
       );
     },
     onError: async (error) => {
       if (readApiError(error).code !== 'TRIP_SHARING_CHANGED') return;
       setDraftCosts(null);
+      setDraftTravelers(null);
       setRevokeOpen(false);
       setCopyFallback(null);
-      setShareError('O link mudou em outra sessão. Confira o estado atualizado.');
+      setShareError('O compartilhamento mudou em outra sessão. Confira as opções atualizadas.');
       await queryClient.invalidateQueries({ queryKey: ['trip-sharing', tripId], exact: true });
       requestAnimationFrame(() => costsCheckbox.current?.focus());
     },
@@ -154,10 +178,10 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     }
   }
 
-  function save(nextCosts: boolean | null) {
+  function save(nextSettings: TripSharingSettings | null) {
     setFeedback('');
     setShareError('');
-    changeSharing.mutate(nextCosts);
+    changeSharing.mutate(nextSettings);
   }
 
   return (
@@ -208,22 +232,46 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             }}
             className="size-5 shrink-0 accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           />
-          Incluir custos
+          Incluir estimativas de custo
         </label>
-        {hasUnsavedCosts ? (
+        <div className="max-w-sm space-y-1">
+          <p className="text-sm font-medium">Viajantes no link</p>
+          <ChoiceMenu
+            label="Viajantes no link"
+            value={travelerVisibility}
+            descriptionId={travelerVisibilityHint}
+            disabled={changeSharing.isPending}
+            options={[
+              { value: 'none', label: 'Ocultar' },
+              { value: 'count', label: 'Mostrar quantidade' },
+              { value: 'names', label: 'Mostrar quantidade e nomes' },
+            ]}
+            onChange={(value) => {
+              setDraftTravelers(value as TravelerVisibility);
+              setFeedback('');
+              setCopyFallback(null);
+              setShareError('');
+              changeSharing.reset();
+            }}
+          />
+        </div>
+        <p id={travelerVisibilityHint} className="text-sm text-text-secondary">
+          Ao compartilhar nomes, qualquer pessoa com o link também verá os nomes adicionados depois.
+        </p>
+        {hasUnsavedSettings ? (
           <p className="text-sm text-text-secondary">
-            Salve a visibilidade dos custos para compartilhar com esta prévia.
+            Salve as opções de visibilidade para compartilhar com esta prévia.
           </p>
         ) : null}
-        {!status.active || hasUnsavedCosts ? (
+        {!status.active || hasUnsavedSettings ? (
           <div className="space-y-2">
             <Button
               isLoading={changeSharing.isPending && !revokeOpen}
               disabled={!preview.isSuccess}
-              onClick={() => save(includeCosts)}
+              onClick={() => save(settings)}
             >
               {status.active
-                ? 'Salvar visibilidade dos custos'
+                ? 'Salvar visibilidade'
                 : wasRevoked
                   ? 'Ativar novo link'
                   : 'Ativar link'}
@@ -271,7 +319,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             </a>
           </div>
         )}
-        {copyFallback === 'link' && status.active && !hasUnsavedCosts ? (
+        {copyFallback === 'link' && status.active && !hasUnsavedSettings ? (
           <label className="block space-y-1 text-sm">
             <span>Endereço do link</span>
             <input
@@ -283,7 +331,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             />
           </label>
         ) : null}
-        {copyFallback === 'message' && status.active && !hasUnsavedCosts ? (
+        {copyFallback === 'message' && status.active && !hasUnsavedSettings ? (
           <label className="block space-y-1 text-sm">
             <span>Mensagem pronta para compartilhar</span>
             <textarea

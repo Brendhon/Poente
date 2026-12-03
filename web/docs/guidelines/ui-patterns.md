@@ -25,8 +25,14 @@ High-signal UI conventions and React traps for **Poente**. Complements
   for optional work that can be skipped. Use a guided sequence when later choices depend on
   earlier answers. Show progress and preserve values when moving between steps.
 - For repeatable records, show a list with an explicit add action and edit one record at a time.
-- Keep field order and action order consistent across breakpoints. Use a second desktop column
-  for related context or optional sections when the primary fields fit a readable measure.
+- Keep field order consistent across breakpoints. Use a second desktop column for related
+  context or optional sections when the primary fields fit a readable measure.
+- Put form actions in `FormActions`: secondary (Cancelar, Descartar) first, primary last. Never
+  hand-roll the row or left-align it.
+- Back navigation uses `PageHeader`'s `back` (arrow-only `BackLink`) with a label naming the
+  destination; carry the itinerary `view`/`day` or the profile section hash so the user lands
+  where they left. Surfaces for sectioned forms follow
+  [../design-system/MASTER.md](../design-system/MASTER.md) (page cards vs dialog).
 - Reveal sections with invalid inputs on submit. Focus a single invalid input directly or link
   multiple errors from a focusable summary while retaining the inline errors.
 - Use `react-hook-form` + `zodResolver` for multi-field forms (with `noValidate` on `<form>` so

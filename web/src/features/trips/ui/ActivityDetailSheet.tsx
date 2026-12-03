@@ -169,7 +169,7 @@ export function ActivityDetailSheet({
                   <Skeleton className="h-5 w-28" />
                 )}
 
-                <Dialog.Title className="break-words font-display text-xl font-semibold text-text-primary">
+                <Dialog.Title className="wrap-anywhere font-display text-xl font-semibold text-text-primary">
                   {activity ? activity.title : 'Detalhes da atividade'}
                 </Dialog.Title>
 
@@ -235,7 +235,7 @@ export function ActivityDetailSheet({
                       className="flex items-start gap-2.5 rounded-xl border border-warning/45 bg-warning-soft px-4 py-3 text-xs font-medium text-warning"
                     >
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{conflictWarning}</span>
+                      <span className="min-w-0 wrap-anywhere">{conflictWarning}</span>
                     </div>
                   ) : null}
 
@@ -280,7 +280,7 @@ export function ActivityDetailSheet({
                           aria-hidden="true"
                         />
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-text-secondary">Custo</p>
+                          <p className="text-xs font-medium text-text-secondary">Custo estimado</p>
                           <p className="text-sm font-medium tabular-nums text-text-primary">
                             {formatBudgetAmount(activity.costAmount, currency)}
                           </p>
@@ -314,7 +314,7 @@ export function ActivityDetailSheet({
                           <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                             Local vinculado
                           </p>
-                          <h3 className="break-words text-base font-semibold text-text-primary">
+                          <h3 className="wrap-anywhere text-base font-semibold text-text-primary">
                             {place.displayName}
                           </h3>
                         </div>
@@ -333,12 +333,12 @@ export function ActivityDetailSheet({
                       </div>
 
                       {place.formattedAddress ? (
-                        <p className="flex items-start gap-2 text-sm text-text-secondary">
+                        <p className="flex min-w-0 items-start gap-2 text-sm text-text-secondary">
                           <MapPin
                             className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
                             aria-hidden="true"
                           />
-                          <span className="break-words">{place.formattedAddress}</span>
+                          <span className="wrap-anywhere">{place.formattedAddress}</span>
                         </p>
                       ) : null}
 
@@ -365,7 +365,9 @@ export function ActivityDetailSheet({
                           ) : null}
                           <ul className="space-y-0.5 text-xs text-text-secondary">
                             {place.weekdayDescriptions.map((line) => (
-                              <li key={line}>{line}</li>
+                              <li key={line} className="wrap-anywhere">
+                                {line}
+                              </li>
                             ))}
                           </ul>
                         </div>
@@ -407,7 +409,7 @@ export function ActivityDetailSheet({
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                         Notas
                       </h3>
-                      <p className="whitespace-pre-line break-words rounded-xl border border-border-subtle bg-bg-elevated/40 p-4 text-sm leading-relaxed text-text-primary">
+                      <p className="whitespace-pre-line wrap-anywhere rounded-xl border border-border-subtle bg-bg-elevated/40 p-4 text-sm leading-relaxed text-text-primary">
                         {activity.notes}
                       </p>
                     </div>
@@ -427,7 +429,7 @@ export function ActivityDetailSheet({
                   </div>
                 ) : null}
 
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-between">
                   <Button
                     type="button"
                     variant="danger"

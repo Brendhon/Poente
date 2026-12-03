@@ -182,7 +182,7 @@ export function Select({
         aria-invalid={ariaInvalid ?? (isInvalid || undefined)}
         className={cn(
           CONTROL_BASE_CLASSES,
-          'cursor-pointer appearance-none pr-10',
+          'form-select cursor-pointer px-3 pr-9',
           getControlBorderClass(isInvalid),
           className,
         )}

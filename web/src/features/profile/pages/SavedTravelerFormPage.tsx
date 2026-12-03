@@ -5,8 +5,8 @@ import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Button,
-  Card,
-  CardContent,
+  FormActions,
+  PageHeader,
   Skeleton,
   StateFeedback,
   UnsavedChangesDialog,
@@ -14,15 +14,21 @@ import {
 } from '@/shared/ui';
 import { getSavedTraveler, saveTraveler, type TravelerDetails } from '../api/saved-travelers-api';
 import { savedTravelerKeys } from '../hooks/useSavedTravelers';
-import { parseTravelerInterests } from '../model/traveler-preferences';
-import { TravelerPreferenceFields } from '../ui/TravelerPreferenceFields';
+import { customTravelerInterests, parseTravelerInterests } from '../model/traveler-preferences';
+import {
+  TravelerPreferenceFields,
+  type TravelerPreferenceSection,
+} from '../ui/TravelerPreferenceFields';
 
 const emptyDetails: TravelerDetails = { name: '', ageGroup: null, notes: null };
 const back = `${ROUTES.profile}#saved-travelers`;
 
 function SavedTravelerForm({ id, initial }: { id?: string; initial: TravelerDetails }) {
   const [details, setDetails] = useState(initial);
-  const [interestText, setInterestText] = useState(initial.travelInterests?.join(', ') ?? '');
+  const [section, setSection] = useState<TravelerPreferenceSection>('basics');
+  const [interestText, setInterestText] = useState(
+    customTravelerInterests(initial.travelInterests),
+  );
   const [error, setError] = useState<string>();
   const [nameError, setNameError] = useState<string>();
   const name = useRef<HTMLInputElement>(null);
@@ -30,20 +36,23 @@ function SavedTravelerForm({ id, initial }: { id?: string; initial: TravelerDeta
   const navigate = useNavigate();
   const cache = useQueryClient();
   const guard = useUnsavedChangesGuard({
-    isDirty: details !== initial || interestText !== (initial.travelInterests?.join(', ') ?? ''),
+    isDirty:
+      details !== initial || interestText !== customTravelerInterests(initial.travelInterests),
   });
   const mutation = useMutation({ mutationFn: (value: TravelerDetails) => saveTraveler(value, id) });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(undefined);
-    const interests = parseTravelerInterests(interestText);
+    const interests = parseTravelerInterests(interestText, details.travelInterests);
     if (!details.name.trim()) {
       setNameError('Informe um nome ou apelido.');
-      name.current?.focus();
+      setSection('basics');
+      requestAnimationFrame(() => name.current?.focus());
       return;
     }
     if (!interests) {
+      setSection('preferences');
       setError('Use até 20 interesses, com no máximo 50 caracteres cada.');
       requestAnimationFrame(() => errorRef.current?.focus());
       return;
@@ -63,39 +72,40 @@ function SavedTravelerForm({ id, initial }: { id?: string; initial: TravelerDeta
   }
 
   return (
-    <Card>
-      <CardContent className="pt-5">
-        <form noValidate className="space-y-4" onSubmit={(event) => void submit(event)}>
-          {error && (
-            <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-          <TravelerPreferenceFields
-            value={details}
-            onChange={(value) => {
-              setDetails(value);
-              if (value.name.trim()) setNameError(undefined);
-            }}
-            interestText={interestText}
-            onInterestChange={setInterestText}
-            disabled={mutation.isPending}
-            nameError={nameError}
-            nameInput={name}
-            autoFocus={!id}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" isLoading={mutation.isPending}>
-              Salvar pessoa
-            </Button>
-            <Link className={buttonVariants({ variant: 'secondary' })} to={back}>
-              Cancelar
-            </Link>
-          </div>
-        </form>
-        <UnsavedChangesDialog guard={guard} />
-      </CardContent>
-    </Card>
+    <>
+      <form noValidate className="space-y-6" onSubmit={(event) => void submit(event)}>
+        {error && (
+          <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <TravelerPreferenceFields
+          value={details}
+          onChange={(value) => {
+            setDetails(value);
+            if (value.name.trim()) setNameError(undefined);
+          }}
+          interestText={interestText}
+          onInterestChange={setInterestText}
+          disabled={mutation.isPending}
+          nameError={nameError}
+          nameInput={name}
+          autoFocus={!id}
+          section={section}
+          onSectionChange={setSection}
+          framed
+        />
+        <FormActions>
+          <Link className={buttonVariants({ variant: 'secondary' })} to={back}>
+            Cancelar
+          </Link>
+          <Button type="submit" isLoading={mutation.isPending}>
+            Salvar pessoa
+          </Button>
+        </FormActions>
+      </form>
+      <UnsavedChangesDialog guard={guard} />
+    </>
   );
 }
 
@@ -107,19 +117,17 @@ export function SavedTravelerFormPage() {
     enabled: Boolean(travelerId),
   });
   return (
-    <section className="mx-auto w-full max-w-2xl space-y-4">
+    <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
       <title>{travelerId ? 'Editar viajante · Poente' : 'Novo viajante · Poente'}</title>
-      <Link className={buttonVariants({ variant: 'ghost' })} to={back}>
-        Voltar aos viajantes salvos
-      </Link>
-      <h1 className="font-display text-2xl font-semibold">
-        {travelerId ? 'Editar pessoa salva' : 'Cadastrar pessoa'}
-      </h1>
+      <PageHeader
+        title={travelerId ? 'Editar pessoa salva' : 'Cadastrar pessoa'}
+        back={{ to: back, label: 'Voltar aos viajantes salvos' }}
+      />
       {!travelerId ? (
         <SavedTravelerForm initial={emptyDetails} />
       ) : query.isLoading ? (
         <div role="status" aria-label="Carregando pessoa salva">
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full rounded-xl" />
         </div>
       ) : query.data ? (
         <SavedTravelerForm key={travelerId} id={travelerId} initial={query.data.details} />

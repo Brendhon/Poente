@@ -22,10 +22,20 @@ public record TripBudget(String currency, String total, String averagePerTravele
     }
 
     public static TripBudget calculate(Trip trip, List<Activity> activities, int namedTravelerCount) {
-        BigDecimal total = activities.stream()
+        return calculate(trip, activities, List.of(), namedTravelerCount);
+    }
+
+    public static TripBudget calculate(
+            Trip trip, List<Activity> activities, List<TripExpense> expenses, int namedTravelerCount) {
+        BigDecimal activitiesTotal = activities.stream()
                 .map(Activity::costAmount)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expensesTotal = expenses.stream()
+                .map(TripExpense::costAmount)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal total = activitiesTotal.add(expensesTotal);
         int scale = trip.currencyFractionDigits();
         int headcount = Objects.requireNonNullElse(trip.profile().effectiveTravelerCount(namedTravelerCount), 1);
         return new TripBudget(trip.defaultCurrency(), total.setScale(scale).toPlainString(),
@@ -58,7 +68,7 @@ public record TripBudget(String currency, String total, String averagePerTravele
 
     public static final class CurrencyLocked extends InvalidTripException {
         public CurrencyLocked() {
-            super("The trip currency cannot change while activities have recorded costs");
+            super("The trip currency cannot change while activities or expenses have recorded costs");
         }
     }
 

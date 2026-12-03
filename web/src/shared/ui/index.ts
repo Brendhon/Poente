@@ -36,3 +36,8 @@ export { StateFeedback, type StateFeedbackProps, type StateFeedbackVariant } fro
 export { FormDisclosure } from './FormDisclosure';
 export { FormValidationSummary } from './FormValidationSummary';
 export { UnsavedChangesDialog } from './UnsavedChangesDialog';
+export { ChoiceMenu } from './ChoiceMenu';
+export { BackLink, type BackLinkProps } from './BackLink';
+export { FormActions, type FormActionsProps } from './FormActions';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
+export { SectionNav, type SectionNavProps } from './SectionNav';

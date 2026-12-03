@@ -18,31 +18,33 @@ public class JdbcTripShareRepository implements TripShareRepository {
 
     @Override
     public Optional<Link> findByTrip(UUID tripId) {
-        return db.sql("select token, include_costs from trip_shares where trip_id = ?")
+        return db.sql("select token, include_costs, traveler_visibility from trip_shares where trip_id = ?")
                 .param(tripId).query(JdbcTripShareRepository::link).optional();
     }
 
     @Override
     public Optional<Access> findAccess(String token) {
         return db.sql("""
-                select s.trip_id, t.owner_user_id, s.include_costs
+                select s.trip_id, t.owner_user_id, s.include_costs, s.traveler_visibility
                 from trip_shares s join trips t on t.id = s.trip_id
                 where s.token = ?
                 """)
                 .param(token)
                 .query((row, i) -> new Access(row.getObject("trip_id", UUID.class),
-                        row.getObject("owner_user_id", UUID.class), row.getBoolean("include_costs")))
+                        row.getObject("owner_user_id", UUID.class), row.getBoolean("include_costs"),
+                        TravelerVisibility.valueOf(row.getString("traveler_visibility"))))
                 .optional();
     }
 
     @Override
     public Link enable(UUID tripId, Link link) {
         return db.sql("""
-                insert into trip_shares (trip_id, token, include_costs) values (?, ?, ?)
-                on conflict (trip_id) do update set include_costs = excluded.include_costs
-                returning token, include_costs
+                insert into trip_shares (trip_id, token, include_costs, traveler_visibility) values (?, ?, ?, ?)
+                on conflict (trip_id) do update set include_costs = excluded.include_costs,
+                    traveler_visibility = excluded.traveler_visibility
+                returning token, include_costs, traveler_visibility
                 """)
-                .params(tripId, link.token(), link.includeCosts())
+                .params(tripId, link.token(), link.includeCosts(), link.travelerVisibility().name())
                 .query(JdbcTripShareRepository::link).single();
     }
 
@@ -52,6 +54,7 @@ public class JdbcTripShareRepository implements TripShareRepository {
     }
 
     private static Link link(ResultSet row, int rowNumber) throws SQLException {
-        return new Link(row.getString("token"), row.getBoolean("include_costs"));
+        return new Link(row.getString("token"), row.getBoolean("include_costs"),
+                TravelerVisibility.valueOf(row.getString("traveler_visibility")));
     }
 }

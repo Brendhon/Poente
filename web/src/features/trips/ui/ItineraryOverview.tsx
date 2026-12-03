@@ -14,7 +14,7 @@ interface Props {
 
 export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
       {days.map((day) => {
         const items = [
           ...day.timedItems.map((item) => item.activity),
@@ -61,7 +61,7 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                     </span>
                     {item.costAmount !== null ? (
                       <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
-                        {formatBudgetAmount(item.costAmount, currency)}
+                        ≈ {formatBudgetAmount(item.costAmount, currency)}
                       </span>
                     ) : null}
                     <ActivityStatusBadge status={item.status} />

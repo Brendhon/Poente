@@ -8,7 +8,9 @@ import { useAuth } from '@/shared/session';
 import {
   Button,
   buttonVariants,
+  FormActions,
   FormValidationSummary,
+  PageHeader,
   UnsavedChangesDialog,
   Skeleton,
   StateFeedback,
@@ -154,29 +156,25 @@ export function OnboardingPage() {
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5">
+    <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
       <title>Boas-vindas · Poente</title>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
-            Personalize seu jeito de viajar
-          </h1>
-          <p className="text-sm text-text-secondary">
-            Preencha o que quiser. Você pode editar suas preferências depois em Meu perfil.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={updateMutation.isPending}
-          isLoading={
-            updateMutation.isPending && updateMutation.variables?.onboardingAction === 'skip'
-          }
-          onClick={() => void handleSkip()}
-        >
-          Pular por agora
-        </Button>
-      </div>
+      <PageHeader
+        title="Personalize seu jeito de viajar"
+        description="Preencha o que quiser. Você pode editar suas preferências depois em Meu perfil."
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={updateMutation.isPending}
+            isLoading={
+              updateMutation.isPending && updateMutation.variables?.onboardingAction === 'skip'
+            }
+            onClick={() => void handleSkip()}
+          >
+            Pular por agora
+          </Button>
+        }
+      />
       <form
         noValidate
         onSubmit={(event) =>
@@ -205,7 +203,7 @@ export function OnboardingPage() {
           todayIso={todayIso}
           disabled={updateMutation.isPending}
         />
-        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+        <FormActions>
           <Button
             type="submit"
             disabled={updateMutation.isPending}
@@ -215,7 +213,7 @@ export function OnboardingPage() {
           >
             Salvar preferências
           </Button>
-        </div>
+        </FormActions>
       </form>
       <UnsavedChangesDialog
         guard={guard}

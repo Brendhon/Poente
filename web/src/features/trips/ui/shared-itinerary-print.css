@@ -129,6 +129,15 @@ body {
   border-top: 0.55pt solid #d9d1cb;
 }
 
+.shared-itinerary-expense {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4mm;
+  padding: 2.4mm 0;
+  break-inside: avoid;
+  border-top: 0.55pt solid #d9d1cb;
+}
+
 .shared-itinerary-item-time {
   color: #5d514a;
   font-size: 9pt;

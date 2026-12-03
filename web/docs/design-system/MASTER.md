@@ -79,8 +79,20 @@ Always pair category color with a `lucide-react` icon and pt-BR label (never col
 
 ### Layout, spacing & layers
 - **4/8px spacing rhythm:** `gap-2` (8px), `gap-4` (16px), `gap-6` (24px), `gap-8` (32px).
-- **App container:** `max-w-7xl mx-auto px-4 md:px-6 lg:px-8` for workspaces; `max-w-2xl mx-auto`
-  for focused create/edit forms.
+- **App container:** `max-w-7xl mx-auto px-4 md:px-6 lg:px-8` for workspaces. Inner pages use
+  `mx-auto flex w-full flex-1 flex-col gap-6` with one of two widths: `max-w-5xl` when the page has
+  a section nav or a second column (profile, saved traveler, trip and activity forms, trip
+  settings), `max-w-3xl` for single-column pages (travelers, sharing, calendar, onboarding).
+- **Page header:** inner pages open with `PageHeader`. Back navigation is the arrow-only
+  `BackLink` beside the `h1`; its `label` names the destination ("Voltar ao roteiro") and doubles
+  as the hover/focus hint. Back links into the itinerary carry `view` and `day` from the current
+  URL so the traveler returns to the same view.
+- **Section forms:** split long edit forms into sections with `SectionNav` on wide screens and a
+  `ChoiceMenu` on mobile (profile, trip settings, saved traveler). Create flows whose required
+  fields fit one screen (new trip, new activity) stay on one screen with disclosures. On a page,
+  the nav and the active section are separate cards (section title as `h2`) and the actions sit
+  below on the canvas. Inside a dialog, the dialog is the only surface: no nested cards or
+  bordered nav. On an invalid save, switch to the section holding the first invalid field.
 - **Border radii:** `rounded-lg` (inputs/buttons), `rounded-xl` (cards/banners), `rounded-2xl`
   (dialogs/sheets), `rounded-full` (status pills/avatars).
 - **Z-index scale:** `z-10` sticky headers/day labels, `z-20` floating controls, `z-30` side
@@ -117,6 +129,8 @@ All reusable cross-feature UI primitives live under `web/src/shared/ui/` (never 
 - **Core foundation kit (`AF-16`):** `cn`, `Button`, `Field` (`Input`, `Textarea`, `Select`, inline
   hint & error with `aria-describedby` / `role="alert"`), `Card`, `Badge`, `ConfirmDialog`,
   `Skeleton`, `StateFeedback` (unified error+retry, empty workspace, and no-filter-matches views),
+  `PageHeader` + `BackLink` (inner page title row), `FormActions` (form and dialog action row),
+  `SectionNav` (wide-screen section list),
   and authenticated `AppShell` header/layout.
 - **On-demand expansion:** build feature-specific UI in `features/<feature>/ui/` first; promote to
   `shared/ui/` when a pattern is reused across features or reaches 3+ call sites (e.g., `Tabs`,
@@ -135,6 +149,9 @@ Verify every UI change against these checks before running `browser-check`:
 - **Forms & feedback:** every input has an associated `<label>`, validation errors announce via
   `role="alert"` / `aria-live="polite"`, destructive actions use `ConfirmDialog` (never
   `window.confirm`), and async buttons disable with a spinner while pending.
+- **Action order:** every form and dialog action row uses `FormActions`, right-aligned with the
+  secondary action first and the primary last, so the primary sits rightmost on wide screens and
+  on top when the row stacks on mobile.
 - **Four list states:** loading skeleton (no CLS), error + retry, empty workspace with primary CTA,
   and distinct "no filter matches" with "Limpar filtros".
 - **Mobile discipline:** zero horizontal overflow (`scrollWidth <= innerWidth`) at `390x844`, and

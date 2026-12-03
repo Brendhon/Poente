@@ -56,6 +56,9 @@ export type ProposalAction =
   | 'createActivity'
   | 'updateActivity'
   | 'deleteActivity'
+  | 'createExpense'
+  | 'updateExpense'
+  | 'deleteExpense'
   | 'moveActivities'
   | 'updateProfile';
 

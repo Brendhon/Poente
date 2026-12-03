@@ -15,13 +15,28 @@ export const ACTIVITY_NOTES_MAX = 2000;
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-const ACTIVITY_TYPE_VALUES = [
+export const ACTIVITY_TYPE_VALUES = [
   'accommodation',
   'transportation',
   'food',
   'leisure',
   'other',
 ] as const;
+
+export function createCostPattern(fractionDigits = 2): RegExp {
+  return new RegExp(
+    fractionDigits === 0 ? '^[0-9]{1,12}$' : `^[0-9]{1,12}([.,][0-9]{1,${fractionDigits}})?$`,
+  );
+}
+
+export function getCostFormatErrorMessage(
+  currency = DEFAULT_TRIP_CURRENCY,
+  fractionDigits = 2,
+): string {
+  return fractionDigits === 0
+    ? `Informe um valor inteiro de até 12 dígitos em ${currency}.`
+    : `Informe um valor de até 12 dígitos inteiros e ${fractionDigits} casas decimais.`;
+}
 
 export interface ActivityFormValues {
   status: ActivityStatus;
@@ -55,9 +70,7 @@ export function createActivityFormSchema(
   currency = DEFAULT_TRIP_CURRENCY,
   fractionDigits = 2,
 ) {
-  const costPattern = new RegExp(
-    fractionDigits === 0 ? '^[0-9]{1,12}$' : `^[0-9]{1,12}([.,][0-9]{1,${fractionDigits}})?$`,
-  );
+  const costPattern = createCostPattern(fractionDigits);
   const rangeLabel = formatTripDateRange(tripBounds.startDate, tripBounds.endDate);
 
   return z
@@ -101,10 +114,7 @@ export function createActivityFormSchema(
         .string()
         .trim()
         .refine((value) => value === '' || costPattern.test(value), {
-          message:
-            fractionDigits === 0
-              ? `Informe um valor inteiro de até 12 dígitos em ${currency}.`
-              : `Informe um valor de até 12 dígitos inteiros e ${fractionDigits} casas decimais.`,
+          message: getCostFormatErrorMessage(currency, fractionDigits),
         }),
       notes: z.string().refine((value) => value.trim().length <= ACTIVITY_NOTES_MAX, {
         message: `As notas devem ter no máximo ${ACTIVITY_NOTES_MAX} caracteres.`,

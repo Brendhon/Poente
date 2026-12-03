@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TripWorkspacePage } from '@/features/trips/pages/TripWorkspacePage';
 import { apiClient } from '@/shared/api/http-client';
 import { ROUTES } from '@/shared/routes/routes';
-import { localStorageKeys } from '@/shared/storage/keys';
 import {
   CONVERSATION,
   history,
@@ -68,6 +67,7 @@ beforeEach(() => {
   }));
   mockApi((call) => {
     if (call.url.startsWith('/trips/t1/itinerary')) return [200, ITINERARY];
+    if (call.url === '/trips/t1/travelers') return [200, { items: [], manualTravelerCount: null }];
     if (call.url.startsWith('/trips/t1')) return [200, TRIP];
     if (call.url.startsWith('/assistant/conversations/active')) {
       return [200, { ...CONVERSATION, tripId: 't1' }];
@@ -97,24 +97,20 @@ function renderTrip(entry: string = ROUTES.tripDetails('t1', { view: 'agenda' })
 }
 
 describe('AtlasTripLayout', () => {
-  it('docks Atlas beside the itinerary on wide screens and remembers closing it', async () => {
+  it('opens the docked Atlas on request and closes it without changing the itinerary day', async () => {
     wide = true;
-    const first = renderTrip();
-    expect(
-      await screen.findByRole('heading', { name: 'Roteiro em Madri', level: 1 }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'Atlas' })).toBeInTheDocument();
+    const { router } = renderTrip(ROUTES.tripDetails('t1', { view: 'agenda', day: '2027-03-11' }));
+    await screen.findByRole('heading', { name: 'Roteiro em Madri', level: 1 });
+    expect(screen.queryByRole('complementary', { name: 'Atlas' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Atlas' }));
+    expect(await screen.findByRole('complementary', { name: 'Atlas' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Fechar Atlas' }));
     expect(screen.queryByRole('complementary', { name: 'Atlas' })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(localStorageKeys.atlasPanelClosed)).toBe('1');
-    first.unmount();
-
-    renderTrip();
-    await screen.findByRole('heading', { name: 'Roteiro em Madri', level: 1 });
-    expect(screen.queryByRole('complementary', { name: 'Atlas' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Planejar com Atlas' }));
-    expect(await screen.findByRole('complementary', { name: 'Atlas' })).toBeInTheDocument();
+    expect(router.state.location.search).toContain('day=2027-03-11');
+    expect(router.state.location.search).not.toContain('atlas=');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Atlas' })).toHaveFocus());
   });
 
   it('opens on small screens only on request and sends the day it was asked from', async () => {

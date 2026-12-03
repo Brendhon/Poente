@@ -1,7 +1,15 @@
 import { apiClient } from '@/shared/api/http-client';
+import type { ActivityType } from './activities-api';
 
-export type TripSharingStatus =
-  { active: false; includeCosts: false } | { active: true; token: string; includeCosts: boolean };
+export type TravelerVisibility = 'none' | 'count' | 'names';
+
+export interface TripSharingSettings {
+  includeCosts: boolean;
+  travelerVisibility: TravelerVisibility;
+}
+
+export type TripSharingStatus = TripSharingSettings &
+  ({ active: false } | { active: true; token: string });
 
 export interface SharedItineraryItem {
   title: string;
@@ -11,6 +19,13 @@ export interface SharedItineraryItem {
   endTime?: string;
   place?: { id: string; name: string; address: string | null };
   costAmount?: string;
+}
+
+export interface SharedItineraryExpense {
+  title: string;
+  category: ActivityType;
+  costAmount: string;
+  notes?: string | null;
 }
 
 export interface SharedItinerary {
@@ -25,7 +40,9 @@ export interface SharedItinerary {
     timed: SharedItineraryItem[];
     untimed: SharedItineraryItem[];
   }[];
-  budget?: { currency: string; total: string };
+  budget?: { currency: string; total: string; hasCosts?: boolean; averagePerTraveler?: string };
+  travelers?: { count?: number; names?: string[] };
+  expenses?: SharedItineraryExpense[];
 }
 
 const sharingPath = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/sharing`;
@@ -38,11 +55,11 @@ export async function getTripSharing(tripId: string, signal: AbortSignal) {
 
 export async function getTripSharingPreview(
   tripId: string,
-  includeCosts: boolean,
+  settings: TripSharingSettings,
   signal: AbortSignal,
 ) {
   const { data } = await apiClient.get<SharedItinerary>(`${sharingPath(tripId)}/preview`, {
-    params: { includeCosts },
+    params: settings,
     signal,
   });
   return data;
@@ -50,15 +67,21 @@ export async function getTripSharingPreview(
 
 export async function enableTripSharing(
   tripId: string,
-  includeCosts: boolean,
-  expectedToken?: string,
+  settings: TripSharingSettings,
+  expected?: Extract<TripSharingStatus, { active: true }>,
 ) {
   const { data } = await apiClient.put<TripSharingStatus>(
     sharingPath(tripId),
-    { includeCosts },
-    {
-      headers: expectedToken ? { [tokenHeader]: expectedToken } : undefined,
-    },
+    expected
+      ? {
+          ...settings,
+          expectedSettings: {
+            includeCosts: expected.includeCosts,
+            travelerVisibility: expected.travelerVisibility ?? 'none',
+          },
+        }
+      : settings,
+    { headers: expected ? { [tokenHeader]: expected.token } : undefined },
   );
   return data;
 }

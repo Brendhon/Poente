@@ -37,6 +37,7 @@ public class AtlasActions {
     private final MoveActivitiesUseCase move;
     private final TripTravelersUseCase travelers;
     private final SavedTravelersUseCase savedTravelers;
+    private final TripExpensesUseCase tripExpenses;
     private final AiProvider ai;
     private final ObjectMapper json;
 
@@ -58,6 +59,7 @@ public class AtlasActions {
             MoveActivitiesUseCase move,
             TripTravelersUseCase travelers,
             SavedTravelersUseCase savedTravelers,
+            TripExpensesUseCase tripExpenses,
             AiProvider ai,
             ObjectMapper json) {
         this.profile = profile;
@@ -77,6 +79,7 @@ public class AtlasActions {
         this.move = move;
         this.travelers = travelers;
         this.savedTravelers = savedTravelers;
+        this.tripExpenses = tripExpenses;
         this.ai = ai;
         this.json = json;
     }
@@ -139,6 +142,7 @@ public class AtlasActions {
         createActivity(
                 "title,type"
                     + " (LEISURE,FOOD,OTHER,ACCOMMODATION,TRANSPORTATION),startDate,endDate,startTime,endTime,notes,"
+                    + "status (idea,quoted,chosen,booked),cost:{amount (string decimal com ponto),currency (moeda da viagem)},"
                     + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP),
         updateActivity(
@@ -146,6 +150,17 @@ public class AtlasActions {
                         + " ou cost:{amount (string decimal com ponto),currency (moeda da viagem)}",
                 Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
+        expenses(
+                "args {}; custos gerais da viagem fora do roteiro com expenseId, título, categoria, valor e notas",
+                Scope.TRIP),
+        createExpense(
+                "title,category (ACCOMMODATION,TRANSPORTATION,FOOD,LEISURE,OTHER),"
+                        + "cost:{amount (string decimal com ponto),currency (moeda da viagem)},notes",
+                Scope.TRIP),
+        updateExpense(
+                "expenseId e campos alterados do custo geral: title, category, cost:{amount,currency}, notes",
+                Scope.TRIP),
+        deleteExpense("expenseId", Scope.TRIP),
         moveActivities(
                 "sourceDate e destinationDate (AAAA-MM-DD), activityIds (lista de UUIDs do"
                         + " roteiro)",
@@ -167,7 +182,13 @@ public class AtlasActions {
         }
 
         boolean acceptsEmptyRead() {
-            return this == profile || this == savedTravelers || this == trip || this == travelers || this == itinerary || this == previousPlaces;
+            return this == profile
+                    || this == savedTravelers
+                    || this == trip
+                    || this == travelers
+                    || this == itinerary
+                    || this == previousPlaces
+                    || this == expenses;
         }
 
         boolean available(UUID trip) {
@@ -198,7 +219,12 @@ public class AtlasActions {
     }
 
     private static final Set<Capability> EDITS =
-            EnumSet.of(Capability.updateTrip, Capability.updateProfile, Capability.updateActivity, Capability.updateTraveler);
+            EnumSet.of(
+                    Capability.updateTrip,
+                    Capability.updateProfile,
+                    Capability.updateActivity,
+                    Capability.updateTraveler,
+                    Capability.updateExpense);
 
     /** The createTrip argument saying the conversation already agreed activities by day. */
     public static final String ITINERARY_AGREED = "itineraryAgreed";
@@ -348,6 +374,19 @@ public class AtlasActions {
                                                     found.place().weekdayDescriptions(),
                                                     found.place().openingHoursAsOf()))
                             .toList();
+            case expenses ->
+                    tripExpenses.list(p, t).stream()
+                            .map(
+                                    e -> {
+                                        var item = new LinkedHashMap<String, Object>();
+                                        item.put("expenseId", e.id());
+                                        item.put("title", e.title());
+                                        item.put("category", e.category().wireValue());
+                                        item.put("costAmount", e.costAmount().stripTrailingZeros().toPlainString());
+                                        if (e.notes() != null) item.put("notes", e.notes());
+                                        return item;
+                                    })
+                            .toList();
             default -> throw new IllegalArgumentException();
         };
     }
@@ -414,6 +453,26 @@ public class AtlasActions {
                 .anyMatch(v -> v.title().strip().toLowerCase(Locale.ROOT).equals(wanted));
     }
 
+    private static boolean isExactCostObject(JsonNode cost) {
+        return cost != null
+                && cost.isObject()
+                && cost.size() == 2
+                && cost.path("amount").isString()
+                && cost.path("currency").isString();
+    }
+
+    private ObjectNode expenseSnapshot(
+            String title,
+            ActivityType category,
+            java.math.BigDecimal costAmount,
+            String notes,
+            Trip scope) {
+        var cost = new TripBudget.Cost(
+                costAmount.setScale(scope.currencyFractionDigits()).toPlainString(),
+                scope.defaultCurrency());
+        return json.valueToTree(new TripExpensesUseCase.Details(title, category, cost, notes));
+    }
+
     private static void check(UUID t, Command c) {
         if (c == null || c.action() == null || c.args() == null || !c.action().available(t))
             throw new IllegalArgumentException();
@@ -421,6 +480,10 @@ public class AtlasActions {
 
     private static UUID id(ObjectNode a) {
         return UUID.fromString(a.required("activityId").asString());
+    }
+
+    private static UUID expenseId(ObjectNode a) {
+        return UUID.fromString(a.required("expenseId").asString());
     }
 
     private ObjectNode editable(Object data, Class<?> type) {
@@ -455,6 +518,8 @@ public class AtlasActions {
             noRollbackFor = {
                 ActivityNotFoundException.class,
                 InvalidActivityException.class,
+                TripExpenseNotFoundException.class,
+                InvalidTripExpenseException.class,
                 TravelerNotFoundException.class,
                 SavedTravelerNotFoundException.class,
                 TripNotFoundException.class,
@@ -466,7 +531,12 @@ public class AtlasActions {
         var patch = c.args().deepCopy();
         if (EDITS.contains(c.action())
                 && patch.propertyNames().stream()
-                        .allMatch(k -> k.equals("activityId") || k.equals("travelerId") || k.equals("allowDuplicate")))
+                        .allMatch(
+                                k ->
+                                        k.equals("activityId")
+                                                || k.equals("expenseId")
+                                                || k.equals("travelerId")
+                                                || k.equals("allowDuplicate")))
             throw new IllegalArgumentException("Empty edit");
         ObjectNode before = json.createObjectNode();
         JsonNode after = json.createObjectNode();
@@ -628,11 +698,14 @@ public class AtlasActions {
                     patch.remove("activityId");
                 }
                 var cost = patch.remove("cost");
-                if (cost != null && (c.action() != Capability.updateActivity || !cost.isObject()
-                        || cost.size() != 2 || !cost.path("amount").isString() || !cost.path("currency").isString())) {
+                if (cost != null
+                        && ((c.action() != Capability.updateActivity && c.action() != Capability.createActivity)
+                                || !isExactCostObject(cost))) {
                     throw new IllegalArgumentException("Provide an exact cost in the trip currency");
                 }
-                if ((cost != null || c.action() == Capability.deleteActivity) && existing.costAmount() != null) {
+                if (existing != null
+                        && (cost != null || c.action() == Capability.deleteActivity)
+                        && existing.costAmount() != null) {
                     before.set("cost", json.valueToTree(new TripBudget.Cost(
                             existing.costAmount().setScale(scope.currencyFractionDigits()).toPlainString(), scope.defaultCurrency())));
                 }
@@ -689,6 +762,66 @@ public class AtlasActions {
                                 checked.costAmount().toPlainString(), scope.defaultCurrency())));
                     }
                     after = result;
+                }
+            }
+            case createExpense, updateExpense, deleteExpense -> {
+                var scope = trip.execute(p, t);
+                TripExpense existing = null;
+                if (c.action() != Capability.createExpense) {
+                    existing = tripExpenses.get(p, t, expenseId(patch));
+                    before = expenseSnapshot(
+                            existing.title(),
+                            existing.category(),
+                            existing.costAmount(),
+                            existing.notes(),
+                            scope);
+                    patch.remove("expenseId");
+                } else if (patch.has("expenseId")) {
+                    throw new IllegalArgumentException();
+                }
+                if (c.action() == Capability.deleteExpense) {
+                    if (!patch.isEmpty()) throw new IllegalArgumentException("Only expenseId is allowed");
+                } else {
+                    var cost = patch.path("cost");
+                    if (c.action() == Capability.createExpense
+                            && (cost.isMissingNode() || !isExactCostObject(cost))) {
+                        throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+                    }
+                    if (patch.has("cost") && !isExactCostObject(cost)) {
+                        throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+                    }
+                    if (patch.has("category")) {
+                        try {
+                            patch.put("category", ActivityType.fromWire(patch.path("category").asString("")).name());
+                        } catch (InvalidActivityException invalid) {
+                            throw new InvalidTripExpenseException(invalid.getMessage());
+                        }
+                    }
+                    var details =
+                            json.treeToValue(
+                                    merge(before, patch, TripExpensesUseCase.Details.class),
+                                    TripExpensesUseCase.Details.class);
+                    if (details.cost() == null || details.cost().amount() == null) {
+                        throw new InvalidTripExpenseException("cost.amount is required");
+                    }
+                    var resolvedAmount = details.cost().resolve(scope.defaultCurrency());
+                    var checked =
+                            new TripExpense(
+                                    existing == null ? UUID.randomUUID() : existing.id(),
+                                    t,
+                                    details.title(),
+                                    details.category(),
+                                    resolvedAmount,
+                                    details.notes(),
+                                    Instant.EPOCH,
+                                    Instant.EPOCH);
+                    after =
+                            expenseSnapshot(
+                                    checked.title(),
+                                    checked.category(),
+                                    checked.costAmount(),
+                                    checked.notes(),
+                                    scope);
                 }
             }
             case moveActivities -> {
@@ -865,6 +998,16 @@ public class AtlasActions {
                 }
             }
             case deleteActivity -> deleteActivity.execute(p, t, id(c.args()));
+            case createExpense ->
+                    tripExpenses.create(
+                            p, t, json.treeToValue(v.after(), TripExpensesUseCase.Details.class));
+            case updateExpense ->
+                    tripExpenses.update(
+                            p,
+                            t,
+                            expenseId(c.args()),
+                            json.treeToValue(v.after(), TripExpensesUseCase.Details.class));
+            case deleteExpense -> tripExpenses.delete(p, t, expenseId(c.args()));
             case moveActivities -> applyMoves(p, t, List.of(v), overlaps);
             default -> throw new IllegalArgumentException();
         }

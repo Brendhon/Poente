@@ -421,4 +421,65 @@ describe('ProposalCard', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirmar todas' })).toBeDisabled();
   });
+
+  it('renders createActivity with cost and general expense proposals', () => {
+    mockApi(() => [500, {}]);
+    const expenseProposal: ProposalBlock = {
+      type: 'proposal',
+      id: 'p8',
+      revision: 1,
+      items: [
+        {
+          id: 't1',
+          status: 'pending',
+          preview: {
+            command: { action: 'createActivity' },
+            before: {},
+            after: {
+              title: 'Viagem de carro: Ida',
+              type: 'TRANSPORTATION',
+              startDate: '2027-07-17',
+              cost: { amount: '320.00', currency: 'BRL' },
+            },
+          },
+        },
+        {
+          id: 'e1',
+          status: 'pending',
+          preview: {
+            command: { action: 'createExpense' },
+            before: {},
+            after: {
+              title: 'Alimentação avulsa',
+              category: 'FOOD',
+              cost: { amount: '450.00', currency: 'BRL' },
+            },
+          },
+        },
+        {
+          id: 'e2',
+          status: 'pending',
+          preview: {
+            command: { action: 'deleteExpense' },
+            before: {
+              title: 'Pedágio extra',
+              category: 'TRANSPORTATION',
+              cost: { amount: '50.00', currency: 'BRL' },
+            },
+            after: {},
+          },
+        },
+      ],
+    };
+
+    renderAtPath(<ProposalCard card={expenseProposal} conversationId="c1" tripId="t1" />);
+    expect(screen.getByText('Nova atividade')).toBeInTheDocument();
+    expect(screen.getByText('Viagem de carro: Ida')).toBeInTheDocument();
+    expect(screen.getByText('Novo custo geral')).toBeInTheDocument();
+    expect(screen.getByText('Alimentação avulsa')).toBeInTheDocument();
+    expect(screen.getByText('Excluir custo geral')).toBeInTheDocument();
+    expect(screen.getByText('Pedágio extra')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*320,00 \(BRL\)/)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*450,00 \(BRL\)/)).toBeInTheDocument();
+  });
 });

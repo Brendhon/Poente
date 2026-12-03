@@ -1,14 +1,17 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Plus } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { Ellipsis, Plus, UsersRound } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import {
+  customTravelerInterests,
   parseTravelerInterests,
   TravelerPreferenceFields,
   travelerPreferencesText,
   type TravelerCandidate,
+  type TravelerPreferenceSection,
 } from '@/features/profile';
 import { readApiError } from '@/shared/api/error-reader';
-import { Button, ConfirmDialog } from '@/shared/ui';
+import { Button, ConfirmDialog, FormActions } from '@/shared/ui';
 import type { DraftTraveler, TravelerPayload } from '../api/trips-api';
 import { TRIP_TRAVELER_COUNT_MAX } from '../model/trip-form-schema';
 
@@ -23,6 +26,7 @@ interface Props {
   onRemove: (id: string) => Promise<void> | void;
   disabled?: boolean;
   persisted?: boolean;
+  countSettings?: React.ReactNode;
   onDraftChange?: (dirty: boolean) => void;
 }
 
@@ -43,6 +47,7 @@ export function TravelerRoster({
   onRemove,
   disabled,
   persisted,
+  countSettings,
   onDraftChange,
 }: Props) {
   const [editor, setEditor] = useState<{
@@ -95,11 +100,28 @@ export function TravelerRoster({
 
   return (
     <div className="min-w-0 space-y-4">
-      <p aria-live="polite" className="text-sm leading-relaxed text-text-secondary">
-        {total
-          ? `${total} ${total === 1 ? 'viajante' : 'viajantes'} · ${travelers.length} com nome · ${unnamed} sem nome`
-          : 'Nenhum viajante informado.'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p
+          aria-live="polite"
+          className={
+            persisted ? 'text-base font-semibold' : 'text-sm leading-relaxed text-text-secondary'
+          }
+        >
+          {total
+            ? `${total} ${total === 1 ? 'viajante' : 'viajantes'} · ${travelers.length} com nome${unnamed ? ` · ${unnamed} sem nome` : ''}`
+            : 'Nenhum viajante informado.'}
+        </p>
+        <Button
+          ref={addButton}
+          type="button"
+          variant={persisted ? 'primary' : 'secondary'}
+          leftIcon={<Plus aria-hidden="true" size={16} />}
+          disabled={disabled || total >= TRIP_TRAVELER_COUNT_MAX}
+          onClick={(event) => openPicker(event.currentTarget)}
+        >
+          {persisted ? 'Adicionar viajantes' : 'Adicionar pessoa'}
+        </Button>
+      </div>
       {travelers.length > 0 && (
         <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
           {travelers.map((traveler) => (
@@ -113,7 +135,17 @@ export function TravelerRoster({
                   <p className="text-xs text-warning">Pessoa indisponível para reaproveitar</p>
                 )}
                 <p className="wrap-anywhere text-xs text-text-secondary">
-                  {travelerPreferencesText(traveler)}
+                  {travelerPreferencesText(
+                    persisted
+                      ? {
+                          name: traveler.name,
+                          ageGroup: traveler.ageGroup,
+                          preferredPace: traveler.preferredPace,
+                          mobilityAccessibility: traveler.mobilityAccessibility,
+                          notes: null,
+                        }
+                      : traveler,
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -128,50 +160,88 @@ export function TravelerRoster({
                     Editar
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={disabled || removePending}
-                  aria-label={`Remover ${traveler.name}`}
-                  onClick={(event) => {
-                    removeButton.current = event.currentTarget;
-                    setRemoveError(null);
-                    if (persisted) setRemoving(traveler);
-                    else {
+                {persisted ? (
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={disabled || removePending}
+                        aria-label={`Mais ações para ${traveler.name}`}
+                        onFocus={(event) => {
+                          removeButton.current = event.currentTarget;
+                        }}
+                      >
+                        <Ellipsis aria-hidden="true" />
+                      </Button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        align="end"
+                        sideOffset={6}
+                        className="z-20 rounded-lg border border-border-strong bg-bg-surface p-1 shadow-lg"
+                      >
+                        <DropdownMenu.Item
+                          className="flex min-h-11 cursor-pointer items-center rounded px-3 text-sm text-danger outline-none data-highlighted:bg-bg-elevated"
+                          onSelect={() => {
+                            setRemoveError(null);
+                            setRemoving(traveler);
+                          }}
+                        >
+                          Remover {traveler.name}
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disabled || removePending}
+                    aria-label={`Remover ${traveler.name}`}
+                    onClick={() => {
                       void onRemove(traveler.id);
                       requestAnimationFrame(() => addButton.current?.focus());
-                    }
-                  }}
-                >
-                  Remover
-                </Button>
+                    }}
+                  >
+                    Remover
+                  </Button>
+                )}
               </div>
             </li>
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          ref={addButton}
-          type="button"
-          variant="secondary"
-          leftIcon={<Plus aria-hidden="true" size={16} />}
-          disabled={disabled || total >= TRIP_TRAVELER_COUNT_MAX}
-          onClick={(event) => openPicker(event.currentTarget)}
+      {(unnamed > 0 || countSettings) && (
+        <div
+          className={
+            persisted ? 'rounded-xl border border-border-subtle bg-bg-elevated/50 p-3' : ''
+          }
         >
-          Adicionar pessoa
-        </Button>
-        {unnamed > 0 && (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={disabled}
-            onClick={(event) => openPicker(event.currentTarget, true)}
-          >
-            Identificar quem já está no grupo
-          </Button>
-        )}
-      </div>
+          {persisted && (
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <UsersRound size={16} aria-hidden="true" className="text-accent-text" />
+              {unnamed
+                ? `${unnamed} ${unnamed === 1 ? 'pessoa sem nome' : 'pessoas sem nome'}`
+                : 'Pessoas sem nome'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {unnamed > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={disabled}
+                onClick={(event) => openPicker(event.currentTarget, true)}
+              >
+                {persisted ? 'Dar nome a uma pessoa' : 'Identificar quem já está no grupo'}
+              </Button>
+            )}
+            {countSettings}
+          </div>
+        </div>
+      )}
       {total >= TRIP_TRAVELER_COUNT_MAX && (
         <p className="text-sm text-text-secondary">O grupo atingiu o limite de viajantes.</p>
       )}
@@ -243,10 +313,13 @@ function TravelerEditor({
   restoreFocus: () => void;
 }) {
   const nameInput = useRef<HTMLInputElement>(null);
+  const [section, setSection] = useState<TravelerPreferenceSection>('basics');
   const [details, setDetails] = useState<TravelerPayload>(
     traveler ?? { name: '', ageGroup: null, notes: null },
   );
-  const [interestText, setInterestText] = useState(details.travelInterests?.join(', ') ?? '');
+  const [interestText, setInterestText] = useState(
+    customTravelerInterests(details.travelInterests),
+  );
   const [saveForFuture, setSaveForFuture] = useState(Boolean(traveler?.saveForFuture));
   const [nameError, setNameError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -258,11 +331,13 @@ function TravelerEditor({
     if (pending) return;
     if (!details.name.trim()) {
       setNameError(true);
-      nameInput.current?.focus();
+      setSection('basics');
+      requestAnimationFrame(() => nameInput.current?.focus());
       return;
     }
-    const interests = parseTravelerInterests(interestText);
+    const interests = parseTravelerInterests(interestText, details.travelInterests);
     if (!interests) {
+      setSection('preferences');
       setError('Use até 20 interesses, com no máximo 50 caracteres cada.');
       return;
     }
@@ -299,7 +374,7 @@ function TravelerEditor({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border-strong bg-bg-surface p-5 shadow-2xl"
+          className="fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border-strong bg-bg-surface p-5 shadow-2xl [--traveler-nav-top:0px]"
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             if (pending) event.preventDefault();
@@ -334,8 +409,11 @@ function TravelerEditor({
             )}
             <TravelerPreferenceFields
               value={details}
+              section={section}
+              onSectionChange={setSection}
               onChange={(value) => {
                 setDetails(value);
+                onDraftChange?.(true);
                 if (value.name.trim()) setNameError(false);
               }}
               interestText={interestText}
@@ -357,7 +435,12 @@ function TravelerEditor({
                 Salvar para próximas viagens
               </label>
             )}
-            <div className="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:justify-end">
+            <FormActions>
+              <Dialog.Close asChild>
+                <Button type="button" variant="secondary" disabled={pending}>
+                  Cancelar
+                </Button>
+              </Dialog.Close>
               <Button type="submit" isLoading={pending}>
                 {traveler
                   ? 'Salvar viajante'
@@ -365,12 +448,7 @@ function TravelerEditor({
                     ? 'Salvar nome'
                     : 'Adicionar à lista'}
               </Button>
-              <Dialog.Close asChild>
-                <Button type="button" variant="secondary" disabled={pending}>
-                  Cancelar
-                </Button>
-              </Dialog.Close>
-            </div>
+            </FormActions>
           </form>
         </Dialog.Content>
       </Dialog.Portal>

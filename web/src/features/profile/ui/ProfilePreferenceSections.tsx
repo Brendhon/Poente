@@ -26,24 +26,35 @@ export function getProfileValidationIssues(
   });
 }
 
-export function ProfilePreferenceSections(props: BirthAndMobilityFieldsProps) {
-  const { control, errors, idPrefix, disabled } = props;
+export function ProfilePreferenceSections(
+  props: BirthAndMobilityFieldsProps & { activeSection?: 'mobility' | 'preferences' | null },
+) {
+  const { activeSection, ...fields } = props;
+  const { control, errors, idPrefix, disabled } = fields;
   return (
     <>
-      <Card id="mobility" className="scroll-mt-20">
+      <Card
+        id="mobility"
+        className="scroll-mt-20"
+        hidden={activeSection !== undefined && activeSection !== 'mobility'}
+      >
         <CardHeader>
           <CardTitle as="h2" className="font-display text-lg font-semibold">
-            Dados básicos e mobilidade
+            Dados e mobilidade
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <BirthAndMobilityFields {...props} />
+          <BirthAndMobilityFields {...fields} />
         </CardContent>
       </Card>
-      <Card id="preferences" className="scroll-mt-20">
+      <Card
+        id="preferences"
+        className="scroll-mt-20"
+        hidden={activeSection !== undefined && activeSection !== 'preferences'}
+      >
         <CardHeader>
           <CardTitle as="h2" className="font-display text-lg font-semibold">
-            Interesses e ritmo de viagem
+            Interesses e ritmo
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">

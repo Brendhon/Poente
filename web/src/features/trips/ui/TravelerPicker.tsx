@@ -33,6 +33,8 @@ export function TravelerPicker({
   onClose,
   restoreFocus,
 }: Props) {
+  const [savedSelection, setSavedSelection] = useState<TravelerCandidate[]>([]);
+  const batchSaved = Boolean(tripId) && !alreadyCounted;
   const [step, setStep] = useState<'saved' | 'sources' | 'review'>('saved');
   const [page, setPage] = useState(0);
   const [source, setSource] = useState<TravelerSource>();
@@ -71,6 +73,7 @@ export function TravelerPicker({
         (result.code === 'TRAVELER_REVIEW_STALE' || result.status === 404)
       ) {
         setError('Os dados mudaram. Confira a lista atualizada antes de continuar.');
+        if (step === 'saved') setSavedSelection([]);
         await (step === 'review' ? preview.refetch() : saved.refetch());
       } else if (result.kind === 'api' && result.code === 'VALIDATION_ERROR') {
         setError('Confira as vagas disponíveis e selecione novamente.');
@@ -109,7 +112,9 @@ export function TravelerPicker({
                 ? 'Usar viajantes de outra viagem'
                 : alreadyCounted
                   ? 'Identificar quem já está no grupo'
-                  : 'Adicionar pessoa'}
+                  : batchSaved
+                    ? 'Adicionar viajantes'
+                    : 'Adicionar pessoa'}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-secondary">
             {step === 'review'
@@ -171,6 +176,35 @@ export function TravelerPicker({
                             </div>
                             {knownKeys.has(person.personKey) ? (
                               <span className="text-xs text-text-secondary">Já está na viagem</span>
+                            ) : batchSaved ? (
+                              <label className="flex min-h-11 items-center gap-2 px-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Selecionar ${person.label}`}
+                                  className="size-4 accent-accent-solid"
+                                  checked={savedSelection.some(
+                                    (item) => item.personKey === person.personKey,
+                                  )}
+                                  disabled={
+                                    pending ||
+                                    (savedSelection.length >= capacity &&
+                                      !savedSelection.some(
+                                        (item) => item.personKey === person.personKey,
+                                      ))
+                                  }
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    setSavedSelection((selection) =>
+                                      checked
+                                        ? [...selection, person]
+                                        : selection.filter(
+                                            (item) => item.personKey !== person.personKey,
+                                          ),
+                                    );
+                                  }}
+                                />
+                                Selecionar
+                              </label>
                             ) : (
                               <Button
                                 type="button"
@@ -287,6 +321,17 @@ export function TravelerPicker({
               ))}
           </div>
           <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-4">
+            {step === 'saved' && batchSaved && (
+              <Button
+                type="button"
+                isLoading={pending}
+                disabled={!savedSelection.length || savedSelection.length > capacity}
+                onClick={() => void pick(savedSelection)}
+              >
+                Adicionar {savedSelection.length || ''}{' '}
+                {savedSelection.length === 1 ? 'pessoa' : 'pessoas'}
+              </Button>
+            )}
             {step === 'review' && !preview.isError && (
               <Button
                 type="button"

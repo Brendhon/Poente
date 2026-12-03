@@ -16,6 +16,9 @@ export const ACTION_LABELS: Record<ProposalAction, string> = {
   createActivity: 'Nova atividade',
   updateActivity: 'Alterar atividade',
   deleteActivity: 'Excluir atividade',
+  createExpense: 'Novo custo geral',
+  updateExpense: 'Alterar custo geral',
+  deleteExpense: 'Excluir custo geral',
   moveActivities: 'Mudar de dia',
   updateProfile: 'Atualizar seu perfil',
 };
@@ -31,6 +34,7 @@ const FIELD_LABELS: Record<string, string> = {
   startTime: 'Começa',
   endTime: 'Termina',
   type: 'Categoria',
+  category: 'Categoria',
   subType: 'Tipo',
   place: 'Local',
   notes: 'Notas',
@@ -176,11 +180,13 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
   const isDelete =
     action === 'deleteTrip' ||
     action === 'deleteActivity' ||
+    action === 'deleteExpense' ||
     action === 'removeTraveler' ||
     action === 'removeSavedTraveler';
   const isCreate =
     action === 'createTrip' ||
     action === 'createActivity' ||
+    action === 'createExpense' ||
     action === 'addTraveler' ||
     action === 'reuseTraveler';
   const source = isDelete ? before : after;
@@ -191,7 +197,9 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
       key === 'travelerCount' &&
       (action === 'createTrip' || after.effectiveTravelerCount !== undefined)
         ? 'Viajantes sem nome'
-        : FIELD_LABELS[key];
+        : key === 'cost' && action.endsWith('Expense')
+          ? 'Valor'
+          : FIELD_LABELS[key];
     if (isDelete || isCreate) {
       const sameDay = key === 'endDate' && source.endDate === source.startDate;
       if (action === 'addTraveler' && key === 'saveForFuture' && source[key] !== true) {

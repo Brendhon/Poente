@@ -42,7 +42,7 @@ function ActivityCostBadge({
   return (
     <Badge variant="neutral" size="sm" className="whitespace-nowrap tabular-nums">
       <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>{formatBudgetAmount(costAmount, currency)}</span>
+      <span>≈ {formatBudgetAmount(costAmount, currency)}</span>
     </Badge>
   );
 }
@@ -53,9 +53,9 @@ function ActivityPlaceSummary({ activity }: { activity: ActivityDto }) {
   }
   const summary = activity.place.formattedAddress ?? activity.place.displayName;
   return (
-    <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-secondary">
+    <p className="flex w-full min-w-0 max-w-full items-center gap-1.5 text-xs text-text-secondary">
       <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-      <span className="truncate">{summary}</span>
+      <span className="min-w-0 flex-1 truncate">{summary}</span>
     </p>
   );
 }
@@ -77,17 +77,17 @@ export function ItineraryDaySection({
     <section
       id={`day-${day.date}`}
       aria-labelledby={`day-heading-${day.date}`}
-      className="scroll-mt-24"
+      className="@container min-w-0 scroll-mt-24"
     >
       <Card>
-        <CardHeader className="gap-3 border-b border-border-subtle pb-4">
+        <CardHeader className="gap-3 border-b border-border-subtle p-4 pb-4 sm:p-5 sm:pb-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   id={`day-heading-${day.date}`}
                   tabIndex={-1}
-                  className="scroll-mt-24 font-display text-lg font-semibold text-text-primary md:text-xl"
+                  className="scroll-mt-[calc(var(--itinerary-sticky-top,4rem)+var(--itinerary-day-offset,7rem))] font-display text-lg font-semibold text-text-primary md:text-xl"
                 >
                   Dia {day.dayNumber}
                 </h2>
@@ -168,7 +168,7 @@ export function ItineraryDaySection({
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-5 pt-5">
+        <CardContent className="space-y-5 p-4 pt-4 sm:p-5 sm:pt-5">
           {isEmptyDay ? (
             <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-bg-elevated/40 px-4 py-4 sm:flex-row sm:items-center">
               <p className="text-sm text-text-secondary">
@@ -182,7 +182,7 @@ export function ItineraryDaySection({
               <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Hospedagem e estadias multi-dia
               </p>
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2">
                 {day.banners.map((banner) => {
                   const category = getCategoryMeta(banner.type);
                   const roleLabel = getBannerDayRoleLabel(banner, day.date);
@@ -195,12 +195,12 @@ export function ItineraryDaySection({
                         id={`activity-${banner.id}`}
                         onClick={() => onSelectActivity(banner.id)}
                         className={cn(
-                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3.5 pr-14 text-left',
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border border-border-subtle bg-bg-elevated/70 p-3 pr-12 text-left sm:p-3.5 sm:pr-14',
                           'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
                         )}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={category.badgeVariant} size="sm">
                               <ActivityCategoryIcon
@@ -220,7 +220,7 @@ export function ItineraryDaySection({
                           </span>
                         </div>
 
-                        <h3 className="break-words text-base font-medium text-text-primary">
+                        <h3 className="wrap-anywhere text-base font-medium text-text-primary">
                           {banner.title}
                         </h3>
 
@@ -257,12 +257,12 @@ export function ItineraryDaySection({
                         id={`activity-${item.id}`}
                         onClick={() => onSelectActivity(item.id)}
                         className={cn(
-                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3.5 pr-14 text-left',
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3 pr-12 text-left sm:p-3.5 sm:pr-14',
                           'transition-colors duration-150 hover:border-border-strong hover:bg-bg-elevated motion-reduce:transition-none',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
                         )}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant={category.badgeVariant} size="sm">
                               <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
@@ -274,14 +274,14 @@ export function ItineraryDaySection({
                           <span className="text-xs text-text-secondary">Dia todo / livre</span>
                         </div>
 
-                        <h3 className="break-words text-base font-medium text-text-primary">
+                        <h3 className="wrap-anywhere text-base font-medium text-text-primary">
                           {item.title}
                         </h3>
 
                         <ActivityPlaceSummary activity={item} />
 
                         {item.notes ? (
-                          <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
+                          <p className="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-text-secondary">
                             {item.notes}
                           </p>
                         ) : null}
@@ -316,7 +316,7 @@ export function ItineraryDaySection({
                         id={`activity-${activity.id}`}
                         onClick={() => onSelectActivity(activity.id)}
                         className={cn(
-                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3.5 pr-14 text-left sm:flex-row sm:items-start sm:gap-4',
+                          'flex min-h-11 w-full min-w-0 cursor-pointer flex-col gap-2 rounded-xl border p-3 pr-12 text-left sm:p-3.5 sm:pr-14 @lg:flex-row @lg:items-start @lg:gap-4',
                           'transition-colors duration-150 motion-reduce:transition-none',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface',
                           scheduled.hasTimeConflict
@@ -324,7 +324,7 @@ export function ItineraryDaySection({
                             : 'border-border-subtle bg-bg-elevated/60 hover:border-border-strong hover:bg-bg-elevated',
                         )}
                       >
-                        <div className="flex shrink-0 items-center justify-between gap-2 sm:w-32 sm:flex-col sm:items-start">
+                        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 @lg:w-32 @lg:flex-col @lg:items-start">
                           <span className="text-sm font-semibold tabular-nums text-text-primary">
                             {formatActivityTimeRange(activity.startTime, activity.endTime)}
                           </span>
@@ -358,20 +358,20 @@ export function ItineraryDaySection({
                             ) : null}
                           </div>
 
-                          <h3 className="break-words text-base font-medium text-text-primary">
+                          <h3 className="wrap-anywhere text-base font-medium text-text-primary">
                             {activity.title}
                           </h3>
 
                           <ActivityPlaceSummary activity={activity} />
 
                           {activity.notes ? (
-                            <p className="line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">
+                            <p className="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-text-secondary">
                               {activity.notes}
                             </p>
                           ) : null}
 
                           {scheduled.hasTimeConflict && conflictTitles.length > 0 ? (
-                            <p className="text-xs font-medium text-warning">
+                            <p className="wrap-anywhere text-xs font-medium text-warning">
                               Sobrepõe com: {conflictTitles.join(', ')}
                             </p>
                           ) : null}

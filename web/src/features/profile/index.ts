@@ -20,5 +20,9 @@ export {
   type TravelerDetails,
 } from './api/saved-travelers-api';
 export { savedTravelerKeys, useSavedTravelers } from './hooks/useSavedTravelers';
-export { parseTravelerInterests } from './model/traveler-preferences';
-export { TravelerPreferenceFields, travelerPreferencesText } from './ui/TravelerPreferenceFields';
+export { customTravelerInterests, parseTravelerInterests } from './model/traveler-preferences';
+export {
+  TravelerPreferenceFields,
+  travelerPreferencesText,
+  type TravelerPreferenceSection,
+} from './ui/TravelerPreferenceFields';

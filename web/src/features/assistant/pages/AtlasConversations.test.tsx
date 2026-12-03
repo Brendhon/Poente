@@ -238,6 +238,8 @@ describe('Atlas conversations', () => {
     }));
     mockApi((call) => {
       if (call.url.startsWith('/trips/t1/itinerary')) return [200, ITINERARY];
+      if (call.url === '/trips/t1/travelers')
+        return [200, { items: [], manualTravelerCount: null }];
       if (call.url.startsWith('/trips/t1')) return [200, TRIP];
       if (call.url.startsWith('/assistant/conversations/active')) {
         return [200, { ...CONVERSATION, tripId: 't1' }];
@@ -253,7 +255,7 @@ describe('Atlas conversations', () => {
           children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
         },
       ],
-      ROUTES.tripDetails('t1', { view: 'agenda' }),
+      ROUTES.tripDetails('t1', { view: 'agenda', atlas: true }),
     );
     const panel = await screen.findByRole('complementary', { name: 'Atlas' });
 
