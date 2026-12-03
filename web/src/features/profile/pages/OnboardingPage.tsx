@@ -79,6 +79,7 @@ export function OnboardingPage() {
         aria-label="Carregando onboarding"
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
+        <title>Boas-vindas · Poente</title>
         <div className="space-y-2">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-8 w-72" />
@@ -92,6 +93,7 @@ export function OnboardingPage() {
   if (profileQuery.isError) {
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        <title>Boas-vindas · Poente</title>
         <StateFeedback
           variant="error"
           title="Não foi possível carregar seu perfil"
@@ -153,6 +155,7 @@ export function OnboardingPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5">
+      <title>Boas-vindas · Poente</title>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1.5">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">

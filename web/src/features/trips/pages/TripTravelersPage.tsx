@@ -28,6 +28,7 @@ export function TripTravelersPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-5">
+      <title>{trip.data ? `Viajantes · ${trip.data.name} · Poente` : 'Viajantes · Poente'}</title>
       <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
         <ArrowLeft size={16} aria-hidden="true" /> Voltar ao roteiro
       </Link>

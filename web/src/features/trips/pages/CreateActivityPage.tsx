@@ -46,6 +46,7 @@ export function CreateActivityPage() {
         aria-label="Carregando formulário de atividade"
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
+        <title>Nova atividade · Poente</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-56" />
@@ -61,6 +62,7 @@ export function CreateActivityPage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        <title>Nova atividade · Poente</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
@@ -91,6 +93,7 @@ export function CreateActivityPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
+      <title>{`Nova atividade · ${trip.name} · Poente`}</title>
       <div className="space-y-3">
         <Link
           to={ROUTES.tripDetails(trip.id, context)}

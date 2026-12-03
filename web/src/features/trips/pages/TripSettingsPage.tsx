@@ -84,6 +84,7 @@ export function TripSettingsPage() {
         aria-label="Carregando configurações da viagem"
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
+        <title>Configurações da viagem · Poente</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-64" />
@@ -99,6 +100,7 @@ export function TripSettingsPage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        <title>Configurações da viagem · Poente</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
@@ -129,6 +131,7 @@ export function TripSettingsPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
+      <title>{`Configurações · ${trip.name} · Poente`}</title>
       <div className="space-y-3">
         <Link
           to={ROUTES.tripDetails(trip.id)}
