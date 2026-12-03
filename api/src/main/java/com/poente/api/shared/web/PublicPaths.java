@@ -11,7 +11,8 @@ public final class PublicPaths {
             "/swagger-ui/**",
             "/v3/api-docs",
             "/v3/api-docs/**",
-            "/auth/google");
+            "/auth/google",
+            "/shared-itinerary");
 
     private PublicPaths() {}
 
