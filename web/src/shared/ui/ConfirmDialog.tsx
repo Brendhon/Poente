@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Button } from './Button';
+import { FormActions } from './FormActions';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -79,7 +80,7 @@ export function ConfirmDialog({
           </Dialog.Description>
           {children}
 
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <FormActions divided={false} className="mt-6">
             <Dialog.Close asChild>
               <Button variant="secondary" disabled={isConfirming}>
                 {cancelLabel}
@@ -95,7 +96,7 @@ export function ConfirmDialog({
             >
               {confirmLabel}
             </Button>
-          </div>
+          </FormActions>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

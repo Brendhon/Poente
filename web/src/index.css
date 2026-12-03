@@ -177,6 +177,68 @@
   }
 }
 
+@layer components {
+  .form-select {
+    appearance: none;
+  }
+
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    .form-select:not([multiple]),
+    .form-select:not([multiple])::picker(select) {
+      appearance: base-select;
+    }
+
+    .form-select:not([multiple])::picker-icon {
+      display: none;
+    }
+
+    .form-select:not([multiple])::picker(select) {
+      max-block-size: min(20rem, 60dvh);
+      overflow-y: auto;
+      margin-block: 0.375rem;
+      padding: 0.25rem;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 0.75rem;
+      background-color: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      box-shadow: 0 14px 30px rgb(0 0 0 / 35%);
+    }
+
+    .form-select:not([multiple]) option {
+      display: flex;
+      min-block-size: 2.75rem;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+
+    .form-select:not([multiple]) option:checked {
+      background-color: var(--color-accent-soft);
+      color: var(--color-accent-text);
+      font-weight: 600;
+    }
+
+    .form-select:not([multiple]) option:is(:hover, :focus-visible):not(:disabled) {
+      background-color: var(--color-bg-elevated);
+      color: var(--color-text-primary);
+      outline: none;
+    }
+
+    .form-select:not([multiple]) option:disabled {
+      color: var(--color-text-secondary);
+      cursor: not-allowed;
+    }
+
+    .form-select:not([multiple]) option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--color-accent-text);
+    }
+  }
+}
+
 @layer utilities {
   .poente-glass-surface {
     background: linear-gradient(180deg, rgba(28, 26, 24, 0.86) 0%, rgba(22, 20, 18, 0.94) 100%);
