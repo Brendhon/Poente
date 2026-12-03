@@ -177,6 +177,7 @@ export function TripWorkspacePage() {
         aria-label="Carregando roteiro da viagem"
         className="flex flex-1 flex-col gap-6"
       >
+        <title>{tripQuery.data ? `${tripQuery.data.name} · Poente` : 'Viagem · Poente'}</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-9 w-72" />
@@ -198,6 +199,7 @@ export function TripWorkspacePage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
+        <title>Viagem · Poente</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
@@ -229,6 +231,7 @@ export function TripWorkspacePage() {
 
   return (
     <section className="flex min-w-0 flex-1 flex-col gap-6">
+      <title>{`${trip.name} · Poente`}</title>
       <div className="min-w-0 space-y-4">
         <Link
           to={ROUTES.home}
@@ -311,12 +314,6 @@ export function TripWorkspacePage() {
                   className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
                 >
                   <DropdownMenu.Item asChild className={tripMenuItemClass}>
-                    <Link to={ROUTES.tripSharing(trip.id)}>
-                      <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Compartilhar
-                    </Link>
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
                     <Link to={ROUTES.tripTravelers(trip.id)}>
                       <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Viajantes
@@ -331,6 +328,16 @@ export function TripWorkspacePage() {
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
+            <Link
+              to={ROUTES.tripSharing(trip.id)}
+              className={buttonVariants({
+                variant: 'secondary',
+                className: 'min-h-11 px-3',
+              })}
+            >
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Compartilhar
+            </Link>
             <Link
               to={ROUTES.tripCalendar(trip.id)}
               className={buttonVariants({
@@ -347,7 +354,7 @@ export function TripWorkspacePage() {
               state={{ view, day: day?.date }}
               className={buttonVariants({
                 variant: 'primary',
-                className: 'px-3',
+                className: 'col-span-2 px-3 sm:col-span-1',
               })}
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -12,6 +12,7 @@ import {
   revokeTripSharing,
   type TripSharingStatus,
 } from '../api/trip-sharing-api';
+import { buildItineraryShareData, formatItineraryShareMessage } from '../model/trip-share-message';
 import { SharedItineraryDocument, SharedItineraryLoading } from '../ui/SharedItineraryDocument';
 
 export function TripSharingPage() {
@@ -24,7 +25,7 @@ export function TripSharingPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6">
-      <title>Compartilhar roteiro · Poente</title>
+      {!statusQuery.isSuccess ? <title>Compartilhar roteiro · Poente</title> : null}
       <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
         <ArrowLeft size={17} aria-hidden="true" /> Voltar ao roteiro
       </Link>
@@ -52,10 +53,11 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
   const [wasRevoked, setWasRevoked] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [shareError, setShareError] = useState('');
-  const [showCopyField, setShowCopyField] = useState(false);
+  const [copyFallback, setCopyFallback] = useState<'link' | 'message' | null>(null);
   const costsCheckbox = useRef<HTMLInputElement>(null);
   const sharingHeading = useRef<HTMLHeadingElement>(null);
   const copyField = useRef<HTMLInputElement>(null);
+  const copyMessageField = useRef<HTMLTextAreaElement>(null);
   const includeCosts = draftCosts ?? status.includeCosts;
   const hasUnsavedCosts = status.active && includeCosts !== status.includeCosts;
   const queryClient = useQueryClient();
@@ -75,7 +77,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       queryClient.setQueryData(['trip-sharing', tripId], updated);
       setDraftCosts(null);
       setRevokeOpen(false);
-      setShowCopyField(false);
+      setCopyFallback(null);
       setWasRevoked(nextCosts === null);
       requestAnimationFrame(() => {
         if (nextCosts === null || !status.active) sharingHeading.current?.focus();
@@ -93,7 +95,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       if (readApiError(error).code !== 'TRIP_SHARING_CHANGED') return;
       setDraftCosts(null);
       setRevokeOpen(false);
-      setShowCopyField(false);
+      setCopyFallback(null);
       setShareError('O link mudou em outra sessão. Confira o estado atualizado.');
       await queryClient.invalidateQueries({ queryKey: ['trip-sharing', tripId], exact: true });
       requestAnimationFrame(() => costsCheckbox.current?.focus());
@@ -105,7 +107,8 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
   const url = status.active
     ? new URL(`${ROUTES.sharedItinerary}#${status.token}`, window.location.origin).href
     : '';
-  const shareData = { text: 'Veja o roteiro da viagem no Poente.', url };
+  const shareData = buildItineraryShareData(url, preview.data);
+  const shareMessage = formatItineraryShareMessage(url, preview.data);
   const nativeShare =
     status.active &&
     typeof navigator.share === 'function' &&
@@ -116,11 +119,26 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     setFeedback('');
     try {
       await navigator.clipboard.writeText(url);
+      setCopyFallback(null);
       setFeedback('Link copiado.');
     } catch {
-      setShowCopyField(true);
+      setCopyFallback('link');
       setFeedback('Selecione e copie o endereço do link.');
       requestAnimationFrame(() => copyField.current?.focus());
+    }
+  }
+
+  async function copyMessage() {
+    setShareError('');
+    setFeedback('');
+    try {
+      await navigator.clipboard.writeText(shareMessage);
+      setCopyFallback(null);
+      setFeedback('Mensagem com link copiada.');
+    } catch {
+      setCopyFallback('message');
+      setFeedback('Selecione e copie a mensagem com o link.');
+      requestAnimationFrame(() => copyMessageField.current?.focus());
     }
   }
 
@@ -144,6 +162,11 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
 
   return (
     <>
+      <title>
+        {preview.data
+          ? `Compartilhar · ${preview.data.title} · Poente`
+          : 'Compartilhar roteiro · Poente'}
+      </title>
       <section
         aria-labelledby="sharing-heading"
         className="space-y-4 rounded-xl border border-border-subtle bg-bg-surface p-4 sm:p-5"
@@ -179,7 +202,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             onChange={(event) => {
               setDraftCosts(event.target.checked);
               setFeedback('');
-              setShowCopyField(false);
+              setCopyFallback(null);
               setShareError('');
               changeSharing.reset();
             }}
@@ -230,6 +253,14 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             >
               Copiar link
             </Button>
+            <Button
+              variant="secondary"
+              disabled={changeSharing.isPending}
+              leftIcon={<Copy size={17} aria-hidden="true" />}
+              onClick={() => void copyMessage()}
+            >
+              Copiar mensagem
+            </Button>
             <a
               href={url}
               target="_blank"
@@ -240,7 +271,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             </a>
           </div>
         )}
-        {showCopyField && status.active && !hasUnsavedCosts ? (
+        {copyFallback === 'link' && status.active && !hasUnsavedCosts ? (
           <label className="block space-y-1 text-sm">
             <span>Endereço do link</span>
             <input
@@ -249,6 +280,19 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               readOnly
               onFocus={(event) => event.currentTarget.select()}
               className="min-h-11 w-full rounded-lg border border-border-strong bg-bg-elevated px-3"
+            />
+          </label>
+        ) : null}
+        {copyFallback === 'message' && status.active && !hasUnsavedCosts ? (
+          <label className="block space-y-1 text-sm">
+            <span>Mensagem pronta para compartilhar</span>
+            <textarea
+              ref={copyMessageField}
+              value={shareMessage}
+              readOnly
+              rows={3}
+              onFocus={(event) => event.currentTarget.select()}
+              className="w-full rounded-lg border border-border-strong bg-bg-elevated p-3 text-sm"
             />
           </label>
         ) : null}

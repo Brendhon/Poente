@@ -1,19 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Copy, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
-import { StateFeedback } from '@/shared/ui';
-import { getSharedItinerary } from '../api/trip-sharing-api';
+import { useApiReadiness } from '@/shared/providers';
+import { ROUTES } from '@/shared/routes/routes';
+import { Button, StateFeedback } from '@/shared/ui';
+import { getSharedItinerary, type SharedItinerary } from '../api/trip-sharing-api';
+import { buildItineraryShareData } from '../model/trip-share-message';
 import { SharedItineraryDocument, SharedItineraryLoading } from '../ui/SharedItineraryDocument';
 
 export function SharedItineraryPage() {
   const { hash } = useLocation();
+  const { status: apiStatus, retry: retryApi } = useApiReadiness();
   const token = hash.slice(1);
   const validToken = /^[A-Za-z0-9_-]{43}$/.test(token);
   const query = useQuery({
     queryKey: ['shared-itinerary', token],
     queryFn: ({ signal }) => getSharedItinerary(token, signal),
-    enabled: validToken,
+    enabled: validToken && apiStatus === 'ready',
     gcTime: 0,
     retry: false,
     refetchOnMount: 'always',
@@ -21,33 +26,41 @@ export function SharedItineraryPage() {
   });
   const { refetch } = query;
   useEffect(() => {
-    if (!validToken) return;
+    if (!validToken || apiStatus !== 'ready') return;
     function revalidate(event: PageTransitionEvent) {
       if (event.persisted) void refetch();
     }
     window.addEventListener('pageshow', revalidate);
     return () => window.removeEventListener('pageshow', revalidate);
-  }, [refetch, validToken]);
+  }, [apiStatus, refetch, validToken]);
 
   const unavailable =
     !validToken || readApiError(query.error).code === 'SHARED_ITINERARY_NOT_FOUND';
+  const waitingForApi =
+    validToken && !query.data && (apiStatus === 'checking' || apiStatus === 'waking');
+  const apiUnavailable = validToken && !query.data && apiStatus === 'unavailable';
 
   return (
     <div className="min-h-dvh bg-bg-canvas text-text-primary">
-      <title>Roteiro compartilhado · Poente</title>
+      <title>
+        {query.data ? `${query.data.title} · Poente` : 'Roteiro compartilhado · Poente'}
+      </title>
       <meta name="robots" content="noindex, nofollow" />
-      <header className="border-b border-border-subtle">
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-4 sm:px-6">
-          <img src="/logo.svg" alt="" width="32" height="32" />
-          <span className="font-display text-xl font-semibold">Poente</span>
-        </div>
-      </header>
+      <GuestHeader itinerary={query.data} hash={hash} />
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
         {unavailable ? (
           <StateFeedback
             variant="error"
             title="Link indisponível"
             description="Confira o endereço ou peça um novo link a quem compartilhou o roteiro."
+          />
+        ) : waitingForApi ? (
+          <SharedItineraryLoading />
+        ) : apiUnavailable ? (
+          <StateFeedback
+            variant="error"
+            title="Não foi possível carregar o roteiro"
+            onAction={retryApi}
           />
         ) : query.isPending ? (
           <SharedItineraryLoading />
@@ -62,5 +75,79 @@ export function SharedItineraryPage() {
         )}
       </main>
     </div>
+  );
+}
+
+function GuestHeader({ itinerary, hash }: { itinerary?: SharedItinerary; hash: string }) {
+  const [feedback, setFeedback] = useState('');
+  const shareUrl = new URL(`${ROUTES.sharedItinerary}${hash}`, window.location.origin).href;
+  const shareData = buildItineraryShareData(shareUrl, itinerary);
+  const nativeShare =
+    Boolean(itinerary) &&
+    typeof navigator.share === 'function' &&
+    (navigator.canShare?.(shareData) ?? true);
+
+  async function copyLink() {
+    setFeedback('');
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setFeedback('Link copiado.');
+    } catch {
+      setFeedback('Copie o endereço pela barra do navegador.');
+    }
+  }
+
+  async function shareLink() {
+    setFeedback('');
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        await copyLink();
+      }
+    }
+  }
+
+  return (
+    <header className="border-b border-border-subtle">
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <Link
+          to={ROUTES.home}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas"
+        >
+          <img src="/logo.svg" alt="" width="32" height="32" />
+          <span className="font-display text-xl font-semibold">Poente</span>
+        </Link>
+        {itinerary ? (
+          nativeShare ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-11"
+              leftIcon={<Share2 size={16} aria-hidden="true" />}
+              onClick={() => void shareLink()}
+            >
+              Compartilhar
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-11"
+              leftIcon={<Copy size={16} aria-hidden="true" />}
+              onClick={() => void copyLink()}
+            >
+              Copiar link
+            </Button>
+          )
+        ) : null}
+      </div>
+      <p
+        role="status"
+        className="mx-auto max-w-3xl px-4 pb-2 text-right text-xs text-text-secondary empty:hidden sm:px-6"
+      >
+        {feedback}
+      </p>
+    </header>
   );
 }

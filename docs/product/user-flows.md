@@ -120,9 +120,13 @@ overhead).
 
 ### Shareable summary
 
-In **Compartilhar roteiro**, the owner previews the public itinerary and controls whether it
-includes costs. Make access by anyone with the link clear before activation. An active link can
-be sent with a short message through the system share sheet or copied.
+In **Compartilhar roteiro** (accessible directly from the trip workspace header), the owner previews
+the public itinerary and controls whether it includes costs. Make access by anyone with the link
+clear before activation. An active link can be shared with trip title and dates through the system
+share sheet, copied as a raw URL, or copied as a ready-to-paste invitation message; guests opening
+`/itinerary#<token>` can also forward or copy the link and see a read-only live-updated indicator.
+Calendar subscriptions offer one-tap `webcal://` subscription and native sharing alongside manual
+URL copying.
 
 After a day move succeeds in the itinerary or Atlas, **Compartilhar alteração** previews the
 activities actually moved, their original and new dates, and any scheduled times. The traveler
@@ -131,6 +135,8 @@ notes excluded. This message can be shared even while the itinerary is private.
 
 ## 8. Installable PWA — Phase 1
 
-- Web manifest using `web/public/icon-192.png` and `web/public/icon-512.png`, dark-first responsive
-  mobile layout verified at `390x844` with zero horizontal overflow.
+- Web manifest using `web/public/icon-192.png` and `web/public/icon-512.png` (`purpose: "any"`),
+  `web/public/icon-maskable-192.png` and `web/public/icon-maskable-512.png` (`purpose: "maskable"`),
+  and opaque `web/public/apple-touch-icon.png` (`180×180`), with dark-first responsive mobile layout
+  verified at `390x844` with zero horizontal overflow.
 - Offline Service Worker caching is explicitly deferred beyond the initial phases.

@@ -7,6 +7,7 @@ import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import * as runtimeConfig from '@/shared/environment/runtime-config';
 import { ROUTES } from '@/shared/routes/routes';
 import type { TripDto } from '../api/trips-api';
 import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
@@ -60,6 +61,11 @@ function renderCalendarPage(tripId: string) {
 }
 
 beforeEach(() => {
+  vi.spyOn(runtimeConfig, 'getRuntimeConfig').mockReturnValue({
+    appUrl: 'https://poente.example.com',
+    apiBaseUrl: 'https://api.poente.example.com',
+    googleClientId: 'test-client',
+  });
   vi.stubGlobal(
     'Request',
     class extends OriginalRequest {
@@ -81,6 +87,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
+  Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+  Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
 });
 
 describe('TripCalendarPage', () => {
@@ -256,5 +264,62 @@ describe('TripCalendarPage', () => {
     const combobox = screen.getByRole('combobox', { name: /Fuso horário do destino/i });
     expect((combobox as HTMLInputElement).value).toContain('Sao Paulo');
     expect(screen.getByText(/mesmo fuso do seu dispositivo/i)).toBeInTheDocument();
+  });
+
+  it('offers one-tap webcal subscription and native sharing when calendar feed is active', async () => {
+    const user = userEvent.setup();
+    const shareMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: shareMock, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get' && config.url === `/trips/${PERU_TRIP.id}`) {
+        return {
+          data: PERU_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'get' && config.url === `/trips/${PERU_TRIP.id}/calendar`) {
+        return {
+          data: {
+            active: true,
+            timeZone: 'America/Lima',
+            feedPath: '/calendar/abc.ics',
+            generation: 'gen-1',
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderCalendarPage(PERU_TRIP.id);
+
+    const webcalLink = await screen.findByRole('link', { name: 'Assinar no app de agenda' });
+    expect(webcalLink).toHaveAttribute('href', 'webcal://api.poente.example.com/calendar/abc.ics');
+    expect(document.title).toBe('Agenda · Expedição Peru · Poente');
+
+    await user.click(screen.getByRole('button', { name: 'Compartilhar link' }));
+    expect(shareMock).toHaveBeenCalledWith({
+      title: 'Agenda · Expedição Peru · Poente',
+      text: 'Assine a agenda da viagem "Expedição Peru" no Poente:',
+      url: 'https://api.poente.example.com/calendar/abc.ics',
+    });
+
+    shareMock.mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'));
+    await user.click(screen.getByRole('button', { name: 'Compartilhar link' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    shareMock.mockRejectedValueOnce(new Error('share unavailable'));
+    await user.click(screen.getByRole('button', { name: 'Compartilhar link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'O menu de compartilhamento não abriu. Use Copiar link.',
+    );
   });
 });
