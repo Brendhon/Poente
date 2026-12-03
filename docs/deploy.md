@@ -33,6 +33,7 @@ O workflow [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) execu
 | `GCP_ARTIFACT_REGISTRY` | Caminho do repositório Docker (`southamerica-east1-docker.pkg.dev/triphold/poente`) |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Resource name completo do provider OIDC (`projects/.../providers/github-provider`) |
 | `GCP_SERVICE_ACCOUNT` | E-mail da service account de deploy (`github-actions-deploy@triphold.iam.gserviceaccount.com`) |
+| `VITE_APP_URL` | URL pública do `poente-web` sem barra final (build arg público para Open Graph/links) |
 | `VITE_API_BASE_URL` | URL pública da `poente-api` (build arg público do `web`) |
 | `VITE_GOOGLE_CLIENT_ID` | Client ID público do OAuth Google (build arg público do `web`) |
 
@@ -60,6 +61,7 @@ bash api/docker/scripts/push.sh southamerica-east1-docker.pkg.dev/triphold/poent
 As variáveis `VITE_*` são públicas e embutidas no bundle durante o build:
 
 ```bash
+VITE_APP_URL=https://<url-do-web>.run.app \
 VITE_API_BASE_URL=https://<url-da-api>.run.app \
 VITE_GOOGLE_CLIENT_ID=<seu-google-client-id> \
 bash web/docker/scripts/build.sh
