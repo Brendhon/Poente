@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarPlus, Copy, ExternalLink } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowLeft, CalendarPlus, Clock, Copy, ExternalLink, LocateFixed } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
@@ -24,9 +24,17 @@ import {
   rotateTripCalendar,
   type TripCalendarStatus,
 } from '../api/trip-calendar-api';
+import type { TripDto } from '../api/trips-api';
+import { useTripQuery } from '../hooks/useTripsQueries';
+import {
+  formatTimeZoneConversionExample,
+  getCountryTimeZoneIds,
+  getDeviceTimeZone,
+  getTimeZoneOptions,
+} from '../model/time-zones';
+import { TimeZoneCombobox } from '../ui/TimeZoneCombobox';
 
 const googleCalendarUrl = 'https://calendar.google.com/calendar/r/settings/addbyurl';
-const timeZones = Intl.supportedValuesOf?.('timeZone') ?? [];
 
 type CalendarChange = { kind: 'configure'; timeZone: string } | { kind: 'rotate' | 'revoke' };
 
@@ -38,6 +46,7 @@ export function TripCalendarPage() {
     queryFn: ({ signal }) => getTripCalendar(tripId, signal),
     refetchOnWindowFocus: 'always',
   });
+  const tripQuery = useTripQuery(tripId);
 
   return (
     <section className="mx-auto w-full max-w-2xl space-y-6">
@@ -61,25 +70,59 @@ export function TripCalendarPage() {
           onAction={() => void calendar.refetch()}
         />
       ) : (
-        <CalendarSettings key={tripId} tripId={tripId} status={calendar.data} />
+        <CalendarSettings
+          key={tripId}
+          tripId={tripId}
+          status={calendar.data}
+          trip={tripQuery.data}
+        />
       )}
     </section>
   );
 }
 
-function CalendarSettings({ tripId, status }: { tripId: string; status: TripCalendarStatus }) {
+function CalendarSettings({
+  tripId,
+  status,
+  trip,
+}: {
+  tripId: string;
+  status: TripCalendarStatus;
+  trip?: TripDto;
+}) {
   const queryClient = useQueryClient();
   const queryKey = ['trip-calendar', tripId];
   const [draftZone, setDraftZone] = useState<string | null>(null);
+  const [zoneQuery, setZoneQuery] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<'rotate' | 'revoke' | null>(null);
   const [feedback, setFeedback] = useState('');
   const zoneField = useRef<HTMLInputElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
+
+  const options = useMemo(() => getTimeZoneOptions(trip?.startDate), [trip?.startDate]);
+  const supportedIds = useMemo(() => new Set(options.map((option) => option.id)), [options]);
+  const countryZoneIds = useMemo(
+    () => getCountryTimeZoneIds(trip?.country.code, supportedIds),
+    [trip?.country.code, supportedIds],
+  );
+  const deviceZone = useMemo(() => getDeviceTimeZone(supportedIds), [supportedIds]);
+
   const savedZone = status.active ? status.timeZone : '';
-  const timeZone = draftZone ?? savedZone;
-  const isDirty = timeZone.trim() !== savedZone;
-  const guard = useUnsavedChangesGuard({ isDirty });
+  const suggestedZone = !status.active && countryZoneIds.length === 1 ? countryZoneIds[0] : '';
+  const timeZone = draftZone ?? (status.active ? savedZone : suggestedZone);
+  const isUsingSuggestion = !status.active && draftZone === null && Boolean(suggestedZone);
+  const hasUnsavedChanges = draftZone !== null && draftZone.trim() !== savedZone;
+  const canSubmit = status.active
+    ? Boolean(timeZone.trim()) && timeZone.trim() !== savedZone
+    : Boolean(timeZone.trim());
+
+  const guard = useUnsavedChangesGuard({ isDirty: hasUnsavedChanges });
   const feedUrl = status.active ? `${getRuntimeConfig().apiBaseUrl}${status.feedPath}` : '';
+
+  const conversionExample = useMemo(
+    () => formatTimeZoneConversionExample(timeZone, deviceZone, trip?.startDate),
+    [timeZone, deviceZone, trip?.startDate],
+  );
 
   const change = useMutation({
     mutationFn: async (action: CalendarChange): Promise<TripCalendarStatus> => {
@@ -98,7 +141,10 @@ function CalendarSettings({ tripId, status }: { tripId: string; status: TripCale
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, nextStatus);
       setConfirmation(null);
-      if (action.kind !== 'rotate') setDraftZone(null);
+      if (action.kind !== 'rotate') {
+        setDraftZone(null);
+        setZoneQuery(null);
+      }
       if (action.kind === 'revoke') requestAnimationFrame(() => zoneField.current?.focus());
       setFeedback(
         action.kind === 'revoke'
@@ -125,7 +171,7 @@ function CalendarSettings({ tripId, status }: { tripId: string; status: TripCale
   const errorCode = readApiError(change.error).code;
   const zoneError =
     change.isError && change.variables?.kind === 'configure' && errorCode === 'INVALID_REQUEST'
-      ? 'Informe um fuso válido, como America/Sao_Paulo ou Europe/Lisbon.'
+      ? 'Escolha um fuso horário válido na lista.'
       : undefined;
   const generalError =
     change.isError &&
@@ -156,35 +202,79 @@ function CalendarSettings({ tripId, status }: { tripId: string; status: TripCale
         >
           <Field
             label="Fuso horário do destino"
-            hint="Escolha o fuso dos horários do roteiro. Exemplo: America/Sao_Paulo."
+            hint="Escolha o fuso do lugar da viagem (onde os horários do roteiro acontecem). Sua agenda converte automaticamente para o fuso do seu dispositivo."
             error={zoneError}
             required
           >
-            <Input
-              ref={zoneField}
-              list="trip-calendar-zones"
+            <TimeZoneCombobox
+              inputRef={zoneField}
+              options={options}
+              countryZoneIds={countryZoneIds}
+              countryName={trip?.country.name}
               value={timeZone}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={100}
+              query={zoneQuery}
               disabled={change.isPending}
-              onChange={(event) => {
-                setDraftZone(event.target.value);
+              onQueryChange={(nextQuery) => {
+                setZoneQuery(nextQuery);
+                setDraftZone(nextQuery);
+                if (change.isError) change.reset();
+              }}
+              onSelect={(zoneId) => {
+                setDraftZone(zoneId);
+                setZoneQuery(null);
                 if (change.isError) change.reset();
               }}
             />
           </Field>
-          <datalist id="trip-calendar-zones">
-            <option value="UTC" />
-            {timeZones.map((zone) => (
-              <option key={zone} value={zone} />
-            ))}
-          </datalist>
+
+          {isUsingSuggestion && trip?.country.name ? (
+            <p className="text-xs text-text-secondary">
+              Sugerido automaticamente para {trip.country.name}.
+            </p>
+          ) : null}
+
+          {deviceZone && deviceZone !== timeZone.trim() ? (
+            <div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-auto min-h-11 px-2.5 text-xs text-accent-text"
+                disabled={change.isPending}
+                leftIcon={<LocateFixed className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                onClick={() => {
+                  setDraftZone(deviceZone);
+                  setZoneQuery(null);
+                  if (change.isError) change.reset();
+                }}
+              >
+                Usar fuso deste dispositivo
+              </Button>
+            </div>
+          ) : null}
+
+          {conversionExample ? (
+            <div className="flex items-start gap-2.5 rounded-lg border border-border-subtle bg-bg-elevated/60 px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary">
+              <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-text-primary">{conversionExample}</p>
+                <p>
+                  Usado em todas as atividades da viagem; se passar por mais de um fuso, escolha o
+                  do destino principal.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-text-secondary">
+              Usado em todas as atividades da viagem; se passar por mais de um fuso, escolha o do
+              destino principal.
+            </p>
+          )}
+
           <Button
             type="submit"
             className="min-h-11 w-full sm:w-auto"
-            disabled={!isDirty || !timeZone.trim() || change.isPending}
+            disabled={!canSubmit || change.isPending}
             isLoading={change.isPending && change.variables.kind === 'configure'}
             leftIcon={<CalendarPlus size={17} aria-hidden="true" />}
           >
