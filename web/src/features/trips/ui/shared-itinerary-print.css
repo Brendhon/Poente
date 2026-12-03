@@ -1,0 +1,70 @@
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
+body {
+  margin: 0;
+  color: #211a16;
+  background: white;
+  font:
+    11pt/1.4 system-ui,
+    sans-serif;
+}
+
+.shared-itinerary {
+  overflow-wrap: anywhere;
+}
+
+.shared-itinerary :is(h1, h2, h3, p, ul) {
+  margin: 0;
+}
+
+.shared-itinerary-title {
+  margin-bottom: 4mm;
+  font:
+    600 24pt/1.2 Georgia,
+    serif;
+}
+
+.shared-itinerary-day-heading {
+  margin-bottom: 2mm;
+  break-after: avoid;
+  font:
+    600 15pt/1.3 Georgia,
+    serif;
+}
+
+.shared-itinerary ul {
+  display: block;
+  padding: 0;
+  list-style: none;
+}
+
+.shared-itinerary-day {
+  margin-top: 5mm;
+  padding-top: 3mm;
+  border-top: 1px solid #a3958c;
+}
+
+.shared-itinerary-item {
+  break-inside: avoid;
+  padding: 2mm 0;
+}
+
+.shared-itinerary-item + .shared-itinerary-item {
+  border-top: 1px solid #ddd5cf;
+}
+
+.shared-itinerary-item-title {
+  font-weight: 600;
+}
+
+.shared-itinerary-print-hide,
+.shared-itinerary svg {
+  display: none;
+}
+
+.shared-itinerary a {
+  color: inherit;
+}

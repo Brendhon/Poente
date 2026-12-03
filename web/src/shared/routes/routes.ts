@@ -15,6 +15,9 @@ export const ROUTES = {
   savedTravelerEdit: (id: string) => `/profile/saved-travelers/edit/${encodeURIComponent(id)}`,
   tripNew: '/trips/new',
   tripDetailsPattern: '/trips/details/:tripId',
+  tripSharingPattern: '/trips/sharing/:tripId',
+  tripSharing: (id: string) => `/trips/sharing/${encodeURIComponent(id)}`,
+  sharedItinerary: '/roteiro',
   assistant: '/assistant',
   tripDetails: (
     tripId: string,

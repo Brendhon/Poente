@@ -1,4 +1,13 @@
-import { ArrowLeft, Calendar, MapPin, Plus, Settings, UsersRound, Wallet } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  Plus,
+  Settings,
+  Share2,
+  UsersRound,
+  Wallet,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -269,7 +278,14 @@ export function TripWorkspacePage() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+            <Link
+              to={ROUTES.tripSharing(trip.id)}
+              className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
+            >
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Compartilhar roteiro</span>
+            </Link>
             <Link
               to={ROUTES.tripTravelers(trip.id)}
               className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
