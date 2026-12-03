@@ -1,0 +1,1 @@
+Resultado de placesText para {"textQuery":"Orquidário"}: {"unavailable":"A busca de locais no Google Places está indisponível agora."}

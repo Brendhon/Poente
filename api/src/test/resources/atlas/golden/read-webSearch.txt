@@ -1,0 +1,1 @@
+Resultado de webSearch para {"query":"Chuva em março"}: {"summary":"Março tem pouca chuva.","sources":["Guia Recife"]}

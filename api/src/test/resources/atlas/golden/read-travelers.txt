@@ -1,0 +1,1 @@
+Resultado de travelers para {}: [{"name":"Bia","ageGroup":"child","notes":"Alérgica a amendoim","preferredPace":"relaxed","mobilityAccessibility":null,"travelInterests":["praia"],"travelerId":"<id-1>"}]

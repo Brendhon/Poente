@@ -1,0 +1,1 @@
+Resultado de placesNearby para {"activityId":"<id-1>","includedType":"restaurant"}: [{"placeId":"rest-1","displayName":"Restaurante","formattedAddress":"Recife"}]

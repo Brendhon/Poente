@@ -1,0 +1,1 @@
+Resultado de placesText para {"textQuery":"Orquidário"}: [{"placeId":"orq-1","displayName":"Orquidário","formattedAddress":"Petrópolis, RJ"},{"placeId":"cerv-1","displayName":"Cervejaria","formattedAddress":null}]
