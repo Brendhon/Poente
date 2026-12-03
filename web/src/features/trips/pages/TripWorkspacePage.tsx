@@ -20,6 +20,7 @@ import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import type { SharedActivityMove } from '../model/activity-move-summary';
 import { resolveConflictingTitles } from '../model/itinerary-formatters';
 import {
   formatLocalIsoDate,
@@ -45,7 +46,12 @@ export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
   const atlasButton = useOutletContext<ReactNode>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [moveFeedback, setMoveFeedback] = useState<{ date: string; count: number } | null>(null);
+  const [lastMove, setLastMove] = useState<{
+    tripId: string;
+    date: string;
+    activities: SharedActivityMove[];
+  } | null>(null);
+  const moveFeedback = lastMove?.tripId === tripId ? lastMove : null;
   const selectedActivityId = searchParams.get('activity');
 
   const tripQuery = useTripQuery(tripId);
@@ -403,12 +409,6 @@ export function TripWorkspacePage() {
               </dl>
             </section>
           </div>
-          <p role="status" className={moveFeedback ? 'text-sm text-text-secondary' : 'sr-only'}>
-            {moveFeedback &&
-              (moveFeedback.count === 1
-                ? 'Atividade movida.'
-                : `${moveFeedback.count} atividades movidas.`)}
-          </p>
           {view === 'overview' ? (
             <ItineraryOverview
               tripId={trip.id}
@@ -429,8 +429,11 @@ export function TripWorkspacePage() {
                   day={day}
                   days={itinerary.days}
                   currency={itinerary.budget.currency}
-                  onMoved={(date, count) => {
-                    setMoveFeedback({ date, count });
+                  movedActivities={
+                    moveFeedback?.date === day.date ? moveFeedback.activities : undefined
+                  }
+                  onMoved={(date, activities) => {
+                    setLastMove({ tripId: trip.id, date, activities });
                     showView('agenda', date);
                   }}
                   onSelectActivity={handleSelectActivity}

@@ -55,6 +55,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
   const [showCopyField, setShowCopyField] = useState(false);
   const costsCheckbox = useRef<HTMLInputElement>(null);
   const sharingHeading = useRef<HTMLHeadingElement>(null);
+  const copyField = useRef<HTMLInputElement>(null);
   const includeCosts = draftCosts ?? status.includeCosts;
   const hasUnsavedCosts = status.active && includeCosts !== status.includeCosts;
   const queryClient = useQueryClient();
@@ -104,7 +105,11 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
   const url = status.active
     ? new URL(`${ROUTES.sharedItinerary}#${status.token}`, window.location.origin).href
     : '';
-  const nativeShare = typeof navigator.share === 'function';
+  const shareData = { text: 'Veja o roteiro da viagem no Poente.', url };
+  const nativeShare =
+    status.active &&
+    typeof navigator.share === 'function' &&
+    (navigator.canShare?.(shareData) ?? true);
 
   async function copyLink() {
     setShareError('');
@@ -115,6 +120,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     } catch {
       setShowCopyField(true);
       setFeedback('Selecione e copie o endereço do link.');
+      requestAnimationFrame(() => copyField.current?.focus());
     }
   }
 
@@ -122,7 +128,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     setShareError('');
     setFeedback('');
     try {
-      await navigator.share({ text: 'Veja o roteiro da viagem no Poente.', url });
+      await navigator.share(shareData);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         setShareError('O menu de compartilhamento não abriu. Use Copiar link.');
@@ -157,14 +163,55 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
         </div>
         {status.active ? (
           <p className="text-sm text-text-secondary">
-            Qualquer pessoa com o endereço pode consultar o roteiro atualizado.
+            Qualquer pessoa com o link pode consultar o roteiro atualizado.
           </p>
-        ) : wasRevoked ? (
-          <p className="text-sm text-text-secondary">PDFs já salvos continuam disponíveis.</p>
         ) : (
-          <p className="text-sm text-text-secondary">O roteiro está visível apenas para você.</p>
+          <p className="text-sm text-text-secondary">
+            Após a ativação, qualquer pessoa com o link poderá consultar o roteiro.
+          </p>
         )}
-        {status.active ? (
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            ref={costsCheckbox}
+            checked={includeCosts}
+            disabled={changeSharing.isPending}
+            onChange={(event) => {
+              setDraftCosts(event.target.checked);
+              setFeedback('');
+              setShowCopyField(false);
+              setShareError('');
+              changeSharing.reset();
+            }}
+            className="size-5 shrink-0 accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+          />
+          Incluir custos
+        </label>
+        {hasUnsavedCosts ? (
+          <p className="text-sm text-text-secondary">
+            Salve a visibilidade dos custos para compartilhar com esta prévia.
+          </p>
+        ) : null}
+        {!status.active || hasUnsavedCosts ? (
+          <div className="space-y-2">
+            <Button
+              isLoading={changeSharing.isPending && !revokeOpen}
+              disabled={!preview.isSuccess}
+              onClick={() => save(includeCosts)}
+            >
+              {status.active
+                ? 'Salvar visibilidade dos custos'
+                : wasRevoked
+                  ? 'Ativar novo link'
+                  : 'Ativar link'}
+            </Button>
+            {sharingFailed && !revokeOpen ? (
+              <p role="alert" className="text-sm text-danger">
+                Não foi possível salvar o compartilhamento. Tente novamente.
+              </p>
+            ) : null}
+          </div>
+        ) : (
           <div className="flex flex-col flex-wrap gap-2 sm:flex-row">
             {nativeShare ? (
               <Button
@@ -192,11 +239,12 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               Abrir página pública <span className="sr-only">(nova aba)</span>
             </a>
           </div>
-        ) : null}
-        {showCopyField ? (
+        )}
+        {showCopyField && status.active && !hasUnsavedCosts ? (
           <label className="block space-y-1 text-sm">
             <span>Endereço do link</span>
             <input
+              ref={copyField}
               value={url}
               readOnly
               onFocus={(event) => event.currentTarget.select()}
@@ -246,26 +294,6 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
         <h2 id="sharing-preview-heading" className="font-display text-lg font-semibold">
           Prévia do roteiro
         </h2>
-        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
-          <input
-            type="checkbox"
-            ref={costsCheckbox}
-            checked={includeCosts}
-            disabled={changeSharing.isPending}
-            onChange={(event) => {
-              setDraftCosts(event.target.checked);
-              setFeedback('');
-              changeSharing.reset();
-            }}
-            className="size-5 shrink-0 accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
-          />
-          Incluir custos
-        </label>
-        {hasUnsavedCosts ? (
-          <p className="text-sm text-text-secondary">
-            A mudança está na prévia. Salve para aplicá-la ao link ativo.
-          </p>
-        ) : null}
         {preview.isPending ? (
           <SharedItineraryLoading />
         ) : preview.isError ? (
@@ -277,31 +305,6 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
         ) : (
           <SharedItineraryDocument itinerary={preview.data} embedded compact />
         )}
-        {!status.active || hasUnsavedCosts ? (
-          <div className="space-y-2 border-t border-border-subtle pt-4">
-            {!status.active ? (
-              <p className="text-sm text-text-secondary">
-                Após a ativação, qualquer pessoa com o endereço pode consultar o roteiro.
-              </p>
-            ) : null}
-            <Button
-              isLoading={changeSharing.isPending && !revokeOpen}
-              disabled={!preview.isSuccess}
-              onClick={() => save(includeCosts)}
-            >
-              {status.active
-                ? 'Salvar visibilidade dos custos'
-                : wasRevoked
-                  ? 'Ativar novo link'
-                  : 'Ativar link'}
-            </Button>
-            {sharingFailed && !revokeOpen ? (
-              <p role="alert" className="text-sm text-danger">
-                Não foi possível salvar o compartilhamento. Tente novamente.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
       </section>
     </>
   );

@@ -1,0 +1,75 @@
+import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
+import { formatActivityTimeRange, formatItineraryDayHeading } from './itinerary-formatters';
+
+export interface SharedActivityMove {
+  title: string;
+  sourceDate: string;
+  destinationDate: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+type MeetingActivity = Pick<
+  ActivityDto,
+  'title' | 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'place'
+>;
+
+export function getMeetingPointGroups(days: ItineraryDayDto[], moves: SharedActivityMove[]) {
+  const destinations = new Set(moves.map((move) => move.destinationDate));
+  const seen = new Set<string>();
+  const orderedDays = [
+    ...days.filter((day) => destinations.has(day.date)),
+    ...days.filter((day) => !destinations.has(day.date)),
+  ];
+
+  return orderedDays.flatMap((day) => {
+    const activities = [
+      ...day.timedItems.map(({ activity }) => activity),
+      ...day.untimedItems,
+      ...day.banners.filter((activity) => activity.startDate === day.date),
+    ].filter((activity) => {
+      if (seen.has(activity.id)) return false;
+      seen.add(activity.id);
+      return true;
+    });
+    return activities.length ? [{ date: day.date, activities }] : [];
+  });
+}
+
+function formatHours(start: string | null, end: string | null) {
+  return !start && end ? `Até ${end}` : formatActivityTimeRange(start, end);
+}
+
+export function formatActivityMoveSummary(
+  moves: SharedActivityMove[],
+  meetingPoint?: MeetingActivity & { date: string },
+) {
+  const lines = moves
+    .slice()
+    .sort(
+      (a, b) =>
+        a.sourceDate.localeCompare(b.sourceDate) ||
+        a.destinationDate.localeCompare(b.destinationDate) ||
+        (a.startTime ?? '24:00').localeCompare(b.startTime ?? '24:00') ||
+        a.title.localeCompare(b.title, 'pt-BR'),
+    )
+    .map(({ title, sourceDate, destinationDate, startTime, endTime }) => {
+      const from = formatItineraryDayHeading(sourceDate).fullLabel;
+      const to = formatItineraryDayHeading(destinationDate).fullLabel;
+      return `• ${title}: de ${from} para ${to} · ${formatHours(startTime, endTime)}`;
+    });
+
+  if (meetingPoint) {
+    const { title, date, startDate, endDate, startTime, endTime, place } = meetingPoint;
+    const endTimeOnMeetingDay = startDate === endDate ? endTime : null;
+    const details = [
+      title,
+      formatItineraryDayHeading(date).fullLabel,
+      startTime || endTimeOnMeetingDay ? formatHours(startTime, endTimeOnMeetingDay) : null,
+      place?.formattedAddress,
+    ].filter(Boolean);
+    lines.push('', `Ponto de encontro: ${details.join(' · ')}`);
+  }
+
+  return ['Mudança no roteiro', ...lines].join('\n');
+}

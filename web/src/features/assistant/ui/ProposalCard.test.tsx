@@ -27,6 +27,18 @@ function activityItem(id: string, title: string): ProposalItem {
   };
 }
 
+function moveItem(id: string, title: string, status: ProposalItem['status']): ProposalItem {
+  return {
+    id,
+    status,
+    preview: {
+      command: { action: 'moveActivities' },
+      before: { title, startDate: '2027-04-12', startTime: '09:00:00', endTime: '11:00:00' },
+      after: { destinationDate: '2027-04-13', conflicts: [] },
+    },
+  };
+}
+
 const card: ProposalBlock = {
   type: 'proposal',
   id: 'p1',
@@ -130,6 +142,56 @@ describe('ProposalCard', () => {
     renderAtPath(<ProposalCard card={card} conversationId="c1" tripId="t1" />);
     await userEvent.click(screen.getByRole('button', { name: 'Recusar todas' }));
     expect(await screen.findByText(/A proposta mudou/)).toBeInTheDocument();
+  });
+
+  it('shares only the activities confirmed by the latest decision', async () => {
+    const beach = moveItem('beach', 'Praia', 'pending');
+    const lookout = moveItem('lookout', 'Mirante', 'pending');
+    const lunch = moveItem('lunch', 'Almoço', 'confirmed');
+    const moveCard = { ...card, items: [beach, lookout, lunch] };
+    const calls = mockApi(({ method }) => [
+      200,
+      method === 'POST'
+        ? {
+            ...moveCard,
+            revision: 2,
+            items: [{ ...beach, status: 'confirmed' }, lookout, lunch],
+          }
+        : { days: [] },
+    ]);
+    const user = userEvent.setup();
+    renderAtPath(<ProposalCard card={moveCard} conversationId="c1" tripId="t1" />);
+
+    expect(screen.queryByRole('button', { name: 'Compartilhar alteração' })).toBeNull();
+    const row = screen.getByText('Praia').closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Confirmar' }));
+    const trigger = await screen.findByRole('button', { name: 'Compartilhar alteração' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Compartilhar alteração' });
+    const message = within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Mensagem' });
+    expect(message.value).toContain(
+      'Praia: de segunda-feira, 12 de abril para terça-feira, 13 de abril · 09:00 – 11:00',
+    );
+    expect(message.value).not.toMatch(/Mirante|Almoço/);
+    await user.click(within(dialog).getByRole('button', { name: 'Copiar alteração' }));
+    expect(await navigator.clipboard.readText()).toBe(message.value);
+    expect(calls.map(({ url }) => url)).toEqual([
+      '/assistant/proposals/p1/decisions',
+      '/trips/t1/itinerary',
+    ]);
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([409, 500])('does not offer sharing after a %s decision', async (status) => {
+    const beach = moveItem('beach', 'Praia', 'pending');
+    const moveCard = { ...card, items: [beach] };
+    mockApi(() => [status, { ...moveCard, revision: 2 }]);
+    renderAtPath(<ProposalCard card={moveCard} conversationId="c1" tripId="t1" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await screen.findByText(/A proposta mudou|Algo deu errado/);
+    expect(screen.queryByRole('button', { name: 'Compartilhar alteração' })).toBeNull();
   });
 
   it('deletes a trip only through its dedicated confirmation', async () => {

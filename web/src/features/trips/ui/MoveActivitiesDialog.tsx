@@ -7,6 +7,7 @@ import { Button, Field, Select } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { tripKeys } from '../hooks/trip-query-keys';
 import { useActivityMovePreview, useMoveActivitiesMutation } from '../hooks/useActivitiesQueries';
+import type { SharedActivityMove } from '../model/activity-move-summary';
 import {
   formatActivityTimeRange,
   formatItineraryDayHeading,
@@ -17,7 +18,7 @@ interface MoveActivitiesProps {
   tripId: string;
   day: ItineraryDayDto;
   days: ItineraryDayDto[];
-  onMoved: (date: string, count: number) => void;
+  onMoved: (date: string, moves: SharedActivityMove[]) => void;
 }
 
 const checkboxClass =
@@ -44,9 +45,9 @@ export function MoveActivitiesDialog(props: MoveActivitiesProps) {
       {open ? (
         <MoveActivitiesContent
           {...props}
-          onMoved={(date, count) => {
+          onMoved={(date, moves) => {
             setOpen(false);
-            props.onMoved(date, count);
+            props.onMoved(date, moves);
           }}
         />
       ) : null}
@@ -109,7 +110,16 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
         acceptOverlaps,
       });
       movedSuccessfully.current = true;
-      onMoved(destinationDate, moved.length);
+      onMoved(
+        destinationDate,
+        moved.map(({ title, startDate, startTime, endTime }) => ({
+          title,
+          sourceDate: selection.sourceDate,
+          destinationDate: startDate,
+          startTime,
+          endTime,
+        })),
+      );
     } catch (error) {
       const parsed = readApiError(error);
       const stale = parsed.kind === 'api' && parsed.code === 'ACTIVITY_MOVE_PREVIEW_STALE';

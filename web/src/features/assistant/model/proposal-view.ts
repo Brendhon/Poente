@@ -1,6 +1,7 @@
 import { format, isValid, parseISO } from 'date-fns';
-import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ptBR } from 'date-fns/locale';
+import type { SharedActivityMove } from '@/features/trips';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
 
 export const ACTION_LABELS: Record<ProposalAction, string> = {
@@ -283,6 +284,41 @@ export function itemTitle(item: ProposalItem): string {
 export function moveConflicts(item: ProposalItem): string[] {
   const conflicts = item.preview.after?.conflicts;
   return Array.isArray(conflicts) ? conflicts.map(String) : [];
+}
+
+export function confirmedActivityMoves(
+  card: ProposalBlock,
+  itemIds: string[],
+): SharedActivityMove[] {
+  return card.items.flatMap(({ id, status, preview }) => {
+    if (
+      status !== 'confirmed' ||
+      preview.command.action !== 'moveActivities' ||
+      !itemIds.includes(id)
+    ) {
+      return [];
+    }
+
+    const { title, startDate, startTime, endTime } = preview.before ?? {};
+    const destinationDate = preview.after?.destinationDate;
+    if (
+      typeof title !== 'string' ||
+      typeof startDate !== 'string' ||
+      typeof destinationDate !== 'string'
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        title,
+        sourceDate: startDate,
+        destinationDate,
+        startTime: typeof startTime === 'string' ? startTime.slice(0, 5) : null,
+        endTime: typeof endTime === 'string' ? endTime.slice(0, 5) : null,
+      },
+    ];
+  });
 }
 
 export function pendingItems(card: ProposalBlock): ProposalItem[] {

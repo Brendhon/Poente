@@ -4,6 +4,7 @@ import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Card, CardContent, CardHeader, cn } from '@/shared/ui';
 import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
+import type { SharedActivityMove } from '../model/activity-move-summary';
 import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
 import {
   formatActivityTimeRange,
@@ -16,13 +17,15 @@ import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 import { ActivityStatusBadge, ActivityStatusMenu } from './ActivityStatus';
 import { MoveActivitiesDialog } from './MoveActivitiesDialog';
+import { ShareActivityMoveDialog } from './ShareActivityMoveDialog';
 
 export interface ItineraryDaySectionProps {
   tripId: string;
   day: ItineraryDayDto;
   days: ItineraryDayDto[];
   currency: string;
-  onMoved: (date: string, count: number) => void;
+  movedActivities?: SharedActivityMove[];
+  onMoved: (date: string, moves: SharedActivityMove[]) => void;
   onSelectActivity: (activityId: string) => void;
 }
 
@@ -62,6 +65,7 @@ export function ItineraryDaySection({
   day,
   days,
   currency,
+  movedActivities,
   onMoved,
   onSelectActivity,
 }: ItineraryDaySectionProps) {
@@ -144,6 +148,23 @@ export function ItineraryDaySection({
                 <span>Adicionar neste dia</span>
               </Link>
             </div>
+          </div>
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-x-4 gap-y-2',
+              !movedActivities?.length && 'sr-only',
+            )}
+          >
+            <p role="status" className="text-sm text-text-secondary">
+              {movedActivities?.length === 1
+                ? 'Atividade movida.'
+                : movedActivities?.length
+                  ? `${movedActivities.length} atividades movidas.`
+                  : ''}
+            </p>
+            {movedActivities?.length ? (
+              <ShareActivityMoveDialog tripId={tripId} moves={movedActivities} />
+            ) : null}
           </div>
         </CardHeader>
 

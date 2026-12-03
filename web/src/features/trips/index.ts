@@ -6,4 +6,6 @@ export { usePlaceDetailsQuery } from './hooks/usePlaceQueries';
 export { formatPlacePriceLevel, toSafeExternalHref } from './model/itinerary-formatters';
 export { PlacePhotoCarousel } from './ui/PlacePhotoCarousel';
 export { TripCard } from './ui/TripCard';
+export { ShareActivityMoveDialog } from './ui/ShareActivityMoveDialog';
+export type { SharedActivityMove } from './model/activity-move-summary';
 export type { TripDto } from './api/trips-api';
