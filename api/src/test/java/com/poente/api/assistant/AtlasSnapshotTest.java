@@ -17,13 +17,14 @@ class AtlasSnapshotTest {
     void favorsRequestedDayAndIncludesOnlyUsefulProfileFields() {
         var profiles = mock(UserProfileRepository.class);
         var activities = mock(ActivityRepository.class);
+        var expenses = mock(TripExpenseRepository.class);
         var trips = mock(TripRepository.class);
         var id = UUID.randomUUID();
         var owner = UUID.randomUUID();
         var monday = LocalDate.of(2030, 6, 3);
         var now = Instant.parse("2030-06-01T12:00:00Z");
         var snapshot =
-                new AtlasSnapshot(trips, activities, profiles, mock(TripTravelerRepository.class), Clock.fixed(now, ZoneOffset.UTC));
+                new AtlasSnapshot(trips, activities, expenses, profiles, mock(TripTravelerRepository.class), Clock.fixed(now, ZoneOffset.UTC));
         assertThat(snapshot.build(owner, null, "Olá")).isEmpty();
         when(profiles.findByUserId(owner))
                 .thenReturn(
@@ -95,6 +96,7 @@ class AtlasSnapshotTest {
     @Test
     void focusLeadsTheAgendaAndIsCheckedAgainstTheTrip() {
         var activities = mock(ActivityRepository.class);
+        var expenses = mock(TripExpenseRepository.class);
         var trips = mock(TripRepository.class);
         var id = UUID.randomUUID();
         var owner = UUID.randomUUID();
@@ -104,6 +106,7 @@ class AtlasSnapshotTest {
                 new AtlasSnapshot(
                         trips,
                         activities,
+                        expenses,
                         mock(UserProfileRepository.class),
                         mock(TripTravelerRepository.class),
                         Clock.fixed(now, ZoneOffset.UTC));
@@ -161,6 +164,80 @@ class AtlasSnapshotTest {
                                         UUID.randomUUID(),
                                         id,
                                         new AtlasSnapshot.Focus(day, null)));
+    }
+
+    @Test
+    void includesGeneralExpensesInBudgetAndSnapshot() {
+        var activities = mock(ActivityRepository.class);
+        var expenses = mock(TripExpenseRepository.class);
+        var trips = mock(TripRepository.class);
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        var day = LocalDate.of(2030, 6, 3);
+        var now = Instant.parse("2030-06-01T12:00:00Z");
+        var snapshot =
+                new AtlasSnapshot(
+                        trips,
+                        activities,
+                        expenses,
+                        mock(UserProfileRepository.class),
+                        mock(TripTravelerRepository.class),
+                        Clock.fixed(now, ZoneOffset.UTC));
+        when(trips.findByIdAndOwner(id, owner))
+                .thenReturn(
+                        Optional.of(
+                                new Trip(
+                                        id,
+                                        owner,
+                                        "Petrópolis",
+                                        null,
+                                        new TripCountry("BR", "Brasil"),
+                                        List.of("Petrópolis"),
+                                        day,
+                                        day.plusDays(4),
+                                        new TripProfile(2, null, null, null, List.of(), null),
+                                        now,
+                                        now,
+                                        "BRL")));
+        when(activities.findAllByTripId(id))
+                .thenReturn(
+                        List.of(
+                                new Activity(
+                                        UUID.randomUUID(),
+                                        id,
+                                        ActivityType.LEISURE,
+                                        null,
+                                        "Museu",
+                                        null,
+                                        day,
+                                        day,
+                                        null,
+                                        null,
+                                        null,
+                                        ActivityStatus.CHOSEN,
+                                        now,
+                                        now,
+                                        new java.math.BigDecimal("100.00"))));
+        when(expenses.findAllByTripId(id))
+                .thenReturn(
+                        List.of(
+                                new TripExpense(
+                                        UUID.randomUUID(),
+                                        id,
+                                        "Combustível e pedágios",
+                                        ActivityType.TRANSPORTATION,
+                                        new java.math.BigDecimal("200.00"),
+                                        null,
+                                        now,
+                                        now)));
+
+        String result = snapshot.build(owner, id, "Quanto já registramos?");
+        assertThat(result)
+                .contains(
+                        "total de custos registrados=300.00 BRL",
+                        "média registrada por viajante=150.00 BRL",
+                        "custos gerais:",
+                        "- Combustível e pedágios [transportation] 200.00");
     }
 
     private static Activity activity(UUID trip, String title, LocalDate date, Instant now) {

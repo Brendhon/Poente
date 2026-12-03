@@ -16,7 +16,8 @@ class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
             Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation", "tripDraft",
                     "tripDraftWithTravelers", "miranteLastDayProposal", "placedActivity",
-                    "travelerProposal", "bookedProposal", "reuseGroupPreview", "costProposed");
+                    "travelerProposal", "bookedProposal", "reuseGroupPreview", "costProposed",
+                    "transportCostProposed", "expenseProposed");
 
     @Test
     void liveChecksKnowEveryReplyBlock() {

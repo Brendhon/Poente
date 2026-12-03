@@ -30,7 +30,8 @@ export const ACTIVITY_CATEGORIES: readonly ActivityCategoryMeta[] = [
   {
     value: 'transportation',
     label: 'Transporte',
-    description: 'Voos, aeroportos, trens, traslados, aluguel de carro e estacionamento.',
+    description:
+      'Voos, viagens de carro, ônibus, aeroportos, trens, traslados, aluguel e estacionamento.',
     badgeVariant: 'transportation',
     subTypes: [
       { value: 'airport', label: 'Aeroporto' },

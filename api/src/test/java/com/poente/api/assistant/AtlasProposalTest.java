@@ -1045,4 +1045,118 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(updatedHelena.preferredPace()).isEqualTo("balanced");
         assertThat(updatedHelena.travelInterests()).containsExactly("culture");
     }
+
+    @Test
+    void createActivityAcceptsCostAndStatusAndGeneralExpensesMaintainAtlasParity() {
+        var c = store.create(owner.id(), null).id();
+        UUID tripId = proposeTrip(c);
+
+        var transportCard = offer(
+                c,
+                """
+                [{"action":"createActivity","args":{"title":"Viagem de carro: Borda da Mata → Petrópolis","type":"TRANSPORTATION","startDate":"2027-03-10","endDate":"2027-03-10","startTime":"05:00","endTime":"10:30","status":"quoted","cost":{"amount":"320.00","currency":"BRL"},"notes":"Ida — combustível e pedágios"}}]
+                """);
+        var transportItem = transportCard.items().getFirst();
+        assertThat(transportItem.preview().after().at("/cost/amount").asString()).isEqualTo("320.00");
+        assertThat(transportItem.preview().after().at("/status").asString()).isEqualTo("QUOTED");
+        proposals.decide(principal(), transportCard.id(), decision(transportCard, "confirm", transportItem), false);
+
+        var createdItinerary = itinerary.execute(principal(), tripId);
+        assertThat(createdItinerary.budget().total()).isEqualTo("320.00");
+        var createdActivity = createdItinerary.days().getFirst().timedItems().getFirst().activity();
+        assertThat(createdActivity.type()).isEqualTo(ActivityType.TRANSPORTATION);
+        assertThat(createdActivity.status()).isEqualTo(ActivityStatus.QUOTED);
+        assertThat(createdActivity.costAmount()).isEqualByComparingTo("320.00");
+
+        var expenseCard = offer(
+                c,
+                """
+                [{"action":"createExpense","args":{"title":"Combustível e pedágios internos","category":"TRANSPORTATION","cost":{"amount":"180.00","currency":"BRL"},"notes":"Deslocamentos na cidade"}}]
+                """);
+        var expenseItem = expenseCard.items().getFirst();
+        assertThat(expenseItem.preview().after().at("/title").asString()).isEqualTo("Combustível e pedágios internos");
+        assertThat(expenseItem.preview().after().at("/category").asString()).isEqualTo("TRANSPORTATION");
+        assertThat(expenseItem.preview().after().at("/cost/amount").asString()).isEqualTo("180.00");
+        proposals.decide(principal(), expenseCard.id(), decision(expenseCard, "confirm", expenseItem), false);
+
+        var afterExpense = itinerary.execute(principal(), tripId);
+        assertThat(afterExpense.budget().total()).isEqualTo("500.00");
+        assertThat(afterExpense.expenses()).singleElement().satisfies(e -> {
+            assertThat(e.title()).isEqualTo("Combustível e pedágios internos");
+            assertThat(e.costAmount()).isEqualByComparingTo("180.00");
+        });
+        UUID expenseId = afterExpense.expenses().getFirst().id();
+
+        @SuppressWarnings("unchecked")
+        var readExpenses = (List<Map<String, Object>>) actions.read(
+                principal(),
+                tripId,
+                new AtlasActions.Command(AtlasActions.Capability.expenses, json.createObjectNode()));
+        assertThat(readExpenses).singleElement().satisfies(row -> {
+            assertThat(row.get("expenseId")).isEqualTo(expenseId);
+            assertThat(row.get("title")).isEqualTo("Combustível e pedágios internos");
+        });
+
+        var editExpenseCard = offer(
+                c,
+                """
+                [{"action":"updateExpense","args":{"expenseId":"%s","cost":{"amount":"220.00","currency":"BRL"}}}]
+                """.formatted(expenseId));
+        var editItem = editExpenseCard.items().getFirst();
+        assertThat(editItem.preview().before().at("/cost/amount").asString()).isEqualTo("180.00");
+        assertThat(editItem.preview().after().at("/cost/amount").asString()).isEqualTo("220.00");
+        proposals.decide(principal(), editExpenseCard.id(), decision(editExpenseCard, "confirm", editItem), false);
+        assertThat(itinerary.execute(principal(), tripId).budget().total()).isEqualTo("540.00");
+
+        var deleteExpenseCard = offer(
+                c,
+                """
+                [{"action":"deleteExpense","args":{"expenseId":"%s"}}]
+                """.formatted(expenseId));
+        proposals.decide(
+                principal(),
+                deleteExpenseCard.id(),
+                decision(deleteExpenseCard, "confirm", deleteExpenseCard.items().getFirst()),
+                false);
+        var afterDelete = itinerary.execute(principal(), tripId);
+        assertThat(afterDelete.expenses()).isEmpty();
+        assertThat(afterDelete.budget().total()).isEqualTo("320.00");
+
+        // Deleting an expense before confirmation turns a pending updateExpense proposal unavailable.
+        var otherConv = store.create(owner.id(), null).id();
+        var otherTrip = proposeTrip(otherConv);
+        var pendingCreate = offer(
+                otherConv,
+                """
+                [{"action":"createExpense","args":{"title":"Seguro viagem","category":"OTHER","cost":{"amount":"95.00","currency":"BRL"}}}]
+                """);
+        proposals.decide(
+                principal(),
+                pendingCreate.id(),
+                decision(pendingCreate, "confirm", pendingCreate.items().getFirst()),
+                false);
+        UUID otherExpenseId = itinerary.execute(principal(), otherTrip).expenses().getFirst().id();
+        var staleEdit = offer(
+                otherConv,
+                """
+                [{"action":"updateExpense","args":{"expenseId":"%s","cost":{"amount":"110.00","currency":"BRL"}}}]
+                """.formatted(otherExpenseId));
+        var deleteOther = offer(
+                otherConv,
+                """
+                [{"action":"deleteExpense","args":{"expenseId":"%s"}}]
+                """.formatted(otherExpenseId));
+        proposals.decide(
+                principal(),
+                deleteOther.id(),
+                decision(deleteOther, "confirm", deleteOther.items().getFirst()),
+                false);
+        var staleOutcome = proposals.decide(
+                principal(),
+                staleEdit.id(),
+                decision(staleEdit, "confirm", staleEdit.items().getFirst()),
+                false);
+        assertThat(staleOutcome.stale()).isTrue();
+        assertThat(((Card) staleOutcome.result()).items().getFirst().status()).isEqualTo("unavailable");
+    }
 }

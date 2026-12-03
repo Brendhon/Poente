@@ -127,6 +127,8 @@ public class AtlasPlanner {
                     | DateTimeException
                     | ActivityNotFoundException
                     | InvalidActivityException
+                    | TripExpenseNotFoundException
+                    | InvalidTripExpenseException
                     | InvalidTripException
                     | com.poente.api.trips.domain.SavedTravelerNotFoundException
                     | com.poente.api.trips.domain.TripNotFoundException
@@ -468,6 +470,10 @@ public class AtlasPlanner {
                         case createActivity -> UUID.randomUUID().toString();
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
+                                        .toString();
+                        case createExpense -> "createExpense:" + UUID.randomUUID();
+                        case updateExpense, deleteExpense ->
+                                UUID.fromString(cmd.args().required("expenseId").asString())
                                         .toString();
                         case addTraveler -> "addTraveler:" + UUID.randomUUID();
                         case reuseTraveler ->

@@ -9,12 +9,12 @@ interface Props {
 
 export function DayJumpNav({ days, selected, onSelect }: Props) {
   return (
-    <nav aria-label="Dias do roteiro" className="min-w-0 lg:sticky lg:top-20">
+    <nav aria-label="Dias do roteiro" className="min-w-0 @4xl:sticky @4xl:top-20">
       <select
         aria-label="Selecionar dia"
         value={selected}
         onChange={(event) => onSelect(event.target.value)}
-        className="min-h-11 w-full rounded-xl border border-border-subtle bg-bg-surface px-3 lg:hidden"
+        className="min-h-11 w-full rounded-xl border border-border-subtle bg-bg-surface px-3 @4xl:hidden"
       >
         {days.map((day) => (
           <option key={day.date} value={day.date}>
@@ -23,7 +23,7 @@ export function DayJumpNav({ days, selected, onSelect }: Props) {
           </option>
         ))}
       </select>
-      <div className="hidden max-h-[75dvh] space-y-1 overflow-y-auto rounded-xl border border-border-subtle bg-bg-surface p-2 lg:block">
+      <div className="hidden max-h-[75dvh] space-y-1 overflow-y-auto rounded-xl border border-border-subtle bg-bg-surface p-2 @4xl:block">
         {days.map((day) => (
           <button
             key={day.date}
@@ -32,10 +32,12 @@ export function DayJumpNav({ days, selected, onSelect }: Props) {
             onClick={() => onSelect(day.date)}
             className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm hover:bg-bg-elevated aria-[current=date]:bg-accent-soft aria-[current=date]:text-accent-text"
           >
-            <span>
+            <span className="min-w-0 truncate">
               Dia {day.dayNumber} · {formatItineraryDayHeading(day.date).shortLabel}
             </span>
-            {day.hasTimeConflicts && <span className="text-xs text-warning">Conflito</span>}
+            {day.hasTimeConflicts && (
+              <span className="shrink-0 text-xs text-warning">Conflito</span>
+            )}
           </button>
         ))}
       </div>

@@ -189,4 +189,59 @@ describe('readableDates', () => {
     expect(readableDates('Passeio às 09:00')).toBe('Passeio às 09:00');
     expect(readableDates('2027-02-31')).toBe('2027-02-31');
   });
+
+  it('describes createExpense, updateExpense, and deleteExpense changes', () => {
+    const createExpense = item({
+      command: { action: 'createExpense' },
+      before: {},
+      after: {
+        title: 'Combustível e pedágios',
+        category: 'TRANSPORTATION',
+        cost: { amount: '640.00', currency: 'BRL' },
+        notes: 'Onix 1.0',
+      },
+    });
+    expect(itemTitle(createExpense)).toBe('Combustível e pedágios');
+    expect(describeChanges(createExpense)).toEqual([
+      { label: 'Categoria', after: 'Transporte' },
+      { label: 'Notas', after: 'Onix 1.0' },
+      { label: 'Valor', after: expect.stringMatching(/R\$\s*640,00 \(BRL\)/) },
+    ]);
+
+    const updateExpense = item({
+      command: { action: 'updateExpense' },
+      before: {
+        title: 'Combustível e pedágios',
+        category: 'TRANSPORTATION',
+        cost: { amount: '535.00', currency: 'BRL' },
+      },
+      after: {
+        title: 'Combustível e pedágios',
+        category: 'TRANSPORTATION',
+        cost: { amount: '640.00', currency: 'BRL' },
+      },
+    });
+    expect(describeChanges(updateExpense)).toEqual([
+      {
+        label: 'Valor',
+        before: expect.stringMatching(/R\$\s*535,00 \(BRL\)/),
+        after: expect.stringMatching(/R\$\s*640,00 \(BRL\)/),
+      },
+    ]);
+
+    const deleteExpense = item({
+      command: { action: 'deleteExpense' },
+      before: {
+        title: 'Seguro viagem',
+        category: 'OTHER',
+        cost: { amount: '95.00', currency: 'BRL' },
+      },
+      after: {},
+    });
+    expect(itemTitle(deleteExpense)).toBe('Seguro viagem');
+    expect(describeChanges(deleteExpense)).toEqual([
+      { label: 'Categoria', after: 'Outro' },
+      { label: 'Valor', after: expect.stringMatching(/R\$\s*95,00 \(BRL\)/) },
+    ]);
+  });
 });

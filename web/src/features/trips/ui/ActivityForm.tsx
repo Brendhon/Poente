@@ -180,7 +180,7 @@ export function ActivityForm({
     <>
       <form
         noValidate
-        className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-8"
+        className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-8"
         onSubmit={handleSubmit(
           async (values) => {
             if (!isSubmitting && !isResolvingPlace) {

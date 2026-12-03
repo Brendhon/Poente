@@ -85,6 +85,12 @@ class TripSharingIntegrationTest {
                          "cost":{"amount":"24.50","currency":"EUR"}}
                         """))
                 .andExpect(status().isCreated());
+        mvc.perform(post(trip + "/expenses").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Combustível e pedágios","category":"transportation",
+                         "cost":{"amount":"75.50","currency":"EUR"},"notes":"Ida e volta"}
+                        """))
+                .andExpect(status().isCreated());
 
         JsonNode draft = body(mvc.perform(get(sharing + "/preview").param("includeCosts", "true")
                         .header(HttpHeaders.AUTHORIZATION, owner))
@@ -106,6 +112,7 @@ class TripSharingIntegrationTest {
                 .andExpect(jsonPath("$.days[0].timed[0].costAmount").doesNotExist())
                 .andExpect(jsonPath("$.days[0].timed[0].notes").doesNotExist())
                 .andExpect(jsonPath("$.budget").doesNotExist())
+                .andExpect(jsonPath("$.expenses").doesNotExist())
                 .andExpect(jsonPath("$.description").doesNotExist())
                 .andExpect(jsonPath("$.profile").doesNotExist())
                 .andExpect(jsonPath("$.travelers").doesNotExist())
@@ -117,9 +124,12 @@ class TripSharingIntegrationTest {
                         """))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").value(token));
         var published = body(publicRead(token).andExpect(status().isOk())
-                .andExpect(jsonPath("$.budget.total").value("24.50"))
+                .andExpect(jsonPath("$.budget.total").value("100.00"))
                 .andExpect(jsonPath("$.budget.averagePerTraveler").doesNotExist())
                 .andExpect(jsonPath("$.days[0].timed[0].costAmount").value("24.50"))
+                .andExpect(jsonPath("$.expenses[0].title").value("Combustível e pedágios"))
+                .andExpect(jsonPath("$.expenses[0].category").value("transportation"))
+                .andExpect(jsonPath("$.expenses[0].costAmount").value("75.50"))
                 .andReturn());
         assertThat(published).isEqualTo(draft);
 

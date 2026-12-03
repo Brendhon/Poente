@@ -49,7 +49,7 @@ export function ActivityDayAgenda({ tripId, date, activityId }: Props) {
                   item.endTime &&
                   ` · ${item.endTime}`}
               </p>
-              <p className="break-words">{item.title}</p>
+              <p className="wrap-anywhere">{item.title}</p>
               {item.id === activityId && (
                 <span className="text-xs text-accent-text">Em edição</span>
               )}

@@ -124,7 +124,7 @@ export function AtlasTripLayout() {
                   leftIcon={
                     <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
                   }
-                  className="w-full px-3 sm:w-auto"
+                  className="px-3"
                   onClick={panel.open}
                 >
                   Planejar com Atlas

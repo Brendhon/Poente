@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api/http-client';
+import type { ActivityType } from './activities-api';
 
 export type TripSharingStatus =
   { active: false; includeCosts: false } | { active: true; token: string; includeCosts: boolean };
@@ -11,6 +12,13 @@ export interface SharedItineraryItem {
   endTime?: string;
   place?: { id: string; name: string; address: string | null };
   costAmount?: string;
+}
+
+export interface SharedItineraryExpense {
+  title: string;
+  category: ActivityType;
+  costAmount: string;
+  notes?: string | null;
 }
 
 export interface SharedItinerary {
@@ -26,6 +34,7 @@ export interface SharedItinerary {
     untimed: SharedItineraryItem[];
   }[];
   budget?: { currency: string; total: string };
+  expenses?: SharedItineraryExpense[];
 }
 
 const sharingPath = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/sharing`;

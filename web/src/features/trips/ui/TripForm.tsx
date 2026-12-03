@@ -307,7 +307,7 @@ export function TripForm({
           }}
         />
 
-        <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-8">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
           <div className="min-w-0 space-y-5">
             <Field
               label="Nome da viagem"
@@ -404,7 +404,7 @@ export function TripForm({
               htmlFor={`${idPrefix}-defaultCurrency`}
               hint={
                 mode === 'edit'
-                  ? 'A moeda pode mudar enquanto todas as atividades estiverem sem custo.'
+                  ? 'A moeda pode mudar enquanto não houver custos registrados nas atividades nem nos custos gerais.'
                   : undefined
               }
               error={errors.defaultCurrency?.message}

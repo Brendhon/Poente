@@ -153,7 +153,8 @@ final class AtlasLiveChecks {
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
-                    "budgetReply", "costProposed", "costQuestion", "costRejected");
+                    "budgetReply", "costProposed", "transportCostProposed", "expenseProposed",
+                    "costQuestion", "costRejected");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -306,6 +307,27 @@ final class AtlasLiveChecks {
                         && items.size() == 1 && preview.at("/command/action").asString("").equals("updateActivity")
                         && preview.at("/command/args/activityId").asString("").equals(f.ref(step.targets().getFirst()).toString())
                         && preview.at("/after/cost/amount").asString("").equals("185.50")
+                        && preview.at("/after/cost/currency").asString("").equals("BRL");
+            }
+            case "transportCostProposed" -> {
+                var items = block(reply, "proposal").path("items");
+                var preview = items.path(0).path("preview");
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && preview.at("/command/action").asString("").equals("createActivity")
+                        && preview.at("/after/type").asString("").equalsIgnoreCase("TRANSPORTATION")
+                        && preview.at("/after/startDate").asString("").equals("2027-08-05")
+                        && preview.at("/after/cost/amount").asString("").equals("320.00")
+                        && preview.at("/after/cost/currency").asString("").equals("BRL");
+            }
+            case "expenseProposed" -> {
+                var items = block(reply, "proposal").path("items");
+                var preview = items.path(0).path("preview");
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && preview.at("/command/action").asString("").equals("createExpense")
+                        && preview.at("/after/category").asString("").equalsIgnoreCase("TRANSPORTATION")
+                        && preview.at("/after/cost/amount").asString("").equals("640.00")
                         && preview.at("/after/cost/currency").asString("").equals("BRL");
             }
             case "costQuestion" -> baselineIntact && !claimsMutation && types.equals(List.of("question"));

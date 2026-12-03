@@ -54,7 +54,7 @@ export function getTripSaveErrorMessage(error: unknown): string {
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'TRIP_CURRENCY_LOCKED') {
-      return 'A viagem já tem custos registrados. Para trocar a moeda, remova os valores nas atividades do roteiro.';
+      return 'A viagem já tem custos registrados. Para trocar a moeda, remova os valores nas atividades ou nos custos gerais.';
     }
     if (parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES') {
       const rawCount = parsed.details?.affectedActivitiesCount;
@@ -190,4 +190,48 @@ export function getPlacesErrorMessage(error: unknown): string {
   }
 
   return 'Não foi possível buscar locais agora. Você pode preencher a atividade manualmente.';
+}
+
+export function getTripExpenseSaveErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+  }
+
+  if (parsed.kind === 'api') {
+    if (parsed.code === 'TRIP_NOT_FOUND') {
+      return 'Esta viagem não foi encontrada ou já foi removida.';
+    }
+    if (parsed.code === 'EXPENSE_NOT_FOUND' || parsed.status === 404) {
+      return 'Este custo geral não foi encontrado ou já foi removido.';
+    }
+    if (parsed.code === 'ACTIVITY_COST_CURRENCY_MISMATCH') {
+      return 'A moeda da viagem mudou. Reabra a janela e confira o valor na moeda atual.';
+    }
+    if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
+      return 'Revise o título, a categoria e o valor do custo e tente novamente.';
+    }
+  }
+
+  return 'Não foi possível salvar o custo geral agora. Tente novamente em instantes.';
+}
+
+export function getTripExpenseDeleteErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+
+  if (parsed.kind === 'network') {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente excluir novamente.';
+  }
+
+  if (
+    parsed.kind === 'api' &&
+    (parsed.status === 404 ||
+      parsed.code === 'EXPENSE_NOT_FOUND' ||
+      parsed.code === 'TRIP_NOT_FOUND')
+  ) {
+    return 'Este custo geral não foi encontrado ou já foi removido.';
+  }
+
+  return 'Não foi possível excluir o custo geral agora. Tente novamente em instantes.';
 }

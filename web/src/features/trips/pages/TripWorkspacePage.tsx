@@ -38,6 +38,7 @@ import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
 import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
+import { TripExpensesDialog } from '../ui/TripExpensesDialog';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
 
 const tripMenuItemClass =
@@ -230,7 +231,7 @@ export function TripWorkspacePage() {
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-6">
+    <section className="@container flex min-w-0 flex-1 flex-col gap-6">
       <title>{`${trip.name} · Poente`}</title>
       <div className="min-w-0 space-y-4">
         <Link
@@ -241,7 +242,7 @@ export function TripWorkspacePage() {
           <span>Minhas viagens</span>
         </Link>
 
-        <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-4 @5xl:flex-row @5xl:items-end @5xl:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <TripStatusBadge status={trip.status} size="md" />
@@ -294,7 +295,7 @@ export function TripWorkspacePage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
+          <div className="flex flex-wrap items-center gap-2 @5xl:justify-end">
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <Button
@@ -354,7 +355,7 @@ export function TripWorkspacePage() {
               state={{ view, day: day?.date }}
               className={buttonVariants({
                 variant: 'primary',
-                className: 'col-span-2 px-3 sm:col-span-1',
+                className: 'w-full px-3 sm:w-auto',
               })}
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -406,16 +407,16 @@ export function TripWorkspacePage() {
                 </h2>
               </div>
               <dl className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                   <dt className="text-text-secondary">Total registrado</dt>
-                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                  <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-text-primary">
                     {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
                   </dd>
                 </div>
                 <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-subtle sm:block" />
-                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                   <dt className="text-text-secondary">Média por viajante</dt>
-                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                  <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-text-primary">
                     {formatBudgetAmount(
                       itinerary.budget.averagePerTraveler,
                       itinerary.budget.currency,
@@ -423,6 +424,12 @@ export function TripWorkspacePage() {
                   </dd>
                 </div>
               </dl>
+              <TripExpensesDialog
+                tripId={trip.id}
+                currency={itinerary.budget.currency}
+                fractionDigits={trip.currencyFractionDigits ?? 2}
+                expenses={itinerary.expenses ?? []}
+              />
             </section>
           </div>
           {view === 'overview' ? (
@@ -434,7 +441,7 @@ export function TripWorkspacePage() {
             />
           ) : (
             day && (
-              <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
+              <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[13rem_minmax(0,1fr)]">
                 <DayJumpNav
                   days={itinerary.days}
                   selected={day.date}
