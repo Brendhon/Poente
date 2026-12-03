@@ -17,6 +17,8 @@ export const ROUTES = {
   tripDetailsPattern: '/trips/details/:tripId',
   tripSharingPattern: '/trips/sharing/:tripId',
   tripSharing: (id: string) => `/trips/sharing/${encodeURIComponent(id)}`,
+  tripCalendarPattern: '/trips/calendar/:tripId',
+  tripCalendar: (id: string) => `/trips/calendar/${encodeURIComponent(id)}`,
   sharedItinerary: '/itinerary',
   assistant: '/assistant',
   tripDetails: (

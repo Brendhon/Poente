@@ -73,7 +73,7 @@ Depois do push, atualize a revisão do serviço correspondente no Cloud Run apon
 
 ## Segredos, Variáveis e Acessos
 
-### Secret Manager (4 versões ativas ≤ 6 do free tier)
+### Secret Manager
 
 A conta de serviço da revisão do Cloud Run precisa do papel `roles/secretmanager.secretAccessor`. Ao rotacionar um segredo, desative ou destrua a versão anterior para não exceder 6 versões ativas/mês.
 
@@ -83,6 +83,9 @@ A conta de serviço da revisão do Cloud Run precisa do papel `roles/secretmanag
 | `poente-session-jwt-secret` | `SESSION_JWT_SECRET` |
 | `poente-gemini-api-key` | `GEMINI_API_KEY` |
 | `poente-google-places-api-key` | `GOOGLE_PLACES_API_KEY` |
+| `poente-calendar-feed-secret` | `CALENDAR_FEED_SECRET` |
+
+Gere a chave da agenda com `openssl rand -hex 32` e encaminhe a saída diretamente para a entrada do Secret Manager. Mantenha-a entre revisões: a rotação invalida todos os links de agenda existentes.
 
 ### Variáveis de ambiente na `poente-api`
 
@@ -95,6 +98,19 @@ A conta de serviço da revisão do Cloud Run precisa do papel `roles/secretmanag
 ### OAuth do Google
 
 - **Google OAuth Client:** adicionar a origem pública do web em **APIs e serviços → Credenciais → ID do cliente OAuth → Origens JavaScript autorizadas**.
+
+### Logs da assinatura de agenda
+
+Antes de liberar a rota pública da agenda, exclua seus registros `run.googleapis.com/requests` nos sinks que os armazenam ou exportam, incluindo `_Default`. Filtre pela rota e pelo serviço, sem incluir tokens na regra:
+
+```text
+resource.type="cloud_run_revision"
+resource.labels.service_name="poente-api"
+logName="projects/triphold/logs/run.googleapis.com%2Frequests"
+httpRequest.requestUrl:"/calendar/"
+```
+
+Confirme a exclusão com uma requisição de token inválido e confira a ausência da URL de teste na vista `_AllLogs` do bucket `_Default`. Para acompanhar as consultas, use os registros `calendar_feed` da aplicação, que omitem o endereço da assinatura. Cruze as leituras bem-sucedidas com as instâncias e o uso faturável no Cloud Run e com o consumo de compute no Neon.
 
 ---
 

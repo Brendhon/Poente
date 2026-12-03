@@ -2,6 +2,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ArrowLeft,
   Calendar,
+  CalendarPlus,
   Ellipsis,
   MapPin,
   Plus,
@@ -291,6 +292,16 @@ export function TripWorkspacePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
+            <Link
+              to={ROUTES.tripCalendar(trip.id)}
+              className={buttonVariants({
+                variant: 'secondary',
+                className: 'col-span-2 min-h-11 px-3',
+              })}
+            >
+              <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Adicionar à agenda
+            </Link>
             <Link
               to={ROUTES.tripSharing(trip.id)}
               aria-label="Compartilhar roteiro"

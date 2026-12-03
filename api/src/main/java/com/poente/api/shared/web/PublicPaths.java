@@ -12,7 +12,8 @@ public final class PublicPaths {
             "/v3/api-docs",
             "/v3/api-docs/**",
             "/auth/google",
-            "/shared-itinerary");
+            "/shared-itinerary",
+            "/calendar/*.ics");
 
     private PublicPaths() {}
 

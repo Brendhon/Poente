@@ -81,6 +81,12 @@ const TripSharingPage = lazyWithRetry(() =>
   })),
 );
 
+const TripCalendarPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/TripCalendarPage').then((mod) => ({
+    default: mod.TripCalendarPage,
+  })),
+);
+
 const SharedItineraryPage = lazyWithRetry(() =>
   import('@/features/trips/pages/SharedItineraryPage').then((mod) => ({
     default: mod.SharedItineraryPage,
@@ -124,6 +130,7 @@ export const router = createBrowserRouter([
             children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
           },
           { path: ROUTES.tripSharingPattern, element: <TripSharingPage /> },
+          { path: ROUTES.tripCalendarPattern, element: <TripCalendarPage /> },
           { path: ROUTES.tripTravelersPattern, element: <TripTravelersPage /> },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
           { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },
