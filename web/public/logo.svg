@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="poente-bg" x1="64" y1="4" x2="64" y2="124" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#24201C" />
-      <stop offset="100%" stop-color="#151311" />
+    <linearGradient id="poente-bg" x1="64" y1="2" x2="64" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2B241E" />
+      <stop offset="100%" stop-color="#181512" />
     </linearGradient>
-    <radialGradient id="poente-glow" cx="64" cy="72" r="46" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E07A4B" stop-opacity="0.28" />
-      <stop offset="65%" stop-color="#E07A4B" stop-opacity="0.06" />
-      <stop offset="100%" stop-color="#E07A4B" stop-opacity="0" />
+    <radialGradient id="poente-glow" cx="64" cy="70" r="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E88855" stop-opacity="0.42" />
+      <stop offset="65%" stop-color="#E88855" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#E88855" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="poente-sun" x1="64" y1="36" x2="64" y2="73" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F5B37E" />
-      <stop offset="55%" stop-color="#E48454" />
-      <stop offset="100%" stop-color="#CC6033" />
+    <linearGradient id="poente-sun" x1="64" y1="40" x2="64" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD0A1" />
+      <stop offset="55%" stop-color="#ED8B58" />
+      <stop offset="100%" stop-color="#D15E2E" />
     </linearGradient>
     <clipPath id="poente-tile-clip">
-      <rect x="4" y="4" width="120" height="120" rx="28" />
+      <rect x="2" y="2" width="124" height="124" rx="28" />
     </clipPath>
     <clipPath id="poente-horizon-clip">
       <rect x="16" y="20" width="96" height="51" />
@@ -23,46 +23,46 @@
   </defs>
 
   <g clip-path="url(#poente-tile-clip)">
-    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#poente-bg)" />
-    <circle cx="64" cy="72" r="46" fill="url(#poente-glow)" />
+    <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#poente-bg)" />
+    <circle cx="64" cy="70" r="48" fill="url(#poente-glow)" />
 
-    <circle cx="64" cy="71" r="28" fill="url(#poente-sun)" clip-path="url(#poente-horizon-clip)" />
+    <circle cx="64" cy="71" r="30" fill="url(#poente-sun)" clip-path="url(#poente-horizon-clip)" />
 
     <line
-      x1="22"
+      x1="21"
       y1="77"
-      x2="106"
+      x2="107"
       y2="77"
-      stroke="#F3EFE8"
-      stroke-width="4.5"
+      stroke="#F7F3EC"
+      stroke-width="5"
       stroke-linecap="round"
     />
 
     <path
-      d="M 33 89 Q 48.5 85 64 90 Q 79.5 85 95 89"
-      stroke="#E89268"
-      stroke-width="4"
+      d="M 32 89 Q 48 84.5 64 90 Q 80 84.5 96 89"
+      stroke="#F0986C"
+      stroke-width="4.25"
       stroke-linecap="round"
-      stroke-opacity="0.9"
+      stroke-opacity="0.95"
     />
 
     <path
-      d="M 46 100 Q 55 97.5 64 101 Q 73 97.5 82 100"
+      d="M 45 100.5 Q 54.5 97.5 64 101 Q 73.5 97.5 83 100.5"
       stroke="#F3EFE8"
-      stroke-width="3.5"
+      stroke-width="3.75"
       stroke-linecap="round"
-      stroke-opacity="0.48"
+      stroke-opacity="0.72"
     />
   </g>
 
   <rect
-    x="4.75"
-    y="4.75"
-    width="118.5"
-    height="118.5"
+    x="2.75"
+    y="2.75"
+    width="122.5"
+    height="122.5"
     rx="27.25"
     stroke="#F3EFE8"
-    stroke-opacity="0.12"
+    stroke-opacity="0.24"
     stroke-width="1.5"
   />
 </svg>
