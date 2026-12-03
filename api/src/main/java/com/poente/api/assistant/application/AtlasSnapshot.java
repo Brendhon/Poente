@@ -104,7 +104,8 @@ public class AtlasSnapshot {
         field(out, "período", trip.startDate() + " / " + trip.endDate());
         var profile = trip.profile();
         var roster = travelers.findAll(tripId);
-        field(out, "total de viajantes", profile.effectiveTravelerCount(roster.size()));
+        var travelerCount = profile.effectiveTravelerCount(roster.size());
+        field(out, "total de viajantes", travelerCount);
         field(out, "viajantes sem nome", profile.travelerCount());
         for (var traveler : roster) {
             var details = traveler.details();
@@ -138,8 +139,12 @@ public class AtlasSnapshot {
         var tripExpenses = expenses.findAllByTripId(tripId);
         var budget = TripBudget.calculate(trip, all, tripExpenses, roster.size());
         field(out, "moeda do orçamento", budget.currency());
-        field(out, "total de custos registrados", budget.total() + " " + budget.currency());
-        field(out, "média registrada por viajante", budget.averagePerTraveler() + " " + budget.currency());
+        boolean hasCosts = !tripExpenses.isEmpty() || all.stream().anyMatch(activity -> activity.costAmount() != null);
+        field(out, "total estimado dos itens com valor informado",
+                hasCosts ? budget.total() + " " + budget.currency() : "sem valores informados");
+        if (hasCosts && travelerCount != null) {
+            field(out, "média estimada por pessoa", budget.averagePerTraveler() + " " + budget.currency());
+        }
         if (!tripExpenses.isEmpty()) {
             out.append("custos gerais:\n");
             for (var expense : tripExpenses) {

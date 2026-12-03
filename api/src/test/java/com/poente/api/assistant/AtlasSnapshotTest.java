@@ -234,8 +234,8 @@ class AtlasSnapshotTest {
         String result = snapshot.build(owner, id, "Quanto já registramos?");
         assertThat(result)
                 .contains(
-                        "total de custos registrados=300.00 BRL",
-                        "média registrada por viajante=150.00 BRL",
+                        "total estimado dos itens com valor informado=300.00 BRL",
+                        "média estimada por pessoa=150.00 BRL",
                         "custos gerais:",
                         "- Combustível e pedágios [transportation] 200.00");
     }

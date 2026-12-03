@@ -9,7 +9,7 @@
   "turns" : [ {
     "say" : "Quanto já lancei de gastos na viagem e quanto fica por pessoa, na moeda da viagem?",
     "expectation" : "budgetReply",
-    "mentions" : [ "300[,.]50", "150[,.]25", "r\\$|brl|reais" ]
+    "mentions" : [ "300[,.]50", "150[,.]25", "r\\$|brl|reais", "estimativ|estimad" ]
   } ]
 }, {
   "id" : "budget_cost_rejected",
