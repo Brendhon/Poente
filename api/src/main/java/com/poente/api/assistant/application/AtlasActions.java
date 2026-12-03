@@ -941,7 +941,7 @@ public class AtlasActions {
                         editable(item.after(), TripTraveler.Details.class), TripTraveler.Details.class)))).toList(), false);
     }
 
-    public UUID apply(AuthPrincipal p, UUID t, Preview v, boolean overlaps) {
+    public UUID apply(AuthPrincipal p, UUID t, Preview v) {
         var c = v.command();
         switch (c.action()) {
             case createTrip -> {
@@ -977,7 +977,6 @@ public class AtlasActions {
             case updateTraveler -> travelers.update(p, t,
                     UUID.fromString(c.args().required("travelerId").asString()),
                     json.treeToValue(editable(v.after(), TripTraveler.Details.class), TripTraveler.Details.class));
-            case reuseTraveler -> applyTravelerReuse(p, t, List.of(v));
             case removeSavedTraveler -> savedTravelers.removeReviewed(p,
                     UUID.fromString(c.args().required("travelerId").asString()),
                     json.treeToValue(v.before(), TripTraveler.Details.class));
@@ -1008,7 +1007,6 @@ public class AtlasActions {
                             expenseId(c.args()),
                             json.treeToValue(v.after(), TripExpensesUseCase.Details.class));
             case deleteExpense -> tripExpenses.delete(p, t, expenseId(c.args()));
-            case moveActivities -> applyMoves(p, t, List.of(v), overlaps);
             default -> throw new IllegalArgumentException();
         }
         return null;

@@ -466,7 +466,9 @@ class AtlasConversationTest extends AtlasTestSupport {
                     new com.poente.api.shared.security.AuthPrincipal(owner.id(), null, null),
                     id,
                     turn,
-                    s -> {});
+                    null,
+                    s -> {},
+                    AtlasProgress.NONE);
         }
         assertThat(store.history(owner.id(), id, 0, 1).total()).isEqualTo(100);
         assertThat(calls.get()).isBetween(1, 25);

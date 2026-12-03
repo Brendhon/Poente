@@ -61,7 +61,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return "Praia pela manhã e mirante depois do museu.";
                         });
         var turn = turn(c, "Onde cabem a praia e o mirante?");
-        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, turn, ignored -> {}).blocks()).isEmpty();
         assertThat(
                         db.sql("select count(*) from assistant_proposals where message_id=?")
                                 .param(turn.id())
@@ -80,7 +80,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 {"type":"options","text":"Escolha o local","mode":"multi","ids":["inventado"]}
                                 """));
         var invalid = turn(c, "Sugira locais");
-        assertThat(chat.reply(principal(), c, invalid, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, invalid, ignored -> {}).blocks()).isEmpty();
         verify(provider, times(2))
                 .plan(anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class));
         planAnyStage()
@@ -90,7 +90,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 {"type":"read","action":"placesText","args":{"textQuery":"Parques"}}
                                 """));
         var repeated = turn(c, "Quais parques?");
-        assertThat(chat.reply(principal(), c, repeated, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, repeated, ignored -> {}).blocks()).isEmpty();
         // An identical repeated read is not executed again; the reply uses the first result.
         verify(places, times(1)).searchText(eq(principal()), any());
     }
@@ -112,7 +112,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 {"type":"question","text":"Qual viagem?","mode":"single","choices":["Natal de 2024","Natal de 2023"]}
                 """);
         planAnyStage().thenReturn(readSources, options);
-        var asked = chat.reply(principal(), conversation, turn(conversation, "Leva o grupo do Natal"), ignored -> {});
+        var asked = reply(conversation, turn(conversation, "Leva o grupo do Natal"), ignored -> {});
         assertThat(asked.blocks()).singleElement().satisfies(block -> {
             assertThat(block.path("type").asString()).isEqualTo("question");
             assertThat(block.at("/choices/0/label").asString()).isEqualTo("Natal de 2024");
@@ -122,7 +122,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 {"type":"question","text":"Qual viagem?","mode":"single","choices":["Natal de 2024","Viagem inventada"]}
                 """);
         planAnyStage().thenReturn(readSources, ungrounded, ungrounded);
-        var refused = chat.reply(principal(), conversation, turn(conversation, "Qual era o grupo?"), ignored -> {});
+        var refused = reply(conversation, turn(conversation, "Qual era o grupo?"), ignored -> {});
         assertThat(refused.blocks()).isEmpty();
     }
 
@@ -218,7 +218,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         })
                 .thenReturn(step(question));
         var asked = turn(c, "Exclua o mirante");
-        assertThat(chat.reply(principal(), c, asked, ignored -> {}).blocks().getFirst().toString())
+        assertThat(reply(c, asked, ignored -> {}).blocks().getFirst().toString())
                 .contains("question", "Mirante às 9h");
 
         String create =
@@ -234,7 +234,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return step(create.formatted(",\"allowDuplicate\":true"));
                         });
         var duplicate = turn(c, "Crie outro Mirante no dia 10");
-        var card = chat.reply(principal(), c, duplicate, ignored -> {}).blocks().getFirst();
+        var card = reply(c, duplicate, ignored -> {}).blocks().getFirst();
         assertThat(card.at("/items/0/preview/command/action").asString())
                 .isEqualTo("createActivity");
         assertThat(card.at("/items/0/preview/after/title").asString().strip()).isEqualTo("mirante");
@@ -262,10 +262,10 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             contexts.add(context.getLast().content());
                             return "Resposta.";
                         });
-        var found = chat.reply(principal(), c, turn(c, "Como é o clima em abril?"), ignored -> {});
+        var found = reply(c, turn(c, "Como é o clima em abril?"), ignored -> {});
         assertThat(found.blocks()).singleElement().satisfies(b -> assertThat(type(b)).isEqualTo("sources"));
         var failed = turn(c, "Tem eventos em abril?");
-        var unavailable = chat.reply(principal(), c, failed, ignored -> {});
+        var unavailable = reply(c, failed, ignored -> {});
         assertThat(unavailable.text()).isEqualTo("Resposta.");
         assertThat(unavailable.blocks()).isEmpty();
         assertThat(historyBlocks(c, failed.id())).isEmpty();
@@ -286,7 +286,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .thenReturn(search("Chuvoso.", "", "c.com", "d.com", "e.com", "f.com"));
         replyWith().thenReturn("Há um festival.");
         var turn = turn(c, "Tem eventos em abril?");
-        var live = chat.reply(principal(), c, turn, ignored -> {}).blocks();
+        var live = reply(c, turn, ignored -> {}).blocks();
         assertThat(live).singleElement();
         var block = live.getFirst();
         assertThat(type(block)).isEqualTo("sources");
@@ -312,13 +312,13 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .thenReturn(search("Chove em abril.", ""));
         replyWith().thenReturn("Abril é chuvoso.");
         var suggested = turn(c, "Como é o clima em abril?");
-        var live = chat.reply(principal(), c, suggested, ignored -> {}).blocks();
+        var live = reply(c, suggested, ignored -> {}).blocks();
         assertThat(live).singleElement();
         assertThat(live.getFirst().path("sources").isEmpty()).isTrue();
         assertThat(live.getFirst().at("/searchSuggestions/0").asString()).isEqualTo("<div>s</div>");
         assertThat(historyBlocks(c, suggested.id())).isEmpty();
         var plain = turn(c, "Chove em abril?");
-        assertThat(chat.reply(principal(), c, plain, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, plain, ignored -> {}).blocks()).isEmpty();
         assertThat(historyBlocks(c, plain.id())).isEmpty();
     }
 
@@ -334,7 +334,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 """));
         when(provider.search(anyString())).thenReturn(search("Março é seco.", "", "a.com"));
         var turn = turn(c, "Crie uma viagem para Recife na melhor época");
-        var blocks = chat.reply(principal(), c, turn, ignored -> {}).blocks();
+        var blocks = reply(c, turn, ignored -> {}).blocks();
         assertThat(blocks).extracting(AtlasPlannerGuardsTest::type).containsExactly("sources", "proposal");
         var card = json.treeToValue(blocks.get(1), Card.class);
         assertThat(
@@ -383,7 +383,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         planAnyStage().thenReturn(step("{\"type\":\"read\",\"action\":\"profile\",\"args\":{}}"));
         replyWith().thenReturn("Abra a viagem para mover a atividade.");
         var turn = turn(c, "Mova a Praia para amanhã");
-        var reply = chat.reply(principal(), c, turn, ignored -> {});
+        var reply = reply(c, turn, ignored -> {});
         assertThat(reply.text()).isEqualTo("Abra a viagem para mover a atividade.");
         verify(provider, times(2))
                 .plan(anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class));
@@ -409,7 +409,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return "Suba o teleférico.";
                         });
         var turn = turn(c, "O que fazer em Triunfo?");
-        assertThat(chat.reply(principal(), c, turn, ignored -> {}).text())
+        assertThat(reply(c, turn, ignored -> {}).text())
                 .isEqualTo("Suba o teleférico.");
         verify(provider).search("o que fazer em Triunfo");
         verifyPlan(times(2), PlanningStage.WEB_LOOKUP);
@@ -430,7 +430,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                     "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Há crianças no grupo?\",\"choices\":[\"Sim\",\"Não\"]}");
                         });
         var turn = turn(c, "Apague tudo");
-        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst().toString())
+        assertThat(reply(c, turn, ignored -> {}).blocks().getFirst().toString())
                 .contains("Há crianças no grupo?");
     }
 
@@ -455,7 +455,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         });
         replyWith().thenReturn("Praia às 7h.");
         var turn = turn(c, "Onde cabe a praia?");
-        assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, turn, ignored -> {}).blocks()).isEmpty();
     }
 
     @Test
@@ -468,7 +468,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 .formatted(UUID.randomUUID()));
         planAnyStage().thenReturn(badCreate, badCreate);
 
-        var rejectedCreate = chat.reply(principal(), dashboard, turn(dashboard, "Cria"), ignored -> {});
+        var rejectedCreate = reply(dashboard, turn(dashboard, "Cria"), ignored -> {});
         assertThat(rejectedCreate.blocks()).isEmpty();
 
         var tripConv = store.create(owner.id(), null).id();
@@ -479,7 +479,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .thenReturn(
                         step(
                                 "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Carlos\",\"ageGroup\":\"adult\"}},{\"action\":\"addTraveler\",\"args\":{\"name\":\"Helena\",\"ageGroup\":\"adult\"}}]}"));
-        var multiAdd = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Carlos e Helena"), ignored -> {});
+        var multiAdd = reply(tripConv, turn(tripConv, "Inclui Carlos e Helena"), ignored -> {});
         assertThat(multiAdd.blocks()).hasSize(1);
         assertThat(multiAdd.blocks().getFirst().path("items")).hasSize(2);
 
@@ -488,7 +488,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 step(
                         "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Ana\"}},{\"action\":\"updateTrip\",\"args\":{\"profile\":{\"travelerCount\":3}}}]}");
         planAnyStage().thenReturn(mixed, mixed);
-        var mixedCount = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Ana e ajusta"), ignored -> {});
+        var mixedCount = reply(tripConv, turn(tripConv, "Inclui Ana e ajusta"), ignored -> {});
         assertThat(mixedCount.blocks()).isEmpty();
 
         // updateTrip rejects inline travelers field.
@@ -496,7 +496,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 step(
                         "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateTrip\",\"args\":{\"travelers\":[{\"name\":\"Ana\"}]}}]}");
         planAnyStage().thenReturn(badUpdate, badUpdate);
-        var rejectedUpdate = chat.reply(principal(), tripConv, turn(tripConv, "Coloca Ana"), ignored -> {});
+        var rejectedUpdate = reply(tripConv, turn(tripConv, "Coloca Ana"), ignored -> {});
         assertThat(rejectedUpdate.blocks()).isEmpty();
     }
 
@@ -521,7 +521,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return step("{\"type\":\"options\",\"text\":\"Veja os locais encontrados.\",\"mode\":\"multi\",\"ids\":[\"places/orq-1\",\"orq-1\",\"cerv-1\"]}");
                         });
         replyWith().thenReturn("Aqui estão os detalhes e imagens.");
-        var textRecovered = chat.reply(principal(), c, turn(c, "Fale sobre eles"), ignored -> {});
+        var textRecovered = reply(c, turn(c, "Fale sobre eles"), ignored -> {});
         assertThat(textRecovered.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("options");
             assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
@@ -539,7 +539,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return step("{\"type\":\"options\",\"text\":\"Confira os locais.\",\"mode\":\"multi\",\"ids\":[\"cerv-1\"]}");
                         });
         replyWith().thenReturn("A Cervejaria Bohemia é uma cervejaria histórica.");
-        var idsRecovered = chat.reply(principal(), c, turn(c, "Mostre a cervejaria"), ignored -> {});
+        var idsRecovered = reply(c, turn(c, "Mostre a cervejaria"), ignored -> {});
         assertThat(idsRecovered.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("options");
             assertThat(block.at("/options/0/placeId").asString()).isEqualTo("cerv-1");
@@ -565,7 +565,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         step("{\"type\":\"options\",\"text\":\"Confira os três locais:\",\"mode\":\"multi\",\"ids\":[\"p1\",\"p2\",\"p3\"]}"));
         replyWith().thenReturn("Explicação dos três locais.");
 
-        var reply = chat.reply(principal(), c, turn(c, "Me fale desses três e quero imagens"), ignored -> {});
+        var reply = reply(c, turn(c, "Me fale desses três e quero imagens"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Explicação dos três locais.");
         assertThat(reply.blocks()).extracting(AtlasPlannerGuardsTest::type).containsExactly("options", "sources");
         assertThat(reply.blocks().getFirst().path("options")).hasSize(3);
@@ -586,7 +586,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L6\"}}"));
         replyWith().thenReturn("Resumo com o que já consultei.");
 
-        var reply = chat.reply(principal(), c, turn(c, "Busque vários lugares"), ignored -> {});
+        var reply = reply(c, turn(c, "Busque vários lugares"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Resumo com o que já consultei.");
         assertThat(reply.blocks()).isEmpty();
         verify(places, times(5)).searchText(eq(principal()), any());
@@ -627,7 +627,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                             return "Não consegui buscar fotos agora; veja no Google.";
                         });
 
-        var reply = chat.reply(principal(), c, turn(c, "Quero fotos do Orquidário e restaurantes perto"), ignored -> {});
+        var reply = reply(c, turn(c, "Quero fotos do Orquidário e restaurantes perto"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Não consegui buscar fotos agora; veja no Google.");
         assertThat(reply.blocks()).isEmpty();
     }

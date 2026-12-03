@@ -41,21 +41,21 @@ class AtlasBytesTest extends AtlasTestSupport {
     @Test
     void plannerPolicyPerScopeAndStage() {
         var dashboard = store.create(owner.id(), null).id();
-        chat.reply(principal(), dashboard, turn(dashboard, "Olá"), ignored -> {});
+        reply(dashboard, turn(dashboard, "Olá"), ignored -> {});
         Golden.assertMatches("policy-dashboard.txt", policyAt(PlanningStage.GENERAL));
 
         var c = store.create(owner.id(), null).id();
         var trip = proposeTrip(c);
         activity(trip, "Museu", DAY, LocalTime.NOON, LocalTime.of(14, 0));
         clearInvocations(provider);
-        chat.reply(principal(), c, turn(c, "Olá"), ignored -> {});
+        reply(c, turn(c, "Olá"), ignored -> {});
         Golden.assertMatches("policy-trip.txt", policyAt(PlanningStage.GENERAL));
 
         when(provider.classify(anyList()))
                 .thenReturn(new Classification(Intent.ITINERARY_ADVICE, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(DAY.toString()));
         planAt(PlanningStage.GENERAL).thenReturn(textStep());
-        chat.reply(principal(), c, turn(c, "O que cabe no dia?"), ignored -> {});
+        reply(c, turn(c, "O que cabe no dia?"), ignored -> {});
         Golden.assertMatches(
                 "policy-itinerary-lookup.txt", policyAt(PlanningStage.ITINERARY_LOOKUP));
 
@@ -69,7 +69,7 @@ class AtlasBytesTest extends AtlasTestSupport {
                                 """
                                 {"type":"read","action":"webSearch","args":{"query":"Clima em Recife"}}
                                 """));
-        chat.reply(principal(), c, turn(c, "Como é o clima?"), ignored -> {});
+        reply(c, turn(c, "Como é o clima?"), ignored -> {});
         Golden.assertMatches("policy-web-lookup.txt", policyAt(PlanningStage.WEB_LOOKUP));
 
         // Reading the same day again moves the turn from decision to resolution.
@@ -78,7 +78,7 @@ class AtlasBytesTest extends AtlasTestSupport {
         planAt(PlanningStage.MOVE_DECISION).thenReturn(readStepFrom(DAY.toString()));
         planAt(PlanningStage.MOVE_RESOLUTION)
                 .thenReturn(questionStep("single", "Para qual dia?", "11 de março", "12 de março"));
-        chat.reply(principal(), c, turn(c, "Mova o museu"), ignored -> {});
+        reply(c, turn(c, "Mova o museu"), ignored -> {});
         Golden.assertMatches("policy-move-decision.txt", policyAt(PlanningStage.MOVE_DECISION));
         Golden.assertMatches(
                 "policy-move-resolution.txt", policyAt(PlanningStage.MOVE_RESOLUTION));
@@ -88,15 +88,15 @@ class AtlasBytesTest extends AtlasTestSupport {
     void chatContextMessageWithHistoryPerScope() {
         var dashboard = store.create(owner.id(), null).id();
         replyWith().thenReturn("Posso ajudar a planejar.");
-        chat.reply(principal(), dashboard, turn(dashboard, "Olá"), ignored -> {});
+        reply(dashboard, turn(dashboard, "Olá"), ignored -> {});
         clearInvocations(provider);
-        chat.reply(principal(), dashboard, turn(dashboard, "Quero viajar em março"), ignored -> {});
+        reply(dashboard, turn(dashboard, "Quero viajar em março"), ignored -> {});
         Golden.assertMatches("context-dashboard.txt", firstPlanContext());
 
         var c = store.create(owner.id(), null).id();
         tripFixture(c);
         clearInvocations(provider);
-        chat.reply(principal(), c, turn(c, "O que falta planejar?"), ignored -> {});
+        reply(c, turn(c, "O que falta planejar?"), ignored -> {});
         Golden.assertMatches("context-trip.txt", firstPlanContext());
     }
 
@@ -317,7 +317,7 @@ class AtlasBytesTest extends AtlasTestSupport {
                             : questionStep("single", "Para qual dia?", "11 de março", "12 de março");
                 });
         replyWith().thenReturn("Certo.");
-        chat.reply(principal(), c, turn(c, text), ignored -> {});
+        reply(c, turn(c, text), ignored -> {});
         assertThat(captured.get()).as("planner retried after %s", List.of(steps)).isNotNull();
         return captured.get();
     }

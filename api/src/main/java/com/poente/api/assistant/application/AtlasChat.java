@@ -136,19 +136,6 @@ public class AtlasChat {
 
     public record Reply(String text, List<JsonNode> blocks) {}
 
-    public Reply reply(AuthPrincipal principal, UUID id, Turn turn, Consumer<String> delta) {
-        return reply(principal, id, turn, null, delta);
-    }
-
-    public Reply reply(
-            AuthPrincipal principal,
-            UUID id,
-            Turn turn,
-            AtlasSnapshot.Focus focus,
-            Consumer<String> delta) {
-        return reply(principal, id, turn, focus, delta, AtlasProgress.NONE);
-    }
-
     public Reply reply(
             AuthPrincipal principal,
             UUID id,

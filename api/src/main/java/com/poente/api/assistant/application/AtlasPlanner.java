@@ -110,10 +110,6 @@ public class AtlasPlanner {
         Capability capability;
     }
 
-    public Result plan(AuthPrincipal p, UUID trip, List<AssistantMessage> messages) {
-        return plan(p, trip, messages, AtlasProgress.NONE);
-    }
-
     public Result plan(
             AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress) {
         var turn = new PlanningTurn(p, trip, messages, progress);
@@ -149,7 +145,7 @@ public class AtlasPlanner {
                 if (free) turn.freeRetryUsed = true;
                 else if (++turn.errors > 1) {
                     meter.flagInvalidPlan();
-                    return withSources(turn, clarify());
+                    return withSources(turn, CLARIFY);
                 }
                 messages.add(
                         new AssistantMessage(
@@ -290,7 +286,7 @@ public class AtlasPlanner {
             return new Result(List.of(), List.of(), null);
         int limit = stage == PlanningStage.GENERAL ? MAX_GENERAL_READS : MAX_STAGE_READS;
         if (++turn.reads > limit)
-            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : clarify();
+            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : CLARIFY;
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
@@ -785,8 +781,4 @@ public class AtlasPlanner {
                     List.of(),
                     List.of(),
                     "Não consegui validar os dados para este pedido. Você pode tentar novamente.");
-
-    private static Result clarify() {
-        return CLARIFY;
-    }
 }

@@ -154,7 +154,13 @@ class AtlasLiveTest {
                 reply =
                         AiMode.using(
                                 "deep".equals(System.getProperty("atlas.mode")) ? AiMode.DEEP : AiMode.FAST,
-                                () -> chat.reply(fixture.principal(), conversation, turn, ignored -> {}));
+                                () -> chat.reply(
+                                        fixture.principal(),
+                                        conversation,
+                                        turn,
+                                        null,
+                                        ignored -> {},
+                                        AtlasProgress.NONE));
             } catch (ConversationFailure failure) {
                 eval(id, scenario, attempt, "INFRA_ERROR", startedNs, "[]", failure.reason().toString());
                 return failed + " (" + failure.reason() + ")";

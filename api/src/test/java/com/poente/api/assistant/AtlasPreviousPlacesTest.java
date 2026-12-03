@@ -60,7 +60,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                 {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
                                 """));
         replyWith().thenReturn("O Café Anterior combina com o seu pedido.");
-        var reply = chat.reply(principal(), c, turn(c, "Quero voltar naquele café"), ignored -> {});
+        var reply = reply(c, turn(c, "Quero voltar naquele café"), ignored -> {});
         var blocks = reply.blocks();
         assertThat(blocks).hasSize(1);
         assertThat(blocks.getFirst().path("type").asString()).isEqualTo("options");
@@ -82,7 +82,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
 
         // A failed reply keeps the cards and falls back to the block's title.
         replyWith().thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
-        var fallback = chat.reply(principal(), c, turn(c, "E outro café?"), ignored -> {});
+        var fallback = reply(c, turn(c, "E outro café?"), ignored -> {});
         assertThat(fallback.text()).isEqualTo("Escolha um local.");
         assertThat(fallback.blocks().getFirst().at("/options/0/placeId").asString())
                 .isEqualTo("cafe-anterior");

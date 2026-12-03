@@ -104,6 +104,10 @@ abstract class AtlasTestSupport {
         return new AuthPrincipal(owner.id(), owner.email(), owner.name());
     }
 
+    AtlasChat.Reply reply(UUID conversation, Turn turn, Consumer<String> delta) {
+        return chat.reply(principal(), conversation, turn, null, delta, AtlasProgress.NONE);
+    }
+
     AiProvider.Step step(String raw) {
         return json.readValue(raw, AiProvider.Step.class);
     }
@@ -115,7 +119,7 @@ abstract class AtlasTestSupport {
         var t =
                 store.reserve(owner.id(), conversation, UUID.randomUUID(), "Preparar proposta")
                         .turn();
-        var reply = chat.reply(principal(), conversation, t, ignored -> {});
+        var reply = reply(conversation, t, ignored -> {});
         return json.treeToValue(reply.blocks().getFirst(), Card.class);
     }
 

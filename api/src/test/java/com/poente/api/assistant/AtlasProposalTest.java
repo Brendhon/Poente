@@ -698,14 +698,14 @@ class AtlasProposalTest extends AtlasTestSupport {
         var dashboard = store.create(owner.id(), null).id();
         planAnyStage().thenReturn(step("{\"type\":\"read\",\"action\":\"itinerary\",\"args\":{}}"));
         var readTurn = turn(dashboard, "Veja o roteiro");
-        assertThat(chat.reply(principal(), dashboard, readTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(dashboard, readTurn, ignored -> {}).blocks()).isEmpty();
 
         planAnyStage()
                 .thenReturn(
                         step(
                                 "{\"type\":\"proposal\",\"items\":[{\"action\":\"deleteTrip\",\"args\":{}}]}"));
         var writeTurn = turn(dashboard, "Exclua a viagem");
-        assertThat(chat.reply(principal(), dashboard, writeTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(dashboard, writeTurn, ignored -> {}).blocks()).isEmpty();
         assertThat(
                         db.sql(
                                         "select count(*) from assistant_proposals where message_id"
@@ -805,7 +805,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         replyWith().thenReturn("Pronto, movi a Praia para 2027-03-11 e salvei no roteiro.");
 
         var turn = turn(c, "Mova a Praia para 2027-03-11");
-        var reply = chat.reply(principal(), c, turn, ignored -> {});
+        var reply = reply(c, turn, ignored -> {});
 
         assertThat(reply.blocks()).isEmpty();
         assertThat(
@@ -843,7 +843,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                 "{\"type\":\"proposal\",\"items\":[{\"action\":\"deleteTrip\",\"args\":{}}]}"));
 
         var turn = turn(c, "O que tenho dia 10?");
-        var reply = chat.reply(principal(), c, turn, ignored -> {});
+        var reply = reply(c, turn, ignored -> {});
 
         assertThat(reply.blocks()).hasSize(1);
         var card = json.treeToValue(reply.blocks().getFirst(), Card.class);

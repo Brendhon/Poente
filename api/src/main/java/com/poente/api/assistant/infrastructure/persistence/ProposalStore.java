@@ -381,7 +381,7 @@ public class ProposalStore implements ProposalRepository {
             for (var i : selection) {
                 UUID created = null;
                 if (confirm && !moving && i.preview().command().action() != Capability.reuseTraveler) {
-                    created = actions.apply(p, c.tripId(), i.preview(), d.acceptOverlaps());
+                    created = actions.apply(p, c.tripId(), i.preview());
                     if (created != null) {
                         conversations.linkCreatedTrip(p.userId(), c.id(), created);
                         offerItinerary = i.preview().command().agreesItinerary();
