@@ -5,12 +5,14 @@ import com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictExcept
 import com.poente.api.trips.domain.ActivityNotFoundException;
 import com.poente.api.trips.domain.InvalidActivityException;
 import com.poente.api.trips.domain.InvalidTripException;
+import com.poente.api.trips.domain.InvalidTripExpenseException;
 import com.poente.api.trips.domain.SavedTravelerNotFoundException;
 import com.poente.api.trips.domain.TravelerNotFoundException;
 import com.poente.api.trips.domain.TravelerReviewStaleException;
 import com.poente.api.trips.domain.TripBudget.CurrencyLocked;
 import com.poente.api.trips.domain.TripBudget.CurrencyMismatch;
 import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
+import com.poente.api.trips.domain.TripExpenseNotFoundException;
 import com.poente.api.trips.domain.TripNotFoundException;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,6 +37,12 @@ public class TripsExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleActivityNotFound(ActivityNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ApiErrorResponse("Not Found", "ACTIVITY_NOT_FOUND", "Activity not found"));
+    }
+
+    @ExceptionHandler(TripExpenseNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleTripExpenseNotFound(TripExpenseNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("Not Found", "EXPENSE_NOT_FOUND", "Trip expense not found"));
     }
 
     @ExceptionHandler(TravelerNotFoundException.class)
@@ -83,7 +91,7 @@ public class TripsExceptionHandler {
                 .body(new ApiErrorResponse("Conflict", "ACTIVITY_COST_CURRENCY_MISMATCH", ex.getMessage()));
     }
 
-    @ExceptionHandler({InvalidTripException.class, InvalidActivityException.class})
+    @ExceptionHandler({InvalidTripException.class, InvalidActivityException.class, InvalidTripExpenseException.class})
     public ResponseEntity<ApiErrorResponse> handleDomainValidation(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));

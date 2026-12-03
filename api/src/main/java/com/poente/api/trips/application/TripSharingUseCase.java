@@ -5,6 +5,7 @@ import com.poente.api.trips.domain.Trip;
 import com.poente.api.trips.domain.TripItinerary;
 import com.poente.api.trips.domain.TripNotFoundException;
 import com.poente.api.trips.domain.port.ActivityRepository;
+import com.poente.api.trips.domain.port.TripExpenseRepository;
 import com.poente.api.trips.domain.port.TripRepository;
 import com.poente.api.trips.domain.port.TripShareRepository;
 import com.poente.api.trips.domain.port.TripShareRepository.Link;
@@ -24,11 +25,17 @@ public class TripSharingUseCase {
 
     private final TripRepository trips;
     private final ActivityRepository activities;
+    private final TripExpenseRepository expenses;
     private final TripShareRepository shares;
 
-    public TripSharingUseCase(TripRepository trips, ActivityRepository activities, TripShareRepository shares) {
+    public TripSharingUseCase(
+            TripRepository trips,
+            ActivityRepository activities,
+            TripExpenseRepository expenses,
+            TripShareRepository shares) {
         this.trips = trips;
         this.activities = activities;
+        this.expenses = expenses;
         this.shares = shares;
     }
 
@@ -81,7 +88,14 @@ public class TripSharingUseCase {
     }
 
     private SharedItinerary itinerary(Trip trip, boolean includeCosts) {
-        return new SharedItinerary(trip, TripItinerary.assemble(trip, activities.findAllByTripId(trip.id()), 0), includeCosts);
+        return new SharedItinerary(
+                trip,
+                TripItinerary.assemble(
+                        trip,
+                        activities.findAllByTripId(trip.id()),
+                        expenses.findAllByTripId(trip.id()),
+                        0),
+                includeCosts);
     }
 
     public record SharedItinerary(Trip trip, TripItinerary itinerary, boolean includeCosts) {}

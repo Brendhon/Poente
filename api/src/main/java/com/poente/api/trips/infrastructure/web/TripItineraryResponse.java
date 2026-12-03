@@ -15,7 +15,8 @@ public record TripItineraryResponse(
         @Schema(example = "2027-03-10") LocalDate startDate,
         @Schema(example = "2027-03-12") LocalDate endDate,
         List<ItineraryDayResponse> days,
-        TripBudget budget) {
+        TripBudget budget,
+        List<TripExpenseResponse> expenses) {
 
     @Schema(description = "Single day in the trip itinerary")
     public record ItineraryDayResponse(
@@ -61,6 +62,7 @@ public record TripItineraryResponse(
                 itinerary.startDate(),
                 itinerary.endDate(),
                 itinerary.days().stream().map(ItineraryDayResponse::from).toList(),
-                itinerary.budget());
+                itinerary.budget(),
+                itinerary.expenses().stream().map(TripExpenseResponse::from).toList());
     }
 }

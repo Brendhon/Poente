@@ -3,9 +3,11 @@ package com.poente.api.trips.application;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.Activity;
 import com.poente.api.trips.domain.Trip;
+import com.poente.api.trips.domain.TripExpense;
 import com.poente.api.trips.domain.TripItinerary;
 import com.poente.api.trips.domain.TripNotFoundException;
 import com.poente.api.trips.domain.port.ActivityRepository;
+import com.poente.api.trips.domain.port.TripExpenseRepository;
 import com.poente.api.trips.domain.port.TripRepository;
 import com.poente.api.trips.domain.port.TripTravelerRepository;
 import java.util.List;
@@ -20,12 +22,18 @@ public class GetTripItineraryUseCase {
 
     private final TripRepository tripRepository;
     private final ActivityRepository activityRepository;
+    private final TripExpenseRepository expenseRepository;
 
     private final TripTravelerRepository travelers;
 
-    public GetTripItineraryUseCase(TripRepository tripRepository, ActivityRepository activityRepository, TripTravelerRepository travelers) {
+    public GetTripItineraryUseCase(
+            TripRepository tripRepository,
+            ActivityRepository activityRepository,
+            TripExpenseRepository expenseRepository,
+            TripTravelerRepository travelers) {
         this.tripRepository = tripRepository;
         this.activityRepository = activityRepository;
+        this.expenseRepository = expenseRepository;
         this.travelers = travelers;
     }
 
@@ -35,6 +43,11 @@ public class GetTripItineraryUseCase {
                 .findByIdAndOwner(tripId, principal.userId())
                 .orElseThrow(() -> new TripNotFoundException(tripId));
         List<Activity> activities = activityRepository.findAllByTripId(trip.id());
-        return TripItinerary.assemble(trip, activities, travelers.countByTrip(List.of(trip.id())).getOrDefault(trip.id(), 0));
+        List<TripExpense> expenses = expenseRepository.findAllByTripId(trip.id());
+        return TripItinerary.assemble(
+                trip,
+                activities,
+                expenses,
+                travelers.countByTrip(List.of(trip.id())).getOrDefault(trip.id(), 0));
     }
 }

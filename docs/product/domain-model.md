@@ -145,11 +145,18 @@ Built on top of trips, profiles, and activities without breaking Phase 1–2 con
 - `Activity` progresses through `idea`, `quoted`, `chosen`, and `booked`.
 
 ### Trip budget
-- `Trip.defaultCurrency` is the ISO currency code for the trip budget. Activities can carry an
-  optional cost in that currency. A recorded cost, including zero, locks the currency until all
-  costs are removed.
-- The budget sums recorded activity costs and divides that total by the trip headcount for the
-  per-traveler estimate.
+- `Trip.defaultCurrency` is the ISO currency code for the trip budget. Both `Activity` items and
+  general trip expenses (`TripExpense` — title, category, non-negative amount in `defaultCurrency`,
+  optional notes, without itinerary dates or times) can record costs. Any recorded cost on an
+  activity or general expense, including zero, locks the trip currency until all recorded costs are
+  removed.
+- The budget sums recorded activity costs and general trip expenses, then divides that total by
+  the trip headcount for the per-traveler estimate.
+- General trip expenses cover trip-wide or untimed costs that would otherwise clutter the
+  day-by-day schedule or calendar exports (e.g., consolidated fuel/tolls, casual daily meals,
+  local transit/Uber, travel insurance, eSIM). Timed travel legs (car trips, buses, flights,
+  trains, transfers) belong on the itinerary as `transportation` activities and can record their
+  cost directly at creation.
 
 ### Assistant history
 - Conversations, messages, structured response blocks (`question`, `options`, `proposal`), and
