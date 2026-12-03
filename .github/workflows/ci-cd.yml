@@ -192,6 +192,11 @@ jobs:
             --region="$GCP_REGION" \
             --project="$GCP_PROJECT_ID" \
             --quiet
+          gcloud run services update-traffic poente-api \
+            --to-latest \
+            --region="$GCP_REGION" \
+            --project="$GCP_PROJECT_ID" \
+            --quiet
 
   deploy-web:
     name: Deploy Web (Cloud Run)
@@ -240,6 +245,11 @@ jobs:
         run: |
           gcloud run deploy poente-web \
             --image="$IMAGE" \
+            --region="$GCP_REGION" \
+            --project="$GCP_PROJECT_ID" \
+            --quiet
+          gcloud run services update-traffic poente-web \
+            --to-latest \
             --region="$GCP_REGION" \
             --project="$GCP_PROJECT_ID" \
             --quiet

@@ -135,6 +135,8 @@ gcloud run services update-traffic poente-api \
   --to-revisions=<revisao-anterior>=100
 ```
 
+> **Tráfego após rollback:** o comando `--to-revisions=<revisao-anterior>=100` fixa 100% do tráfego na revisão informada. O próximo deploy via CI/CD na `main` restaura automaticamente o roteamento para `LATEST` (`--to-latest`), ou você pode restaurá-lo manualmente com `gcloud run services update-traffic <serviço> --to-latest --region=southamerica-east1 --project=triphold`.
+
 > **Atenção a contratos e migrations:** se a release alterou o contrato HTTP entre `poente-api` e `poente-web`, reverta ambos os serviços. Reverter a revisão da `poente-api` não desfaz migrations Flyway já aplicadas no Neon; se o deploy defeituoso alterou o schema de forma incompatível, execute o rollback da `poente-api` **antes** do restore do banco para impedir que o próximo cold start reaplique a mesma migration.
 
 ---
