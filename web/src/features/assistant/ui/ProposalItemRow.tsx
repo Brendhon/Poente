@@ -11,6 +11,7 @@ import {
   Pencil,
   Trash2,
   UserRound,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -33,6 +34,9 @@ const ACTION_ICONS: Record<ProposalAction, LucideIcon> = {
   createActivity: CalendarPlus,
   updateActivity: Pencil,
   deleteActivity: Trash2,
+  createExpense: Wallet,
+  updateExpense: Pencil,
+  deleteExpense: Trash2,
   moveActivities: CalendarClock,
   addTraveler: UserPlus,
   updateTraveler: UserRoundPen,
