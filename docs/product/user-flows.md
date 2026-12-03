@@ -120,13 +120,14 @@ overhead).
 
 ### Shareable summary
 
-Preview dates, destinations, itinerary, and costs before choosing **Copiar resumo**, then show
-copy feedback. Omit private traveler notes.
+In **Compartilhar roteiro**, the owner previews the public itinerary and controls whether it
+includes costs. Make access by anyone with the link clear before activation. An active link can
+be sent with a short message through the system share sheet or copied.
 
-Immediately after a day move succeeds in the itinerary or Atlas, **Copiar alteração** previews
-the activities actually moved, with their original and new dates and any scheduled times.
-The user may select an itinerary activity to include as a meeting point. Copy exactly the
-preview, omitting private notes, and let the user choose where to send it.
+After a day move succeeds in the itinerary or Atlas, **Compartilhar alteração** previews the
+activities actually moved, their original and new dates, and any scheduled times. The traveler
+can add an itinerary activity as a meeting point. Share or copy exactly the preview, with private
+notes excluded. This message can be shared even while the itinerary is private.
 
 ## 8. Installable PWA — Phase 1
 

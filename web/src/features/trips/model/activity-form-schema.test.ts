@@ -13,6 +13,34 @@ const TRIP_BOUNDS = {
 describe('activity-form-schema', () => {
   const schema = createActivityFormSchema(TRIP_BOUNDS);
 
+  it('normalizes localized costs and distinguishes a clear from an omitted change', () => {
+    const draft = {
+      ...toActivityFormValues({
+        tripStartDate: TRIP_BOUNDS.startDate,
+        tripEndDate: TRIP_BOUNDS.endDate,
+      }),
+      title: 'Buggy',
+      costAmount: '185,50',
+    };
+    expect(schema.safeParse(draft).success).toBe(true);
+    expect(toActivityMutationPayload(draft, true, 'BRL').cost).toEqual({
+      amount: '185.50',
+      currency: 'BRL',
+    });
+    expect(toActivityMutationPayload(draft).cost).toBeUndefined();
+    expect(toActivityMutationPayload({ ...draft, costAmount: '' }, true, 'BRL').cost).toEqual({
+      amount: null,
+      currency: 'BRL',
+    });
+    const jpy = createActivityFormSchema(TRIP_BOUNDS, 'JPY', 0);
+    expect(jpy.safeParse(draft).success).toBe(false);
+    expect(jpy.safeParse({ ...draft, costAmount: '0' }).success).toBe(true);
+    expect(
+      createActivityFormSchema(TRIP_BOUNDS, 'IQD', 3).safeParse({ ...draft, costAmount: '1,235' })
+        .success,
+    ).toBe(true);
+  });
+
   it('rejects dates outside trip bounds and endDate before startDate', () => {
     const outOfBounds = schema.safeParse({
       status: 'idea',
@@ -25,6 +53,7 @@ describe('activity-form-schema', () => {
       startTime: '',
       endTime: '',
       notes: '',
+      costAmount: '',
     });
 
     expect(outOfBounds.success).toBe(false);
@@ -44,6 +73,7 @@ describe('activity-form-schema', () => {
       startTime: '',
       endTime: '',
       notes: '',
+      costAmount: '',
     });
     expect(reversedDates.success).toBe(false);
   });
@@ -60,6 +90,7 @@ describe('activity-form-schema', () => {
       startTime: '',
       endTime: '21:00',
       notes: '',
+      costAmount: '',
     });
     expect(endWithoutStart.success).toBe(false);
 
@@ -74,6 +105,7 @@ describe('activity-form-schema', () => {
       startTime: '14:00',
       endTime: '13:00',
       notes: '',
+      costAmount: '',
     });
     expect(invalidSameDay.success).toBe(false);
 
@@ -88,6 +120,7 @@ describe('activity-form-schema', () => {
       startTime: '15:00',
       endTime: '11:00',
       notes: 'Check-in às 15h',
+      costAmount: '',
     });
     expect(multiDayStay.success).toBe(true);
   });

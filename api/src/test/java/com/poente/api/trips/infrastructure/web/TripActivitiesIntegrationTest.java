@@ -18,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,6 +51,138 @@ class TripActivitiesIntegrationTest {
 
     @Autowired
     private SessionTokenService sessionTokenService;
+
+    @Test
+    void recordsEditsAndClearsCostsWithoutReinterpretingTheCurrency() throws Exception {
+        String owner = bearerForNewUser();
+        String outsider = bearerForNewUser();
+        String tripId = createTrip(owner, TRIP_START, TRIP_END);
+        String path = "/trips/" + tripId;
+        var trip = tripBody("Orçamento", TRIP_START, TRIP_END);
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.defaultCurrency").value("BRL"));
+        trip.put("defaultCurrency", "EUR");
+        trip.put("profile", Map.of("travelerCount", 2));
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(trip)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.defaultCurrency").value("EUR"));
+        var activity = with(activityBody("accommodation", "Hotel", TRIP_START, TRIP_END),
+                "cost", Map.of("amount", "100.01", "currency", "EUR"));
+        String hotel = path + "/activities/" + createActivity(owner, tripId, activity);
+        createActivity(owner, tripId, activityBody("other", "Sem valor", TRIP_START, TRIP_START));
+        mockMvc.perform(get(path + "/itinerary").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.budget.currency").value("EUR"))
+                .andExpect(jsonPath("$.budget.total").value("100.01"))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").value("50.01"));
+        mockMvc.perform(get(path + "/itinerary").header(HttpHeaders.AUTHORIZATION, outsider))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.budget").doesNotExist());
+        mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, outsider)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch(hotel + "/status").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(Map.of("status", "booked"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.costAmount").value("100.01"));
+
+        activity.remove("cost");
+        mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.costAmount").value("100.01"));
+        for (Object invalid : List.of("-1", "3.001", "1234567890123", 10)) {
+            activity.put("cost", Map.of("amount", invalid, "currency", "EUR"));
+            mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, owner)
+                            .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        activity.put("cost", Map.of("amount", "0", "currency", "EUR"));
+        mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.costAmount").value("0"));
+        trip.put("defaultCurrency", "JPY");
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(trip)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRIP_CURRENCY_LOCKED"));
+        activity.put("cost", with(new LinkedHashMap<>(Map.of("currency", "EUR")), "amount", null));
+        mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.costAmount").doesNotExist());
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(trip)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.defaultCurrency").value("JPY"));
+        mockMvc.perform(put(hotel).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(activity)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACTIVITY_COST_CURRENCY_MISMATCH"));
+        mockMvc.perform(get(path + "/itinerary").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.budget.total").value("0"))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").value("0"));
+    }
+
+    @Test
+    void exposesCanEnrichPlaceAndEnrichEndpoint() throws Exception {
+        String owner = bearerForNewUser();
+        String tripId = createTrip(owner, TRIP_START, TRIP_END);
+        String foodId = createActivity(owner, tripId, activityBody("food", "Almoço", TRIP_START, TRIP_START));
+        String otherId = createActivity(owner, tripId, activityBody("other", "Compras", TRIP_START, TRIP_START));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + foodId)
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(true));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + otherId)
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(false));
+
+        // Generic title marks the lookup as attempted without needing an external Google Places call.
+        mockMvc.perform(post("/trips/" + tripId + "/activities/" + foodId + "/enrich-place")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(false));
+    }
+
+    @Test
+    void exposesTheCurrencyScaleAndUsesNamedAndUnnamedTravelersForTheAverage() throws Exception {
+        String auth = bearerForNewUser();
+        var tripBody = tripBody("Grupo no Iraque", TRIP_START, TRIP_END);
+        tripBody.put("defaultCurrency", "IQD");
+        tripBody.put("profile", Map.of("travelerCount", 2));
+        tripBody.put("travelers", List.of(Map.of("name", "Ana")));
+        String tripId = idOf(mockMvc.perform(post("/trips").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(tripBody)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.currencyFractionDigits").value(3)).andReturn());
+        createActivity(auth, tripId, with(activityBody("other", "Custo", TRIP_START, TRIP_START),
+                "cost", Map.of("amount", "10.123", "currency", "IQD")));
+        mockMvc.perform(get("/trips/" + tripId + "/itinerary").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(jsonPath("$.budget.total").value("10.123"))
+                .andExpect(jsonPath("$.budget.averagePerTraveler").value("3.374"));
+    }
+
+    @Test
+    void changingCurrencyAndRecordingACostCannotBothSucceed() throws Exception {
+        String auth = bearerForNewUser();
+        String path = "/trips/" + createTrip(auth, TRIP_START, TRIP_END);
+        var currency = with(tripBody("Corrida de moeda", TRIP_START, TRIP_END), "defaultCurrency", "EUR");
+        var cost = with(activityBody("other", "Custo concorrente", TRIP_START, TRIP_START),
+                "cost", Map.of("amount", "10", "currency", "BRL"));
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new CountDownLatch(1);
+            var change = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(currency)))
+                        .andReturn().getResponse().getStatus();
+            });
+            var write = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(post(path + "/activities").header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(cost)))
+                        .andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            assertThat(List.of(change.get(), write.get())).isIn(List.of(200, 409), List.of(409, 201));
+        }
+    }
 
     @Test
     void updatesStatusInIsolationAndPreservesItDuringLegacyEdits() throws Exception {
@@ -337,6 +471,7 @@ class TripActivitiesIntegrationTest {
 
         JsonNode activities = doc.path("paths").path("/trips/{tripId}/activities");
         JsonNode activity = doc.path("paths").path("/trips/{tripId}/activities/{activityId}");
+        JsonNode enrich = doc.path("paths").path("/trips/{tripId}/activities/{activityId}/enrich-place");
         JsonNode itinerary = doc.path("paths").path("/trips/{tripId}/itinerary");
 
         for (JsonNode operation : List.of(
@@ -344,6 +479,7 @@ class TripActivitiesIntegrationTest {
                 activity.path("get"),
                 activity.path("put"),
                 activity.path("delete"),
+                enrich.path("post"),
                 itinerary.path("get"))) {
             assertThat(operation.isMissingNode()).isFalse();
             assertThat(operation.path("tags").get(0).asString()).isEqualTo("Trips");

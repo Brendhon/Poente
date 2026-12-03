@@ -1,9 +1,12 @@
 package com.poente.api.trips.infrastructure.web;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.poente.api.trips.application.ActivityDetails;
 import com.poente.api.trips.domain.Activity;
 import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.ActivityType;
+import com.poente.api.trips.domain.InvalidActivityException;
+import com.poente.api.trips.domain.TripBudget.Cost;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import tools.jackson.databind.JsonNode;
 
 @Schema(description = "Activity fields for creation or full replacement")
 public record ActivityRequest(
@@ -42,7 +46,18 @@ public record ActivityRequest(
                 @Size(max = Activity.NOTES_MAX_LENGTH, message = "notes must not exceed 2000 characters")
                 String notes,
         @Schema(allowableValues = {"idea", "quoted", "chosen", "booked"}, nullable = true)
-                String status) {
+                String status,
+        @Valid @Schema(description = "Optional cost change; omit to preserve an existing amount") CostRequest cost) {
+
+    public record CostRequest(
+            @JsonProperty(required = true) @Schema(type = "string", example = "125.50", nullable = true, description = "Null clears the cost") JsonNode amount,
+            @NotBlank @Schema(example = "BRL") String currency) {
+        Cost toDomain() {
+            if (amount == null || amount.isNull()) return new Cost(null, currency);
+            if (!amount.isString()) throw new InvalidActivityException("cost.amount must be a decimal string");
+            return new Cost(amount.asString(), currency);
+        }
+    }
 
     ActivityDetails toDetails() {
         return new ActivityDetails(
@@ -55,6 +70,7 @@ public record ActivityRequest(
                 startTime,
                 endTime,
                 notes,
-                status == null ? null : ActivityStatus.fromWire(status));
+                status == null ? null : ActivityStatus.fromWire(status),
+                cost == null ? null : cost.toDomain());
     }
 }

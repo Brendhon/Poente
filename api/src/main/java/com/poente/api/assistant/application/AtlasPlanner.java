@@ -220,7 +220,7 @@ public class AtlasPlanner {
                             : (turn.repeatedMoveRead || turn.reads >= 3
                                     ? PlanningStage.MOVE_RESOLUTION
                                     : PlanningStage.MOVE_DECISION);
-            case ITINERARY_ADVICE ->
+            case ITINERARY_ADVICE, ACTIVITY_COST ->
                     turn.itineraryRead ? PlanningStage.GENERAL : PlanningStage.ITINERARY_LOOKUP;
             case DESTINATION_INFO ->
                     turn.webSearched ? PlanningStage.GENERAL : PlanningStage.WEB_LOOKUP;
@@ -261,6 +261,9 @@ public class AtlasPlanner {
         return value.length() > 120 ? value.substring(0, 119) + "…" : value;
     }
 
+    private static final int MAX_GENERAL_READS = 5;
+    private static final int MAX_STAGE_READS = 3;
+
     private Result onRead(
             PlanningTurn turn, Attempt attempt, PlanningStage stage, AiProvider.Step step) {
         var capability = Capability.valueOf(Objects.toString(step.action(), ""));
@@ -283,7 +286,9 @@ public class AtlasPlanner {
         // A repeated read adds no data; answer with what was already read.
         if (stage == PlanningStage.GENERAL && !turn.generalReads.add(capability + " " + cmd.args()))
             return new Result(List.of(), List.of(), null);
-        if (++turn.reads > 3) return clarify();
+        int limit = stage == PlanningStage.GENERAL ? MAX_GENERAL_READS : MAX_STAGE_READS;
+        if (++turn.reads > limit)
+            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : clarify();
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
@@ -392,14 +397,24 @@ public class AtlasPlanner {
     }
 
     private Result onOptions(PlanningTurn turn, JsonNode n) {
-        var options = new ArrayList<PlaceSearchResult>();
-        for (var v : array(n, "ids", 1, 8)) {
-            var place = turn.places.get(label(v));
-            if (place == null) throw new IllegalArgumentException();
+        var rawIds = n.path("ids");
+        if (!rawIds.isArray() || rawIds.isEmpty() || rawIds.size() > 8)
+            throw new Rejected(Rejection.INVALID_OPTION_IDS);
+        var options = new LinkedHashSet<PlaceSearchResult>();
+        for (var v : rawIds) {
+            String id = v.isString() ? v.asString().strip() : "";
+            if (id.isBlank() || id.length() > 500)
+                throw new Rejected(Rejection.INVALID_OPTION_IDS);
+            var place = turn.places.get(id);
+            if (place == null && id.startsWith("places/"))
+                place = turn.places.get(id.substring("places/".length()));
+            if (place == null) throw new Rejected(Rejection.INVALID_OPTION_IDS);
             options.add(place);
         }
-        if (new HashSet<>(options).size() != options.size()) throw new IllegalArgumentException();
-        String prompt = label(n.required("text"));
+        var textNode = n.path("text");
+        if (!textNode.isString() || textNode.asString().isBlank() || textNode.asString().length() > 500)
+            throw new Rejected(Rejection.OPTION_TEXT_TOO_LONG);
+        String prompt = textNode.asString();
         // single: one pick ends the choice, as for a stay; multi: picks add up.
         String mode = n.required("mode").asString();
         if (!Set.of("single", "multi").contains(mode)) throw new IllegalArgumentException();
@@ -415,7 +430,7 @@ public class AtlasPlanner {
                                         "mode",
                                         mode,
                                         "options",
-                                        options))),
+                                        List.copyOf(options)))),
                 List.of(),
                 null);
     }
@@ -454,6 +469,10 @@ public class AtlasPlanner {
                         case updateActivity, deleteActivity ->
                                 UUID.fromString(cmd.args().required("activityId").asString())
                                         .toString();
+                        case addTraveler -> "addTraveler:" + UUID.randomUUID();
+                        case reuseTraveler ->
+                                "reuseTraveler:"
+                                        + UUID.fromString(cmd.args().required("travelerId").asString());
                         case updateTraveler, removeTraveler ->
                                 UUID.fromString(cmd.args().required("travelerId").asString()).toString();
                         // A swap of two days is one move each way.
@@ -482,13 +501,22 @@ public class AtlasPlanner {
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
         }
-        long rosterChanges = items.stream()
-                .filter(i -> i.command().action() == Capability.addTraveler || i.command().action() == Capability.removeTraveler
+        var additions = items.stream()
+                .filter(i -> i.command().action() == Capability.addTraveler
                         || i.command().action() == Capability.reuseTraveler)
+                .toList();
+        long removals = items.stream()
+                .filter(i -> i.command().action() == Capability.removeTraveler)
                 .count();
-        if (rosterChanges > 1 || rosterChanges == 1 && items.stream().anyMatch(i ->
-                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"))) {
-            throw new IllegalArgumentException("Review one traveler count change at a time");
+        boolean manualCountEdit = items.stream().anyMatch(i ->
+                i.command().action() == Capability.updateTrip && i.command().args().path("profile").has("travelerCount"));
+        if (removals > 1 || (!additions.isEmpty() && removals > 0)
+                || ((!additions.isEmpty() || removals > 0) && manualCountEdit)) {
+            throw new IllegalArgumentException("Review traveler count changes separately");
+        }
+        if (additions.size() > 1) {
+            attempt.phase = "preview";
+            tools.validateTravelerBatch(turn.principal, turn.trip, additions);
         }
         // Moves are previewed and confirmed together, so a card never mixes them with other edits.
         if (!moves.isEmpty() && !items.isEmpty()
@@ -625,7 +653,11 @@ public class AtlasPlanner {
         /** A question with a single option, or with no options and no actual question. */
         DEGENERATE_QUESTION("DegenerateQuestionException", "degenerate"),
         /** The same-titled activities asked about again right after the traveler picked. */
-        REPEATED_QUESTION("RepeatedQuestionException", "repeated");
+        REPEATED_QUESTION("RepeatedQuestionException", "repeated"),
+        /** Option IDs missing from this turn's read places or outside 1..8 bounds. */
+        INVALID_OPTION_IDS("InvalidOptionIdsException", "option_ids"),
+        /** Option prompt text missing, blank, or exceeding 500 characters. */
+        OPTION_TEXT_TOO_LONG("OptionTextTooLongException", "option_text");
 
         /** Kept as the former exception names so rejection logs stay comparable. */
         final String logName;

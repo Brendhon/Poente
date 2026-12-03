@@ -27,6 +27,7 @@ import {
   type ActivityFormValues,
 } from '../model/activity-form-schema';
 import { ACTIVITY_STATUS_LABELS } from '../model/activity-status';
+import { DEFAULT_TRIP_CURRENCY } from '../model/trip-form-schema';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityDetailsFields } from './ActivityDetailsFields';
 import { ActivityPlaceSearch } from './ActivityPlaceSearch';
@@ -47,7 +48,7 @@ interface ActivityFormProps {
   onCancel: () => void;
 }
 
-const DETAIL_FIELDS = ['subType', 'endDate', 'startTime', 'endTime', 'notes'] as const;
+const DETAIL_FIELDS = ['endDate', 'startTime', 'endTime', 'notes'] as const;
 
 export function ActivityForm({
   mode,
@@ -60,6 +61,10 @@ export function ActivityForm({
   onCancel,
 }: ActivityFormProps) {
   const idPrefix = useId();
+  const [cost] = useState({
+    currency: trip.defaultCurrency ?? DEFAULT_TRIP_CURRENCY,
+    fractionDigits: trip.currencyFractionDigits ?? 2,
+  });
   const hasMultipleDays = Boolean(
     initialActivity && initialActivity.startDate !== initialActivity.endDate,
   );
@@ -70,18 +75,18 @@ export function ActivityForm({
   const [isResolvingPlace, setIsResolvingPlace] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(
     hasMultipleDays ||
-      Boolean(
-        initialActivity?.subType ||
-        initialActivity?.startTime ||
-        initialActivity?.endTime ||
-        initialActivity?.notes,
-      ),
+      Boolean(initialActivity?.startTime || initialActivity?.endTime || initialActivity?.notes),
   );
   const [invalidAttempt, setInvalidAttempt] = useState(0);
 
   const schema = useMemo(
-    () => createActivityFormSchema({ startDate: trip.startDate, endDate: trip.endDate }),
-    [trip.startDate, trip.endDate],
+    () =>
+      createActivityFormSchema(
+        { startDate: trip.startDate, endDate: trip.endDate },
+        cost.currency,
+        cost.fractionDigits,
+      ),
+    [trip.startDate, trip.endDate, cost],
   );
   const { register, control, handleSubmit, setValue, getValues, setFocus, trigger, formState } =
     useForm<ActivityFormValues>({
@@ -96,19 +101,19 @@ export function ActivityForm({
     });
 
   const { errors, isDirty, dirtyFields } = formState;
-  const [title, type, subType, place, startDate, startTime, endTime] = useWatch({
+  const [title, type, place, startDate, startTime, endTime] = useWatch({
     control,
-    name: ['title', 'type', 'subType', 'place', 'startDate', 'startTime', 'endTime'],
+    name: ['title', 'type', 'place', 'startDate', 'startTime', 'endTime'],
   });
   const guard = useUnsavedChangesGuard({ isDirty });
   const hasDetailsErrors = DETAIL_FIELDS.some((name) => errors[name]);
-  const issues = (['title', 'type', 'startDate', 'status', ...DETAIL_FIELDS] as const).flatMap(
-    (name) => {
-      const message = errors[name]?.message;
-      if (!message || (name === 'endDate' && !showEndDate)) return [];
-      return [{ id: `${idPrefix}-${name}`, message }];
-    },
-  );
+  const issues = (
+    ['title', 'type', 'startDate', 'status', 'costAmount', ...DETAIL_FIELDS] as const
+  ).flatMap((name) => {
+    const message = errors[name]?.message;
+    if (!message || (name === 'endDate' && !showEndDate)) return [];
+    return [{ id: `${idPrefix}-${name}`, message }];
+  });
 
   function handleCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
     const nextCategory = event.target.value as ActivityFormValues['type'];
@@ -180,7 +185,11 @@ export function ActivityForm({
           async (values) => {
             if (!isSubmitting && !isResolvingPlace) {
               await onSubmit(
-                toActivityMutationPayload(values, mode === 'create' || !!dirtyFields.status),
+                toActivityMutationPayload(
+                  values,
+                  mode === 'create' || !!dirtyFields.status,
+                  dirtyFields.costAmount ? cost.currency : undefined,
+                ),
                 guard,
               );
             }
@@ -275,6 +284,19 @@ export function ActivityForm({
               ))}
             </Select>
           </Field>
+          <Field
+            label={`Custo da atividade em ${cost.currency} (opcional)`}
+            htmlFor={`${idPrefix}-costAmount`}
+            error={errors.costAmount?.message}
+          >
+            <Input
+              type="text"
+              inputMode="decimal"
+              maxLength={17}
+              disabled={isSubmitting}
+              {...register('costAmount')}
+            />
+          </Field>
         </div>
         <div className="min-w-0 space-y-4">
           <FormDisclosure
@@ -299,7 +321,6 @@ export function ActivityForm({
             )}
             <ActivityPlaceSearch
               activityType={type}
-              subType={subType}
               selectedPlace={place}
               tripCountryName={trip.country.name}
               onSelectPlace={handleSelectPlace}
@@ -312,7 +333,7 @@ export function ActivityForm({
 
           <FormDisclosure
             label="Mais detalhes"
-            description="Subtipo, data de término, horários e notas."
+            description="Data de término, horários e notas."
             open={detailsOpen}
             onToggle={() => setDetailsOpen(!detailsOpen)}
             disabled={isSubmitting}
@@ -321,7 +342,6 @@ export function ActivityForm({
               register={register}
               errors={errors}
               idPrefix={idPrefix}
-              type={type}
               startDate={startDate || trip.startDate}
               tripEndDate={trip.endDate}
               showEndDate={showEndDate}

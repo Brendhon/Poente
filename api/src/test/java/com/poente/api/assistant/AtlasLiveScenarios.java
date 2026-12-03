@@ -85,7 +85,8 @@ final class AtlasLiveScenarios {
             List<String> destinations,
             LocalDate startDate,
             LocalDate endDate,
-            List<SeedActivity> activities) {}
+            List<SeedActivity> activities,
+            Integer travelerCount) {}
 
     /**
      * A seeded activity; a missing {@code endDate} means the activity ends on its start day, and
@@ -99,7 +100,8 @@ final class AtlasLiveScenarios {
             LocalDate endDate,
             LocalTime startTime,
             LocalTime endTime,
-            ActivityPlace place) {}
+            ActivityPlace place,
+            String costAmount) {}
 
     private AtlasLiveScenarios() {}
 

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAccessToken } from '@/shared/session/auth-session';
 
-const PUBLIC_PATHS = ['/auth/google', '/actuator/health'];
+const PUBLIC_PATHS = ['/auth/google', '/actuator/health', '/shared-itinerary'];
 
 type UnauthorizedHandler = () => void;
 

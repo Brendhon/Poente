@@ -49,7 +49,9 @@ class ActivityMoveIntegrationTest {
     void previewsConflictsAndMovesOnlyTheConfirmedSubsetWithoutChangingTimes() throws Exception {
         var trip = createTrip();
         String lookout = activity(trip, "Mirante", "leisure", SOURCE, SOURCE, "10:00", "11:00");
-        String beach = activity(trip, "Praia", "leisure", SOURCE, SOURCE, null, null);
+        String beach = field(jsonPost(trip.auth(), trip.path() + "/activities", Map.of(
+                "title", "Praia", "type", "leisure", "startDate", SOURCE, "endDate", SOURCE,
+                "cost", Map.of("amount", "75.30", "currency", "BRL"))).andExpect(status().isCreated()), "id");
         String lunch = activity(trip, "Almoço", "food", DESTINATION, DESTINATION, "10:30", "12:00");
         String adjacent = activity(trip, "Museu", "leisure", SOURCE, SOURCE, "09:00", "10:00");
 
@@ -70,6 +72,7 @@ class ActivityMoveIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(beach))
                 .andExpect(jsonPath("$[0].startDate").value(DESTINATION))
                 .andExpect(jsonPath("$[0].endDate").value(DESTINATION))
+                .andExpect(jsonPath("$[0].costAmount").value("75.3"))
                 .andExpect(jsonPath("$[0].startTime").doesNotExist())
                 .andExpect(jsonPath("$[0].endTime").doesNotExist());
         assertDate(trip, lookout, SOURCE);

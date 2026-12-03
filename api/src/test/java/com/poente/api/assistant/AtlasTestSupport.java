@@ -241,7 +241,7 @@ abstract class AtlasTestSupport {
                         day,
                         times.length > 0 ? times[0] : null,
                         times.length > 1 ? times[1] : null,
-                        null, null));
+                        null, null, null));
     }
 
     AiProvider.Step proposalStep(AtlasActions.Command... items) {

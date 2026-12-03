@@ -1,0 +1,2 @@
+ALTER TABLE trip_calendars
+    ADD COLUMN time_zone_changed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;

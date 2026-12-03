@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { ActivityStatusBadge } from './ActivityStatus';
@@ -7,10 +8,11 @@ import { formatDurationMinutes, formatItineraryDayHeading } from '../model/itine
 interface Props {
   tripId: string;
   days: readonly ItineraryDayDto[];
+  currency: string;
   openDay: (date: string) => void;
 }
 
-export function ItineraryOverview({ tripId, days, openDay }: Props) {
+export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {days.map((day) => {
@@ -57,6 +59,11 @@ export function ItineraryOverview({ tripId, days, openDay }: Props) {
                       )}
                       {item.title}
                     </span>
+                    {item.costAmount !== null ? (
+                      <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
+                        {formatBudgetAmount(item.costAmount, currency)}
+                      </span>
+                    ) : null}
                     <ActivityStatusBadge status={item.status} />
                   </li>
                 ))}

@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useTripItineraryQuery, useTripQuery } from '@/features/trips';
@@ -50,6 +51,8 @@ export function AtlasTripLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const panel = useAtlasPanel();
+  const atlasButton = useRef<HTMLButtonElement>(null);
+  const overlayOpener = useRef<HTMLElement | null>(null);
   const tripQuery = useTripQuery(tripId);
   const trip = tripQuery.data;
   const resolved = useResolvedFocus(tripId, panel.focus);
@@ -72,7 +75,15 @@ export function AtlasTripLayout() {
       layout="panel"
       className="h-full"
       headerActions={
-        <Button variant="ghost" size="icon" aria-label="Fechar Atlas" onClick={panel.close}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Fechar Atlas"
+          onClick={() => {
+            panel.close();
+            if (panel.docked) requestAnimationFrame(() => atlasButton.current?.focus());
+          }}
+        >
           <X className="h-5 w-5" aria-hidden="true" />
         </Button>
       }
@@ -103,8 +114,22 @@ export function AtlasTripLayout() {
             docked && 'relative overflow-y-auto overscroll-contain pr-2',
           )}
         >
-          <Outlet />
-          {chat && !panel.isOpen ? <div className="h-20 shrink-0" aria-hidden="true" /> : null}
+          <Outlet
+            context={
+              chat && !docked ? (
+                <Button
+                  ref={atlasButton}
+                  variant="secondary"
+                  aria-haspopup={panel.docked ? undefined : 'dialog'}
+                  leftIcon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  className="w-full px-3 sm:w-auto"
+                  onClick={panel.open}
+                >
+                  Atlas
+                </Button>
+              ) : null
+            }
+          />
         </div>
 
         {docked ? (
@@ -124,22 +149,21 @@ export function AtlasTripLayout() {
             <Dialog.Content
               aria-describedby={undefined}
               className="fixed inset-0 z-30 flex flex-col bg-bg-surface focus:outline-none md:left-auto md:w-[28rem] md:border-l md:border-border-subtle md:shadow-2xl"
+              onOpenAutoFocus={() => {
+                overlayOpener.current = document.activeElement as HTMLElement | null;
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                const opener = overlayOpener.current;
+                if (opener?.isConnected && opener !== document.body) opener.focus();
+                else atlasButton.current?.focus();
+              }}
             >
               <Dialog.Title className="sr-only">Atlas</Dialog.Title>
               {chat}
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-      ) : null}
-
-      {chat && !panel.isOpen ? (
-        <Button
-          onClick={panel.open}
-          leftIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
-          className="fixed bottom-4 right-4 z-20 rounded-full shadow-xl"
-        >
-          Atlas
-        </Button>
       ) : null}
     </div>
   );

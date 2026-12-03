@@ -75,7 +75,7 @@ public class TripTravelersUseCase {
         Instant now = Instant.now(clock);
         if (alreadyCounted) {
             trip = trips.save(trip.withDetails(trip.name(), trip.description(), trip.country(), trip.destinations(),
-                    trip.startDate(), trip.endDate(), profile, now));
+                    trip.startDate(), trip.endDate(), profile, now, trip.defaultCurrency()));
         }
         for (int i = 0; i < additions.size(); i++) {
             var person = additions.get(i);

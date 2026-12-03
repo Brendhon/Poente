@@ -15,6 +15,8 @@ import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.places.domain.PlacesTimeoutException;
+import com.poente.api.places.domain.PlacesUnavailableException;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
@@ -100,7 +102,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2024, 12, 21);
         for (int year : List.of(2023, 2024)) {
             var old = createTrip.execute(principal(), new TripDetails("Natal de " + year, null,
-                    new TripCountry("BR", "Brasil"), List.of(), day.withYear(year), day.withYear(year), null));
+                    new TripCountry("BR", "Brasil"), List.of(), day.withYear(year), day.withYear(year), null, null));
             travelerRosters.add(principal(), old.id(), new TripTraveler.Details("Bia", null, null), false);
         }
         var readSources = step("""
@@ -154,7 +156,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 day,
                                 null,
                                 null,
-                                null, null));
+                                null, null, null));
         var read =
                 json.readValue(
                         json.writeValueAsString(
@@ -454,5 +456,179 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         replyWith().thenReturn("Praia às 7h.");
         var turn = turn(c, "Onde cabe a praia?");
         assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks()).isEmpty();
+    }
+
+    @Test
+    void guardsCreateTripTravelersAndMultiTravelerBatches() {
+        var dashboard = store.create(owner.id(), null).id();
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
+        var badCreate =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"createTrip\",\"args\":{\"name\":\"Petrópolis\",\"country\":{\"code\":\"BR\",\"name\":\"Brasil\"},\"startDate\":\"2027-07-17\",\"endDate\":\"2027-07-21\",\"travelers\":[{\"travelerId\":\"%s\",\"name\":\"Misturado\"}]}}]}"
+                                .formatted(UUID.randomUUID()));
+        planAnyStage().thenReturn(badCreate, badCreate);
+
+        var rejectedCreate = chat.reply(principal(), dashboard, turn(dashboard, "Cria"), ignored -> {});
+        assertThat(rejectedCreate.blocks()).isEmpty();
+
+        var tripConv = store.create(owner.id(), null).id();
+        proposeTrip(tripConv);
+
+        // Multiple addTraveler items are accepted in one proposal card.
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Carlos\",\"ageGroup\":\"adult\"}},{\"action\":\"addTraveler\",\"args\":{\"name\":\"Helena\",\"ageGroup\":\"adult\"}}]}"));
+        var multiAdd = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Carlos e Helena"), ignored -> {});
+        assertThat(multiAdd.blocks()).hasSize(1);
+        assertThat(multiAdd.blocks().getFirst().path("items")).hasSize(2);
+
+        // Mixing addTraveler with updateTrip.profile.travelerCount is still rejected.
+        var mixed =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"addTraveler\",\"args\":{\"name\":\"Ana\"}},{\"action\":\"updateTrip\",\"args\":{\"profile\":{\"travelerCount\":3}}}]}");
+        planAnyStage().thenReturn(mixed, mixed);
+        var mixedCount = chat.reply(principal(), tripConv, turn(tripConv, "Inclui Ana e ajusta"), ignored -> {});
+        assertThat(mixedCount.blocks()).isEmpty();
+
+        // updateTrip rejects inline travelers field.
+        var badUpdate =
+                step(
+                        "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateTrip\",\"args\":{\"travelers\":[{\"name\":\"Ana\"}]}}]}");
+        planAnyStage().thenReturn(badUpdate, badUpdate);
+        var rejectedUpdate = chat.reply(principal(), tripConv, turn(tripConv, "Coloca Ana"), ignored -> {});
+        assertThat(rejectedUpdate.blocks()).isEmpty();
+    }
+
+    @Test
+    void optionsValidationGivesSpecificCorrectionsAndDeduplicatesWithPrefix() {
+        var c = store.create(owner.id(), null).id();
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("orq-1", "Orquidário Binot", "Petrópolis, RJ"),
+                                new PlaceSearchResult("cerv-1", "Cervejaria Bohemia", "Petrópolis, RJ")));
+
+        // 1. Overlong options.text triggers option_text correction and recovers on retry.
+        String longText = "x".repeat(501);
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Orquidário Binot\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"" + longText + "\",\"mode\":\"multi\",\"ids\":[\"orq-1\"]}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("até 500 caracteres");
+                            return step("{\"type\":\"options\",\"text\":\"Veja os locais encontrados.\",\"mode\":\"multi\",\"ids\":[\"places/orq-1\",\"orq-1\",\"cerv-1\"]}");
+                        });
+        replyWith().thenReturn("Aqui estão os detalhes e imagens.");
+        var textRecovered = chat.reply(principal(), c, turn(c, "Fale sobre eles"), ignored -> {});
+        assertThat(textRecovered.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("options");
+            assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
+                    .containsExactly("orq-1", "cerv-1");
+        });
+
+        // 2. Unknown option ID triggers option_ids correction and recovers on retry.
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Cervejaria Bohemia\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"Escolha:\",\"mode\":\"multi\",\"ids\":[\"inventado\"]}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("placeIds exatos");
+                            return step("{\"type\":\"options\",\"text\":\"Confira os locais.\",\"mode\":\"multi\",\"ids\":[\"cerv-1\"]}");
+                        });
+        replyWith().thenReturn("A Cervejaria Bohemia é uma cervejaria histórica.");
+        var idsRecovered = chat.reply(principal(), c, turn(c, "Mostre a cervejaria"), ignored -> {});
+        assertThat(idsRecovered.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("options");
+            assertThat(block.at("/options/0/placeId").asString()).isEqualTo("cerv-1");
+        });
+    }
+
+    @Test
+    void destinationInfoSupportsWebSearchPlusThreePlacesAndOptionsWithSources() {
+        var c = store.create(owner.id(), null).id();
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.DESTINATION_INFO, false));
+        when(provider.search(anyString()))
+                .thenReturn(search("Orquidário, Cervejaria e Museu em Petrópolis.", "", "guia-petropolis.com"));
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(List.of(new PlaceSearchResult("p1", "Orquidário Binot", "Petrópolis")))
+                .thenReturn(List.of(new PlaceSearchResult("p2", "Cervejaria Bohemia", "Petrópolis")))
+                .thenReturn(List.of(new PlaceSearchResult("p3", "Museu Imperial", "Petrópolis")));
+        planAt(PlanningStage.WEB_LOOKUP).thenReturn(searchStep("Orquidário Bohemia Museu Petrópolis"));
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Orquidário Binot\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Cervejaria Bohemia\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Museu Imperial\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"Confira os três locais:\",\"mode\":\"multi\",\"ids\":[\"p1\",\"p2\",\"p3\"]}"));
+        replyWith().thenReturn("Explicação dos três locais.");
+
+        var reply = chat.reply(principal(), c, turn(c, "Me fale desses três e quero imagens"), ignored -> {});
+        assertThat(reply.text()).isEqualTo("Explicação dos três locais.");
+        assertThat(reply.blocks()).extracting(AtlasPlannerGuardsTest::type).containsExactly("options", "sources");
+        assertThat(reply.blocks().getFirst().path("options")).hasSize(3);
+    }
+
+    @Test
+    void exceedingGeneralReadLimitAnswersWithCollectedDataInsteadOfClarify() {
+        var c = store.create(owner.id(), null).id();
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(List.of(new PlaceSearchResult("p", "Local", "Endereço")));
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L1\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L2\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L3\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L4\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L5\"}}"),
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"L6\"}}"));
+        replyWith().thenReturn("Resumo com o que já consultei.");
+
+        var reply = chat.reply(principal(), c, turn(c, "Busque vários lugares"), ignored -> {});
+        assertThat(reply.text()).isEqualTo("Resumo com o que já consultei.");
+        assertThat(reply.blocks()).isEmpty();
+        verify(places, times(5)).searchText(eq(principal()), any());
+    }
+
+    @Test
+    void placesUnavailableAndTimeoutDegradeGracefullyWithoutFailingTurn() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = java.time.LocalDate.of(2027, 3, 10);
+        var place =
+                json.readValue(
+                        "{\"placeId\":\"anchor\",\"displayName\":\"Museu\",\"latitude\":-22.5,\"longitude\":-43.17}",
+                        ActivityPlace.class);
+        var anchor =
+                createActivity.execute(
+                        principal(),
+                        trip,
+                        new ActivityDetails(
+                                ActivityType.LEISURE, null, "Museu", place, day, day, null, null, null, null, null));
+        when(places.searchText(eq(principal()), any()))
+                .thenThrow(new PlacesUnavailableException("Google Places down"));
+        when(places.searchNearby(eq(principal()), any()))
+                .thenThrow(new PlacesTimeoutException("Google Places timeout", null));
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Orquidário Binot\"}}"),
+                        step(
+                                "{\"type\":\"read\",\"action\":\"placesNearby\",\"args\":{\"activityId\":\""
+                                        + anchor.id()
+                                        + "\",\"includedType\":\"restaurant\"}}"),
+                        textStep());
+        replyWith()
+                .thenAnswer(
+                        call -> {
+                            List<AssistantMessage> context = call.getArgument(2);
+                            assertThat(context.getLast().content()).contains("Google Places está indisponível");
+                            return "Não consegui buscar fotos agora; veja no Google.";
+                        });
+
+        var reply = chat.reply(principal(), c, turn(c, "Quero fotos do Orquidário e restaurantes perto"), ignored -> {});
+        assertThat(reply.text()).isEqualTo("Não consegui buscar fotos agora; veja no Google.");
+        assertThat(reply.blocks()).isEmpty();
     }
 }

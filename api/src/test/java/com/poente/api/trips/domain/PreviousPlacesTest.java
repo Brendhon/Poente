@@ -25,7 +25,7 @@ class PreviousPlacesTest {
             LocalDate.of(2027, 9, 5),
             TripProfile.empty(),
             NEW,
-            NEW);
+            NEW, null);
 
     @Test
     void ranksSharedDestinationThenCountryThenOthersNewestFirst() {
@@ -62,7 +62,7 @@ class PreviousPlacesTest {
                 LocalDate.of(2027, 5, 2),
                 TripProfile.empty(),
                 NEW,
-                NEW);
+                NEW, null);
 
         assertThat(PreviousPlaces.rank(saoPaulo, List.of(source("masp", "BR", List.of("sao paulo"), OLD))))
                 .extracting(PreviousPlaces.PreviousPlace::match)

@@ -49,6 +49,9 @@ export interface TripFormProps {
   externalBypassRef?: RefObject<boolean>;
 }
 
+const currencyNames = new Intl.DisplayNames('pt-BR', { type: 'currency' });
+const currencies = Intl.supportedValuesOf('currency');
+
 const DETAILS_FIELDS = ['destinations', 'description'] as const;
 
 const PROFILE_FIELDS = [
@@ -180,6 +183,7 @@ export function TripForm({
           return;
         }
         const payload: CreateTripPayload = toTripMutationPayload(values, initialTrip?.country);
+        if (dirtyFields.defaultCurrency) payload.defaultCurrency = values.defaultCurrency;
         if (mode === 'edit' && countIsDirty) {
           payload.profile.manualTravelerCount = Number(values.travelerCount);
         }
@@ -254,6 +258,7 @@ export function TripForm({
     [
       'name',
       'countryCode',
+      'defaultCurrency',
       'startDate',
       'endDate',
       'travelerCount',
@@ -393,6 +398,32 @@ export function TripForm({
                 />
               </Field>
             </div>
+
+            <Field
+              label="Moeda do orçamento"
+              htmlFor={`${idPrefix}-defaultCurrency`}
+              hint={
+                mode === 'edit'
+                  ? 'A moeda pode mudar enquanto todas as atividades estiverem sem custo.'
+                  : undefined
+              }
+              error={errors.defaultCurrency?.message}
+            >
+              <Input
+                type="text"
+                list={`${idPrefix}-currencies`}
+                maxLength={3}
+                autoCapitalize="characters"
+                className="uppercase"
+                disabled={isSubmitting}
+                {...register('defaultCurrency')}
+              />
+              <datalist id={`${idPrefix}-currencies`}>
+                {currencies.map((code) => (
+                  <option key={code} value={code} label={currencyNames.of(code)} />
+                ))}
+              </datalist>
+            </Field>
           </div>
           <div className="min-w-0 space-y-5">
             <FormDisclosure

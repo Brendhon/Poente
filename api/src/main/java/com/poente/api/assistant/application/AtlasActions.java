@@ -108,6 +108,8 @@ public class AtlasActions {
         createTrip(
                 "name,country:{code,name},startDate,endDate,destinations,"
                         + TripFields.DETAILS
+                        + ",travelers (lista opcional: {travelerId} de savedTravelers/self ou"
+                        + " {name,ageGroup?,notes?,preferredPace?,mobilityAccessibility?,travelInterests?,saveForFuture?})"
                         + ",itineraryAgreed (true se a conversa já combinou atividades por dia)",
                 Scope.DASHBOARD),
         updateTrip(
@@ -115,11 +117,20 @@ public class AtlasActions {
                         + TripFields.DETAILS,
                 Scope.TRIP),
         deleteTrip("exclusão dedicada", Scope.TRIP),
-        addTraveler("name, ageGroup (child,teen,adult,older_adult), notes, alreadyCounted (true só para identificar vaga sem nome); faixa e notas opcionais", Scope.TRIP),
+        addTraveler(
+                "name, ageGroup (child,teen,adult,older_adult), notes, preferredPace"
+                        + " (relaxed,balanced,intense), mobilityAccessibility"
+                        + " (limited_walking,wheelchair,stroller,other), travelInterests (lista),"
+                        + " saveForFuture (opcional, true para salvar na conta), alreadyCounted (true"
+                        + " só para identificar vaga sem nome); faixa, notas e preferências opcionais",
+                Scope.TRIP),
         reuseTraveler("travelerId lido em savedTravelers; inclui a pessoa na viagem", Scope.TRIP),
         importTravelers("sourceTripId lido em travelerSources; propõe o grupo para revisão pessoa a pessoa", Scope.TRIP),
         removeSavedTraveler("travelerId de savedTravelers; remove da lista salva e preserva as viagens", Scope.ANY),
-        updateTraveler("travelerId da lista e campos alterados: name, ageGroup, notes", Scope.TRIP),
+        updateTraveler(
+                "travelerId da lista e campos alterados: name, ageGroup, notes, preferredPace,"
+                        + " mobilityAccessibility, travelInterests",
+                Scope.TRIP),
         removeTraveler("travelerId da lista", Scope.TRIP),
         updateProfile(
                 "travelInterests,preferredPace (RELAXED,BALANCED,INTENSE),mobilityAccessibility"
@@ -131,7 +142,8 @@ public class AtlasActions {
                     + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP),
         updateActivity(
-                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)",
+                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)"
+                        + " ou cost:{amount (string decimal com ponto),currency (moeda da viagem)}",
                 Scope.TRIP),
         deleteActivity("activityId", Scope.TRIP),
         moveActivities(
@@ -266,7 +278,7 @@ public class AtlasActions {
                                     day.put("date", d.date());
                                     day.put(
                                             "activityFields",
-                                            List.of("id", "title", "startTime", "endTime", "status"));
+                                            List.of("id", "title", "startTime", "endTime", "status", "costAmount"));
                                     day.put(
                                             "activities",
                                             java.util.stream.Stream.of(
@@ -282,17 +294,23 @@ public class AtlasActions {
                                                                             v.title(),
                                                                             v.startTime(),
                                                                             v.endTime(),
-                                                                            v.status().wireValue()))
+                                                                            v.status().wireValue(),
+                                                                            v.costAmount() == null ? null : v.costAmount().toPlainString()))
                                                     .toList());
                                     return day;
                                 })
                         .toList();
             }
-            case placesText ->
-                    places.searchText(
+            case placesText -> {
+                try {
+                    yield places.searchText(
                             p,
                             new PlaceTextSearchQuery(
                                     a.required("textQuery").asString(), null, null));
+                } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
+                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                }
+            }
             case webSearch -> {
                 String query = a.required("query").asString().strip();
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
@@ -306,12 +324,16 @@ public class AtlasActions {
                 var anchor = activity.execute(p, t, id(a)).place();
                 if (anchor == null || anchor.latitude() == null)
                     throw new IllegalArgumentException();
-                yield places.searchNearby(
-                        p,
-                        new PlaceNearbySearchQuery(
-                                new GeoCircle(anchor.latitude(), anchor.longitude(), 2000),
-                                List.of(a.required("includedType").asString()),
-                                PlaceNearbySearchQuery.RankPreference.DISTANCE));
+                try {
+                    yield places.searchNearby(
+                            p,
+                            new PlaceNearbySearchQuery(
+                                    new GeoCircle(anchor.latitude(), anchor.longitude(), 2000),
+                                    List.of(a.required("includedType").asString()),
+                                    PlaceNearbySearchQuery.RankPreference.DISTANCE));
+                } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
+                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                }
             }
             case previousPlaces ->
                     previousPlaces.execute(p, t).stream()
@@ -452,8 +474,19 @@ public class AtlasActions {
             case updateTrip, createTrip -> {
                 // Kept in the command only: it decides whether confirming offers the itinerary.
                 patch.remove(ITINERARY_AGREED);
+                if (patch.has("defaultCurrency")) throw new IllegalArgumentException("Change currency in trip settings");
+                var rawTravelers = patch.remove("travelers");
+                if (c.action() == Capability.updateTrip && rawTravelers != null) {
+                    throw new IllegalArgumentException("Use addTraveler, updateTraveler or removeTraveler");
+                }
+                var resolvedTravelers = rawTravelers != null && !rawTravelers.isNull()
+                        ? resolveCreateTravelers(p, rawTravelers)
+                        : List.<ObjectNode>of();
                 var roster = t == null ? null : travelers.getRoster(p, t);
-                if (roster != null) before = editable(roster.trip(), TripDetails.class);
+                if (roster != null) {
+                    before = editable(roster.trip(), TripDetails.class);
+                    before.remove("defaultCurrency");
+                }
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);
                 var checked =
@@ -470,8 +503,15 @@ public class AtlasActions {
                                         v.endDate(),
                                         v.profile(),
                                         Instant.EPOCH,
-                                        Instant.EPOCH);
+                                        Instant.EPOCH,
+                                        v.defaultCurrency());
+                checked.profile().validateTravelerCount(resolvedTravelers.size());
                 var result = editable(checked, TripDetails.class);
+                result.remove("defaultCurrency");
+                if (!resolvedTravelers.isEmpty()) {
+                    result.set("travelers", json.valueToTree(resolvedTravelers));
+                    result.put("effectiveTravelerCount", checked.profile().effectiveTravelerCount(resolvedTravelers.size()));
+                }
                 if (roster != null && !roster.travelers().isEmpty() && patch.path("profile").has("travelerCount")) {
                     int named = roster.travelers().size();
                     before.put("effectiveTravelerCount", roster.trip().profile().effectiveTravelerCount(named));
@@ -502,10 +542,14 @@ public class AtlasActions {
                 var group = travelers.getRoster(p, t);
                 var roster = group.travelers();
                 boolean alreadyCounted = false;
+                boolean saveForFuture = false;
                 if (c.action() == Capability.addTraveler) {
                     var flag = patch.remove("alreadyCounted");
                     if (flag != null && !flag.isBoolean()) throw new IllegalArgumentException("Invalid alreadyCounted");
                     alreadyCounted = flag != null && flag.asBoolean();
+                    var saveFlag = patch.remove("saveForFuture");
+                    if (saveFlag != null && !saveFlag.isBoolean()) throw new IllegalArgumentException("Invalid saveForFuture");
+                    saveForFuture = saveFlag != null && saveFlag.asBoolean();
                 } else {
                     UUID travelerId = UUID.fromString(patch.required("travelerId").asString());
                     patch.remove("travelerId");
@@ -531,11 +575,17 @@ public class AtlasActions {
                     nextProfile.validateTravelerCount(nextCount);
                     before.put("travelerCount", profile.effectiveTravelerCount(roster.size()));
                     result.put("travelerCount", nextProfile.effectiveTravelerCount(nextCount));
+                    if (c.action() == Capability.addTraveler) {
+                        if (saveForFuture) result.put("saveForFuture", true);
+                        result.put("remainingTravelerCapacity", TripProfile.TRAVELER_COUNT_MAX
+                                - Objects.requireNonNullElse(profile.effectiveTravelerCount(roster.size()), 0));
+                    }
                 }
                 after = result;
             }
             case deleteTrip -> {
                 before = editable(trip.execute(p, t), TripDetails.class);
+                before.remove("defaultCurrency");
                 before.set(
                         "activities",
                         json.valueToTree(
@@ -570,9 +620,21 @@ public class AtlasActions {
             case updateActivity, deleteActivity, createActivity -> {
                 boolean allowDuplicate = patch.path("allowDuplicate").asBoolean(false);
                 patch.remove("allowDuplicate");
+                var scope = trip.execute(p, t);
+                Activity existing = null;
                 if (c.action() != Capability.createActivity) {
-                    before = editable(activity.execute(p, t, id(patch)), ActivityDetails.class);
+                    existing = activity.execute(p, t, id(patch));
+                    before = editable(existing, ActivityDetails.class);
                     patch.remove("activityId");
+                }
+                var cost = patch.remove("cost");
+                if (cost != null && (c.action() != Capability.updateActivity || !cost.isObject()
+                        || cost.size() != 2 || !cost.path("amount").isString() || !cost.path("currency").isString())) {
+                    throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+                }
+                if ((cost != null || c.action() == Capability.deleteActivity) && existing.costAmount() != null) {
+                    before.set("cost", json.valueToTree(new TripBudget.Cost(
+                            existing.costAmount().setScale(scope.currencyFractionDigits()).toPlainString(), scope.defaultCurrency())));
                 }
                 if (c.action() != Capability.deleteActivity) {
                     if (patch.has("place")) throw new IllegalArgumentException();
@@ -598,6 +660,7 @@ public class AtlasActions {
                             json.treeToValue(
                                     merge(before, patch, ActivityDetails.class),
                                     ActivityDetails.class);
+                    var costChange = cost == null ? null : json.treeToValue(cost, TripBudget.Cost.class);
                     var checked =
                             new Activity(
                                     p.userId(),
@@ -613,14 +676,19 @@ public class AtlasActions {
                                     v.notes(),
                                     v.status(),
                                     Instant.EPOCH,
-                                    Instant.EPOCH);
-                    var scope = trip.execute(p, t);
+                                    Instant.EPOCH,
+                                    costChange == null ? null : costChange.resolve(scope.defaultCurrency()));
                     checked.ensureWithinTripDates(scope.startDate(), scope.endDate());
                     if (c.action() == Capability.createActivity
                             && !allowDuplicate
                             && hasTitleOn(p, t, v.startDate(), v.title()))
                         throw new DuplicateActivityException(v.title());
-                    after = editable(checked, ActivityDetails.class);
+                    var result = editable(checked, ActivityDetails.class);
+                    if (costChange != null) {
+                        result.set("cost", json.valueToTree(new TripBudget.Cost(
+                                checked.costAmount().toPlainString(), scope.defaultCurrency())));
+                    }
+                    after = result;
                 }
             }
             case moveActivities -> {
@@ -629,6 +697,69 @@ public class AtlasActions {
             default -> throw new IllegalArgumentException();
         }
         return new Preview(c, before, after);
+    }
+
+    private List<ObjectNode> resolveCreateTravelers(AuthPrincipal p, JsonNode raw) {
+        if (!raw.isArray() || raw.size() > TripProfile.TRAVELER_COUNT_MAX) {
+            throw new IllegalArgumentException("Invalid travelers");
+        }
+        var keys = new HashSet<UUID>();
+        var nodes = new ArrayList<ObjectNode>();
+        for (var item : raw) {
+            if (!item.isObject()) throw new IllegalArgumentException("Invalid traveler");
+            if (item.has("travelerId")) {
+                if (item.size() != 1) {
+                    throw new IllegalArgumentException("Send only travelerId for a saved traveler");
+                }
+                UUID travelerId = UUID.fromString(item.required("travelerId").asString());
+                var person = savedTravelers.candidate(p, new Reference(null, travelerId));
+                if (person.personKey() != null && !keys.add(person.personKey())) continue;
+                var node = editable(person.details(), TripTraveler.Details.class);
+                node.put("reused", true);
+                node.put("travelerId", travelerId.toString());
+                nodes.add(node);
+            } else {
+                var copy = (ObjectNode) item.deepCopy();
+                var saveFlag = copy.remove("saveForFuture");
+                if (saveFlag != null && !saveFlag.isBoolean()) {
+                    throw new IllegalArgumentException("Invalid saveForFuture");
+                }
+                boolean saveForFuture = saveFlag != null && saveFlag.asBoolean();
+                var fields = merge(json.createObjectNode(), copy, TripTraveler.Details.class);
+                var details = json.treeToValue(fields, TripTraveler.Details.class);
+                var node = editable(details, TripTraveler.Details.class);
+                node.put("reused", false);
+                if (saveForFuture) node.put("saveForFuture", true);
+                nodes.add(node);
+            }
+        }
+        return nodes;
+    }
+
+    /** Validates combined capacity and unnamed slots for a multi-item traveler addition batch. */
+    public void validateTravelerBatch(AuthPrincipal p, UUID t, List<Preview> additions) {
+        if (additions.isEmpty()) return;
+        var group = travelers.getRoster(p, t);
+        int named = group.travelers().size();
+        var profile = group.trip().profile();
+        int newSlots = 0;
+        int identified = 0;
+        for (var item : additions) {
+            var cmd = item.command();
+            if (cmd.action() == Capability.reuseTraveler) {
+                newSlots++;
+            } else if (cmd.action() == Capability.addTraveler) {
+                if (cmd.args().path("alreadyCounted").asBoolean(false)) identified++;
+                else newSlots++;
+            }
+        }
+        if (identified > Objects.requireNonNullElse(profile.travelerCount(), 0)) {
+            throw new InvalidTripException("There are not enough unnamed travelers to identify");
+        }
+        int total = Objects.requireNonNullElse(profile.effectiveTravelerCount(named), 0) + newSlots;
+        if (total > TripProfile.TRAVELER_COUNT_MAX) {
+            throw new InvalidTripException("Total travelers must not exceed " + TripProfile.TRAVELER_COUNT_MAX);
+        }
     }
 
     private static Reference reuseReference(Command command) {
@@ -681,18 +812,38 @@ public class AtlasActions {
         var c = v.command();
         switch (c.action()) {
             case createTrip -> {
-                return createTrip.execute(p, json.treeToValue(v.after(), TripDetails.class)).id();
+                var details = json.treeToValue(editable(v.after(), TripDetails.class), TripDetails.class);
+                var selections = new ArrayList<Selection>();
+                var travelerNodes = v.after().path("travelers");
+                if (travelerNodes.isArray()) {
+                    for (var node : travelerNodes) {
+                        var travelerDetails = json.treeToValue(
+                                editable(node, TripTraveler.Details.class), TripTraveler.Details.class);
+                        if (node.path("reused").asBoolean(false)) {
+                            UUID travelerId = UUID.fromString(node.required("travelerId").asString());
+                            selections.add(new Selection(
+                                    null, false, new Reviewed(new Reference(null, travelerId), travelerDetails)));
+                        } else {
+                            selections.add(new Selection(
+                                    travelerDetails, node.path("saveForFuture").asBoolean(false), null));
+                        }
+                    }
+                }
+                return createTrip.executeWithTravelers(p, details, selections).trip().id();
             }
             case updateTrip ->
                     updateTrip.execute(p, t, json.treeToValue(editable(v.after(), TripDetails.class), TripDetails.class),
                             c.args().path("profile").has("travelerCount"));
             case deleteTrip -> deleteTrip.execute(p, t);
             case addTraveler -> travelers.add(p, t,
-                    json.treeToValue(editable(v.after(), TripTraveler.Details.class), TripTraveler.Details.class),
+                    new Selection(
+                            json.treeToValue(editable(v.after(), TripTraveler.Details.class), TripTraveler.Details.class),
+                            c.args().path("saveForFuture").asBoolean(false),
+                            null),
                     c.args().path("alreadyCounted").asBoolean(false));
             case updateTraveler -> travelers.update(p, t,
                     UUID.fromString(c.args().required("travelerId").asString()),
-                    json.treeToValue(v.after(), TripTraveler.Details.class));
+                    json.treeToValue(editable(v.after(), TripTraveler.Details.class), TripTraveler.Details.class));
             case reuseTraveler -> applyTravelerReuse(p, t, List.of(v));
             case removeSavedTraveler -> savedTravelers.removeReviewed(p,
                     UUID.fromString(c.args().required("travelerId").asString()),

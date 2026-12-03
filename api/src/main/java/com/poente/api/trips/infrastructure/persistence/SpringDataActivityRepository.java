@@ -16,6 +16,8 @@ public interface SpringDataActivityRepository extends JpaRepository<ActivityEnti
 
     List<ActivityEntity> findByTripIdOrderByStartDateAscCreatedAtAscIdAsc(UUID tripId);
 
+    boolean existsByTripIdAndCostAmountIsNotNull(UUID tripId);
+
     @Modifying
     @Query("delete from ActivityEntity a where a.id = :id and a.tripId = :tripId")
     int deleteByIdAndTripId(@Param("id") UUID id, @Param("tripId") UUID tripId);

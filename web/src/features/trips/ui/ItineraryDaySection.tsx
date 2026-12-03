@@ -1,8 +1,10 @@
-import { AlertTriangle, Clock, MapPin, Plus, Sparkles } from 'lucide-react';
+import { AlertTriangle, Clock, MapPin, Plus, Sparkles, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Card, CardContent, CardHeader, cn } from '@/shared/ui';
 import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
+import type { SharedActivityMove } from '../model/activity-move-summary';
 import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
 import {
   formatActivityTimeRange,
@@ -15,13 +17,34 @@ import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 import { ActivityStatusBadge, ActivityStatusMenu } from './ActivityStatus';
 import { MoveActivitiesDialog } from './MoveActivitiesDialog';
+import { ShareActivityMoveDialog } from './ShareActivityMoveDialog';
 
 export interface ItineraryDaySectionProps {
   tripId: string;
   day: ItineraryDayDto;
   days: ItineraryDayDto[];
-  onMoved: (date: string, count: number) => void;
+  currency: string;
+  movedActivities?: SharedActivityMove[];
+  onMoved: (date: string, moves: SharedActivityMove[]) => void;
   onSelectActivity: (activityId: string) => void;
+}
+
+function ActivityCostBadge({
+  costAmount,
+  currency,
+}: {
+  costAmount: string | null;
+  currency: string;
+}) {
+  if (costAmount === null) {
+    return null;
+  }
+  return (
+    <Badge variant="neutral" size="sm" className="whitespace-nowrap tabular-nums">
+      <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{formatBudgetAmount(costAmount, currency)}</span>
+    </Badge>
+  );
 }
 
 function ActivityPlaceSummary({ activity }: { activity: ActivityDto }) {
@@ -41,6 +64,8 @@ export function ItineraryDaySection({
   tripId,
   day,
   days,
+  currency,
+  movedActivities,
   onMoved,
   onSelectActivity,
 }: ItineraryDaySectionProps) {
@@ -124,6 +149,23 @@ export function ItineraryDaySection({
               </Link>
             </div>
           </div>
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-x-4 gap-y-2',
+              !movedActivities?.length && 'sr-only',
+            )}
+          >
+            <p role="status" className="text-sm text-text-secondary">
+              {movedActivities?.length === 1
+                ? 'Atividade movida.'
+                : movedActivities?.length
+                  ? `${movedActivities.length} atividades movidas.`
+                  : ''}
+            </p>
+            {movedActivities?.length ? (
+              <ShareActivityMoveDialog tripId={tripId} moves={movedActivities} />
+            ) : null}
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-5 pt-5">
@@ -171,6 +213,7 @@ export function ItineraryDaySection({
                             <Badge variant="accent" size="sm">
                               {roleLabel}
                             </Badge>
+                            <ActivityCostBadge costAmount={banner.costAmount} currency={currency} />
                           </div>
                           <span className="text-xs text-text-secondary">
                             {formatTripDateRange(banner.startDate, banner.endDate)}
@@ -220,11 +263,14 @@ export function ItineraryDaySection({
                         )}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Badge variant={category.badgeVariant} size="sm">
-                            <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
-                            <span>{subTypeLabel ?? category.label}</span>
-                          </Badge>
-                          <ActivityStatusBadge status={item.status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={category.badgeVariant} size="sm">
+                              <ActivityCategoryIcon type={item.type} className="h-3 w-3 shrink-0" />
+                              <span>{subTypeLabel ?? category.label}</span>
+                            </Badge>
+                            <ActivityStatusBadge status={item.status} />
+                            <ActivityCostBadge costAmount={item.costAmount} currency={currency} />
+                          </div>
                           <span className="text-xs text-text-secondary">Dia todo / livre</span>
                         </div>
 
@@ -299,6 +345,10 @@ export function ItineraryDaySection({
                               <span>{subTypeLabel ?? category.label}</span>
                             </Badge>
                             <ActivityStatusBadge status={activity.status} />
+                            <ActivityCostBadge
+                              costAmount={activity.costAmount}
+                              currency={currency}
+                            />
 
                             {scheduled.hasTimeConflict ? (
                               <Badge variant="warning" size="sm">

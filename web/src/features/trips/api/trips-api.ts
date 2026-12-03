@@ -65,6 +65,8 @@ export interface TripDto {
   profile: TripProfileDto;
   createdAt: string;
   updatedAt: string;
+  defaultCurrency: string;
+  currencyFractionDigits: number;
 }
 
 export interface TripPageDto {
@@ -82,6 +84,7 @@ export interface TripMutationPayload {
   startDate: string;
   endDate: string;
   profile: TripProfilePayload;
+  defaultCurrency?: string;
 }
 
 export type CreateTripPayload = TripMutationPayload & {

@@ -9,7 +9,6 @@ import { getPlacesErrorMessage } from '../model/trip-errors';
 
 export interface ActivityPlaceSearchProps {
   activityType: ActivityType;
-  subType: string;
   selectedPlace: ActivityPlaceDto | null;
   tripCountryName: string;
   onSelectPlace: (place: ActivityPlaceDto) => void;
@@ -28,7 +27,6 @@ function generateSessionToken(): string {
 
 export function ActivityPlaceSearch({
   activityType,
-  subType,
   selectedPlace,
   tripCountryName,
   onSelectPlace,
@@ -83,7 +81,7 @@ export function ActivityPlaceSearch({
     setSearchError(null);
     const timer = window.setTimeout(async () => {
       try {
-        const includedPrimaryTypes = getAutocompletePrimaryTypes(activityType, subType);
+        const includedPrimaryTypes = getAutocompletePrimaryTypes(activityType, null);
         const results = await autocompletePlaces(
           {
             input: trimmed,
@@ -113,7 +111,7 @@ export function ActivityPlaceSearch({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [activityType, disabled, isSearchExpanded, query, subType]);
+  }, [activityType, disabled, isSearchExpanded, query]);
 
   useEffect(() => {
     if (disabled) {

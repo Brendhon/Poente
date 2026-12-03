@@ -25,6 +25,8 @@ const TRIP = {
   destinations: [],
   startDate: '2027-03-10',
   endDate: '2027-03-11',
+  defaultCurrency: 'BRL',
+  currencyFractionDigits: 2,
   status: 'future',
   profile: {
     travelerCount: null,
@@ -42,6 +44,7 @@ const ITINERARY = {
   tripId: 't1',
   startDate: '2027-03-10',
   endDate: '2027-03-11',
+  budget: { currency: 'BRL', total: '0.00', averagePerTraveler: '0.00' },
   days: ['2027-03-10', '2027-03-11'].map((date, index) => ({
     dayNumber: index + 1,
     date,

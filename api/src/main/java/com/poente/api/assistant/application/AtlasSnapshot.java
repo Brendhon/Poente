@@ -132,6 +132,10 @@ public class AtlasSnapshot {
             } catch (DateTimeException ignored) {
             }
         var all = activities.findAllByTripId(tripId);
+        var budget = TripBudget.calculate(trip, all, roster.size());
+        field(out, "moeda do orçamento", budget.currency());
+        field(out, "total de custos registrados", budget.total() + " " + budget.currency());
+        field(out, "média registrada por viajante", budget.averagePerTraveler() + " " + budget.currency());
         if (focus != null) {
             if (focus.date() != null) {
                 field(out, "foco", "dia " + focus.date());
@@ -181,7 +185,9 @@ public class AtlasSnapshot {
                             + (a.startTime() == null ? "" : a.startTime() + " ")
                             + (a.endTime() == null ? "" : a.endTime() + " ")
                             + a.title()
-                            + " [" + a.status().wireValue() + "]\n";
+                            + " [" + a.status().wireValue() + "]"
+                            + (a.costAmount() == null ? "" : " custo " + a.costAmount().toPlainString())
+                            + "\n";
             if (out.length() - agendaStart + row.length() > 2400) {
                 out.append(
                         "Agenda parcial. Outros compromissos podem ocupar os horários omitidos.");

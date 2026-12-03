@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Day-grouped trip itinerary assembling banners, untimed items, chronological schedule, and time conflicts. */
-public record TripItinerary(UUID tripId, LocalDate startDate, LocalDate endDate, List<ItineraryDay> days) {
+public record TripItinerary(UUID tripId, LocalDate startDate, LocalDate endDate, List<ItineraryDay> days, TripBudget budget) {
 
     private static final Comparator<Activity> BANNER_ORDER = Comparator.comparing(Activity::startDate)
             .thenComparing(Activity::endDate)
@@ -27,7 +27,7 @@ public record TripItinerary(UUID tripId, LocalDate startDate, LocalDate endDate,
             .thenComparing(Activity::createdAt)
             .thenComparing(Activity::id);
 
-    public static TripItinerary assemble(Trip trip, List<Activity> activities) {
+    public static TripItinerary assemble(Trip trip, List<Activity> activities, int namedTravelerCount) {
         List<ItineraryDay> days = new ArrayList<>();
         LocalDate cursor = trip.startDate();
         int dayNumber = 1;
@@ -36,7 +36,8 @@ public record TripItinerary(UUID tripId, LocalDate startDate, LocalDate endDate,
             cursor = cursor.plusDays(1);
             dayNumber++;
         }
-        return new TripItinerary(trip.id(), trip.startDate(), trip.endDate(), List.copyOf(days));
+        return new TripItinerary(trip.id(), trip.startDate(), trip.endDate(), List.copyOf(days),
+                TripBudget.calculate(trip, activities, namedTravelerCount));
     }
 
     public static ItineraryDay buildDay(int dayNumber, LocalDate date, List<Activity> activities) {

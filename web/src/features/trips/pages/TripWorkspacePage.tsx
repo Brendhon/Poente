@@ -1,11 +1,27 @@
-import { ArrowLeft, Calendar, MapPin, Plus, Settings, UsersRound } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import {
+  ArrowLeft,
+  Calendar,
+  CalendarPlus,
+  Ellipsis,
+  MapPin,
+  Plus,
+  Settings,
+  Share2,
+  UsersRound,
+  Wallet,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
+import { localStorageKeys } from '@/shared/storage/keys';
+import { appLocalStorage } from '@/shared/storage/storage';
+import { Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import type { SharedActivityMove } from '../model/activity-move-summary';
 import { resolveConflictingTitles } from '../model/itinerary-formatters';
 import {
   formatLocalIsoDate,
@@ -24,10 +40,19 @@ import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
 
+const tripMenuItemClass =
+  'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:text-accent-text';
+
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
+  const atlasButton = useOutletContext<ReactNode>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [moveFeedback, setMoveFeedback] = useState<{ date: string; count: number } | null>(null);
+  const [lastMove, setLastMove] = useState<{
+    tripId: string;
+    date: string;
+    activities: SharedActivityMove[];
+  } | null>(null);
+  const moveFeedback = lastMove?.tripId === tripId ? lastMove : null;
   const selectedActivityId = searchParams.get('activity');
 
   const tripQuery = useTripQuery(tripId);
@@ -91,12 +116,12 @@ export function TripWorkspacePage() {
     today ??
     itinerary?.days[0];
   const requestedView = searchParams.get('view');
+  const savedView = appLocalStorage.getItem(localStorageKeys.itineraryView);
+  const preferredView = savedView === 'overview' || savedView === 'agenda' ? savedView : null;
   const view =
     requestedView === 'overview' || requestedView === 'agenda'
       ? requestedView
-      : today || !isDesktop
-        ? 'agenda'
-        : 'overview';
+      : (preferredView ?? (today || !isDesktop ? 'agenda' : 'overview'));
   const focusDay = useRef(false);
   useEffect(() => {
     if (focusDay.current && day) {
@@ -117,7 +142,10 @@ export function TripWorkspacePage() {
     return () => cancelAnimationFrame(frame);
   }, [day?.date, moveFeedback]);
 
-  function showView(nextView: string, date = day?.date) {
+  function showView(nextView: 'overview' | 'agenda', date = day?.date, persist = false) {
+    if (persist) {
+      appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
+    }
     const next = new URLSearchParams(searchParams);
     focusDay.current = view === 'overview' && nextView === 'agenda';
     next.set('view', nextView);
@@ -210,7 +238,7 @@ export function TripWorkspacePage() {
           <span>Minhas viagens</span>
         </Link>
 
-        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <TripStatusBadge status={trip.status} size="md" />
@@ -263,35 +291,70 @@ export function TripWorkspacePage() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
             <Link
-              to={ROUTES.tripTravelers(trip.id)}
-              className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
-            >
-              <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Viajantes</span>
-            </Link>
-            <Link
-              to={ROUTES.tripEdit(trip.id)}
+              to={ROUTES.tripCalendar(trip.id)}
               className={buttonVariants({
                 variant: 'secondary',
-                className: 'w-full sm:w-auto',
+                className: 'col-span-2 min-h-11 px-3',
               })}
             >
-              <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Configurações</span>
+              <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Adicionar à agenda
             </Link>
+            <Link
+              to={ROUTES.tripSharing(trip.id)}
+              aria-label="Compartilhar roteiro"
+              className={buttonVariants({ variant: 'secondary', className: 'px-3' })}
+            >
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Compartilhar
+            </Link>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button
+                  variant="secondary"
+                  className="px-3"
+                  aria-label="Mais ações da viagem"
+                  leftIcon={<Ellipsis className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                >
+                  Mais
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
+                >
+                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
+                    <Link to={ROUTES.tripTravelers(trip.id)}>
+                      <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Viajantes
+                    </Link>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
+                    <Link to={ROUTES.tripEdit(trip.id)}>
+                      <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Configurações
+                    </Link>
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
             <Link
               to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
               state={{ view, day: day?.date }}
               className={buttonVariants({
                 variant: 'primary',
-                className: 'w-full sm:w-auto',
+                className: 'px-3',
               })}
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Nova atividade</span>
             </Link>
+            {atlasButton}
           </div>
         </div>
       </div>
@@ -308,33 +371,60 @@ export function TripWorkspacePage() {
         />
       ) : (
         <>
-          <div
-            role="group"
-            aria-label="Visualização do roteiro"
-            className="flex w-fit gap-1 rounded-xl border border-border-subtle bg-bg-surface p-1"
-          >
-            {(['overview', 'agenda'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => showView(mode)}
-                className="min-h-11 rounded-lg px-4 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
-              >
-                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
-              </button>
-            ))}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="group"
+              aria-label="Visualização do roteiro"
+              className="flex w-fit gap-1 rounded-xl border border-border-subtle bg-bg-surface p-1"
+            >
+              {(['overview', 'agenda'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={view === mode}
+                  onClick={() => showView(mode, day?.date, true)}
+                  className="min-h-11 rounded-lg px-4 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+                >
+                  {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
+                </button>
+              ))}
+            </div>
+
+            <section
+              aria-label="Orçamento da viagem"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border-subtle bg-bg-surface px-3.5 py-2 text-xs"
+            >
+              <div className="flex items-center gap-1.5 text-text-secondary">
+                <Wallet className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                <h2 className="font-medium text-text-primary">
+                  Orçamento · {itinerary.budget.currency}
+                </h2>
+              </div>
+              <dl className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <dt className="text-text-secondary">Total registrado</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                  </dd>
+                </div>
+                <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-subtle sm:block" />
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <dt className="text-text-secondary">Média por viajante</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-text-primary">
+                    {formatBudgetAmount(
+                      itinerary.budget.averagePerTraveler,
+                      itinerary.budget.currency,
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </section>
           </div>
-          <p role="status" className={moveFeedback ? 'text-sm text-text-secondary' : 'sr-only'}>
-            {moveFeedback &&
-              (moveFeedback.count === 1
-                ? 'Atividade movida.'
-                : `${moveFeedback.count} atividades movidas.`)}
-          </p>
           {view === 'overview' ? (
             <ItineraryOverview
               tripId={trip.id}
               days={itinerary.days}
+              currency={itinerary.budget.currency}
               openDay={(date) => showView('agenda', date)}
             />
           ) : (
@@ -349,8 +439,12 @@ export function TripWorkspacePage() {
                   tripId={trip.id}
                   day={day}
                   days={itinerary.days}
-                  onMoved={(date, count) => {
-                    setMoveFeedback({ date, count });
+                  currency={itinerary.budget.currency}
+                  movedActivities={
+                    moveFeedback?.date === day.date ? moveFeedback.activities : undefined
+                  }
+                  onMoved={(date, activities) => {
+                    setLastMove({ tripId: trip.id, date, activities });
                     showView('agenda', date);
                   }}
                   onSelectActivity={handleSelectActivity}
@@ -366,6 +460,7 @@ export function TripWorkspacePage() {
         tripId={trip.id}
         activityId={selectedActivityId}
         initialActivity={selectedContext.activity}
+        currency={itinerary?.budget.currency}
         conflictWarning={selectedContext.conflictWarning}
         onClose={handleCloseActivity}
       />

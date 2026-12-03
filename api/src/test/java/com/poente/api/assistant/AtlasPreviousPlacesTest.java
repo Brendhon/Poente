@@ -212,7 +212,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                 List.of(destination),
                                 DAY,
                                 DAY.plusDays(2),
-                                null))
+                                null, null))
                 .id();
     }
 
@@ -228,6 +228,6 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         createActivity.execute(
                 principalOf(user),
                 trip,
-                new ActivityDetails(ActivityType.FOOD, null, name, place, DAY, DAY, null, null, null, null));
+                new ActivityDetails(ActivityType.FOOD, null, name, place, DAY, DAY, null, null, null, null, null));
     }
 }

@@ -76,6 +76,9 @@ public class TripEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "default_currency", nullable = false, length = 3)
+    private String defaultCurrency;
+
     protected TripEntity() {}
 
     static TripEntity fromDomain(Trip trip) {
@@ -98,6 +101,7 @@ public class TripEntity {
         entity.groupConstraints = profile.groupConstraints();
         entity.createdAt = trip.createdAt();
         entity.updatedAt = trip.updatedAt();
+        entity.defaultCurrency = trip.defaultCurrency();
         return entity;
     }
 
@@ -120,6 +124,7 @@ public class TripEntity {
                 endDate,
                 profile,
                 createdAt,
-                updatedAt);
+                updatedAt,
+                defaultCurrency);
     }
 }

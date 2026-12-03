@@ -1,6 +1,6 @@
 import { ROUTES } from '@/shared/routes/routes';
 
-export const PUBLIC_ROUTES: readonly string[] = [ROUTES.login];
+export const PUBLIC_ROUTES: readonly string[] = [ROUTES.login, ROUTES.sharedItinerary];
 
 export function isPublicRoute(pathname: string): boolean {
   const normalized = pathname.toLowerCase();

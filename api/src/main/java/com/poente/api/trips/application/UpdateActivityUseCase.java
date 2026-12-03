@@ -46,7 +46,8 @@ public class UpdateActivityUseCase {
                 details.startTime(),
                 details.endTime(),
                 details.notes(),
-                now);
+                now,
+                details.cost() == null ? existing.costAmount() : details.cost().resolve(trip.defaultCurrency()));
         if (details.status() != null) updated = updated.withStatus(details.status(), now);
         updated.ensureWithinTripDates(trip.startDate(), trip.endDate());
         return activityRepository.save(updated);

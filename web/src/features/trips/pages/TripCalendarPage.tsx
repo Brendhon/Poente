@@ -1,0 +1,277 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, CalendarPlus, Copy, ExternalLink } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { readApiError } from '@/shared/api/error-reader';
+import { getRuntimeConfig } from '@/shared/environment/runtime-config';
+import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { ROUTES } from '@/shared/routes/routes';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  Skeleton,
+  StateFeedback,
+  UnsavedChangesDialog,
+  buttonVariants,
+} from '@/shared/ui';
+import {
+  configureTripCalendar,
+  getTripCalendar,
+  revokeTripCalendar,
+  rotateTripCalendar,
+  type TripCalendarStatus,
+} from '../api/trip-calendar-api';
+
+const googleCalendarUrl = 'https://calendar.google.com/calendar/r/settings/addbyurl';
+const timeZones = Intl.supportedValuesOf?.('timeZone') ?? [];
+
+type CalendarChange = { kind: 'configure'; timeZone: string } | { kind: 'rotate' | 'revoke' };
+
+export function TripCalendarPage() {
+  const { tripId = '' } = useParams();
+  const queryKey = ['trip-calendar', tripId];
+  const calendar = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => getTripCalendar(tripId, signal),
+    refetchOnWindowFocus: 'always',
+  });
+
+  return (
+    <section className="mx-auto w-full max-w-2xl space-y-6">
+      <title>Adicionar à agenda · Poente</title>
+      <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
+        <ArrowLeft size={17} aria-hidden="true" /> Voltar ao roteiro
+      </Link>
+      <header className="space-y-2">
+        <h1 className="font-display text-2xl font-semibold md:text-3xl">Adicionar à agenda</h1>
+        <p className="text-sm leading-relaxed text-text-secondary">
+          Assine o roteiro para acompanhar as atividades da viagem no Google Calendar, Apple ou
+          Outlook.
+        </p>
+      </header>
+      {calendar.isPending ? (
+        <Skeleton className="h-48 w-full" />
+      ) : calendar.isError ? (
+        <StateFeedback
+          variant="error"
+          title="Não foi possível carregar a agenda"
+          onAction={() => void calendar.refetch()}
+        />
+      ) : (
+        <CalendarSettings key={tripId} tripId={tripId} status={calendar.data} />
+      )}
+    </section>
+  );
+}
+
+function CalendarSettings({ tripId, status }: { tripId: string; status: TripCalendarStatus }) {
+  const queryClient = useQueryClient();
+  const queryKey = ['trip-calendar', tripId];
+  const [draftZone, setDraftZone] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<'rotate' | 'revoke' | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const zoneField = useRef<HTMLInputElement>(null);
+  const linkField = useRef<HTMLInputElement>(null);
+  const savedZone = status.active ? status.timeZone : '';
+  const timeZone = draftZone ?? savedZone;
+  const isDirty = timeZone.trim() !== savedZone;
+  const guard = useUnsavedChangesGuard({ isDirty });
+  const feedUrl = status.active ? `${getRuntimeConfig().apiBaseUrl}${status.feedPath}` : '';
+
+  const change = useMutation({
+    mutationFn: async (action: CalendarChange): Promise<TripCalendarStatus> => {
+      const generation = status.active ? status.generation : 'none';
+      if (action.kind === 'configure')
+        return configureTripCalendar(tripId, action.timeZone, generation);
+      if (action.kind === 'rotate') return rotateTripCalendar(tripId, generation);
+      await revokeTripCalendar(tripId, generation);
+      return { active: false };
+    },
+    onMutate: async () => {
+      setFeedback('');
+      await queryClient.cancelQueries({ queryKey, exact: true });
+    },
+    onSuccess: async (nextStatus, action) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, nextStatus);
+      setConfirmation(null);
+      if (action.kind !== 'rotate') setDraftZone(null);
+      if (action.kind === 'revoke') requestAnimationFrame(() => zoneField.current?.focus());
+      setFeedback(
+        action.kind === 'revoke'
+          ? 'Link revogado.'
+          : action.kind === 'rotate'
+            ? 'Novo link gerado.'
+            : status.active
+              ? 'Fuso salvo.'
+              : 'Link da agenda criado.',
+      );
+    },
+    onError: async (error) => {
+      const { code } = readApiError(error);
+      if (code === 'INVALID_REQUEST') requestAnimationFrame(() => zoneField.current?.focus());
+      if (code === 'CALENDAR_NOT_ACTIVE' || code === 'CALENDAR_CHANGED') {
+        setConfirmation(null);
+        await queryClient.invalidateQueries({ queryKey, exact: true });
+        setFeedback('O link mudou em outra sessão. Confira o estado atualizado.');
+        requestAnimationFrame(() => zoneField.current?.focus());
+      }
+    },
+  });
+
+  const errorCode = readApiError(change.error).code;
+  const zoneError =
+    change.isError && change.variables?.kind === 'configure' && errorCode === 'INVALID_REQUEST'
+      ? 'Informe um fuso válido, como America/Sao_Paulo ou Europe/Lisbon.'
+      : undefined;
+  const generalError =
+    change.isError &&
+    !zoneError &&
+    errorCode !== 'CALENDAR_NOT_ACTIVE' &&
+    errorCode !== 'CALENDAR_CHANGED';
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+      setFeedback('Link copiado.');
+    } catch {
+      linkField.current?.focus();
+      linkField.current?.select();
+      setFeedback('Link selecionado. Copie pelo teclado ou pelo menu do dispositivo.');
+    }
+  }
+
+  return (
+    <>
+      <Card className="space-y-4 p-5 sm:p-6">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            change.mutate({ kind: 'configure', timeZone: timeZone.trim() });
+          }}
+        >
+          <Field
+            label="Fuso horário do destino"
+            hint="Escolha o fuso dos horários do roteiro. Exemplo: America/Sao_Paulo."
+            error={zoneError}
+            required
+          >
+            <Input
+              ref={zoneField}
+              list="trip-calendar-zones"
+              value={timeZone}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={100}
+              disabled={change.isPending}
+              onChange={(event) => {
+                setDraftZone(event.target.value);
+                if (change.isError) change.reset();
+              }}
+            />
+          </Field>
+          <datalist id="trip-calendar-zones">
+            <option value="UTC" />
+            {timeZones.map((zone) => (
+              <option key={zone} value={zone} />
+            ))}
+          </datalist>
+          <Button
+            type="submit"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={!isDirty || !timeZone.trim() || change.isPending}
+            isLoading={change.isPending && change.variables.kind === 'configure'}
+            leftIcon={<CalendarPlus size={17} aria-hidden="true" />}
+          >
+            {status.active ? 'Salvar fuso' : 'Gerar link da agenda'}
+          </Button>
+        </form>
+        {generalError && !confirmation && (
+          <p role="alert" className="text-sm text-danger">
+            Não foi possível atualizar a agenda. Tente novamente.
+          </p>
+        )}
+      </Card>
+
+      {status.active && (
+        <Card className="min-w-0 space-y-4 p-5 sm:p-6">
+          <h2 className="font-display text-lg font-semibold">Link de assinatura</h2>
+          <Field
+            label="Endereço da agenda"
+            hint="Qualquer pessoa com este link pode ver os títulos e horários das atividades."
+          >
+            <Input ref={linkField} value={feedUrl} readOnly />
+          </Field>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              onClick={() => void copyLink()}
+              leftIcon={<Copy size={17} aria-hidden="true" />}
+            >
+              Copiar link
+            </Button>
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Abrir no Google Calendar (nova aba)"
+              className={buttonVariants({ variant: 'ghost', className: 'min-h-11' })}
+            >
+              <ExternalLink size={17} aria-hidden="true" /> Abrir no Google Calendar
+            </a>
+          </div>
+          <p className="text-sm leading-relaxed text-text-secondary">
+            No computador, cole o link em <strong>A partir do URL</strong> no Google Calendar. Na
+            Apple e no Outlook, use a opção de assinar por URL. O Google pode levar horas para
+            atualizar.
+          </p>
+          <div className="flex flex-col flex-wrap gap-2 border-t border-border-subtle pt-3 sm:flex-row">
+            {(['rotate', 'revoke'] as const).map((kind) => {
+              const rotating = kind === 'rotate';
+              const label = rotating ? 'Gerar novo link' : 'Revogar link';
+              const description = rotating
+                ? 'O link atual deixará de funcionar. Use o novo endereço para assinar a agenda novamente.'
+                : 'O endereço atual deixará de funcionar para todas as pessoas e agendas que o usam.';
+              return (
+                <ConfirmDialog
+                  key={kind}
+                  open={confirmation === kind}
+                  onOpenChange={(open) => {
+                    change.reset();
+                    setConfirmation(open ? kind : null);
+                  }}
+                  title={`${label}?`}
+                  description={description}
+                  confirmLabel={label}
+                  trigger={
+                    <Button variant="ghost" className="min-h-11" disabled={change.isPending}>
+                      {label}
+                    </Button>
+                  }
+                  isConfirming={change.isPending && change.variables.kind === kind}
+                  onConfirm={() => change.mutate({ kind })}
+                >
+                  {confirmation === kind && generalError && (
+                    <p role="alert" className="mt-3 text-sm text-danger">
+                      Não foi possível atualizar o link. Tente novamente.
+                    </p>
+                  )}
+                </ConfirmDialog>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+      <p role="status" className="min-h-5 text-sm text-text-secondary">
+        {feedback}
+      </p>
+      <UnsavedChangesDialog guard={guard} />
+    </>
+  );
+}

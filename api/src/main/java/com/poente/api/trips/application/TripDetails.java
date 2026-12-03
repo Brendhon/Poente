@@ -13,7 +13,8 @@ public record TripDetails(
         List<String> destinations,
         LocalDate startDate,
         LocalDate endDate,
-        TripProfile profile) {
+        TripProfile profile,
+        String defaultCurrency) {
 
     public TripDetails {
         profile = profile == null ? TripProfile.empty() : profile;

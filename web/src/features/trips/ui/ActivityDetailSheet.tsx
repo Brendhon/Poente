@@ -4,20 +4,35 @@ import {
   Calendar,
   Clock,
   ExternalLink,
+  Loader2,
   MapPin,
   Pencil,
   Phone,
   Sparkles,
   Star,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
-import { Badge, Button, buttonVariants, ConfirmDialog, Skeleton, StateFeedback } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  buttonVariants,
+  cn,
+  ConfirmDialog,
+  Skeleton,
+  StateFeedback,
+} from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
-import { useActivityQuery, useDeleteActivityMutation } from '../hooks/useActivitiesQueries';
+import {
+  useActivityQuery,
+  useDeleteActivityMutation,
+  useEnrichActivityPlaceMutation,
+} from '../hooks/useActivitiesQueries';
 import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
 import {
   formatActivityTimeRange,
@@ -39,6 +54,7 @@ export interface ActivityDetailSheetProps {
   tripId: string;
   activityId: string | null;
   initialActivity?: ActivityDto;
+  currency?: string;
   conflictWarning?: string | null;
   onClose: () => void;
 }
@@ -47,12 +63,16 @@ export function ActivityDetailSheet({
   tripId,
   activityId,
   initialActivity,
+  currency,
   conflictWarning,
   onClose,
 }: ActivityDetailSheetProps) {
   const [params] = useSearchParams();
   const isOpen = Boolean(activityId);
   const deleteMutation = useDeleteActivityMutation(tripId);
+  const enrichMutation = useEnrichActivityPlaceMutation(tripId, activityId ?? '');
+  const { mutate: enrichPlace, isPending: isEnrichingPlace } = enrichMutation;
+  const attemptedEnrichRef = useRef<string | null>(null);
   const activityQuery = useActivityQuery(
     tripId,
     activityId ?? undefined,
@@ -63,6 +83,21 @@ export function ActivityDetailSheet({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const activity = activityQuery.data ?? initialActivity;
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !activity ||
+      activity.place !== null ||
+      !activity.canEnrichPlace ||
+      isEnrichingPlace ||
+      attemptedEnrichRef.current === activity.id
+    ) {
+      return;
+    }
+    attemptedEnrichRef.current = activity.id;
+    enrichPlace();
+  }, [activity, enrichPlace, isEnrichingPlace, isOpen]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && !deleteMutation.isPending) {
@@ -204,7 +239,14 @@ export function ActivityDetailSheet({
                     </div>
                   ) : null}
 
-                  <div className="grid grid-cols-1 gap-3 rounded-xl border border-border-subtle bg-bg-elevated/50 p-4 sm:grid-cols-2">
+                  <div
+                    className={cn(
+                      'grid grid-cols-1 gap-3 rounded-xl border border-border-subtle bg-bg-elevated/50 p-4',
+                      activity.costAmount !== null && currency
+                        ? 'sm:grid-cols-3'
+                        : 'sm:grid-cols-2',
+                    )}
+                  >
                     <div className="flex items-start gap-2.5">
                       <Calendar
                         className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
@@ -230,7 +272,35 @@ export function ActivityDetailSheet({
                         </p>
                       </div>
                     </div>
+
+                    {activity.costAmount !== null && currency ? (
+                      <div className="flex items-start gap-2.5">
+                        <Wallet
+                          className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-text-secondary">Custo</p>
+                          <p className="text-sm font-medium tabular-nums text-text-primary">
+                            {formatBudgetAmount(activity.costAmount, currency)}
+                          </p>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
+
+                  {!place && isEnrichingPlace ? (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2.5 rounded-xl border border-border-subtle bg-bg-elevated/40 px-4 py-3 text-xs text-text-secondary"
+                    >
+                      <Loader2
+                        className="h-4 w-4 shrink-0 animate-spin text-accent-text motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                      <span>Buscando informações do local no Google Places…</span>
+                    </div>
+                  ) : null}
 
                   {place ? (
                     <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-elevated/60 p-4">

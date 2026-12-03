@@ -39,6 +39,7 @@ app:
   description: @project.description@
   # Fallback zone for "today" when a client omits its local date (derived trip status).
   time-zone: ${APP_TIME_ZONE:America/Sao_Paulo}
+  calendar-feed-secret: ${CALENDAR_FEED_SECRET:dev-only-poente-calendar-feed-secret}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   session:

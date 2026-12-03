@@ -3,6 +3,7 @@ package com.poente.api.trips.application;
 import com.poente.api.trips.domain.ActivityPlace;
 import com.poente.api.trips.domain.ActivityStatus;
 import com.poente.api.trips.domain.ActivityType;
+import com.poente.api.trips.domain.TripBudget.Cost;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -17,4 +18,5 @@ public record ActivityDetails(
         LocalTime startTime,
         LocalTime endTime,
         String notes,
-        ActivityStatus status) {}
+        ActivityStatus status,
+        Cost cost) {}

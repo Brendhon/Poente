@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { savedTravelerKeys } from '@/features/profile';
 import { apiClient } from '@/shared/api/http-client';
 import { mockApi, renderAtPath, type Call } from '../atlas-test-utils';
 import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
@@ -22,6 +23,18 @@ function activityItem(id: string, title: string): ProposalItem {
       command: { action: 'createActivity' },
       before: {},
       after: { title, startDate: '2027-03-10', type: 'food' },
+    },
+  };
+}
+
+function moveItem(id: string, title: string, status: ProposalItem['status']): ProposalItem {
+  return {
+    id,
+    status,
+    preview: {
+      command: { action: 'moveActivities' },
+      before: { title, startDate: '2027-04-12', startTime: '09:00:00', endTime: '11:00:00' },
+      after: { destinationDate: '2027-04-13', conflicts: [] },
     },
   };
 }
@@ -131,6 +144,56 @@ describe('ProposalCard', () => {
     expect(await screen.findByText(/A proposta mudou/)).toBeInTheDocument();
   });
 
+  it('shares only the activities confirmed by the latest decision', async () => {
+    const beach = moveItem('beach', 'Praia', 'pending');
+    const lookout = moveItem('lookout', 'Mirante', 'pending');
+    const lunch = moveItem('lunch', 'Almoço', 'confirmed');
+    const moveCard = { ...card, items: [beach, lookout, lunch] };
+    const calls = mockApi(({ method }) => [
+      200,
+      method === 'POST'
+        ? {
+            ...moveCard,
+            revision: 2,
+            items: [{ ...beach, status: 'confirmed' }, lookout, lunch],
+          }
+        : { days: [] },
+    ]);
+    const user = userEvent.setup();
+    renderAtPath(<ProposalCard card={moveCard} conversationId="c1" tripId="t1" />);
+
+    expect(screen.queryByRole('button', { name: 'Compartilhar alteração' })).toBeNull();
+    const row = screen.getByText('Praia').closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Confirmar' }));
+    const trigger = await screen.findByRole('button', { name: 'Compartilhar alteração' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Compartilhar alteração' });
+    const message = within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Mensagem' });
+    expect(message.value).toContain(
+      'Praia: de segunda-feira, 12 de abril para terça-feira, 13 de abril · 09:00 – 11:00',
+    );
+    expect(message.value).not.toMatch(/Mirante|Almoço/);
+    await user.click(within(dialog).getByRole('button', { name: 'Copiar alteração' }));
+    expect(await navigator.clipboard.readText()).toBe(message.value);
+    expect(calls.map(({ url }) => url)).toEqual([
+      '/assistant/proposals/p1/decisions',
+      '/trips/t1/itinerary',
+    ]);
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+  });
+
+  it.each([409, 500])('does not offer sharing after a %s decision', async (status) => {
+    const beach = moveItem('beach', 'Praia', 'pending');
+    const moveCard = { ...card, items: [beach] };
+    mockApi(() => [status, { ...moveCard, revision: 2 }]);
+    renderAtPath(<ProposalCard card={moveCard} conversationId="c1" tripId="t1" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await screen.findByText(/A proposta mudou|Algo deu errado/);
+    expect(screen.queryByRole('button', { name: 'Compartilhar alteração' })).toBeNull();
+  });
+
   it('deletes a trip only through its dedicated confirmation', async () => {
     const onTripDeleted = vi.fn();
     const deletion: ProposalBlock = {
@@ -227,7 +290,7 @@ describe('ProposalCard', () => {
       ['Destinos', 'Natal, Pipa'],
       ['Início', '10 de jul 2027'],
       ['Fim', '17 de jul 2027'],
-      ['Viajantes', '4'],
+      ['Viajantes sem nome', '4'],
       ['Grupo', 'Família com crianças'],
       ['Orçamento', 'Econômico'],
       ['Ritmo do grupo', 'Tranquilo'],
@@ -259,5 +322,103 @@ describe('ProposalCard', () => {
     );
     expect(screen.getByText('Substituída')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('renders proposed travelers in createTrip and invalidates saved travelers when saving for future', async () => {
+    const draft: ProposalBlock = {
+      type: 'proposal',
+      id: 'p6',
+      revision: 1,
+      items: [
+        {
+          id: 't2',
+          status: 'pending',
+          preview: {
+            command: { action: 'createTrip' },
+            before: {},
+            after: {
+              name: 'Viagem a Petrópolis',
+              country: { code: 'BR', name: 'Brasil' },
+              startDate: '2027-07-17',
+              endDate: '2027-07-21',
+              effectiveTravelerCount: 3,
+              profile: {
+                groupComposition: 'GROUP',
+                tripInterests: ['nature', 'culture'],
+              },
+              travelers: [
+                { name: 'Lucas', ageGroup: 'adult', reused: true },
+                {
+                  name: 'Carlos',
+                  ageGroup: 'adult',
+                  notes: '50+',
+                  reused: false,
+                  saveForFuture: true,
+                },
+                { name: 'Helena', ageGroup: 'adult', notes: '50+', reused: false },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    mockApi(() => [
+      200,
+      {
+        ...draft,
+        revision: 2,
+        items: [{ ...draft.items[0], status: 'confirmed', tripId: 't-petropolis' }],
+      },
+    ]);
+    const { queryClient } = renderAtPath(
+      <ProposalCard card={draft} conversationId="c1" tripId={null} />,
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    expect(screen.getByText('Natureza, Cultura e museus')).toBeInTheDocument();
+    expect(screen.getByText('Lucas')).toBeInTheDocument();
+    expect(screen.getByText('Perfil salvo')).toBeInTheDocument();
+    expect(screen.getByText('Carlos')).toBeInTheDocument();
+    expect(screen.getByText('Salvar na conta')).toBeInTheDocument();
+    expect(screen.getByText('Helena')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: savedTravelerKeys.all }),
+    );
+  });
+
+  it('disables batch confirm when addTraveler items exceed remaining traveler capacity', () => {
+    mockApi(() => [500, {}]);
+    const batch: ProposalBlock = {
+      type: 'proposal',
+      id: 'p7',
+      revision: 1,
+      items: [
+        {
+          id: 'a1',
+          status: 'pending',
+          preview: {
+            command: { action: 'addTraveler', args: { name: 'Carlos' } },
+            before: { travelerCount: 98 },
+            after: { name: 'Carlos', travelerCount: 99, remainingTravelerCapacity: 1 },
+          },
+        },
+        {
+          id: 'a2',
+          status: 'pending',
+          preview: {
+            command: { action: 'addTraveler', args: { name: 'Helena' } },
+            before: { travelerCount: 98 },
+            after: { name: 'Helena', travelerCount: 99, remainingTravelerCapacity: 1 },
+          },
+        },
+      ],
+    };
+    renderAtPath(<ProposalCard card={batch} conversationId="c1" tripId="t1" />);
+    expect(
+      screen.getByText('Há 1 vagas. Confirme as pessoas individualmente.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar todas' })).toBeDisabled();
   });
 });

@@ -48,7 +48,9 @@ public record TripRequest(
                 TripProfileRequest profile,
         @Schema(description = "Optional named roster for trip creation")
         @Size(max = TripProfile.TRAVELER_COUNT_MAX)
-        List<@NotNull @Valid Request> travelers) {
+        List<@NotNull @Valid Request> travelers,
+        @Schema(example = "BRL", description = "ISO budget currency. Omit on update to preserve the current currency.")
+        String defaultCurrency) {
 
     List<Selection> toTravelerSelections() {
         if (travelers == null) return List.of();
@@ -66,6 +68,7 @@ public record TripRequest(
                 destinations,
                 startDate,
                 endDate,
-                profile == null ? TripProfile.empty() : profile.toDomain());
+                profile == null ? TripProfile.empty() : profile.toDomain(),
+                defaultCurrency);
     }
 }

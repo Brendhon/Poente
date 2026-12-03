@@ -18,6 +18,8 @@ public interface ActivityRepository {
 
     boolean deleteByIdAndTripId(UUID activityId, UUID tripId);
 
+    boolean hasRecordedCosts(UUID tripId);
+
     long countOutsideDateRange(UUID tripId, LocalDate startDate, LocalDate endDate);
 
     /**

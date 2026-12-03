@@ -1,13 +1,11 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
-import { Button, Field, Input, Select, Textarea } from '@/shared/ui';
-import { getCategoryMeta } from '../model/activity-categories';
+import { Button, Field, Input, Textarea } from '@/shared/ui';
 import { ACTIVITY_NOTES_MAX, type ActivityFormValues } from '../model/activity-form-schema';
 
 interface ActivityDetailsFieldsProps {
   register: UseFormRegister<ActivityFormValues>;
   errors: FieldErrors<ActivityFormValues>;
   idPrefix: string;
-  type: ActivityFormValues['type'];
   startDate: string;
   tripEndDate: string;
   showEndDate: boolean;
@@ -22,7 +20,6 @@ export function ActivityDetailsFields({
   register,
   errors,
   idPrefix,
-  type,
   startDate,
   tripEndDate,
   showEndDate,
@@ -32,25 +29,8 @@ export function ActivityDetailsFields({
   onClearTimes,
   disabled,
 }: ActivityDetailsFieldsProps) {
-  const category = getCategoryMeta(type);
-
   return (
     <>
-      <Field
-        label="Subtipo (opcional)"
-        htmlFor={`${idPrefix}-subType`}
-        error={errors.subType?.message}
-      >
-        <Select disabled={disabled} {...register('subType')}>
-          <option value="">Sem subtipo específico</option>
-          {category.subTypes.map((subType) => (
-            <option key={subType.value} value={subType.value}>
-              {subType.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-
       <div className="space-y-2">
         <Button
           type="button"

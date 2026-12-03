@@ -1,5 +1,6 @@
 package com.poente.api.trips.domain;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,7 +24,44 @@ public record Activity(
         String notes,
         ActivityStatus status,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        BigDecimal costAmount,
+        Instant placeLookupAttemptedAt) {
+
+    public Activity(
+            UUID id,
+            UUID tripId,
+            ActivityType type,
+            String subType,
+            String title,
+            ActivityPlace place,
+            LocalDate startDate,
+            LocalDate endDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            String notes,
+            ActivityStatus status,
+            Instant createdAt,
+            Instant updatedAt,
+            BigDecimal costAmount) {
+        this(
+                id,
+                tripId,
+                type,
+                subType,
+                title,
+                place,
+                startDate,
+                endDate,
+                startTime,
+                endTime,
+                notes,
+                status,
+                createdAt,
+                updatedAt,
+                costAmount,
+                null);
+    }
 
     public static final int TITLE_MIN_LENGTH = 1;
     public static final int TITLE_MAX_LENGTH = 200;
@@ -84,7 +122,20 @@ public record Activity(
             LocalTime newStartTime,
             LocalTime newEndTime,
             String newNotes,
-            Instant now) {
+            Instant now,
+            BigDecimal newCostAmount) {
+        String normalizedNewTitle = newTitle == null ? "" : newTitle.strip();
+        Instant nextLookupAttemptedAt;
+        if (newPlace != null) {
+            nextLookupAttemptedAt = placeLookupAttemptedAt;
+        } else if (place != null) {
+            // User explicitly unlinked the place; avoid re-attaching it automatically.
+            nextLookupAttemptedAt = now;
+        } else if (!title.equalsIgnoreCase(normalizedNewTitle) || type != newType) {
+            nextLookupAttemptedAt = null;
+        } else {
+            nextLookupAttemptedAt = placeLookupAttemptedAt;
+        }
         return new Activity(
                 id,
                 tripId,
@@ -99,13 +150,88 @@ public record Activity(
                 newNotes,
                 status,
                 createdAt,
-                now);
+                now,
+                newCostAmount,
+                nextLookupAttemptedAt);
     }
 
     public Activity withStatus(ActivityStatus newStatus, Instant now) {
         if (status == newStatus) return this;
-        return new Activity(id, tripId, type, subType, title, place, startDate, endDate,
-                startTime, endTime, notes, newStatus, createdAt, now);
+        return new Activity(
+                id,
+                tripId,
+                type,
+                subType,
+                title,
+                place,
+                startDate,
+                endDate,
+                startTime,
+                endTime,
+                notes,
+                newStatus,
+                createdAt,
+                now,
+                costAmount,
+                placeLookupAttemptedAt);
+    }
+
+    /** Returns whether this activity is eligible for automatic Google Places lookup. */
+    public boolean canEnrichPlace() {
+        return place == null
+                && placeLookupAttemptedAt == null
+                && (type == ActivityType.ACCOMMODATION
+                        || type == ActivityType.FOOD
+                        || type == ActivityType.LEISURE);
+    }
+
+    /** Attaches an automatically looked-up place snapshot and marks the lookup timestamp. */
+    public Activity withEnrichedPlace(
+            ActivityPlace enrichedPlace, String enrichedSubType, Instant attemptedAt) {
+        Objects.requireNonNull(enrichedPlace, "enrichedPlace must not be null");
+        Objects.requireNonNull(attemptedAt, "attemptedAt must not be null");
+        String resolvedSubType = subType != null
+                ? subType
+                : (enrichedSubType != null && type.allowsSubType(enrichedSubType) ? enrichedSubType : null);
+        return new Activity(
+                id,
+                tripId,
+                type,
+                resolvedSubType,
+                title,
+                enrichedPlace,
+                startDate,
+                endDate,
+                startTime,
+                endTime,
+                notes,
+                status,
+                createdAt,
+                attemptedAt,
+                costAmount,
+                attemptedAt);
+    }
+
+    /** Records an enrichment lookup attempt when no confident place match was found. */
+    public Activity withPlaceLookupAttempted(Instant attemptedAt) {
+        Objects.requireNonNull(attemptedAt, "attemptedAt must not be null");
+        return new Activity(
+                id,
+                tripId,
+                type,
+                subType,
+                title,
+                place,
+                startDate,
+                endDate,
+                startTime,
+                endTime,
+                notes,
+                status,
+                createdAt,
+                updatedAt,
+                costAmount,
+                attemptedAt);
     }
 
     public void ensureWithinTripDates(LocalDate tripStartDate, LocalDate tripEndDate) {

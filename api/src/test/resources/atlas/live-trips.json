@@ -1,4 +1,17 @@
 [ {
+  "key" : "budget",
+  "name" : "Orçamento em Recife",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Recife" ],
+  "startDate" : "2027-04-12",
+  "endDate" : "2027-04-14",
+  "travelerCount" : 2,
+  "activities" : [
+    { "alias" : "budget.hotel", "type" : "ACCOMMODATION", "title" : "Hotel do Recife", "startDate" : "2027-04-12", "endDate" : "2027-04-14", "costAmount" : "300.50" },
+    { "alias" : "budget.buggy", "type" : "LEISURE", "title" : "Passeio de buggy", "startDate" : "2027-04-12" },
+    { "alias" : "budget.barco", "type" : "LEISURE", "title" : "Passeio de barco", "startDate" : "2027-04-13" }
+  ]
+}, {
   "key" : "longa",
   "name" : "Costa Nordeste",
   "country" : { "code" : "BR", "name" : "Brasil" },

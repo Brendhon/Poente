@@ -1,9 +1,16 @@
 import { useState } from 'react';
+import { ShareActivityMoveDialog, type SharedActivityMove } from '@/features/trips';
 import { Button } from '@/shared/ui';
 import { useProposalDecision, type DecisionInput } from '../hooks/useProposalDecision';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
-import { canDecideAll, formatDay, moveConflicts, pendingItems } from '../model/proposal-view';
+import {
+  canDecideAll,
+  confirmedActivityMoves,
+  formatDay,
+  moveConflicts,
+  pendingItems,
+} from '../model/proposal-view';
 import { ProposalItemRow } from './ProposalItemRow';
 import { TripDeletionDialog } from './TripDeletionDialog';
 
@@ -30,16 +37,20 @@ export function ProposalCard({
   const [acceptOverlaps, setAcceptOverlaps] = useState(false);
   const [stale, setStale] = useState(false);
   const [deleting, setDeleting] = useState<ProposalItem | null>(null);
+  const [lastMove, setLastMove] = useState<SharedActivityMove[]>([]);
   const pending = pendingItems(card);
-  const reusableTravelers = pending.filter(
-    (item) => item.preview.command.action === 'reuseTraveler',
+  const addedTravelers = pending.filter(
+    (item) =>
+      item.preview.command.action === 'reuseTraveler' ||
+      (item.preview.command.action === 'addTraveler' &&
+        item.preview.command.args?.alreadyCounted !== true),
   );
   const source = card.items.find((item) => item.preview.command.action === 'reuseTraveler')?.preview
     .after?.sourceTrip as
     { name?: string; startDate?: string; endDate?: string; alreadyOnTrip?: string[] } | undefined;
-  const availablePlaces = reusableTravelers[0]?.preview.after?.remainingTravelerCapacity;
+  const availablePlaces = addedTravelers[0]?.preview.after?.remainingTravelerCapacity;
   const groupOverCapacity =
-    typeof availablePlaces === 'number' && reusableTravelers.length > availablePlaces;
+    typeof availablePlaces === 'number' && addedTravelers.length > availablePlaces;
   const hasConflicts = !readOnly && pending.some((item) => moveConflicts(item).length > 0);
   const error = decision.isError ? getAtlasErrorMessage(decision.error) : null;
 
@@ -55,10 +66,13 @@ export function ProposalCard({
             return;
           }
           setStale(result.stale);
+          if (result.stale || input.action !== 'confirm') return;
+          const moves = confirmedActivityMoves(result.card, input.itemIds);
+          if (moves.length) setLastMove(moves);
           const created = result.card.items.find(
             (item) => input.itemIds.includes(item.id) && item.tripId,
           );
-          if (created?.tripId && input.action === 'confirm') onTripCreated?.(created.tripId);
+          if (created?.tripId) onTripCreated?.(created.tripId);
         },
       },
     );
@@ -150,6 +164,15 @@ export function ProposalCard({
           </p>
         ) : null}
       </div>
+
+      {!readOnly && tripId && lastMove.length > 0 ? (
+        <div>
+          <p role="status" className="sr-only">
+            Alteração pronta para compartilhar.
+          </p>
+          <ShareActivityMoveDialog tripId={tripId} moves={lastMove} />
+        </div>
+      ) : null}
 
       {deleting ? (
         <TripDeletionDialog

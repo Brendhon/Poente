@@ -54,7 +54,7 @@ class AtlasSnapshotTest {
                                         new TripProfile(
                                                 2, null, null, null, List.of(), "Sem glúten"),
                                         now,
-                                        now)));
+                                        now, null)));
         var agenda = new ArrayList<Activity>();
         for (int i = 0; i < 40; i++) {
             var date = i == 39 ? monday.plusDays(1) : monday;
@@ -73,7 +73,7 @@ class AtlasSnapshotTest {
                             "Private notes",
                             null,
                             now,
-                            now));
+                            now, null));
         }
         when(activities.findAllByTripId(id)).thenReturn(agenda);
         String result = snapshot.build(owner, id, "O que cabe na terça?");
@@ -121,7 +121,7 @@ class AtlasSnapshotTest {
                                         day.plusDays(2),
                                         new TripProfile(null, null, null, null, List.of(), null),
                                         now,
-                                        now)));
+                                        now, null)));
         var first = activity(id, "Praia", day, now);
         var museum = activity(id, "Museu", day.plusDays(2), now);
         when(activities.findAllByTripId(id)).thenReturn(List.of(first, museum));
@@ -178,6 +178,6 @@ class AtlasSnapshotTest {
                 null,
                 null,
                 now,
-                now);
+                now, null);
     }
 }

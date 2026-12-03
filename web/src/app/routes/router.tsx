@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { SignInPage } from '@/features/auth';
 import { TripsDashboardPage } from '@/features/trips';
@@ -5,6 +6,7 @@ import { AppLayout } from '@/layouts/AppLayout';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ROUTES } from '@/shared/routes/routes';
 import { RequireAuth } from '@/shared/session';
+import { Skeleton } from '@/shared/ui';
 import { lazyWithRetry } from './lazy-with-retry';
 
 const CreateTripPage = lazyWithRetry(() =>
@@ -73,7 +75,39 @@ const SavedTravelerFormPage = lazyWithRetry(() =>
   })),
 );
 
+const TripSharingPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/TripSharingPage').then((mod) => ({
+    default: mod.TripSharingPage,
+  })),
+);
+
+const TripCalendarPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/TripCalendarPage').then((mod) => ({
+    default: mod.TripCalendarPage,
+  })),
+);
+
+const SharedItineraryPage = lazyWithRetry(() =>
+  import('@/features/trips/pages/SharedItineraryPage').then((mod) => ({
+    default: mod.SharedItineraryPage,
+  })),
+);
+
 export const router = createBrowserRouter([
+  {
+    path: ROUTES.sharedItinerary,
+    element: (
+      <Suspense
+        fallback={
+          <div className="min-h-dvh px-4 pt-20">
+            <Skeleton className="mx-auto h-48 max-w-3xl" />
+          </div>
+        }
+      >
+        <SharedItineraryPage />
+      </Suspense>
+    ),
+  },
   {
     path: ROUTES.login,
     element: <SignInPage />,
@@ -95,6 +129,8 @@ export const router = createBrowserRouter([
             element: <AtlasTripLayout />,
             children: [{ path: ROUTES.tripDetailsPattern, element: <TripWorkspacePage /> }],
           },
+          { path: ROUTES.tripSharingPattern, element: <TripSharingPage /> },
+          { path: ROUTES.tripCalendarPattern, element: <TripCalendarPage /> },
           { path: ROUTES.tripTravelersPattern, element: <TripTravelersPage /> },
           { path: ROUTES.tripEditPattern, element: <TripSettingsPage /> },
           { path: ROUTES.activityNewPattern, element: <CreateActivityPage /> },

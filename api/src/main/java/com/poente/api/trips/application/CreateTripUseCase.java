@@ -54,7 +54,8 @@ public class CreateTripUseCase {
                 details.endDate(),
                 details.profile(),
                 now,
-                now);
+                now,
+                details.defaultCurrency());
         trip.profile().validateTravelerCount(roster.size());
         Trip saved = tripRepository.save(trip);
         for (int index = 0; index < roster.size(); index++) {

@@ -5,6 +5,8 @@ import { TripCard, type TripDto } from '@/features/trips';
 const NOOP = () => {};
 
 const PREVIEW_TRIP: TripDto = {
+  defaultCurrency: 'BRL',
+  currencyFractionDigits: 2,
   id: 'preview-lisboa',
   name: 'Outono na Costa Atlântica',
   description: 'Miradouros em Alfama, passeios à beira do Tejo e bate-volta em Sintra.',

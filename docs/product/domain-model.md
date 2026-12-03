@@ -146,7 +146,8 @@ Built on top of trips, profiles, and activities without breaking Phase 1–2 con
 
 ### Trip budget
 - `Trip.defaultCurrency` is the ISO currency code for the trip budget. Activities can carry an
-  optional cost in that currency. A currency change must preserve the meaning of recorded amounts.
+  optional cost in that currency. A recorded cost, including zero, locks the currency until all
+  costs are removed.
 - The budget sums recorded activity costs and divides that total by the trip headcount for the
   per-traveler estimate.
 
