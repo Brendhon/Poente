@@ -631,4 +631,22 @@ describe('AtlasPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
+
+  it('provides a back link to the trips dashboard', async () => {
+    const user = userEvent.setup();
+    mockApi((call) =>
+      call.url.startsWith('/assistant/conversations/active') ? [204, ''] : [200, history([])],
+    );
+    renderRoutes(
+      [
+        { path: ROUTES.home, element: <p>Minhas viagens</p> },
+        { path: ROUTES.assistant, element: <AtlasPage /> },
+      ],
+      ROUTES.assistant,
+    );
+
+    const backLink = await screen.findByRole('link', { name: 'Voltar às minhas viagens' });
+    await user.click(backLink);
+    expect(await screen.findByText('Minhas viagens')).toBeInTheDocument();
+  });
 });

@@ -16,6 +16,8 @@ export interface AtlasChatProps {
   tripId: string | null;
   title: string;
   subtitle?: string;
+  /** Optional leading element rendered before the title, such as a back link. */
+  headerLeading?: ReactNode;
   /** Extra header controls, such as closing the panel. */
   headerActions?: ReactNode;
   starters: string[];
@@ -35,6 +37,7 @@ export function AtlasChat({
   tripId,
   title,
   subtitle,
+  headerLeading,
   headerActions,
   starters,
   focus,
@@ -93,6 +96,7 @@ export function AtlasChat({
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
       <header className="flex items-center gap-2 border-b border-border-subtle px-4 py-2">
+        {headerLeading}
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-display text-lg font-semibold text-text-primary">{title}</h2>
           {subtitle ? <p className="truncate text-xs text-text-secondary">{subtitle}</p> : null}
