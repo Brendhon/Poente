@@ -239,6 +239,33 @@ class ActivityTest {
                 .hasMessageContaining("within trip range");
     }
 
+    @Test
+    void tracksPlaceEnrichmentEligibilityAcrossDetailsEdits() {
+        Activity eligible = activity(ActivityType.FOOD, null, "Café Central", DAY, DAY, null, null);
+        assertThat(eligible.canEnrichPlace()).isTrue();
+
+        Activity ineligible = activity(ActivityType.OTHER, null, "Farmácia", DAY, DAY, null, null);
+        assertThat(ineligible.canEnrichPlace()).isFalse();
+
+        Activity attempted = eligible.withPlaceLookupAttempted(NOW.plusSeconds(30));
+        assertThat(attempted.canEnrichPlace()).isFalse();
+
+        Activity renamed = attempted.withDetails(
+                ActivityType.FOOD, null, "Bistrô Novo", null, DAY, DAY, null, null, null, NOW.plusSeconds(60), null);
+        assertThat(renamed.canEnrichPlace()).isTrue();
+
+        ActivityPlace place = new ActivityPlace(
+                "ChIJ123", "Bistrô Novo", null, null, null, "restaurant", List.of(),
+                null, null, List.of(), null, null, null, null, null, null);
+        Activity enriched = renamed.withEnrichedPlace(place, "restaurant", NOW.plusSeconds(90));
+        assertThat(enriched.canEnrichPlace()).isFalse();
+        assertThat(enriched.subType()).isEqualTo("restaurant");
+
+        Activity unlinked = enriched.withDetails(
+                ActivityType.FOOD, null, "Bistrô Novo", null, DAY, DAY, null, null, null, NOW.plusSeconds(120), null);
+        assertThat(unlinked.canEnrichPlace()).isFalse();
+    }
+
     private static Activity activity(
             ActivityType type,
             String subType,

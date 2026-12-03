@@ -118,6 +118,30 @@ class TripActivitiesIntegrationTest {
     }
 
     @Test
+    void exposesCanEnrichPlaceAndEnrichEndpoint() throws Exception {
+        String owner = bearerForNewUser();
+        String tripId = createTrip(owner, TRIP_START, TRIP_END);
+        String foodId = createActivity(owner, tripId, activityBody("food", "Almoço", TRIP_START, TRIP_START));
+        String otherId = createActivity(owner, tripId, activityBody("other", "Compras", TRIP_START, TRIP_START));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + foodId)
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(true));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + otherId)
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(false));
+
+        // Generic title marks the lookup as attempted without needing an external Google Places call.
+        mockMvc.perform(post("/trips/" + tripId + "/activities/" + foodId + "/enrich-place")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canEnrichPlace").value(false));
+    }
+
+    @Test
     void exposesTheCurrencyScaleAndUsesNamedAndUnnamedTravelersForTheAverage() throws Exception {
         String auth = bearerForNewUser();
         var tripBody = tripBody("Grupo no Iraque", TRIP_START, TRIP_END);
@@ -447,6 +471,7 @@ class TripActivitiesIntegrationTest {
 
         JsonNode activities = doc.path("paths").path("/trips/{tripId}/activities");
         JsonNode activity = doc.path("paths").path("/trips/{tripId}/activities/{activityId}");
+        JsonNode enrich = doc.path("paths").path("/trips/{tripId}/activities/{activityId}/enrich-place");
         JsonNode itinerary = doc.path("paths").path("/trips/{tripId}/itinerary");
 
         for (JsonNode operation : List.of(
@@ -454,6 +479,7 @@ class TripActivitiesIntegrationTest {
                 activity.path("get"),
                 activity.path("put"),
                 activity.path("delete"),
+                enrich.path("post"),
                 itinerary.path("get"))) {
             assertThat(operation.isMissingNode()).isFalse();
             assertThat(operation.path("tags").get(0).asString()).isEqualTo("Trips");

@@ -82,6 +82,11 @@ class ActivityOwnershipIsolationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
 
+        mockMvc.perform(post("/trips/" + ownerTripId + "/activities/" + ownerActivityId + "/enrich-place")
+                        .header(HttpHeaders.AUTHORIZATION, intruderAuth))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRIP_NOT_FOUND"));
+
         mockMvc.perform(get("/trips/" + ownerTripId + "/itinerary")
                         .header(HttpHeaders.AUTHORIZATION, intruderAuth))
                 .andExpect(status().isNotFound())
@@ -101,6 +106,11 @@ class ActivityOwnershipIsolationTest {
                 .andExpect(jsonPath("$.code").value("ACTIVITY_NOT_FOUND"));
 
         mockMvc.perform(delete("/trips/" + intruderTripId + "/activities/" + ownerActivityId)
+                        .header(HttpHeaders.AUTHORIZATION, intruderAuth))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ACTIVITY_NOT_FOUND"));
+
+        mockMvc.perform(post("/trips/" + intruderTripId + "/activities/" + ownerActivityId + "/enrich-place")
                         .header(HttpHeaders.AUTHORIZATION, intruderAuth))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ACTIVITY_NOT_FOUND"));
@@ -135,6 +145,10 @@ class ActivityOwnershipIsolationTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
         mockMvc.perform(delete("/trips/" + tripId + "/activities/" + activityId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(post("/trips/" + tripId + "/activities/" + activityId + "/enrich-place"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 

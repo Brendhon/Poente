@@ -66,6 +66,9 @@ public class ActivityEntity {
     @Column(name = "cost_amount", precision = 16, scale = 4)
     private BigDecimal costAmount;
 
+    @Column(name = "place_lookup_attempted_at")
+    private Instant placeLookupAttemptedAt;
+
     protected ActivityEntity() {}
 
     static ActivityEntity fromDomain(Activity activity) {
@@ -85,6 +88,7 @@ public class ActivityEntity {
         entity.createdAt = activity.createdAt();
         entity.updatedAt = activity.updatedAt();
         entity.costAmount = activity.costAmount();
+        entity.placeLookupAttemptedAt = activity.placeLookupAttemptedAt();
         return entity;
     }
 
@@ -104,6 +108,7 @@ public class ActivityEntity {
                 ActivityStatus.fromWire(status),
                 createdAt,
                 updatedAt,
-                costAmount == null ? null : costAmount.stripTrailingZeros());
+                costAmount == null ? null : costAmount.stripTrailingZeros(),
+                placeLookupAttemptedAt);
     }
 }

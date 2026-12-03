@@ -31,7 +31,9 @@ public record ActivityResponse(
         @Schema(allowableValues = {"idea", "quoted", "chosen", "booked"}) String status,
         Instant createdAt,
         Instant updatedAt,
-        @Schema(example = "125.50", nullable = true) String costAmount) {
+        @Schema(example = "125.50", nullable = true) String costAmount,
+        @Schema(description = "Whether the activity is eligible for automatic Google Places lookup")
+                boolean canEnrichPlace) {
 
     static ActivityResponse from(Activity activity) {
         return new ActivityResponse(
@@ -49,6 +51,7 @@ public record ActivityResponse(
                 activity.status().wireValue(),
                 activity.createdAt(),
                 activity.updatedAt(),
-                activity.costAmount() == null ? null : activity.costAmount().stripTrailingZeros().toPlainString());
+                activity.costAmount() == null ? null : activity.costAmount().stripTrailingZeros().toPlainString(),
+                activity.canEnrichPlace());
     }
 }

@@ -3,6 +3,7 @@ package com.poente.api.trips.infrastructure.web;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.CreateActivityUseCase;
 import com.poente.api.trips.application.DeleteActivityUseCase;
+import com.poente.api.trips.application.EnrichActivityPlaceUseCase;
 import com.poente.api.trips.application.GetActivityUseCase;
 import com.poente.api.trips.application.GetTripItineraryUseCase;
 import com.poente.api.trips.application.ListPreviousPlacesUseCase;
@@ -42,6 +43,7 @@ public class TripActivityController {
     private final GetTripItineraryUseCase getTripItineraryUseCase;
     private final MoveActivitiesUseCase moveActivitiesUseCase;
     private final ListPreviousPlacesUseCase listPreviousPlacesUseCase;
+    private final EnrichActivityPlaceUseCase enrichActivityPlaceUseCase;
 
     public TripActivityController(
             CreateActivityUseCase createActivityUseCase,
@@ -50,7 +52,8 @@ public class TripActivityController {
             DeleteActivityUseCase deleteActivityUseCase,
             GetTripItineraryUseCase getTripItineraryUseCase,
             MoveActivitiesUseCase moveActivitiesUseCase,
-            ListPreviousPlacesUseCase listPreviousPlacesUseCase) {
+            ListPreviousPlacesUseCase listPreviousPlacesUseCase,
+            EnrichActivityPlaceUseCase enrichActivityPlaceUseCase) {
         this.createActivityUseCase = createActivityUseCase;
         this.getActivityUseCase = getActivityUseCase;
         this.updateActivityUseCase = updateActivityUseCase;
@@ -58,6 +61,7 @@ public class TripActivityController {
         this.getTripItineraryUseCase = getTripItineraryUseCase;
         this.moveActivitiesUseCase = moveActivitiesUseCase;
         this.listPreviousPlacesUseCase = listPreviousPlacesUseCase;
+        this.enrichActivityPlaceUseCase = enrichActivityPlaceUseCase;
     }
 
     @PostMapping("/activities")
@@ -107,6 +111,16 @@ public class TripActivityController {
             @Valid @RequestBody StatusRequest request) {
         return ActivityResponse.from(updateActivityUseCase.updateStatus(
                 principal, tripId, activityId, ActivityStatus.fromWire(request.status())));
+    }
+
+    @PostMapping("/activities/{activityId}/enrich-place")
+    @Operation(summary = "Automatically enrich an eligible activity without a linked place using Google Places")
+    public ActivityResponse enrichActivityPlace(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID tripId,
+            @PathVariable UUID activityId) {
+        return ActivityResponse.from(
+                enrichActivityPlaceUseCase.execute(principal, tripId, activityId));
     }
 
     @DeleteMapping("/activities/{activityId}")
