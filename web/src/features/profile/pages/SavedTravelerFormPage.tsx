@@ -108,6 +108,7 @@ export function SavedTravelerFormPage() {
   });
   return (
     <section className="mx-auto w-full max-w-2xl space-y-4">
+      <title>{travelerId ? 'Editar viajante · Poente' : 'Novo viajante · Poente'}</title>
       <Link className={buttonVariants({ variant: 'ghost' })} to={back}>
         Voltar aos viajantes salvos
       </Link>

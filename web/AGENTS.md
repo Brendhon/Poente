@@ -28,9 +28,10 @@ application consuming `api/` with build-time `VITE_*` configuration validated by
   React-free -> `architecture.md`.
 - **Single HTTP client:** all API calls live in `features/<feature>/api/` over `shared/api`;
   never call raw `fetch`/`axios` directly -> `architecture.md`.
-- **Build-time configuration:** `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` are validated with
-  Zod during `vite build` and read exclusively through `shared/environment/runtime-config.ts`
-  (`getRuntimeConfig()`) -> `architecture.md`, `../docs/guidelines/docker-images.md`.
+- **Build-time configuration:** `VITE_APP_URL`, `VITE_API_BASE_URL`, and `VITE_GOOGLE_CLIENT_ID`
+  are validated with Zod during `vite build` and read exclusively through
+  `shared/environment/runtime-config.ts` (`getRuntimeConfig()`) -> `architecture.md`,
+  `../docs/guidelines/docker-images.md`.
 - **Classify API errors by `code` and status**, never by parsing or displaying backend `message`
   prose -> `architecture.md`.
 - **Centralized routes and storage:** paths come from `shared/routes/routes.ts`; browser storage

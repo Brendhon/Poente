@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarPlus, Clock, Copy, ExternalLink, LocateFixed } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarPlus,
+  Clock,
+  Copy,
+  ExternalLink,
+  LocateFixed,
+  Share2,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
@@ -32,6 +40,7 @@ import {
   getDeviceTimeZone,
   getTimeZoneOptions,
 } from '../model/time-zones';
+import { buildCalendarShareData, buildCalendarWebcalUrl } from '../model/trip-share-message';
 import { TimeZoneCombobox } from '../ui/TimeZoneCombobox';
 
 const googleCalendarUrl = 'https://calendar.google.com/calendar/r/settings/addbyurl';
@@ -50,7 +59,11 @@ export function TripCalendarPage() {
 
   return (
     <section className="mx-auto w-full max-w-2xl space-y-6">
-      <title>Adicionar à agenda · Poente</title>
+      <title>
+        {tripQuery.data
+          ? `Agenda · ${tripQuery.data.name} · Poente`
+          : 'Adicionar à agenda · Poente'}
+      </title>
       <Link to={ROUTES.tripDetails(tripId)} className={buttonVariants({ variant: 'ghost' })}>
         <ArrowLeft size={17} aria-hidden="true" /> Voltar ao roteiro
       </Link>
@@ -96,6 +109,7 @@ function CalendarSettings({
   const [zoneQuery, setZoneQuery] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<'rotate' | 'revoke' | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [shareError, setShareError] = useState('');
   const zoneField = useRef<HTMLInputElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
 
@@ -118,6 +132,12 @@ function CalendarSettings({
 
   const guard = useUnsavedChangesGuard({ isDirty: hasUnsavedChanges });
   const feedUrl = status.active ? `${getRuntimeConfig().apiBaseUrl}${status.feedPath}` : '';
+  const webcalUrl = status.active ? buildCalendarWebcalUrl(feedUrl) : null;
+  const shareData = buildCalendarShareData(feedUrl, trip?.name);
+  const canNativeShare =
+    status.active &&
+    typeof navigator.share === 'function' &&
+    (navigator.canShare?.(shareData) ?? true);
 
   const conversionExample = useMemo(
     () => formatTimeZoneConversionExample(timeZone, deviceZone, trip?.startDate),
@@ -135,6 +155,7 @@ function CalendarSettings({
     },
     onMutate: async () => {
       setFeedback('');
+      setShareError('');
       await queryClient.cancelQueries({ queryKey, exact: true });
     },
     onSuccess: async (nextStatus, action) => {
@@ -180,6 +201,7 @@ function CalendarSettings({
     errorCode !== 'CALENDAR_CHANGED';
 
   async function copyLink() {
+    setShareError('');
     try {
       await navigator.clipboard.writeText(feedUrl);
       setFeedback('Link copiado.');
@@ -187,6 +209,18 @@ function CalendarSettings({
       linkField.current?.focus();
       linkField.current?.select();
       setFeedback('Link selecionado. Copie pelo teclado ou pelo menu do dispositivo.');
+    }
+  }
+
+  async function shareFeedLink() {
+    setShareError('');
+    setFeedback('');
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setShareError('O menu de compartilhamento não abriu. Use Copiar link.');
+      }
     }
   }
 
@@ -298,14 +332,31 @@ function CalendarSettings({
             <Input ref={linkField} value={feedUrl} readOnly />
           </Field>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {canNativeShare ? (
+              <Button
+                className="min-h-11"
+                onClick={() => void shareFeedLink()}
+                leftIcon={<Share2 size={17} aria-hidden="true" />}
+              >
+                Compartilhar link
+              </Button>
+            ) : null}
             <Button
-              variant="secondary"
+              variant={canNativeShare ? 'secondary' : 'primary'}
               className="min-h-11"
               onClick={() => void copyLink()}
               leftIcon={<Copy size={17} aria-hidden="true" />}
             >
               Copiar link
             </Button>
+            {webcalUrl ? (
+              <a
+                href={webcalUrl}
+                className={buttonVariants({ variant: 'secondary', className: 'min-h-11' })}
+              >
+                <CalendarPlus size={17} aria-hidden="true" /> Assinar no app de agenda
+              </a>
+            ) : null}
             <a
               href={googleCalendarUrl}
               target="_blank"
@@ -317,10 +368,15 @@ function CalendarSettings({
             </a>
           </div>
           <p className="text-sm leading-relaxed text-text-secondary">
-            No computador, cole o link em <strong>A partir do URL</strong> no Google Calendar. Na
-            Apple e no Outlook, use a opção de assinar por URL. O Google pode levar horas para
-            atualizar.
+            Na Apple e no Outlook, toque em <strong>Assinar no app de agenda</strong> ou assine pelo
+            endereço. No Google Calendar pelo computador, cole o link em{' '}
+            <strong>A partir do URL</strong>. O Google pode levar horas para atualizar.
           </p>
+          {shareError ? (
+            <p role="alert" className="text-sm text-danger">
+              {shareError}
+            </p>
+          ) : null}
           <div className="flex flex-col flex-wrap gap-2 border-t border-border-subtle pt-3 sm:flex-row">
             {(['rotate', 'revoke'] as const).map((kind) => {
               const rotating = kind === 'rotate';

@@ -81,6 +81,7 @@ async function setupAccountDeletion({
 }: { wrongAccount?: boolean; unavailableProfile?: boolean } = {}) {
   setupAuthSession();
   vi.spyOn(runtimeConfig, 'getRuntimeConfig').mockReturnValue({
+    appUrl: 'http://localhost:3000',
     apiBaseUrl: 'http://localhost:8080',
     googleClientId: 'test-client',
   });

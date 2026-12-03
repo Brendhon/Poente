@@ -199,6 +199,7 @@ export function ProfileSettingsPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
+      <title>Meu perfil · Poente</title>
       <div className="space-y-3">
         <Link
           to={ROUTES.home}

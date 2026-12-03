@@ -10,9 +10,9 @@ Canonical container image standard shared by `api/` and `web/`.
 - **Environment configuration:**
   - `api/` builds a single environment-agnostic image; runtime URLs and secrets are injected via
     environment variables at deploy time.
-  - `web/` builds a per-environment image because `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID`
-    (both public) are baked into the Vite bundle at build time and validated with Zod before
-    emitting `dist/`.
+  - `web/` builds a per-environment image because `VITE_APP_URL`, `VITE_API_BASE_URL`, and
+    `VITE_GOOGLE_CLIENT_ID` (all public) are baked into the Vite bundle and static HTML metadata at
+    build time and validated with Zod before emitting `dist/`.
 - **Pinned tags in production:** Cloud Run revisions reference explicit version tags, never
   floating `:latest` tags without deliberate version control.
 
@@ -22,9 +22,9 @@ Each buildable module (`api/docker/scripts/` and `web/docker/scripts/`) provides
 that resolve paths from their own location (runnable from any working directory):
 
 - **`build.sh [tag] [--no-cache]`** — builds the local image (`poente-api:<tag>` or
-  `poente-web:<tag>`). For `web/`, requires `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` in the
-  environment and passes them as `--build-arg`. When no tag is passed, reads the project version
-  automatically:
+  `poente-web:<tag>`). For `web/`, requires `VITE_APP_URL`, `VITE_API_BASE_URL`, and
+  `VITE_GOOGLE_CLIENT_ID` in the environment and passes them as `--build-arg`. When no tag is
+  passed, reads the project version automatically:
   - `api/`: from `api/pom.xml`, anchored on the module's own `<artifactId>` so the parent Spring
     Boot version is never read by mistake.
   - `web/`: from `web/package.json` (`"version"`).
@@ -38,8 +38,8 @@ that resolve paths from their own location (runnable from any working directory)
 
 - **Build stage:** copy manifest files (`package.json`, `pnpm-lock.yaml`, `.npmrc`) before source
   so the dependency layer stays cached; set `HUSKY=0` during container install. Declare
-  `ARG VITE_API_BASE_URL` and `ARG VITE_GOOGLE_CLIENT_ID` before `RUN pnpm build` so missing or
-  invalid values fail the image build immediately.
+  `ARG VITE_APP_URL`, `ARG VITE_API_BASE_URL`, and `ARG VITE_GOOGLE_CLIENT_ID` before
+  `RUN pnpm build` so missing or invalid values fail the image build immediately.
 - **Runtime stage:** `nginx:alpine` serving `dist/` on port `80`, exposing `/health` for the
   container healthcheck.
 - **Healthcheck loopback:** probe `http://127.0.0.1/health`, never `localhost` (busybox `wget`

@@ -1,6 +1,6 @@
 # Multi-stage build for poente-web.
 # Build context = web/ directory:
-#   docker build --build-arg VITE_API_BASE_URL=https://api.example.com --build-arg VITE_GOOGLE_CLIENT_ID=... -f docker/Dockerfile -t poente-web .
+#   docker build --build-arg VITE_APP_URL=https://poente.example.com --build-arg VITE_API_BASE_URL=https://api.example.com --build-arg VITE_GOOGLE_CLIENT_ID=... -f docker/Dockerfile -t poente-web .
 
 FROM node:24-alpine AS builder
 
@@ -13,6 +13,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+ARG VITE_APP_URL
 ARG VITE_API_BASE_URL
 ARG VITE_GOOGLE_CLIENT_ID
 RUN pnpm build
