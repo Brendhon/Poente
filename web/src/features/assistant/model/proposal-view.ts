@@ -120,7 +120,7 @@ export function readableDates(text: string): string {
   );
 }
 
-export function formatValue(value: unknown): string {
+function formatValue(value: unknown): string {
   if (isEmpty(value)) return '—';
   if (Array.isArray(value)) return value.map(formatValue).join(', ');
   if (typeof value === 'object') {
@@ -251,6 +251,10 @@ export interface ProposedTraveler {
   saveForFuture: boolean;
 }
 
+function optionalValue(value: unknown): string | undefined {
+  return isEmpty(value) ? undefined : formatValue(value);
+}
+
 /** Named travelers included in a trip creation proposal, formatted for review. */
 export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
   if (item.preview.command.action !== 'createTrip') return [];
@@ -264,16 +268,10 @@ export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
     return [
       {
         name,
-        ageGroup: isEmpty(record.ageGroup) ? undefined : formatValue(record.ageGroup),
-        preferredPace: isEmpty(record.preferredPace)
-          ? undefined
-          : formatValue(record.preferredPace),
-        mobilityAccessibility: isEmpty(record.mobilityAccessibility)
-          ? undefined
-          : formatValue(record.mobilityAccessibility),
-        travelInterests: isEmpty(record.travelInterests)
-          ? undefined
-          : formatValue(record.travelInterests),
+        ageGroup: optionalValue(record.ageGroup),
+        preferredPace: optionalValue(record.preferredPace),
+        mobilityAccessibility: optionalValue(record.mobilityAccessibility),
+        travelInterests: optionalValue(record.travelInterests),
         notes: isEmpty(record.notes) ? undefined : String(record.notes),
         reused: record.reused === true,
         saveForFuture: record.saveForFuture === true,
