@@ -1,6 +1,8 @@
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ArrowLeft,
   Calendar,
+  Ellipsis,
   MapPin,
   Plus,
   Settings,
@@ -8,12 +10,12 @@ import {
   UsersRound,
   Wallet,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { localStorageKeys } from '@/shared/storage/keys';
 import { appLocalStorage } from '@/shared/storage/storage';
-import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
+import { Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery } from '../hooks/useTripsQueries';
@@ -36,8 +38,12 @@ import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
 
+const tripMenuItemClass =
+  'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:text-accent-text';
+
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
+  const atlasButton = useOutletContext<ReactNode>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [moveFeedback, setMoveFeedback] = useState<{ date: string; count: number } | null>(null);
   const selectedActivityId = searchParams.get('activity');
@@ -225,7 +231,7 @@ export function TripWorkspacePage() {
           <span>Minhas viagens</span>
         </Link>
 
-        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <TripStatusBadge status={trip.status} size="md" />
@@ -278,42 +284,60 @@ export function TripWorkspacePage() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
             <Link
               to={ROUTES.tripSharing(trip.id)}
-              className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
+              aria-label="Compartilhar roteiro"
+              className={buttonVariants({ variant: 'secondary', className: 'px-3' })}
             >
               <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Compartilhar roteiro</span>
+              Compartilhar
             </Link>
-            <Link
-              to={ROUTES.tripTravelers(trip.id)}
-              className={buttonVariants({ variant: 'secondary', className: 'w-full sm:w-auto' })}
-            >
-              <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Viajantes</span>
-            </Link>
-            <Link
-              to={ROUTES.tripEdit(trip.id)}
-              className={buttonVariants({
-                variant: 'secondary',
-                className: 'w-full sm:w-auto',
-              })}
-            >
-              <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Configurações</span>
-            </Link>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button
+                  variant="secondary"
+                  className="px-3"
+                  aria-label="Mais ações da viagem"
+                  leftIcon={<Ellipsis className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                >
+                  Mais
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
+                >
+                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
+                    <Link to={ROUTES.tripTravelers(trip.id)}>
+                      <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Viajantes
+                    </Link>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
+                    <Link to={ROUTES.tripEdit(trip.id)}>
+                      <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Configurações
+                    </Link>
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
             <Link
               to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
               state={{ view, day: day?.date }}
               className={buttonVariants({
                 variant: 'primary',
-                className: 'w-full sm:w-auto',
+                className: 'px-3',
               })}
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Nova atividade</span>
             </Link>
+            {atlasButton}
           </div>
         </div>
       </div>
