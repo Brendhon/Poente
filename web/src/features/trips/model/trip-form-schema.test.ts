@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { TripDto } from '../api/trips-api';
 import {
   mergeDestinations,
   parseDestinationInput,
+  toManualTravelerCountValue,
   toTripFormValues,
   toTripMutationPayload,
   tripFormSchema,
@@ -170,5 +172,14 @@ describe('trip-form-schema', () => {
     expect(formValues.pace).toBe('balanced');
     expect(formValues.tripInterests).toEqual(['gastronomy', 'culture']);
     expect(formValues.groupConstraints).toBe('Sem escadas');
+  });
+
+  it('reads the unnamed-traveler count from the manual count, else the trip total', () => {
+    const withProfile = (profile: Partial<TripDto['profile']>) =>
+      ({ profile: { travelerCount: 5, ...profile } }) as TripDto;
+
+    expect(toManualTravelerCountValue(withProfile({ manualTravelerCount: 2 }))).toBe('2');
+    expect(toManualTravelerCountValue(withProfile({}))).toBe('5');
+    expect(toManualTravelerCountValue()).toBe('');
   });
 });

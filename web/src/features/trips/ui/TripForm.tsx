@@ -36,6 +36,7 @@ import { getCountryOptions } from '../model/countries';
 import {
   mergeDestinations,
   parseDestinationInput,
+  toManualTravelerCountValue,
   toTripFormValues,
   toTripMutationPayload,
   tripFormSchema,
@@ -89,6 +90,9 @@ const PROFILE_FIELDS = [
   'tripInterests',
   'groupConstraints',
 ] as const;
+
+const UNAVAILABLE_TRAVELERS_NOTICE =
+  'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.';
 
 const BASIC_FIELDS = ['name', 'countryCode', 'defaultCurrency', 'startDate', 'endDate'] as const;
 
@@ -167,11 +171,7 @@ export function TripForm({
     control,
     name: ['destinations', 'startDate', 'travelerCount'],
   });
-  const manualCountFromServer =
-    initialTrip?.profile.manualTravelerCount === undefined
-      ? initialTrip?.profile.travelerCount
-      : initialTrip.profile.manualTravelerCount;
-  const serverCount = String(manualCountFromServer ?? '');
+  const serverCount = toManualTravelerCountValue(initialTrip);
   const countIsDirty = Boolean(dirtyFields.travelerCount);
   useEffect(() => {
     if (mode === 'edit' && !countIsDirty) {
@@ -181,6 +181,11 @@ export function TripForm({
   const count = Number(mode === 'edit' && !countIsDirty ? serverCount : travelerCount);
   const unnamedCount = Number.isInteger(count) && count > 0 ? count : 0;
   const total = namedCount + unnamedCount;
+  const decrementManualCount = () =>
+    setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   const hasUnsavedChanges =
     isDirty ||
     roster.length > 0 ||
@@ -237,9 +242,7 @@ export function TripForm({
         }
         if (roster.some((person) => person.reuseUnavailable)) {
           reveal('travelers');
-          setReviewNotice(
-            'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.',
-          );
+          setReviewNotice(UNAVAILABLE_TRAVELERS_NOTICE);
           return;
         }
         const payload: CreateTripPayload = toTripMutationPayload(values, initialTrip?.country);
@@ -291,7 +294,7 @@ export function TripForm({
             setRoster(replacements);
             setReviewNotice(
               replacements.some((person) => person.reuseUnavailable)
-                ? 'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.'
+                ? UNAVAILABLE_TRAVELERS_NOTICE
                 : 'As preferências mudaram. Confira a lista atualizada antes de criar a viagem.',
             );
           } catch {
@@ -477,12 +480,7 @@ export function TripForm({
             disabled={isSubmitting}
             onDraftChange={setTravelerDraftDirty}
             onSave={(payload, id, alreadyCounted) => {
-              if (alreadyCounted) {
-                setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }
+              if (alreadyCounted) decrementManualCount();
               setRoster((current) =>
                 id
                   ? current.map((person) => (person.id === id ? { ...person, ...payload } : person))
@@ -490,12 +488,7 @@ export function TripForm({
               );
             }}
             onPick={(people, alreadyCounted) => {
-              if (alreadyCounted) {
-                setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }
+              if (alreadyCounted) decrementManualCount();
               setRoster((current) => [
                 ...current,
                 ...people.map(({ details, personKey, reference }) => ({

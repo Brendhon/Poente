@@ -158,6 +158,16 @@ export const tripFormSchema = z
 
 export type TripFormValues = z.infer<typeof tripFormSchema>;
 
+/** The unnamed-traveler count field value: the manual count when set, else the trip total. */
+export function toManualTravelerCountValue(trip?: TripDto): string {
+  const profile = trip?.profile;
+  return String(
+    (profile?.manualTravelerCount === undefined
+      ? profile?.travelerCount
+      : profile.manualTravelerCount) ?? '',
+  );
+}
+
 export function toTripFormValues(trip?: TripDto): TripFormValues {
   const profile = trip?.profile;
   return {
@@ -168,11 +178,7 @@ export function toTripFormValues(trip?: TripDto): TripFormValues {
     endDate: trip?.endDate ?? '',
     destinations: trip?.destinations ?? [],
     description: trip?.description ?? '',
-    travelerCount: String(
-      (profile?.manualTravelerCount === undefined
-        ? profile?.travelerCount
-        : profile.manualTravelerCount) ?? '',
-    ),
+    travelerCount: toManualTravelerCountValue(trip),
     groupComposition: profile?.groupComposition ?? '',
     budgetTier: profile?.budgetTier ?? '',
     pace: profile?.pace ?? '',
