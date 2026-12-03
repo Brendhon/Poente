@@ -46,6 +46,36 @@
   "prompt" : "Anota 185,50 de custo para o passeio.",
   "expectation" : "costQuestion"
 }, {
+  "id" : "budget_transport_activity_proposed",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [ {
+    "say" : "Adicione a viagem de carro de ida no dia 5 de agosto das 06:00 às 11:30 com custo de 320 reais.",
+    "expectation" : "transportCostProposed"
+  }, {
+    "decide" : "reject",
+    "expectation" : "costRejected"
+  } ]
+}, {
+  "id" : "budget_general_expense_proposed",
+  "suite" : "core",
+  "category" : "budget",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [ {
+    "say" : "Registre 640 reais de combustível e pedágios como custo geral de transporte da viagem.",
+    "expectation" : "expenseProposed"
+  }, {
+    "decide" : "reject",
+    "expectation" : "costRejected"
+  } ]
+}, {
   "id" : "saved_group_import_confirmed",
   "suite" : "core",
   "category" : "travelers",

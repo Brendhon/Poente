@@ -332,6 +332,8 @@ public class ProposalStore implements ProposalRepository {
         } catch (com.poente.api.trips.domain.ActivityNotFoundException
                 | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
                 | com.poente.api.trips.domain.InvalidActivityException
+                | com.poente.api.trips.domain.TripExpenseNotFoundException
+                | com.poente.api.trips.domain.InvalidTripExpenseException
                 | com.poente.api.trips.domain.TravelerNotFoundException
                 | com.poente.api.trips.domain.SavedTravelerNotFoundException
                 | com.poente.api.trips.domain.TripNotFoundException
@@ -342,6 +344,8 @@ public class ProposalStore implements ProposalRepository {
                 } catch (com.poente.api.trips.domain.ActivityNotFoundException
                         | com.poente.api.trips.domain.TripDatesConflictWithActivitiesException
                         | com.poente.api.trips.domain.InvalidActivityException
+                        | com.poente.api.trips.domain.TripExpenseNotFoundException
+                        | com.poente.api.trips.domain.InvalidTripExpenseException
                         | com.poente.api.trips.domain.TravelerNotFoundException
                         | com.poente.api.trips.domain.SavedTravelerNotFoundException
                         | com.poente.api.trips.domain.TripNotFoundException

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AtlasSnapshot {
     private final TripRepository trips;
     private final ActivityRepository activities;
+    private final TripExpenseRepository expenses;
     private final UserProfileRepository profiles;
     private final Clock clock;
     private final TripTravelerRepository travelers;
@@ -24,11 +25,13 @@ public class AtlasSnapshot {
     public AtlasSnapshot(
             TripRepository trips,
             ActivityRepository activities,
+            TripExpenseRepository expenses,
             UserProfileRepository profiles,
             TripTravelerRepository travelers,
             Clock clock) {
         this.trips = trips;
         this.activities = activities;
+        this.expenses = expenses;
         this.profiles = profiles;
         this.clock = clock;
         this.travelers = travelers;
@@ -132,10 +135,26 @@ public class AtlasSnapshot {
             } catch (DateTimeException ignored) {
             }
         var all = activities.findAllByTripId(tripId);
-        var budget = TripBudget.calculate(trip, all, roster.size());
+        var tripExpenses = expenses.findAllByTripId(tripId);
+        var budget = TripBudget.calculate(trip, all, tripExpenses, roster.size());
         field(out, "moeda do orçamento", budget.currency());
         field(out, "total de custos registrados", budget.total() + " " + budget.currency());
         field(out, "média registrada por viajante", budget.averagePerTraveler() + " " + budget.currency());
+        if (!tripExpenses.isEmpty()) {
+            out.append("custos gerais:\n");
+            for (var expense : tripExpenses) {
+                out.append("- ")
+                        .append(expense.title())
+                        .append(" [")
+                        .append(expense.category().wireValue())
+                        .append("] ")
+                        .append(
+                                expense.costAmount()
+                                        .setScale(trip.currencyFractionDigits())
+                                        .toPlainString())
+                        .append('\n');
+            }
+        }
         if (focus != null) {
             if (focus.date() != null) {
                 field(out, "foco", "dia " + focus.date());

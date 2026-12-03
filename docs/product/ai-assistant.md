@@ -54,8 +54,10 @@ in natural language (`pt-BR`) like a real travel agent.
   relevant roster, ask when a person or activity is ambiguous, and preview the resulting
   participants before confirming a change from all travelers to a specific selection. Apply the
   same [participation rules](./domain-model.md#activity-participation) as the manual flow.
-- Read the same [budget totals](./domain-model.md#trip-budget) shown in the trip workspace and
-  propose activity cost edits through the same use case as the manual flow.
+- Read the same [budget totals](./domain-model.md#trip-budget) shown in the trip workspace,
+  propose activity creation or edits with costs/statuses through the same use cases as the manual
+  flow, and read, create, update, or delete general trip expenses (`TripExpense`) outside the
+  timed itinerary.
 - Follow the [shareable summary flow](./user-flows.md#shareable-summary).
 
 ## Structured response protocol
