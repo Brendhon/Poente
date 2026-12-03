@@ -73,7 +73,7 @@ export function TripsDashboardPage() {
             })}
           >
             <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-            <span>Planejar viagem com o Atlas</span>
+            <span>Planejar com Atlas</span>
           </Link>
           <Link
             to={ROUTES.tripNew}
@@ -110,13 +110,13 @@ export function TripsDashboardPage() {
           description="Crie sua primeira viagem para definir destino, datas e começar seu planejamento."
           action={
             <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Link to={ROUTES.assistant} className={buttonVariants({ variant: 'secondary' })}>
+                <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
+                <span>Planejar com Atlas</span>
+              </Link>
               <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Criar primeira viagem</span>
-              </Link>
-              <Link to={ROUTES.assistant} className={buttonVariants({ variant: 'secondary' })}>
-                <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                <span>Planejar com o Atlas</span>
               </Link>
             </div>
           }

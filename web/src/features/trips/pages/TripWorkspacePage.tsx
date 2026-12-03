@@ -292,24 +292,6 @@ export function TripWorkspacePage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end">
-            <Link
-              to={ROUTES.tripCalendar(trip.id)}
-              className={buttonVariants({
-                variant: 'secondary',
-                className: 'col-span-2 min-h-11 px-3',
-              })}
-            >
-              <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Adicionar à agenda
-            </Link>
-            <Link
-              to={ROUTES.tripSharing(trip.id)}
-              aria-label="Compartilhar roteiro"
-              className={buttonVariants({ variant: 'secondary', className: 'px-3' })}
-            >
-              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Compartilhar
-            </Link>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <Button
@@ -329,6 +311,12 @@ export function TripWorkspacePage() {
                   className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
                 >
                   <DropdownMenu.Item asChild className={tripMenuItemClass}>
+                    <Link to={ROUTES.tripSharing(trip.id)}>
+                      <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Compartilhar
+                    </Link>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item asChild className={tripMenuItemClass}>
                     <Link to={ROUTES.tripTravelers(trip.id)}>
                       <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Viajantes
@@ -344,6 +332,17 @@ export function TripWorkspacePage() {
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
             <Link
+              to={ROUTES.tripCalendar(trip.id)}
+              className={buttonVariants({
+                variant: 'secondary',
+                className: 'min-h-11 px-3',
+              })}
+            >
+              <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Adicionar à agenda
+            </Link>
+            {atlasButton}
+            <Link
               to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
               state={{ view, day: day?.date }}
               className={buttonVariants({
@@ -354,7 +353,6 @@ export function TripWorkspacePage() {
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Nova atividade</span>
             </Link>
-            {atlasButton}
           </div>
         </div>
       </div>

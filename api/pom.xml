@@ -13,7 +13,7 @@
 
     <groupId>com.poente</groupId>
     <artifactId>poente-api</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <name>poente-api</name>
     <description>Poente personal travel planner backend API</description>
 

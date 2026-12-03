@@ -806,4 +806,48 @@ describe('TripWorkspacePage', () => {
     ).toBeInTheDocument();
     expect(enrichCalls).toBe(1);
   });
+
+  it('orders header actions consistently and places Compartilhar inside Mais menu', async () => {
+    const user = userEvent.setup();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.url === `/trips/${TRIP.id}`) {
+        return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
+      }
+      if (config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: SAMPLE_ITINERARY,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderWorkspace();
+
+    const moreButton = await screen.findByRole('button', { name: 'Mais ações da viagem' });
+    const calendarLink = screen.getByRole('link', { name: 'Adicionar à agenda' });
+    const newActivityLink = screen.getByRole('link', { name: 'Nova atividade' });
+
+    expect(
+      moreButton.compareDocumentPosition(calendarLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      calendarLink.compareDocumentPosition(newActivityLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Compartilhar' })).not.toBeInTheDocument();
+
+    await user.click(moreButton);
+    const menu = await screen.findByRole('menu');
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      'Compartilhar',
+      'Viajantes',
+      'Configurações',
+    ]);
+    expect(items[0]).toHaveAttribute('href', ROUTES.tripSharing(TRIP.id));
+  });
 });
