@@ -235,3 +235,11 @@ export function getTripExpenseDeleteErrorMessage(error: unknown): string {
 
   return 'Não foi possível excluir o custo geral agora. Tente novamente em instantes.';
 }
+
+export function getTravelerSaveErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+  if (parsed.kind === 'api' && parsed.code === 'TRAVELER_NOT_FOUND') {
+    return 'Este viajante já foi removido. Atualize a página e tente novamente.';
+  }
+  return 'Não foi possível salvar a alteração. Tente novamente.';
+}

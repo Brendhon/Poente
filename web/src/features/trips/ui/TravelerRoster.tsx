@@ -10,9 +10,9 @@ import {
   type TravelerCandidate,
   type TravelerPreferenceSection,
 } from '@/features/profile';
-import { readApiError } from '@/shared/api/error-reader';
 import { Button, ConfirmDialog, FormActions } from '@/shared/ui';
 import type { DraftTraveler, TravelerPayload } from '../api/trips-api';
+import { getTravelerSaveErrorMessage } from '../model/trip-errors';
 import { TRIP_TRAVELER_COUNT_MAX } from '../model/trip-form-schema';
 
 import { TravelerPicker } from './TravelerPicker';
@@ -28,14 +28,6 @@ interface Props {
   persisted?: boolean;
   countSettings?: React.ReactNode;
   onDraftChange?: (dirty: boolean) => void;
-}
-
-function getTravelerError(error: unknown) {
-  const parsed = readApiError(error);
-  if (parsed.kind === 'api' && parsed.code === 'TRAVELER_NOT_FOUND') {
-    return 'Este viajante já foi removido. Atualize a página e tente novamente.';
-  }
-  return 'Não foi possível salvar a alteração. Tente novamente.';
 }
 
 export function TravelerRoster({
@@ -92,7 +84,7 @@ export function TravelerRoster({
       setRemoving(null);
       requestAnimationFrame(() => addButton.current?.focus());
     } catch (error) {
-      setRemoveError(getTravelerError(error));
+      setRemoveError(getTravelerSaveErrorMessage(error));
     } finally {
       setRemovePending(false);
     }
@@ -359,7 +351,7 @@ function TravelerEditor({
       );
       onClose();
     } catch (error) {
-      setError(getTravelerError(error));
+      setError(getTravelerSaveErrorMessage(error));
       setPending(false);
     }
   }
