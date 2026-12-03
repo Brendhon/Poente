@@ -55,8 +55,8 @@ export function TripsDashboardPage() {
   return (
     <section className="flex flex-1 flex-col gap-6">
       <title>Minhas viagens · Poente</title>
-      <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto]">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto]">
+        <div className="min-w-0 space-y-1.5">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Minhas viagens
           </h1>

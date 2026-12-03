@@ -141,11 +141,11 @@ export function EditActivityPage() {
           <span>Voltar ao roteiro</span>
         </Link>
 
-        <div className="space-y-1">
-          <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
+        <div className="min-w-0 space-y-1">
+          <h1 className="wrap-anywhere font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
             Editar atividade
           </h1>
-          <p className="text-sm leading-relaxed text-text-secondary">
+          <p className="wrap-anywhere text-sm leading-relaxed text-text-secondary">
             Ajuste datas, horários, notas ou troque a categoria e o local em{' '}
             <span className="font-medium text-text-primary">{trip.name}</span>.
           </p>

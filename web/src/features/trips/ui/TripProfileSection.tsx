@@ -153,7 +153,7 @@ export function TripProfileSection({
           name="budgetTier"
           control={control}
           render={({ field }) => (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {BUDGET_TIER_OPTIONS.map((option) => {
                 const Icon = BUDGET_ICONS[option.value];
                 const isSelected = field.value === option.value;
@@ -191,7 +191,7 @@ export function TripProfileSection({
           name="pace"
           control={control}
           render={({ field }) => (
-            <div className="grid gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {TRIP_PACE_OPTIONS.map((option) => {
                 const Icon = PACE_ICONS[option.value];
                 const isSelected = field.value === option.value;

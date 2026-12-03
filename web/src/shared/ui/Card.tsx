@@ -16,7 +16,10 @@ const VARIANT_CLASSES: Record<CardVariant, string> = {
 
 export function Card({ variant = 'default', className, ...props }: CardProps) {
   return (
-    <div className={cn('rounded-xl border', VARIANT_CLASSES[variant], className)} {...props} />
+    <div
+      className={cn('min-w-0 rounded-xl border', VARIANT_CLASSES[variant], className)}
+      {...props}
+    />
   );
 }
 

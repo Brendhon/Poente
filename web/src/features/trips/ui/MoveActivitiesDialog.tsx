@@ -184,7 +184,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
             </Select>
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <fieldset disabled={move.isPending} className="min-w-0">
               <legend className="mb-2 text-sm font-semibold">
                 Origem · Dia {day.dayNumber} · {formatItineraryDayHeading(day.date).shortLabel}
@@ -220,7 +220,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
                               setSaveError('');
                             }}
                           />
-                          <span className="min-w-0 space-y-0.5 text-sm wrap-break-word">
+                          <span className="min-w-0 space-y-0.5 text-sm wrap-anywhere">
                             <span className="block font-medium">{current.title}</span>
                             <span className="block text-xs text-text-secondary">
                               {formatActivityTimeRange(current.startTime, current.endTime)}
@@ -275,7 +275,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
                   {destinationItems.map((activity) => (
                     <li
                       key={activity.id}
-                      className="rounded-lg border border-border-subtle px-3 py-2 text-sm wrap-break-word"
+                      className="rounded-lg border border-border-subtle px-3 py-2 text-sm wrap-anywhere"
                     >
                       <span className="block font-medium">{activity.title}</span>
                       <span className="block text-xs text-text-secondary">

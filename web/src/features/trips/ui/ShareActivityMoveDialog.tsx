@@ -84,7 +84,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
           event.preventDefault();
           heading.current?.focus();
         }}
-        className="fixed inset-x-0 bottom-0 z-40 grid max-h-[90dvh] gap-4 overflow-y-auto rounded-t-2xl border border-border-strong bg-bg-surface p-4 shadow-2xl outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6"
+        className="fixed inset-x-0 bottom-0 z-40 grid max-h-[90dvh] grid-cols-1 gap-4 overflow-y-auto rounded-t-2xl border border-border-strong bg-bg-surface p-4 shadow-2xl outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6"
       >
         <header className="flex items-start justify-between gap-2">
           <div>

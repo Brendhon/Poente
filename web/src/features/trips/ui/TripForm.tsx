@@ -307,7 +307,7 @@ export function TripForm({
           }}
         />
 
-        <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-8">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
           <div className="min-w-0 space-y-5">
             <Field
               label="Nome da viagem"

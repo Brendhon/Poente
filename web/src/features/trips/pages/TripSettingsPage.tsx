@@ -141,9 +141,9 @@ export function TripSettingsPage() {
           <span>Voltar ao roteiro</span>
         </Link>
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:flex-wrap">
+          <div className="min-w-0 w-full flex-1 space-y-1 sm:w-auto">
+            <h1 className="wrap-anywhere font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
               {trip.name}
             </h1>
             <p className="text-sm text-text-secondary">

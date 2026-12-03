@@ -45,7 +45,7 @@ function SharedItem({
     <li
       hidden={hidden}
       data-print-show={hidden || undefined}
-      className="shared-itinerary-item grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-4"
+      className="shared-itinerary-item grid grid-cols-1 gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-4"
     >
       <p className="shared-itinerary-item-time text-sm text-text-secondary tabular-nums">
         {isMultiDay ? (
