@@ -1,6 +1,6 @@
 package com.poente.api.assistant.infrastructure.web;
 
-import com.poente.api.assistant.application.port.ProposalRepository;
+import com.poente.api.assistant.application.AtlasDecisions;
 import com.poente.api.assistant.application.port.ProposalRepository.Decision;
 import com.poente.api.shared.security.AuthPrincipal;
 import java.util.UUID;
@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/assistant/proposals/{id}")
 public class ProposalController {
-    private final ProposalRepository proposals;
+    private final AtlasDecisions decisions;
 
-    public ProposalController(ProposalRepository proposals) {
-        this.proposals = proposals;
+    public ProposalController(AtlasDecisions decisions) {
+        this.decisions = decisions;
     }
 
     @io.swagger.v3.oas.annotations.Operation(
@@ -42,7 +42,7 @@ public class ProposalController {
     }
 
     private ResponseEntity<?> apply(AuthPrincipal p, UUID id, Decision d, boolean dedicated) {
-        var result = proposals.decide(p, id, d, dedicated);
+        var result = decisions.decide(p, id, d, dedicated);
         return ResponseEntity.status(result.stale() ? 409 : 200).body(result.result());
     }
 }

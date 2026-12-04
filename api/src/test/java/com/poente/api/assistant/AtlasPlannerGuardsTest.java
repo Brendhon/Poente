@@ -189,7 +189,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                         read))
                 .isInstanceOf(TripNotFoundException.class);
         var result =
-                proposals.decide(
+                decisions.decide(
                         principal(),
                         card.id(),
                         decision(card, "confirm", card.items().getFirst()),
@@ -338,7 +338,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         assertThat(blocks).extracting(AtlasPlannerGuardsTest::type).containsExactly("sources", "proposal");
         var card = json.treeToValue(blocks.get(1), Card.class);
         assertThat(
-                        proposals.decide(
+                        decisions.decide(
                                         principal(),
                                         card.id(),
                                         decision(card, "confirm", card.items().getFirst()),

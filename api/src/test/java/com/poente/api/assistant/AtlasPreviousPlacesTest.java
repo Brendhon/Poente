@@ -153,7 +153,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         assertThat(preview.after().at("/place/openingHoursAsOf").isMissingNode()).isFalse();
         assertThat(preview.after().path("endDate").asString()).isEqualTo("2027-03-10");
         assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems()).isEmpty();
-        assertThat(proposals.decide(principal(), card.id(), decision(card, "confirm", item), false).stale())
+        assertThat(decisions.decide(principal(), card.id(), decision(card, "confirm", item), false).stale())
                 .isFalse();
         assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems())
                 .extracting(scheduled -> scheduled.activity().endDate())

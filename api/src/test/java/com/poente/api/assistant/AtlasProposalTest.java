@@ -61,19 +61,19 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(travelers.getRoster(principal(), target).travelers()).isEmpty();
 
         savedTravelers.update(principal(), saved.id(), new TripTraveler.Details("Beatriz", null, "Pausas"));
-        var stale = proposals.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
+        var stale = decisions.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
         assertThat(stale.stale()).isTrue();
         var refreshed = (Card) stale.result();
         assertThat(refreshed.items().getFirst().preview().after().path("name").asString()).isEqualTo("Beatriz");
-        var partial = (Card) proposals.decide(principal(), card.id(),
+        var partial = (Card) decisions.decide(principal(), card.id(),
                 decision(refreshed, "confirm", refreshed.items().getFirst()), false).result();
-        assertThat(proposals.decide(principal(), card.id(),
+        assertThat(decisions.decide(principal(), card.id(),
                 decision(partial, "confirm", partial.items().getLast()), false).stale()).isFalse();
         var removal = offer(conversation, """
                 [{"action":"removeSavedTraveler","args":{"travelerId":"%s"}}]
                 """.formatted(saved.id()));
         assertThat(savedTravelers.get(principal(), saved.id()).details().name()).isEqualTo("Beatriz");
-        proposals.decide(principal(), removal.id(), decision(removal, "confirm", removal.items().getFirst()), false);
+        decisions.decide(principal(), removal.id(), decision(removal, "confirm", removal.items().getFirst()), false);
         assertThatThrownBy(() -> savedTravelers.get(principal(), saved.id())).isInstanceOf(SavedTravelerNotFoundException.class);
         assertThat(travelers.getRoster(principal(), target).travelers())
                 .extracting(person -> person.details().name()).containsExactly("Beatriz", "Rui");
@@ -98,7 +98,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(added.items().getFirst().preview().after().path("travelerCount").asInt()).isEqualTo(4);
         assertThat(travelers.getRoster(principal(), trip).travelers()).isEmpty();
         assertThat(getActivity.execute(principal(), trip, buggy.id()).status()).isEqualTo(ActivityStatus.IDEA);
-        proposals.decide(principal(), added.id(),
+        decisions.decide(principal(), added.id(),
                 decision(added, "confirm", added.items().getFirst(), added.items().getLast()), false);
         var traveler = travelers.getRoster(principal(), trip).travelers().getFirst();
         assertThat(traveler.details()).isEqualTo(new TripTraveler.Details("Vó", "older_adult", "Pausas"));
@@ -109,17 +109,17 @@ class AtlasProposalTest extends AtlasTestSupport {
                 [{"action":"updateTraveler","args":{"travelerId":"%s","notes":"Caminhadas curtas"}}]
                 """.formatted(traveler.id()));
         travelers.update(principal(), trip, traveler.id(), new TripTraveler.Details("Vó Maria", "older_adult", "Pausas"));
-        var stale = proposals.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
+        var stale = decisions.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
         assertThat(stale.stale()).isTrue();
         var refreshed = (Card) stale.result();
-        proposals.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
+        decisions.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
         assertThat(travelers.getRoster(principal(), trip).travelers().getFirst().details().notes()).isEqualTo("Caminhadas curtas");
 
         var removal = offer(conversation,
                 """
                 [{"action":"removeTraveler","args":{"travelerId":"%s"}}]
                 """.formatted(traveler.id()));
-        proposals.decide(principal(), removal.id(), decision(removal, "reject", removal.items().getFirst()), false);
+        decisions.decide(principal(), removal.id(), decision(removal, "reject", removal.items().getFirst()), false);
         assertThat(travelers.getRoster(principal(), trip).travelers()).hasSize(1);
 
         var identify = offer(conversation,
@@ -129,7 +129,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var identification = identify.items().getFirst();
         assertThat(identification.preview().before().path("travelerCount").asInt()).isEqualTo(4);
         assertThat(identification.preview().after().path("travelerCount").asInt()).isEqualTo(4);
-        proposals.decide(principal(), identify.id(), decision(identify, "confirm", identification), false);
+        decisions.decide(principal(), identify.id(), decision(identify, "confirm", identification), false);
         assertThat(trips.execute(principal(), trip).profile().travelerCount()).isEqualTo(2);
         assertThat(travelers.getRoster(principal(), trip).travelers()).hasSize(2);
     }
@@ -159,13 +159,13 @@ class AtlasProposalTest extends AtlasTestSupport {
                         original.endDate(),
                         original.profile(), null));
         var selection = decision(card, "confirm", card.items().get(0), card.items().get(1));
-        var stale = proposals.decide(principal(), card.id(), selection, false);
+        var stale = decisions.decide(principal(), card.id(), selection, false);
         assertThat(stale.stale()).isTrue();
         assertThat(itinerary.execute(principal(), trip).days().getFirst().untimedItems()).isEmpty();
         var fresh = (Card) stale.result();
         var accepted =
                 (Card)
-                        proposals
+                        decisions
                                 .decide(
                                         principal(),
                                         card.id(),
@@ -194,13 +194,13 @@ class AtlasProposalTest extends AtlasTestSupport {
                         .build();
         assertThat(client.send(req, HttpResponse.BodyHandlers.ofString()).statusCode())
                 .isEqualTo(404);
-        proposals.decide(principal(), card.id(), reject, false);
+        decisions.decide(principal(), card.id(), reject, false);
         var deletion = offer(c, "[ {\"action\":\"deleteTrip\",\"args\":{}} ]");
         var confirm = decision(deletion, "confirm", deletion.items().getFirst());
-        assertThatThrownBy(() -> proposals.decide(principal(), deletion.id(), confirm, false))
+        assertThatThrownBy(() -> decisions.decide(principal(), deletion.id(), confirm, false))
                 .isInstanceOf(ConversationFailure.class);
-        proposals.decide(principal(), deletion.id(), confirm, true);
-        assertThat(proposals.decide(principal(), deletion.id(), confirm, true).stale()).isFalse();
+        decisions.decide(principal(), deletion.id(), confirm, true);
+        assertThat(decisions.decide(principal(), deletion.id(), confirm, true).stale()).isFalse();
         assertThat(store.active(owner.id(), null)).isEmpty();
         db.sql("delete from users where id=?").param(owner.id()).update();
         assertThat(
@@ -397,7 +397,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                                         day.plusDays(1))))));
         assertThat(card.items()).hasSize(2);
         var reduced =
-                proposals.decide(
+                decisions.decide(
                         principal(),
                         card.id(),
                         decision(card, "confirm", card.items().getFirst()),
@@ -405,9 +405,9 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(reduced.stale()).isTrue();
         var fresh = (Card) reduced.result();
         var d = decision(fresh, "confirm", fresh.items().getFirst());
-        assertThatThrownBy(() -> proposals.decide(principal(), fresh.id(), d, false))
+        assertThatThrownBy(() -> decisions.decide(principal(), fresh.id(), d, false))
                 .isInstanceOf(MoveActivitiesUseCase.MoveConflictException.class);
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 fresh.id(),
                 new Decision(UUID.randomUUID(), d.revision(), d.action(), d.itemIds(), true),
@@ -427,17 +427,17 @@ class AtlasProposalTest extends AtlasTestSupport {
                 """.formatted(activity.id());
         var rejected = offer(conversation, costProposal);
         assertThat(rejected.items().getFirst().preview().after().at("/cost/amount").asString()).isEqualTo("185.50");
-        proposals.decide(principal(), rejected.id(), decision(rejected, "reject", rejected.items().getFirst()), false);
+        decisions.decide(principal(), rejected.id(), decision(rejected, "reject", rejected.items().getFirst()), false);
         assertThat(getActivity.execute(principal(), tripId, activity.id()).costAmount()).isNull();
 
         var staleAmount = offer(conversation, costProposal);
         var firstPrice = offer(conversation, costProposal.replace("185.50", "200"));
-        proposals.decide(principal(), firstPrice.id(), decision(firstPrice, "confirm", firstPrice.items().getFirst()), false);
-        var stale = proposals.decide(principal(), staleAmount.id(), decision(staleAmount, "confirm", staleAmount.items().getFirst()), false);
+        decisions.decide(principal(), firstPrice.id(), decision(firstPrice, "confirm", firstPrice.items().getFirst()), false);
+        var stale = decisions.decide(principal(), staleAmount.id(), decision(staleAmount, "confirm", staleAmount.items().getFirst()), false);
         assertThat(stale.stale()).isTrue();
         Card refreshed = (Card) stale.result();
         assertThat(refreshed.items().getFirst().preview().before().at("/cost/amount").asString()).isEqualTo("200.00");
-        proposals.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
+        decisions.decide(principal(), refreshed.id(), decision(refreshed, "confirm", refreshed.items().getFirst()), false);
         assertThat(getActivity.execute(principal(), tripId, activity.id()).costAmount()).isEqualByComparingTo("185.50");
         assertThat(itinerary.execute(principal(), tripId).budget().averagePerTraveler()).isEqualTo("185.50");
 
@@ -448,7 +448,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var trip = trips.execute(principal(), otherTrip);
         updateTrip.execute(principal(), otherTrip, new TripDetails(trip.name(), trip.description(), trip.country(),
                 trip.destinations(), trip.startDate(), trip.endDate(), trip.profile(), "EUR"));
-        var unavailable = proposals.decide(principal(), staleCurrency.id(),
+        var unavailable = decisions.decide(principal(), staleCurrency.id(),
                 decision(staleCurrency, "confirm", staleCurrency.items().getFirst()), false);
         assertThat(unavailable.stale()).isTrue();
         assertThat(((Card) unavailable.result()).items().getFirst().status()).isEqualTo("unavailable");
@@ -465,7 +465,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         """
                         [{"action":"updateProfile","args":{"travelInterests":["praia"]}},{"action":"updateTrip","args":{"profile":{"travelerCount":2}}}]
                         """);
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 card.id(),
                 decision(card, "confirm", card.items().toArray(Item[]::new)),
@@ -488,7 +488,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                                         activity.id(),
                                                         "title",
                                                         "Praia nova")))));
-        proposals.decide(
+        decisions.decide(
                 principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
         assertThat(getActivity.execute(principal(), trip, activity.id()).title())
                 .isEqualTo("Praia nova");
@@ -504,7 +504,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                                                 Map.of("activityId", activity.id())))));
         deleteActivity.execute(principal(), trip, activity.id());
         var missing =
-                proposals.decide(
+                decisions.decide(
                         principal(),
                         removal.id(),
                         decision(removal, "confirm", removal.items().getFirst()),
@@ -529,7 +529,7 @@ class AtlasProposalTest extends AtlasTestSupport {
             Callable<Outcome> submit =
                     () -> {
                         start.await();
-                        return proposals.decide(principal(), card.id(), d, false);
+                        return decisions.decide(principal(), card.id(), d, false);
                     };
             var first = workers.submit(submit);
             var second = workers.submit(submit);
@@ -552,11 +552,11 @@ class AtlasProposalTest extends AtlasTestSupport {
         long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
         assertThat(proposals.blocks(owner.id(), c, turn)).hasSize(1);
         var d = decision(card, "confirm", card.items().getFirst());
-        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), card.id(), d, false).stale()).isFalse();
         // A retried decision replays its receipt; a new one from the old card only sees it changed.
-        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), card.id(), d, false).stale()).isFalse();
         var again = decision(card, "confirm", card.items().getFirst());
-        assertThat(proposals.decide(principal(), card.id(), again, false).stale()).isTrue();
+        assertThat(decisions.decide(principal(), card.id(), again, false).stale()).isTrue();
         assertThat(store.owned(owner.id(), c, false).tripId()).isNotNull();
 
         var blocks = proposals.blocks(owner.id(), c, turn);
@@ -604,7 +604,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                         """
                         [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
                         """);
-        proposals.decide(principal(), card.id(), decision(card, "reject", card.items().getFirst()), false);
+        decisions.decide(principal(), card.id(), decision(card, "reject", card.items().getFirst()), false);
         long rejected = store.history(owner.id(), rejecting, 0, 1).items().getFirst().id();
         assertThat(proposals.blocks(owner.id(), rejecting, rejected))
                 .extracting(b -> b.path("type").asString())
@@ -622,7 +622,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         long draftTurn = store.history(owner.id(), later, 0, 1).items().getFirst().id();
         var followUp = turn(later, "E o clima?");
         proposals.complete(principal(), later, followUp.id(), "Quente.", List.of(), List.of());
-        proposals.decide(principal(), draft.id(), decision(draft, "confirm", draft.items().getFirst()), false);
+        decisions.decide(principal(), draft.id(), decision(draft, "confirm", draft.items().getFirst()), false);
         assertThat(store.owned(owner.id(), later, false).tripId()).isNotNull();
         assertThat(proposals.blocks(owner.id(), later, draftTurn))
                 .extracting(b -> b.path("type").asString())
@@ -652,7 +652,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(json.readTree(stored).at("/0/status").asString()).isEqualTo("superseded");
         // The card the traveler still sees is stale: confirming returns the superseded state.
         var stale =
-                proposals.decide(
+                decisions.decide(
                         principal(),
                         older.id(),
                         decision(older, "confirm", older.items().getFirst()),
@@ -663,7 +663,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(store.owned(owner.id(), c, false).tripId()).isNull();
 
         var d = decision(newer, "confirm", newer.items().getFirst());
-        assertThat(proposals.decide(principal(), newer.id(), d, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), newer.id(), d, false).stale()).isFalse();
         var created = trips.execute(principal(), store.owned(owner.id(), c, false).tripId());
         assertThat(created.description()).isEqualTo("Férias de julho com as crianças.");
         assertThat(created.profile().travelerCount()).isEqualTo(4);
@@ -767,11 +767,11 @@ class AtlasProposalTest extends AtlasTestSupport {
                 .contains(lunch.id().toString());
         assertThat(getActivity.execute(principal(), trip, museum.id()).startDate()).isEqualTo(day1);
         var d = decision(card, "confirm", card.items().getFirst());
-        assertThatThrownBy(() -> proposals.decide(principal(), card.id(), d, false))
+        assertThatThrownBy(() -> decisions.decide(principal(), card.id(), d, false))
                 .isInstanceOf(MoveActivitiesUseCase.MoveConflictException.class);
         assertThat(getActivity.execute(principal(), trip, museum.id()).startDate()).isEqualTo(day1);
 
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 card.id(),
                 new Decision(UUID.randomUUID(), d.revision(), d.action(), d.itemIds(), true),
@@ -808,7 +808,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var blocks = proposals.complete(principal(), c, turn.id(), "Revise.", List.of(), List.of(stored));
         var card = json.treeToValue(blocks.getLast(), Card.class);
 
-        var outcome = proposals.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
+        var outcome = decisions.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
 
         assertThat(outcome.stale()).isTrue();
         assertThat(((Card) outcome.result()).items().getFirst().status()).isEqualTo(Item.UNAVAILABLE);
@@ -871,7 +871,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(card.items().getFirst().status()).isEqualTo("pending");
         assertThat(trips.execute(principal(), trip).name()).isEqualTo("Recife");
         var confirm = decision(card, "confirm", card.items().getFirst());
-        assertThatThrownBy(() -> proposals.decide(principal(), card.id(), confirm, false))
+        assertThatThrownBy(() -> decisions.decide(principal(), card.id(), confirm, false))
                 .isInstanceOf(ConversationFailure.class);
         assertThat(trips.execute(principal(), trip).name()).isEqualTo("Recife");
     }
@@ -893,7 +893,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var card = offer(c, swap.formatted(firstDay, lastDay, boat.id(), lastDay, firstDay, hike.id()));
         assertThat(card.items()).hasSize(2);
         var all = decision(card, "confirm", card.items().toArray(Item[]::new));
-        assertThat(proposals.decide(principal(), card.id(), all, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), card.id(), all, false).stale()).isFalse();
         var movedBoat = getActivity.execute(principal(), trip, boat.id());
         var movedHike = getActivity.execute(principal(), trip, hike.id());
         assertThat(movedBoat.startDate()).isEqualTo(lastDay);
@@ -906,16 +906,16 @@ class AtlasProposalTest extends AtlasTestSupport {
         var back = offer(c, swap.formatted(lastDay, firstDay, boat.id(), firstDay, lastDay, hike.id()));
         var hikeItem =
                 back.items().stream().filter(i -> i.id().equals(hike.id())).findFirst().orElseThrow();
-        var oneSide = proposals.decide(principal(), back.id(), decision(back, "confirm", hikeItem), false);
+        var oneSide = decisions.decide(principal(), back.id(), decision(back, "confirm", hikeItem), false);
         assertThat(oneSide.stale()).isTrue();
         var fresh = (Card) oneSide.result();
         var refreshed =
                 fresh.items().stream().filter(i -> i.id().equals(hike.id())).findFirst().orElseThrow();
         assertThat(refreshed.preview().after().path("conflicts").toString()).contains(boat.id().toString());
         var d = decision(fresh, "confirm", refreshed);
-        assertThatThrownBy(() -> proposals.decide(principal(), fresh.id(), d, false))
+        assertThatThrownBy(() -> decisions.decide(principal(), fresh.id(), d, false))
                 .isInstanceOf(MoveActivitiesUseCase.MoveConflictException.class);
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 fresh.id(),
                 new Decision(UUID.randomUUID(), d.revision(), d.action(), d.itemIds(), true),
@@ -943,7 +943,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         activity(trip, "Jantar", lastDay, java.time.LocalTime.of(10, 0), java.time.LocalTime.of(11, 0));
 
         var outcome =
-                proposals.decide(
+                decisions.decide(
                         principal(), card.id(), decision(card, "confirm", card.items().toArray(Item[]::new)), false);
 
         assertThat(outcome.stale()).isTrue();
@@ -991,13 +991,13 @@ class AtlasProposalTest extends AtlasTestSupport {
 
         // Editing the saved traveler before confirming triggers stale review (409).
         savedTravelers.update(principal(), savedMom.id(), new TripTraveler.Details("Helena Silva", "adult", "50+"));
-        var stale = proposals.decide(principal(), card.id(), decision(card, "confirm", item), false);
+        var stale = decisions.decide(principal(), card.id(), decision(card, "confirm", item), false);
         assertThat(stale.stale()).isTrue();
         var refreshed = (Card) stale.result();
         assertThat(refreshed.items().getFirst().preview().after().at("/travelers/1/name").asString())
                 .isEqualTo("Helena Silva");
 
-        var confirmed = proposals.decide(
+        var confirmed = decisions.decide(
                 principal(),
                 refreshed.id(),
                 decision(refreshed, "confirm", refreshed.items().getFirst()),
@@ -1039,7 +1039,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(card.items().getFirst().preview().after().path("remainingTravelerCapacity").asInt())
                 .isEqualTo(98);
 
-        var outcome = proposals.decide(
+        var outcome = decisions.decide(
                 principal(),
                 card.id(),
                 decision(card, "confirm", card.items().get(0), card.items().get(1)),
@@ -1061,7 +1061,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                 """
                 [{"action":"updateTraveler","args":{"travelerId":"%s","preferredPace":"balanced","travelInterests":["culture"]}}]
                 """.formatted(helenaId));
-        proposals.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
+        decisions.decide(principal(), edit.id(), decision(edit, "confirm", edit.items().getFirst()), false);
         var updatedHelena = travelers.getRoster(principal(), trip).travelers().getLast().details();
         assertThat(updatedHelena.preferredPace()).isEqualTo("balanced");
         assertThat(updatedHelena.travelInterests()).containsExactly("culture");
@@ -1080,7 +1080,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var transportItem = transportCard.items().getFirst();
         assertThat(transportItem.preview().after().at("/cost/amount").asString()).isEqualTo("320.00");
         assertThat(transportItem.preview().after().at("/status").asString()).isEqualTo("QUOTED");
-        proposals.decide(principal(), transportCard.id(), decision(transportCard, "confirm", transportItem), false);
+        decisions.decide(principal(), transportCard.id(), decision(transportCard, "confirm", transportItem), false);
 
         var createdItinerary = itinerary.execute(principal(), tripId);
         assertThat(createdItinerary.budget().total()).isEqualTo("320.00");
@@ -1098,7 +1098,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(expenseItem.preview().after().at("/title").asString()).isEqualTo("Combustível e pedágios internos");
         assertThat(expenseItem.preview().after().at("/category").asString()).isEqualTo("TRANSPORTATION");
         assertThat(expenseItem.preview().after().at("/cost/amount").asString()).isEqualTo("180.00");
-        proposals.decide(principal(), expenseCard.id(), decision(expenseCard, "confirm", expenseItem), false);
+        decisions.decide(principal(), expenseCard.id(), decision(expenseCard, "confirm", expenseItem), false);
 
         var afterExpense = itinerary.execute(principal(), tripId);
         assertThat(afterExpense.budget().total()).isEqualTo("500.00");
@@ -1126,7 +1126,7 @@ class AtlasProposalTest extends AtlasTestSupport {
         var editItem = editExpenseCard.items().getFirst();
         assertThat(editItem.preview().before().at("/cost/amount").asString()).isEqualTo("180.00");
         assertThat(editItem.preview().after().at("/cost/amount").asString()).isEqualTo("220.00");
-        proposals.decide(principal(), editExpenseCard.id(), decision(editExpenseCard, "confirm", editItem), false);
+        decisions.decide(principal(), editExpenseCard.id(), decision(editExpenseCard, "confirm", editItem), false);
         assertThat(itinerary.execute(principal(), tripId).budget().total()).isEqualTo("540.00");
 
         var deleteExpenseCard = offer(
@@ -1134,7 +1134,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                 """
                 [{"action":"deleteExpense","args":{"expenseId":"%s"}}]
                 """.formatted(expenseId));
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 deleteExpenseCard.id(),
                 decision(deleteExpenseCard, "confirm", deleteExpenseCard.items().getFirst()),
@@ -1151,7 +1151,7 @@ class AtlasProposalTest extends AtlasTestSupport {
                 """
                 [{"action":"createExpense","args":{"title":"Seguro viagem","category":"OTHER","cost":{"amount":"95.00","currency":"BRL"}}}]
                 """);
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 pendingCreate.id(),
                 decision(pendingCreate, "confirm", pendingCreate.items().getFirst()),
@@ -1167,12 +1167,12 @@ class AtlasProposalTest extends AtlasTestSupport {
                 """
                 [{"action":"deleteExpense","args":{"expenseId":"%s"}}]
                 """.formatted(otherExpenseId));
-        proposals.decide(
+        decisions.decide(
                 principal(),
                 deleteOther.id(),
                 decision(deleteOther, "confirm", deleteOther.items().getFirst()),
                 false);
-        var staleOutcome = proposals.decide(
+        var staleOutcome = decisions.decide(
                 principal(),
                 staleEdit.id(),
                 decision(staleEdit, "confirm", staleEdit.items().getFirst()),

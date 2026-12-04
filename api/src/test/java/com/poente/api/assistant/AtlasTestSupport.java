@@ -49,6 +49,7 @@ abstract class AtlasTestSupport {
     @Autowired AtlasActions actions;
     @Autowired ConversationRepository store;
     @Autowired ProposalRepository proposals;
+    @Autowired AtlasDecisions decisions;
     @Autowired AuthUserRepository users;
     @Autowired SessionTokenService tokens;
     @Autowired com.poente.api.auth.application.GetUserProfileUseCase getProfile;
@@ -140,10 +141,10 @@ abstract class AtlasTestSupport {
                         [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12"}}]
                         """);
         var d = decision(card, "confirm", card.items().getFirst());
-        var result = proposals.decide(principal(), card.id(), d, false);
+        var result = decisions.decide(principal(), card.id(), d, false);
         assertThat(result.stale()).isFalse();
         assertThat(json.valueToTree(result.result()).toString()).isNotEmpty();
-        assertThat(proposals.decide(principal(), card.id(), d, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), card.id(), d, false).stale()).isFalse();
         UUID trip = store.owned(owner.id(), c, false).tripId();
         // The confirmed item names the created trip, live and in the stored history.
         var confirmed = json.treeToValue(json.valueToTree(result.result()), Card.class);
