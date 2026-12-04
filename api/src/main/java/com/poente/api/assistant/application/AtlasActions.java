@@ -241,6 +241,17 @@ public class AtlasActions {
         public boolean agreesItinerary() {
             return action == Capability.createTrip && args.path(ITINERARY_AGREED).asBoolean(false);
         }
+
+        /** A move's source and destination days; a swap of two days is one move each way. */
+        public String moveDays() {
+            return args.path("sourceDate").asString("") + ">" + args.path("destinationDate").asString("");
+        }
+
+        /** An addition that opens a traveler slot instead of naming an already counted one. */
+        public boolean takesNewSlot() {
+            return action == Capability.reuseTraveler
+                    || action == Capability.addTraveler && !args.path("alreadyCounted").asBoolean(false);
+        }
     }
 
     /** A proposed activity repeats the title of one already scheduled on the same day. */
@@ -314,12 +325,7 @@ public class AtlasActions {
                                             List.of("id", "title", "startTime", "endTime", "status", "costAmount"));
                                     day.put(
                                             "activities",
-                                            Stream.of(
-                                                            d.banners().stream(),
-                                                            d.untimedItems().stream(),
-                                                            d.timedItems().stream()
-                                                                    .map(ScheduledActivity::activity))
-                                                    .flatMap(st -> st)
+                                            dayActivities(d)
                                                     .map(
                                                             v ->
                                                                     Arrays.asList(
@@ -449,23 +455,44 @@ public class AtlasActions {
         String wanted = title.strip().toLowerCase(Locale.ROOT);
         return itinerary.execute(p, t).days().stream()
                 .filter(d -> d.date().equals(date))
-                .flatMap(
-                        d ->
-                                Stream.of(
-                                                d.banners().stream(),
-                                                d.untimedItems().stream(),
-                                                d.timedItems().stream()
-                                                        .map(ScheduledActivity::activity))
-                                        .flatMap(s -> s))
+                .flatMap(AtlasActions::dayActivities)
                 .anyMatch(v -> v.title().strip().toLowerCase(Locale.ROOT).equals(wanted));
     }
 
-    private static boolean isExactCostObject(JsonNode cost) {
-        return cost != null
+    /** A day's activities: banners, then untimed, then timed. */
+    private static Stream<Activity> dayActivities(ItineraryDay d) {
+        return Stream.of(
+                        d.banners().stream(),
+                        d.untimedItems().stream(),
+                        d.timedItems().stream().map(ScheduledActivity::activity))
+                .flatMap(s -> s);
+    }
+
+    /** Slots left on the trip once its named travelers fill theirs. */
+    private static int remainingTravelerCapacity(TripProfile profile, int named) {
+        return TripProfile.TRAVELER_COUNT_MAX - Objects.requireNonNullElse(profile.effectiveTravelerCount(named), 0);
+    }
+
+    /** Removes an optional boolean argument, rejecting any other type. */
+    private static boolean flag(ObjectNode args, String name) {
+        var value = args.remove(name);
+        if (value != null && !value.isBoolean()) throw new IllegalArgumentException("Invalid " + name);
+        return value != null && value.asBoolean();
+    }
+
+    private static void requireExactCost(JsonNode cost) {
+        boolean exact = cost != null
                 && cost.isObject()
                 && cost.size() == 2
                 && cost.path("amount").isString()
                 && cost.path("currency").isString();
+        if (!exact) throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+    }
+
+    /** A recorded amount in the trip currency, at the currency's scale. */
+    private static TripBudget.Cost cost(BigDecimal amount, Trip scope) {
+        return new TripBudget.Cost(
+                amount.setScale(scope.currencyFractionDigits()).toPlainString(), scope.defaultCurrency());
     }
 
     private ObjectNode expenseSnapshot(
@@ -474,10 +501,7 @@ public class AtlasActions {
             BigDecimal costAmount,
             String notes,
             Trip scope) {
-        var cost = new TripBudget.Cost(
-                costAmount.setScale(scope.currencyFractionDigits()).toPlainString(),
-                scope.defaultCurrency());
-        return json.valueToTree(new TripExpensesUseCase.Details(title, category, cost, notes));
+        return json.valueToTree(new TripExpensesUseCase.Details(title, category, cost(costAmount, scope), notes));
     }
 
     private static void check(UUID t, Command c) {
@@ -493,20 +517,25 @@ public class AtlasActions {
         return UUID.fromString(a.required("expenseId").asString());
     }
 
+    private static List<String> fields(Class<?> type) {
+        return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList();
+    }
+
     private ObjectNode editable(Object data, Class<?> type) {
         ObjectNode n = json.valueToTree(data);
-        n.retain(
-                Arrays.stream(type.getRecordComponents())
-                        .map(RecordComponent::getName)
-                        .toList());
+        n.retain(fields(type));
+        return n;
+    }
+
+    /** A trip's editable fields without its currency, which only trip settings change. */
+    private ObjectNode tripDetails(Object trip) {
+        var n = editable(trip, TripDetails.class);
+        n.remove("defaultCurrency");
         return n;
     }
 
     private ObjectNode merge(ObjectNode before, ObjectNode patch, Class<?> type) {
-        var allowed =
-                Arrays.stream(type.getRecordComponents())
-                        .map(RecordComponent::getName)
-                        .toList();
+        var allowed = fields(type);
         var result = before.deepCopy();
         for (var e : patch.properties()) {
             if (!allowed.contains(e.getKey()) || e.getKey().equals("onboardingAction"))
@@ -560,10 +589,7 @@ public class AtlasActions {
                         ? resolveCreateTravelers(p, rawTravelers)
                         : List.<ObjectNode>of();
                 var roster = t == null ? null : travelers.getRoster(p, t);
-                if (roster != null) {
-                    before = editable(roster.trip(), TripDetails.class);
-                    before.remove("defaultCurrency");
-                }
+                if (roster != null) before = tripDetails(roster.trip());
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);
                 var checked =
@@ -583,8 +609,7 @@ public class AtlasActions {
                                         Instant.EPOCH,
                                         v.defaultCurrency());
                 checked.profile().validateTravelerCount(resolvedTravelers.size());
-                var result = editable(checked, TripDetails.class);
-                result.remove("defaultCurrency");
+                var result = tripDetails(checked);
                 if (!resolvedTravelers.isEmpty()) {
                     result.set("travelers", json.valueToTree(resolvedTravelers));
                     result.put("effectiveTravelerCount", checked.profile().effectiveTravelerCount(resolvedTravelers.size()));
@@ -606,8 +631,7 @@ public class AtlasActions {
                 if (patch.has("sourceTrip")) result.set("sourceTrip", patch.get("sourceTrip"));
                 int count = group.travelers().size();
                 group.trip().profile().validateTravelerCount(count + 1);
-                result.put("remainingTravelerCapacity", TripProfile.TRAVELER_COUNT_MAX
-                        - Objects.requireNonNullElse(group.trip().profile().effectiveTravelerCount(count), 0));
+                result.put("remainingTravelerCapacity", remainingTravelerCapacity(group.trip().profile(), count));
                 after = result;
             }
             case removeSavedTraveler -> {
@@ -621,12 +645,8 @@ public class AtlasActions {
                 boolean alreadyCounted = false;
                 boolean saveForFuture = false;
                 if (c.action() == Capability.addTraveler) {
-                    var flag = patch.remove("alreadyCounted");
-                    if (flag != null && !flag.isBoolean()) throw new IllegalArgumentException("Invalid alreadyCounted");
-                    alreadyCounted = flag != null && flag.asBoolean();
-                    var saveFlag = patch.remove("saveForFuture");
-                    if (saveFlag != null && !saveFlag.isBoolean()) throw new IllegalArgumentException("Invalid saveForFuture");
-                    saveForFuture = saveFlag != null && saveFlag.asBoolean();
+                    alreadyCounted = flag(patch, "alreadyCounted");
+                    saveForFuture = flag(patch, "saveForFuture");
                 } else {
                     UUID travelerId = UUID.fromString(patch.required("travelerId").asString());
                     patch.remove("travelerId");
@@ -654,29 +674,18 @@ public class AtlasActions {
                     result.put("travelerCount", nextProfile.effectiveTravelerCount(nextCount));
                     if (c.action() == Capability.addTraveler) {
                         if (saveForFuture) result.put("saveForFuture", true);
-                        result.put("remainingTravelerCapacity", TripProfile.TRAVELER_COUNT_MAX
-                                - Objects.requireNonNullElse(profile.effectiveTravelerCount(roster.size()), 0));
+                        result.put("remainingTravelerCapacity", remainingTravelerCapacity(profile, roster.size()));
                     }
                 }
                 after = result;
             }
             case deleteTrip -> {
-                before = editable(trip.execute(p, t), TripDetails.class);
-                before.remove("defaultCurrency");
+                before = tripDetails(trip.execute(p, t));
                 before.set(
                         "activities",
                         json.valueToTree(
                                 itinerary.execute(p, t).days().stream()
-                                        .flatMap(
-                                                d ->
-                                                        Stream.of(
-                                                                        d.banners().stream(),
-                                                                        d.untimedItems().stream(),
-                                                                        d.timedItems().stream()
-                                                                                .map(
-                                                                                        ScheduledActivity
-                                                                                                ::activity))
-                                                                .flatMap(s -> s))
+                                        .flatMap(AtlasActions::dayActivities)
                                         .distinct()
                                         .map(v -> List.of(v.id(), v.title()))
                                         .toList()));
@@ -705,16 +714,14 @@ public class AtlasActions {
                     patch.remove("activityId");
                 }
                 var cost = patch.remove("cost");
-                if (cost != null
-                        && ((c.action() != Capability.updateActivity && c.action() != Capability.createActivity)
-                                || !isExactCostObject(cost))) {
-                    throw new IllegalArgumentException("Provide an exact cost in the trip currency");
+                if (cost != null) {
+                    // A deletion takes no cost; nothing is exact enough to pass for it.
+                    requireExactCost(c.action() == Capability.deleteActivity ? null : cost);
                 }
                 if (existing != null
                         && (cost != null || c.action() == Capability.deleteActivity)
                         && existing.costAmount() != null) {
-                    before.set("cost", json.valueToTree(new TripBudget.Cost(
-                            existing.costAmount().setScale(scope.currencyFractionDigits()).toPlainString(), scope.defaultCurrency())));
+                    before.set("cost", json.valueToTree(cost(existing.costAmount(), scope)));
                 }
                 if (c.action() != Capability.deleteActivity) {
                     if (patch.has("place")) throw new IllegalArgumentException();
@@ -789,14 +796,7 @@ public class AtlasActions {
                 if (c.action() == Capability.deleteExpense) {
                     if (!patch.isEmpty()) throw new IllegalArgumentException("Only expenseId is allowed");
                 } else {
-                    var cost = patch.path("cost");
-                    if (c.action() == Capability.createExpense
-                            && (cost.isMissingNode() || !isExactCostObject(cost))) {
-                        throw new IllegalArgumentException("Provide an exact cost in the trip currency");
-                    }
-                    if (patch.has("cost") && !isExactCostObject(cost)) {
-                        throw new IllegalArgumentException("Provide an exact cost in the trip currency");
-                    }
+                    if (c.action() == Capability.createExpense || patch.has("cost")) requireExactCost(patch.get("cost"));
                     if (patch.has("category")) {
                         try {
                             patch.put("category", ActivityType.fromWire(patch.path("category").asString("")).name());
@@ -860,11 +860,7 @@ public class AtlasActions {
                 nodes.add(node);
             } else {
                 var copy = (ObjectNode) item.deepCopy();
-                var saveFlag = copy.remove("saveForFuture");
-                if (saveFlag != null && !saveFlag.isBoolean()) {
-                    throw new IllegalArgumentException("Invalid saveForFuture");
-                }
-                boolean saveForFuture = saveFlag != null && saveFlag.asBoolean();
+                boolean saveForFuture = flag(copy, "saveForFuture");
                 var fields = merge(json.createObjectNode(), copy, TripTraveler.Details.class);
                 var details = json.treeToValue(fields, TripTraveler.Details.class);
                 var node = editable(details, TripTraveler.Details.class);
@@ -886,12 +882,8 @@ public class AtlasActions {
         int identified = 0;
         for (var item : additions) {
             var cmd = item.command();
-            if (cmd.action() == Capability.reuseTraveler) {
-                newSlots++;
-            } else if (cmd.action() == Capability.addTraveler) {
-                if (cmd.args().path("alreadyCounted").asBoolean(false)) identified++;
-                else newSlots++;
-            }
+            if (cmd.takesNewSlot()) newSlots++;
+            else if (cmd.action() == Capability.addTraveler) identified++;
         }
         if (identified > Objects.requireNonNullElse(profile.travelerCount(), 0)) {
             throw new InvalidTripException("There are not enough unnamed travelers to identify");
@@ -919,8 +911,7 @@ public class AtlasActions {
         if (sourceId.equals(tripId)) throw new InvalidTripException("A trip cannot import its own travelers");
         var group = travelers.getRoster(p, tripId);
         var known = group.travelers().stream().map(TripTraveler::identity).collect(Collectors.toSet());
-        int remaining = TripProfile.TRAVELER_COUNT_MAX - Objects.requireNonNullElse(
-                group.trip().profile().effectiveTravelerCount(group.travelers().size()), 0);
+        int remaining = remainingTravelerCapacity(group.trip().profile(), group.travelers().size());
         var sourceRoster = savedTravelers.source(p, sourceId);
         if (sourceRoster.isEmpty()) return new ImportPreview(List.of(), false);
         var sourceTrip = trip.execute(p, sourceId);

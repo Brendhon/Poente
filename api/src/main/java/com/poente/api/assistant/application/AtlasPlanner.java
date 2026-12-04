@@ -480,10 +480,7 @@ public class AtlasPlanner {
                         case updateTraveler, removeTraveler ->
                                 UUID.fromString(cmd.args().required("travelerId").asString()).toString();
                         // A swap of two days is one move each way.
-                        case moveActivities ->
-                                cmd.args().path("sourceDate").asString("")
-                                        + ">"
-                                        + cmd.args().path("destinationDate").asString("");
+                        case moveActivities -> cmd.moveDays();
                         default -> cmd.action().name();
                     };
             if (!targets.add(target)) throw new IllegalArgumentException();

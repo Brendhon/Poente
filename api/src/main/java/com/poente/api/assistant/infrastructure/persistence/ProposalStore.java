@@ -166,7 +166,7 @@ public class ProposalStore implements ProposalRepository {
 
     /**
      * The selected move items previewed again together, one move per date pair, as a swap of two
-     * days holds one move each way; keyed by {@link #datePair}.
+     * days holds one move each way; keyed by {@link Command#moveDays}.
      */
     private LinkedHashMap<String, Preview> movePreviews(
             AuthPrincipal p, UUID trip, List<Item> selection) {
@@ -174,7 +174,7 @@ public class ProposalStore implements ProposalRepository {
         for (var item : selection) {
             var args =
                     groups.computeIfAbsent(
-                            datePair(item.preview()),
+                            item.preview().command().moveDays(),
                             pair -> {
                                 var copy = item.preview().command().args().deepCopy();
                                 copy.putArray("activityIds");
@@ -191,15 +191,8 @@ public class ProposalStore implements ProposalRepository {
                                 .map(args -> new Command(Capability.moveActivities, args))
                                 .toList());
         var result = new LinkedHashMap<String, Preview>();
-        for (var preview : previews) result.put(datePair(preview), preview);
+        for (var preview : previews) result.put(preview.command().moveDays(), preview);
         return result;
-    }
-
-    private static String datePair(Preview move) {
-        var args = move.command().args();
-        return args.path("sourceDate").asString("")
-                + ">"
-                + args.path("destinationDate").asString("");
     }
 
     private Preview moveItem(Preview group, UUID activityId) {
@@ -329,7 +322,7 @@ public class ProposalStore implements ProposalRepository {
                 for (var i : selection) {
                     var refreshed =
                             moving
-                                    ? moveItem(movePreviews.get(datePair(i.preview())), i.id())
+                                    ? moveItem(movePreviews.get(i.preview().command().moveDays()), i.id())
                                     : deletionImpact(
                                             p,
                                             c.tripId(),
@@ -405,8 +398,7 @@ public class ProposalStore implements ProposalRepository {
             }
         if (confirm && !stale && !additions.isEmpty()) {
             int newSlotsUsed = (int) additions.stream()
-                    .filter(item -> item.command().action() == Capability.reuseTraveler
-                            || !item.command().args().path("alreadyCounted").asBoolean(false))
+                    .filter(item -> item.command().takesNewSlot())
                     .count();
             int baseCapacity = additions.getFirst().after().path("remainingTravelerCapacity").asInt();
             int remaining = Math.max(0, baseCapacity - newSlotsUsed);
