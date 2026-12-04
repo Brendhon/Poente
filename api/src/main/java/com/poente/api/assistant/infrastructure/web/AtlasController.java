@@ -237,7 +237,7 @@ public class AtlasController {
                                             stream::delta,
                                             stream::status));
         } catch (RuntimeException failure) {
-            // AtlasChat.reply already logged it.
+            // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
             return;
         }
