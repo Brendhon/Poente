@@ -66,13 +66,13 @@ public class ProposalStore implements ProposalRepository {
                 if (v.command().action() == Capability.moveActivities) {
                     for (var activity : v.command().args().required("activityIds")) {
                         var activityId = UUID.fromString(activity.asString());
-                        items.add(new Item(activityId, "pending", moveItem(v, activityId)));
+                        items.add(new Item(activityId, Item.PENDING, moveItem(v, activityId)));
                     }
                 } else
                     items.add(
                             new Item(
                                     UUID.randomUUID(),
-                                    "pending",
+                                    Item.PENDING,
                                     deletionImpact(p, c.tripId(), v)));
             }
             if (proposals.stream().anyMatch(v -> v.command().action() == Capability.createTrip))
@@ -104,7 +104,7 @@ public class ProposalStore implements ProposalRepository {
 
     /** Matches a card holding a pending createTrip item; only those cards are read and locked. */
     private static final String PENDING_TRIP_DRAFT =
-            "[{\"status\":\"pending\",\"preview\":{\"command\":{\"action\":\"createTrip\"}}}]";
+            "[{\"status\":\"" + Item.PENDING + "\",\"preview\":{\"command\":{\"action\":\"createTrip\"}}}]";
 
     /** A newer trip draft replaces older pending ones, so only the latest can be confirmed. */
     private void supersedeTripCreations(UUID conversation) {
@@ -129,9 +129,9 @@ public class ProposalStore implements ProposalRepository {
             boolean changed = false;
             for (int i = 0; i < items.size(); i++) {
                 var item = items.get(i);
-                if (item.status().equals("pending")
+                if (item.status().equals(Item.PENDING)
                         && item.preview().command().action() == Capability.createTrip) {
-                    items.set(i, new Item(item.id(), "superseded", item.preview()));
+                    items.set(i, new Item(item.id(), Item.SUPERSEDED, item.preview()));
                     changed = true;
                 }
             }
@@ -232,6 +232,23 @@ public class ProposalStore implements ProposalRepository {
 
     private record Stored(UUID conversation, long message, int revision, String items) {}
 
+    /** Failures that make an item unavailable at confirmation instead of failing the decision. */
+    private static final List<Class<? extends RuntimeException>> UNAVAILABLE =
+            List.of(
+                    ActivityNotFoundException.class,
+                    TripDatesConflictWithActivitiesException.class,
+                    InvalidActivityException.class,
+                    TripExpenseNotFoundException.class,
+                    InvalidTripExpenseException.class,
+                    TravelerNotFoundException.class,
+                    SavedTravelerNotFoundException.class,
+                    TripNotFoundException.class,
+                    InvalidTripException.class);
+
+    private static boolean unavailable(RuntimeException failure) {
+        return UNAVAILABLE.stream().anyMatch(type -> type.isInstance(failure));
+    }
+
     @Transactional
     public Outcome decide(AuthPrincipal p, UUID id, Decision d, boolean dedicated) {
         if (d.decisionId() == null
@@ -280,7 +297,7 @@ public class ProposalStore implements ProposalRepository {
             return new Outcome(true, new Card(ReplyBlock.PROPOSAL.type, id, s.revision(), items));
         var selection = items.stream().filter(i -> d.itemIds().contains(i.id())).toList();
         if (selection.size() != d.itemIds().size()
-                || selection.stream().anyMatch(i -> !i.status().equals("pending")))
+                || selection.stream().anyMatch(i -> !i.status().equals(Item.PENDING)))
             throw new ConversationFailure(CONFLICT);
         boolean deleting =
                 selection.stream()
@@ -307,7 +324,7 @@ public class ProposalStore implements ProposalRepository {
                 && selection.stream()
                         .anyMatch(i -> i.preview().command().action() == Capability.createTrip)) {
             items.replaceAll(
-                    i -> selection.contains(i) ? new Item(i.id(), "unavailable", i.preview()) : i);
+                    i -> selection.contains(i) ? new Item(i.id(), Item.UNAVAILABLE, i.preview()) : i);
             var card = new Card(ReplyBlock.PROPOSAL.type, id, s.revision() + 1, items);
             saveCard(card, s.message());
             return new Outcome(true, card);
@@ -329,35 +346,21 @@ public class ProposalStore implements ProposalRepository {
                                             actions.preview(p, c.tripId(), i.preview().command()));
                     if (!json.readTree(json.writeValueAsBytes(refreshed))
                             .equals(json.valueToTree(i.preview()))) {
-                        items.set(items.indexOf(i), new Item(i.id(), "pending", refreshed));
+                        items.set(items.indexOf(i), new Item(i.id(), Item.PENDING, refreshed));
                         stale = true;
                     }
                 }
-        } catch (ActivityNotFoundException
-                | TripDatesConflictWithActivitiesException
-                | InvalidActivityException
-                | TripExpenseNotFoundException
-                | InvalidTripExpenseException
-                | TravelerNotFoundException
-                | SavedTravelerNotFoundException
-                | TripNotFoundException
-                | InvalidTripException unavailable) {
+        } catch (RuntimeException failure) {
+            if (!unavailable(failure)) throw failure;
             for (var item : selection) {
                 try {
                     actions.preview(p, c.tripId(), item.preview().command());
-                } catch (ActivityNotFoundException
-                        | TripDatesConflictWithActivitiesException
-                        | InvalidActivityException
-                        | TripExpenseNotFoundException
-                        | InvalidTripExpenseException
-                        | TravelerNotFoundException
-                        | SavedTravelerNotFoundException
-                        | TripNotFoundException
-                        | InvalidTripException invalid) {
+                } catch (RuntimeException invalid) {
+                    if (!unavailable(invalid)) throw invalid;
                     items.replaceAll(
                             existing ->
                                     existing.id().equals(item.id())
-                                            ? new Item(item.id(), "unavailable", item.preview())
+                                            ? new Item(item.id(), Item.UNAVAILABLE, item.preview())
                                             : existing);
                 }
             }
@@ -394,7 +397,7 @@ public class ProposalStore implements ProposalRepository {
                 items.set(
                         items.indexOf(i),
                         new Item(
-                                i.id(), confirm ? "confirmed" : "rejected", i.preview(), created));
+                                i.id(), confirm ? Item.CONFIRMED : Item.REJECTED, i.preview(), created));
             }
         if (confirm && !stale && !additions.isEmpty()) {
             int newSlotsUsed = (int) additions.stream()
@@ -404,7 +407,7 @@ public class ProposalStore implements ProposalRepository {
             int remaining = Math.max(0, baseCapacity - newSlotsUsed);
             items.replaceAll(item -> {
                 var action = item.preview().command().action();
-                if (!item.status().equals("pending")
+                if (!item.status().equals(Item.PENDING)
                         || (action != Capability.reuseTraveler && action != Capability.addTraveler)
                         || !item.preview().after().has("remainingTravelerCapacity")) {
                     return item;
@@ -431,7 +434,7 @@ public class ProposalStore implements ProposalRepository {
                             s.message())
                     .update();
         if (stale) return new Outcome(true, card);
-        Object result = deleting && confirm ? Map.of("id", id, "status", "confirmed") : card;
+        Object result = deleting && confirm ? Map.of("id", id, "status", Item.CONFIRMED) : card;
         db.sql(
                         "insert into"
                             + " assistant_decisions(owner_user_id,decision_id,proposal_id,request,response)"

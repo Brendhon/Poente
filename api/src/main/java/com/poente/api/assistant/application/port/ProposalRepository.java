@@ -10,6 +10,15 @@ public interface ProposalRepository {
     /** {@code tripId} names the trip a confirmed {@code createTrip} item created. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Item(UUID id, String status, Preview preview, UUID tripId) {
+        /** Wire values of {@code status}; web/ reads them as they are. */
+        public static final String PENDING = "pending";
+
+        public static final String CONFIRMED = "confirmed";
+        public static final String REJECTED = "rejected";
+        public static final String UNAVAILABLE = "unavailable";
+        /** A trip draft replaced by a newer one in the same conversation. */
+        public static final String SUPERSEDED = "superseded";
+
         public Item(UUID id, String status, Preview preview) {
             this(id, status, preview, null);
         }
