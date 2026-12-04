@@ -219,15 +219,7 @@ public class AtlasChat {
         progress.report(AtlasProgress.Step.WRITING, null);
         var streamed = new StringBuilder();
         try {
-            return ai.streamReply(
-                    AiProvider.Operation.REPLY,
-                    instruction,
-                    messages,
-                    4096,
-                    text -> {
-                        streamed.append(text);
-                        delta.accept(text);
-                    });
+            return streamCapturing(instruction, messages, delta, streamed);
         } catch (ConversationFailure failure) {
             log.warn("Atlas options reply skipped error={}", failure.reason());
             if (!streamed.isEmpty()) return streamed.toString();
@@ -256,16 +248,7 @@ public class AtlasChat {
         var streamed = new StringBuilder();
         String answer;
         try {
-            answer =
-                    ai.streamReply(
-                            AiProvider.Operation.REPLY,
-                            instruction + " " + AtlasPrompts.REPLY_PROPOSAL,
-                            messages,
-                            4096,
-                            text -> {
-                                streamed.append(text);
-                                delta.accept(text);
-                            });
+            answer = streamCapturing(instruction + " " + AtlasPrompts.REPLY_PROPOSAL, messages, delta, streamed);
         } catch (ConversationFailure failure) {
             log.warn("Atlas follow-up reply skipped error={}", failure.reason());
             String deferred = (streamed.isEmpty() ? "" : "\n\n") + DEFERRED_QUESTION;
@@ -274,5 +257,19 @@ public class AtlasChat {
         }
         delta.accept("\n\n" + review);
         return answer + "\n\n" + review;
+    }
+
+    /** Streams a reply while keeping what reached the traveler in {@code streamed}, for a fallback. */
+    private String streamCapturing(
+            String instruction, List<AssistantMessage> messages, Consumer<String> delta, StringBuilder streamed) {
+        return ai.streamReply(
+                AiProvider.Operation.REPLY,
+                instruction,
+                messages,
+                4096,
+                text -> {
+                    streamed.append(text);
+                    delta.accept(text);
+                });
     }
 }
