@@ -16,7 +16,7 @@ import {
   useTripTravelerMutation,
   useTripTravelersQuery,
 } from '../hooks/useTripsQueries';
-import { TravelerRoster } from '../ui/TravelerRoster';
+import { PersistedTravelerRoster } from '../ui/PersistedTravelerRoster';
 
 export function TripTravelersPage() {
   const { tripId = '' } = useParams();
@@ -56,8 +56,7 @@ export function TripTravelersPage() {
       ) : (
         <Card>
           <CardContent className="pt-5">
-            <TravelerRoster
-              persisted
+            <PersistedTravelerRoster
               tripId={tripId}
               travelers={travelers.data.items}
               manualCount={travelers.data.manualTravelerCount}

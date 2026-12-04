@@ -1,33 +1,49 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Ellipsis, Plus, UsersRound } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
+import {
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEventHandler,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   customTravelerInterests,
   parseTravelerInterests,
   TravelerPreferenceFields,
-  travelerPreferencesText,
   type TravelerCandidate,
   type TravelerPreferenceSection,
 } from '@/features/profile';
-import { Button, ConfirmDialog, FormActions } from '@/shared/ui';
+import { Button, FormActions } from '@/shared/ui';
 import type { DraftTraveler, TravelerPayload } from '../api/trips-api';
 import { getTravelerSaveErrorMessage } from '../model/trip-errors';
 import { TRIP_TRAVELER_COUNT_MAX } from '../model/trip-form-schema';
-
 import { TravelerPicker } from './TravelerPicker';
 
-interface Props {
+export interface TravelerRosterProps<MutationResult> {
   travelers: readonly DraftTraveler[];
-  tripId?: string;
-  onPick: (people: TravelerCandidate[], alreadyCounted: boolean) => Promise<void> | void;
+  onPick: (people: TravelerCandidate[], alreadyCounted: boolean) => MutationResult;
   manualCount?: number | null;
-  onSave: (payload: TravelerPayload, id?: string, alreadyCounted?: boolean) => Promise<void> | void;
-  onRemove: (id: string) => Promise<void> | void;
+  onSave: (payload: TravelerPayload, id?: string, alreadyCounted?: boolean) => MutationResult;
   disabled?: boolean;
-  persisted?: boolean;
-  countSettings?: React.ReactNode;
   onDraftChange?: (dirty: boolean) => void;
+}
+
+interface Props extends TravelerRosterProps<void | Promise<void>> {
+  tripId?: string;
+  addButton: RefObject<HTMLButtonElement | null>;
+  addLabel: string;
+  addVariant: 'primary' | 'secondary';
+  summaryClassName: string;
+  disableRowActions?: boolean;
+  preferencesText: (traveler: DraftTraveler) => string;
+  renderRowActions: (traveler: DraftTraveler) => ReactNode;
+  renderUnnamed: (
+    count: number,
+    identifyTraveler: MouseEventHandler<HTMLButtonElement>,
+  ) => ReactNode;
+  children?: ReactNode;
 }
 
 export function TravelerRoster({
@@ -36,34 +52,31 @@ export function TravelerRoster({
   onPick,
   manualCount,
   onSave,
-  onRemove,
   disabled,
-  persisted,
-  countSettings,
   onDraftChange,
+  addButton,
+  addLabel,
+  addVariant,
+  summaryClassName,
+  disableRowActions,
+  preferencesText,
+  renderRowActions,
+  renderUnnamed,
+  children,
 }: Props) {
   const [editor, setEditor] = useState<{
     traveler?: DraftTraveler;
     alreadyCounted?: boolean;
   } | null>(null);
   const [picker, setPicker] = useState<{ alreadyCounted: boolean } | null>(null);
-  const [removing, setRemoving] = useState<DraftTraveler | null>(null);
-  const [removeError, setRemoveError] = useState<string | null>(null);
-  const [removePending, setRemovePending] = useState(false);
-  const addButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const removeButton = useRef<HTMLButtonElement>(null);
 
   const unnamed = manualCount ?? 0;
   const total = travelers.length + unnamed;
 
-  function openEditor(
-    trigger: HTMLButtonElement,
-    traveler?: DraftTraveler,
-    alreadyCounted = false,
-  ) {
+  function openEditor(trigger: HTMLButtonElement, traveler: DraftTraveler) {
     opener.current = trigger;
-    setEditor({ traveler, alreadyCounted });
+    setEditor({ traveler, alreadyCounted: false });
   }
 
   function openPicker(trigger: HTMLButtonElement, alreadyCounted = false) {
@@ -75,30 +88,10 @@ export function TravelerRoster({
     (opener.current?.isConnected ? opener.current : addButton.current)?.focus();
   }
 
-  async function handleRemove() {
-    if (!removing || removePending) return;
-    setRemovePending(true);
-    setRemoveError(null);
-    try {
-      await onRemove(removing.id);
-      setRemoving(null);
-      requestAnimationFrame(() => addButton.current?.focus());
-    } catch (error) {
-      setRemoveError(getTravelerSaveErrorMessage(error));
-    } finally {
-      setRemovePending(false);
-    }
-  }
-
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p
-          aria-live="polite"
-          className={
-            persisted ? 'text-base font-semibold' : 'text-sm leading-relaxed text-text-secondary'
-          }
-        >
+        <p aria-live="polite" className={summaryClassName}>
           {total
             ? `${total} ${total === 1 ? 'viajante' : 'viajantes'} · ${travelers.length} com nome${unnamed ? ` · ${unnamed} sem nome` : ''}`
             : 'Nenhum viajante informado.'}
@@ -106,12 +99,12 @@ export function TravelerRoster({
         <Button
           ref={addButton}
           type="button"
-          variant={persisted ? 'primary' : 'secondary'}
+          variant={addVariant}
           leftIcon={<Plus aria-hidden="true" size={16} />}
           disabled={disabled || total >= TRIP_TRAVELER_COUNT_MAX}
           onClick={(event) => openPicker(event.currentTarget)}
         >
-          {persisted ? 'Adicionar viajantes' : 'Adicionar pessoa'}
+          {addLabel}
         </Button>
       </div>
       {travelers.length > 0 && (
@@ -127,17 +120,7 @@ export function TravelerRoster({
                   <p className="text-xs text-warning">Pessoa indisponível para reaproveitar</p>
                 )}
                 <p className="wrap-anywhere text-xs text-text-secondary">
-                  {travelerPreferencesText(
-                    persisted
-                      ? {
-                          name: traveler.name,
-                          ageGroup: traveler.ageGroup,
-                          preferredPace: traveler.preferredPace,
-                          mobilityAccessibility: traveler.mobilityAccessibility,
-                          notes: null,
-                        }
-                      : traveler,
-                  )}
+                  {preferencesText(traveler)}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -145,95 +128,20 @@ export function TravelerRoster({
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={disabled || removePending}
+                    disabled={disabled || disableRowActions}
                     aria-label={`Editar ${traveler.name}`}
                     onClick={(event) => openEditor(event.currentTarget, traveler)}
                   >
                     Editar
                   </Button>
                 )}
-                {persisted ? (
-                  <DropdownMenu.Root>
-                    <DropdownMenu.Trigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        disabled={disabled || removePending}
-                        aria-label={`Mais ações para ${traveler.name}`}
-                        onFocus={(event) => {
-                          removeButton.current = event.currentTarget;
-                        }}
-                      >
-                        <Ellipsis aria-hidden="true" />
-                      </Button>
-                    </DropdownMenu.Trigger>
-                    <DropdownMenu.Portal>
-                      <DropdownMenu.Content
-                        align="end"
-                        sideOffset={6}
-                        className="z-20 rounded-lg border border-border-strong bg-bg-surface p-1 shadow-lg"
-                      >
-                        <DropdownMenu.Item
-                          className="flex min-h-11 cursor-pointer items-center rounded px-3 text-sm text-danger outline-none data-highlighted:bg-bg-elevated"
-                          onSelect={() => {
-                            setRemoveError(null);
-                            setRemoving(traveler);
-                          }}
-                        >
-                          Remover {traveler.name}
-                        </DropdownMenu.Item>
-                      </DropdownMenu.Content>
-                    </DropdownMenu.Portal>
-                  </DropdownMenu.Root>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={disabled || removePending}
-                    aria-label={`Remover ${traveler.name}`}
-                    onClick={() => {
-                      void onRemove(traveler.id);
-                      requestAnimationFrame(() => addButton.current?.focus());
-                    }}
-                  >
-                    Remover
-                  </Button>
-                )}
+                {renderRowActions(traveler)}
               </div>
             </li>
           ))}
         </ul>
       )}
-      {(unnamed > 0 || countSettings) && (
-        <div
-          className={
-            persisted ? 'rounded-xl border border-border-subtle bg-bg-elevated/50 p-3' : ''
-          }
-        >
-          {persisted && (
-            <p className="flex items-center gap-2 text-sm font-medium">
-              <UsersRound size={16} aria-hidden="true" className="text-accent-text" />
-              {unnamed
-                ? `${unnamed} ${unnamed === 1 ? 'pessoa sem nome' : 'pessoas sem nome'}`
-                : 'Pessoas sem nome'}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {unnamed > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={disabled}
-                onClick={(event) => openPicker(event.currentTarget, true)}
-              >
-                {persisted ? 'Dar nome a uma pessoa' : 'Identificar quem já está no grupo'}
-              </Button>
-            )}
-            {countSettings}
-          </div>
-        </div>
-      )}
+      {renderUnnamed(unnamed, (event) => openPicker(event.currentTarget, true))}
       {total >= TRIP_TRAVELER_COUNT_MAX && (
         <p className="text-sm text-text-secondary">O grupo atingiu o limite de viajantes.</p>
       )}
@@ -265,28 +173,7 @@ export function TravelerRoster({
           restoreFocus={restoreFocus}
         />
       )}
-      {persisted && (
-        <ConfirmDialog
-          open={Boolean(removing)}
-          onOpenChange={(open) => {
-            if (!open) {
-              setRemoving(null);
-              requestAnimationFrame(() => removeButton.current?.focus());
-            }
-          }}
-          title="Remover viajante?"
-          description={`Você quer retirar ${removing?.name ?? 'esta pessoa'} da viagem? O grupo ficará com ${total - 1} ${total === 2 ? 'viajante' : 'viajantes'}.`}
-          confirmLabel="Remover viajante"
-          isConfirming={removePending}
-          onConfirm={() => void handleRemove()}
-        >
-          {removeError && (
-            <p role="alert" className="mt-3 text-sm text-danger">
-              {removeError}
-            </p>
-          )}
-        </ConfirmDialog>
-      )}
+      {children}
     </div>
   );
 }
@@ -298,7 +185,7 @@ function TravelerEditor({
   onDraftChange,
   onClose,
   restoreFocus,
-}: Pick<Props, 'onSave' | 'onDraftChange'> & {
+}: Pick<TravelerRosterProps<void | Promise<void>>, 'onSave' | 'onDraftChange'> & {
   traveler?: DraftTraveler;
   alreadyCounted?: boolean;
   onClose: () => void;
