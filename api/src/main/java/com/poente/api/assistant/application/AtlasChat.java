@@ -134,35 +134,37 @@ public class AtlasChat {
         return store.memory(owner, id);
     }
 
-    /** Choice IDs the traveler picked from the blocks of turn {@code turnId}. */
+    /** Choice IDs the traveler picked from one block of turn {@code turnId}. */
     public record Choice(long turnId, List<String> ids) {}
 
-    /**
-     * The traveler message a turn stores: the text, or the picked choices with their labels. Throws
-     * {@link IllegalArgumentException} for a blank message without a choice, repeated IDs, more than
-     * one ID for a single-pick block, or an ID the turn's blocks do not offer.
-     */
+    /** Resolves stored labels from a single block because the choice payload has no block ID. */
     public String travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
         if (choice == null) {
             if (text == null || text.isBlank()) throw new IllegalArgumentException();
             return text;
         }
-        if (new HashSet<>(choice.ids()).size() != choice.ids().size())
+        var picked = new HashSet<>(choice.ids());
+        if (picked.isEmpty() || picked.size() != choice.ids().size())
             throw new IllegalArgumentException();
-        var labelById = new HashMap<String, String>();
+        Map<String, String> selectedLabels = Map.of();
         for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
-            if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
-                throw new IllegalArgumentException();
             boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
+            var blockLabels = new HashMap<String, String>();
             for (var option : block.path(question ? "choices" : "options")) {
                 String id = option.path(question ? "id" : "placeId").asString();
-                if (choice.ids().contains(id))
-                    labelById.put(id, option.path(question ? "label" : "displayName").asString());
+                if (!picked.contains(id)) continue;
+                String label = option.path(question ? "label" : "displayName").asString();
+                if (blockLabels.putIfAbsent(id, label) != null) throw new IllegalArgumentException();
             }
+            if (blockLabels.isEmpty()) continue;
+            if (!selectedLabels.isEmpty() || blockLabels.size() != picked.size())
+                throw new IllegalArgumentException();
+            if (block.path("mode").asString("").equals("single") && picked.size() != 1)
+                throw new IllegalArgumentException();
+            selectedLabels = blockLabels;
         }
-        if (labelById.size() != choice.ids().size()) throw new IllegalArgumentException();
-        // Each label follows its ID, in the order the traveler sent them.
-        var labels = choice.ids().stream().map(labelById::get).toList();
+        if (selectedLabels.isEmpty()) throw new IllegalArgumentException();
+        var labels = choice.ids().stream().map(selectedLabels::get).toList();
         return choiceMessage(choice.turnId(), choice.ids(), labels, text);
     }
 
