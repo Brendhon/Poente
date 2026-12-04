@@ -1,4 +1,4 @@
-import { Calendar, MapPin, UsersRound } from 'lucide-react';
+import { Calendar, ChevronRight, MapPin } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -115,22 +115,38 @@ export function TripWorkspacePage() {
     <section className="@container flex min-w-0 flex-1 flex-col gap-5 pb-20">
       <title>{`${trip.name} · Poente`}</title>
       <TripWorkspaceHeader
+        tripId={trip.id}
         tripName={trip.name}
+        itinerarySearch={itinerarySearch}
         view={view}
         days={itinerary?.days}
         dayDate={day?.date}
         onViewChange={(mode) => showView(mode, day?.date, true)}
         onDaySelect={(date) => showView('agenda', date)}
       />
-      <div className="flex min-w-0 flex-col gap-3 @5xl:flex-row @5xl:items-end @5xl:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <TripStatusBadge status={trip.status} size="md" />
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>{trip.country.name}</span>
             </span>
-            <span aria-hidden="true" className="text-text-secondary">
+            {trip.destinations.length > 0 && (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+                {trip.destinations.map((destination) => (
+                  <Badge
+                    key={destination}
+                    variant="neutral"
+                    size="sm"
+                    className="min-w-0 max-w-full"
+                  >
+                    <span className="truncate leading-normal">{destination}</span>
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <span aria-hidden="true" className="hidden text-text-secondary @xl:inline">
               ·
             </span>
             <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
@@ -142,25 +158,31 @@ export function TripWorkspacePage() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3">
-            <Link
-              to={{ pathname: ROUTES.tripTravelers(trip.id), search: itinerarySearch }}
-              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg text-sm font-medium text-text-primary hover:text-accent-text"
-            >
-              <UsersRound className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
-              <span className="shrink-0">
-                {travelerCount
-                  ? `${travelerCount} ${travelerCount === 1 ? 'viajante' : 'viajantes'}`
-                  : 'Viajantes'}
-              </span>
-              {travelerNames && (
-                <span className="min-w-0 truncate font-normal text-text-secondary">
-                  · {travelerNames}
-                </span>
-              )}
-            </Link>
+          {trip.description ? (
+            <details className="group min-w-0 max-w-full">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  className="size-3.5 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+                <span>Sobre a viagem</span>
+              </summary>
+              <p className="mt-1 max-w-3xl whitespace-pre-line wrap-anywhere text-sm leading-relaxed text-text-secondary">
+                {trip.description}
+              </p>
+            </details>
+          ) : null}
+        </div>
 
-            {itinerary && (
+        <TripWorkspaceActions
+          tripId={trip.id}
+          itinerarySearch={itinerarySearch}
+          view={view}
+          dayDate={day?.date}
+          travelerCount={travelerCount}
+          travelerNames={travelerNames}
+          budgetControl={
+            itinerary ? (
               <TripExpensesDialog
                 tripId={trip.id}
                 currency={itinerary.budget.currency}
@@ -171,43 +193,8 @@ export function TripWorkspacePage() {
                 fractionDigits={trip.currencyFractionDigits ?? 2}
                 expenses={itinerary.expenses ?? []}
               />
-            )}
-          </div>
-
-          {(trip.description || trip.destinations.length > 0) && (
-            <details className="min-w-0 max-w-full">
-              <summary className="cursor-pointer text-sm text-text-secondary">
-                Sobre a viagem
-              </summary>
-              {trip.description ? (
-                <p className="mt-1.5 max-w-3xl whitespace-pre-line wrap-anywhere text-sm leading-relaxed text-text-secondary">
-                  {trip.description}
-                </p>
-              ) : null}
-
-              {trip.destinations.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 pt-1.5">
-                  {trip.destinations.map((destination) => (
-                    <Badge
-                      key={destination}
-                      variant="neutral"
-                      size="sm"
-                      className="min-w-0 max-w-full"
-                    >
-                      <span className="truncate leading-normal">{destination}</span>
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
-            </details>
-          )}
-        </div>
-
-        <TripWorkspaceActions
-          tripId={trip.id}
-          itinerarySearch={itinerarySearch}
-          view={view}
-          dayDate={day?.date}
+            ) : undefined
+          }
         />
       </div>
 

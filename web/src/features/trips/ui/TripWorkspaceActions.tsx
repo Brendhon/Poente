@@ -1,18 +1,21 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { CalendarPlus, Ellipsis, Plus, Settings, Share2 } from 'lucide-react';
+import { CalendarPlus, Plus, Share2, UsersRound } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { Button, buttonVariants } from '@/shared/ui';
+import { buttonVariants } from '@/shared/ui';
 import type { ItineraryView } from '../model/trip-workspace';
 
-const tripMenuItemClass =
-  'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:text-accent-text';
+export const TRIP_UTILITY_CHIP_CLASS =
+  'inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-bg-surface px-3 text-sm font-medium text-text-primary transition-colors duration-150 motion-reduce:transition-none hover:border-border-strong hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas';
 
 interface TripWorkspaceActionsProps {
   tripId: string;
   itinerarySearch: string;
   view: ItineraryView;
   dayDate: string | undefined;
+  travelerCount: number;
+  travelerNames: string | undefined;
+  budgetControl?: ReactNode;
 }
 
 export function TripWorkspaceActions({
@@ -20,58 +23,47 @@ export function TripWorkspaceActions({
   itinerarySearch,
   view,
   dayDate,
+  travelerCount,
+  travelerNames,
+  budgetControl,
 }: TripWorkspaceActionsProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2 @5xl:justify-end">
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <Button
-            variant="secondary"
-            className="px-3"
-            aria-label="Mais ações da viagem"
-            leftIcon={<Ellipsis className="h-4 w-4 shrink-0" aria-hidden="true" />}
-          >
-            Mais
-          </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            sideOffset={8}
-            collisionPadding={12}
-            className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
-          >
-            <DropdownMenu.Item asChild className={tripMenuItemClass}>
-              <Link to={{ pathname: ROUTES.tripCalendar(tripId), search: itinerarySearch }}>
-                <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Adicionar à agenda
-              </Link>
-            </DropdownMenu.Item>
-            <DropdownMenu.Item asChild className={tripMenuItemClass}>
-              <Link to={{ pathname: ROUTES.tripEdit(tripId), search: itinerarySearch }}>
-                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Configurações
-              </Link>
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      <Link
-        to={{ pathname: ROUTES.tripSharing(tripId), search: itinerarySearch }}
-        className={buttonVariants({
-          variant: 'secondary',
-          className: 'min-h-11 px-3',
-        })}
-      >
-        <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Compartilhar
-      </Link>
+    <div className="flex min-w-0 flex-col gap-2.5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Link
+          to={{ pathname: ROUTES.tripTravelers(tripId), search: itinerarySearch }}
+          title={travelerNames || undefined}
+          className={TRIP_UTILITY_CHIP_CLASS}
+        >
+          <UsersRound className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+          <span className="truncate">
+            {travelerCount
+              ? `${travelerCount} ${travelerCount === 1 ? 'viajante' : 'viajantes'}`
+              : 'Viajantes'}
+          </span>
+        </Link>
+        {budgetControl}
+        <Link
+          to={{ pathname: ROUTES.tripCalendar(tripId), search: itinerarySearch }}
+          className={TRIP_UTILITY_CHIP_CLASS}
+        >
+          <CalendarPlus className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+          <span className="truncate">Calendário</span>
+        </Link>
+        <Link
+          to={{ pathname: ROUTES.tripSharing(tripId), search: itinerarySearch }}
+          className={TRIP_UTILITY_CHIP_CLASS}
+        >
+          <Share2 className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+          <span className="truncate">Compartilhar</span>
+        </Link>
+      </div>
       <Link
         to={ROUTES.activityNew(tripId, { date: view === 'agenda' ? dayDate : undefined })}
         state={{ view, day: dayDate }}
         className={buttonVariants({
           variant: 'primary',
-          className: 'w-full px-3 sm:w-auto',
+          className: 'w-full shrink-0 px-3.5 @2xl:w-auto',
         })}
       >
         <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />

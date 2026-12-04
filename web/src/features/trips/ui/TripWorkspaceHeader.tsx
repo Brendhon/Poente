@@ -1,11 +1,15 @@
+import { Settings } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { BackLink } from '@/shared/ui';
+import { BackLink, buttonVariants } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import type { ItineraryView } from '../model/trip-workspace';
 import { DayJumpNav } from './DayJumpNav';
 
 interface TripWorkspaceHeaderProps {
+  tripId: string;
   tripName: string;
+  itinerarySearch: string;
   view: ItineraryView;
   days: readonly ItineraryDayDto[] | undefined;
   dayDate: string | undefined;
@@ -14,7 +18,9 @@ interface TripWorkspaceHeaderProps {
 }
 
 export function TripWorkspaceHeader({
+  tripId,
   tripName,
+  itinerarySearch,
   view,
   days,
   dayDate,
@@ -30,23 +36,37 @@ export function TripWorkspaceHeader({
       >
         {tripName}
       </h1>
+      <Link
+        to={{ pathname: ROUTES.tripEdit(tripId), search: itinerarySearch }}
+        aria-label="Configurações da viagem"
+        title="Configurações da viagem"
+        className={buttonVariants({
+          variant: 'ghost',
+          size: 'icon',
+          className: 'shrink-0 text-text-secondary hover:text-text-primary',
+        })}
+      >
+        <Settings className="h-4 w-4" aria-hidden="true" />
+      </Link>
       {days && (
-        <div role="group" aria-label="Visualização do roteiro" className="flex shrink-0 gap-0.5">
-          {(['overview', 'agenda'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={view === mode}
-              onClick={() => onViewChange(mode)}
-              className="min-h-11 rounded-lg px-2 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text sm:px-3"
-            >
-              {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
-            </button>
-          ))}
+        <div className="flex w-full flex-wrap items-center gap-1 @3xl:w-auto @3xl:flex-nowrap">
+          <div role="group" aria-label="Visualização do roteiro" className="flex shrink-0 gap-0.5">
+            {(['overview', 'agenda'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                onClick={() => onViewChange(mode)}
+                className="min-h-11 rounded-lg px-2 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text sm:px-3"
+              >
+                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
+              </button>
+            ))}
+          </div>
+          {view === 'agenda' && dayDate !== undefined && (
+            <DayJumpNav presentation="menu" days={days} selected={dayDate} onSelect={onDaySelect} />
+          )}
         </div>
-      )}
-      {view === 'agenda' && days && dayDate !== undefined && (
-        <DayJumpNav presentation="menu" days={days} selected={dayDate} onSelect={onDaySelect} />
       )}
     </div>
   );

@@ -287,10 +287,17 @@ describe('TripWorkspacePage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar o roteiro');
     });
 
+    expect(screen.getByRole('link', { name: 'Configurações da viagem' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('group', { name: 'Visualização do roteiro' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Orçamento/ })).not.toBeInTheDocument();
+
     failItinerary = false;
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
-    await screen.findByRole('link', { name: /2 viajantes.*Ana/ });
+    const travelersLink = await screen.findByRole('link', { name: '2 viajantes' });
+    expect(travelersLink).toHaveAttribute('title', 'Ana');
     expect(screen.queryByText('Média estimada por pessoa')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Orçamento.*101,00/ }));
     const budget = await screen.findByRole('dialog', { name: 'Orçamento da viagem' });
@@ -580,6 +587,7 @@ describe('TripWorkspacePage', () => {
         screen.getByText('Nenhuma atividade registrada para este dia ainda.'),
       ).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Dia 1' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Orçamento' })).toHaveTextContent(/^Orçamento$/);
     });
   });
 
@@ -621,14 +629,14 @@ describe('TripWorkspacePage', () => {
     const heading = await screen.findByRole('heading', { name: longName });
     expect(heading).toHaveClass('wrap-anywhere');
 
+    const destinationLabel = screen.getByText(longDestination);
+    expect(destinationLabel).toHaveClass('truncate');
+
     const summary = screen.getByText('Sobre a viagem');
     await user.click(summary);
 
     const descriptionParagraph = screen.getByText(longDescription);
     expect(descriptionParagraph).toHaveClass('wrap-anywhere');
-
-    const destinationLabel = screen.getByText(longDestination);
-    expect(destinationLabel).toHaveClass('truncate');
 
     const detailsElement = summary.closest('details');
     expect(detailsElement).toHaveClass('min-w-0', 'max-w-full');
@@ -830,9 +838,7 @@ describe('TripWorkspacePage', () => {
     expect(enrichCalls).toBe(1);
   });
 
-  it('orders header actions consistently with Compartilhar promoted alongside Mais', async () => {
-    const user = userEvent.setup();
-
+  it('exposes Configurações in the header and renders Viajantes, Calendário, Compartilhar, and Nova atividade in one tap without Mais', async () => {
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       if (config.url === `/trips/${TRIP.id}`) {
         return { data: TRIP, status: 200, statusText: 'OK', headers: new AxiosHeaders(), config };
@@ -851,26 +857,40 @@ describe('TripWorkspacePage', () => {
 
     renderWorkspace();
 
-    const moreButton = await screen.findByRole('button', { name: 'Mais ações da viagem' });
+    const settingsLink = await screen.findByRole('link', { name: 'Configurações da viagem' });
+    const travelersLink = screen.getByRole('link', { name: 'Viajantes' });
+    const calendarLink = screen.getByRole('link', { name: 'Calendário' });
     const shareLink = screen.getByRole('link', { name: 'Compartilhar' });
     const newActivityLink = screen.getByRole('link', { name: 'Nova atividade' });
 
+    expect(screen.queryByRole('button', { name: 'Mais ações da viagem' })).not.toBeInTheDocument();
+    expect(settingsLink).toHaveAttribute(
+      'href',
+      `${ROUTES.tripEdit(TRIP.id)}?view=agenda&day=2027-03-10`,
+    );
+    expect(travelersLink).toHaveAttribute(
+      'href',
+      `${ROUTES.tripTravelers(TRIP.id)}?view=agenda&day=2027-03-10`,
+    );
+    expect(calendarLink).toHaveAttribute(
+      'href',
+      `${ROUTES.tripCalendar(TRIP.id)}?view=agenda&day=2027-03-10`,
+    );
+    expect(shareLink).toHaveAttribute(
+      'href',
+      `${ROUTES.tripSharing(TRIP.id)}?view=agenda&day=2027-03-10`,
+    );
     expect(
-      moreButton.compareDocumentPosition(shareLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+      settingsLink.compareDocumentPosition(
+        screen.getByRole('group', { name: 'Visualização do roteiro' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      calendarLink.compareDocumentPosition(shareLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       shareLink.compareDocumentPosition(newActivityLink) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(shareLink.getAttribute('href')).toContain(ROUTES.tripSharing(TRIP.id));
-    expect(screen.getByRole('link', { name: 'Viajantes' })).toBeInTheDocument();
-
-    await user.click(moreButton);
-    const menu = await screen.findByRole('menu');
-    const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
-      'Adicionar à agenda',
-      'Configurações',
-    ]);
   });
 
   it('lists, creates, edits, and deletes general trip expenses from the budget region', async () => {
