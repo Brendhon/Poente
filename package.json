@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
+    "setup": "node scripts/setup-worktree.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:api": "node scripts/dev.mjs api",
     "dev:web": "node scripts/dev.mjs web",
