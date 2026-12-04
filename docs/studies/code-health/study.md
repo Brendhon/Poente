@@ -63,8 +63,8 @@ Other findings:
   update inferred from `args.size()==2` (`:994`); status strings as literals in `ProposalStore`.
 - **Silent failure:** `AtlasController.java:272` turns any `RuntimeException` into an SSE error
   with no log.
-- **Nondeterminism:** the `savedTravelers` read builds a `Map.of` (`AtlasActions.java:283`), whose
-  key order, and so the read's bytes, changes per JVM start (§5).
+- **Nondeterminism:** a read result built as a multi-key `Map.of` changes key order, and so the
+  bytes sent to the model, per JVM start (§5).
 
 ### `web/` — pages and components that own everything
 
@@ -138,12 +138,11 @@ parallel; inside a track the order holds.
 
 ## 5. Risks, `UNVERIFIED` & evidence
 
-- **Verified:** Jackson 3 does not sort `Map.of` keys, so the `savedTravelers` read bytes vary per
-  JVM start: separate starts of a standalone mapper wrote `page,size,self,items,total`,
-  `size,page,total,items,self` and `size,self,items,total,page`. The API mapper writes
-  `Map.of`'s salted iteration order
-  (`AtlasBytesTest.savedTravelersReadFollowsTheJvmSaltedMapOrder`), which pins the read's content
-  with sorted keys until AF-53 orders it.
+- **Verified:** Jackson 3 does not sort `Map.of` keys, so a `Map.of` read result varies per JVM
+  start: separate starts of a standalone mapper wrote the `savedTravelers` keys as
+  `page,size,self,items,total`, `size,page,total,items,self` and `size,self,items,total,page`. The
+  read inserts its keys in a fixed order; `AtlasBytesTest.savedTravelersReadHasOrderedKeys`
+  pins its bytes in `read-savedTravelers.txt`.
 - **`UNVERIFIED`:** whether `UserProfileValidationException` at confirm time escapes as a 500
   (absent from `ProposalStore.java:332-352`); settled by a test in task 3.
 - **`UNVERIFIED`:** whether `keepMounted` on the hidden edit layout of `TripForm.tsx:627` is needed
