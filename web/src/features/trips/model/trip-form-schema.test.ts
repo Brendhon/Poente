@@ -1,9 +1,12 @@
+import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
-import type { TripDto } from '../api/trips-api';
+import type { DraftTraveler, TripDto } from '../api/trips-api';
 import {
+  isTravelerReviewRecoverable,
   mergeDestinations,
   parseDestinationInput,
   toManualTravelerCountValue,
+  toTripFormPayload,
   toTripFormValues,
   toTripMutationPayload,
   tripFormSchema,
@@ -181,5 +184,92 @@ describe('trip-form-schema', () => {
     expect(toManualTravelerCountValue(withProfile({ manualTravelerCount: 2 }))).toBe('2');
     expect(toManualTravelerCountValue(withProfile({}))).toBe('5');
     expect(toManualTravelerCountValue()).toBe('');
+  });
+
+  const options = {
+    values: { ...validValues, travelerCount: '2' },
+    mode: 'create' as const,
+    defaultCurrencyDirty: false,
+    countIsDirty: true,
+    roster: [],
+  };
+  const newTraveler = {
+    name: 'Ana',
+    ageGroup: 'adult',
+    notes: 'Vegetariana',
+    preferredPace: 'relaxed',
+    mobilityAccessibility: 'limited_walking',
+    travelInterests: ['culture'],
+    saveForFuture: true,
+  } as const satisfies Omit<DraftTraveler, 'id'>;
+  const reuse = {
+    reference: { travelerId: 'saved-1' },
+    details: { name: 'Léo', ageGroup: 'teen', notes: null },
+  } as const satisfies NonNullable<DraftTraveler['reuse']>;
+  const reusedTraveler = { ...reuse.details, id: 'draft-2', personKey: 'saved-1', reuse };
+
+  it('includes new traveler details and only the review for a reused traveler on create', () => {
+    const payload = toTripFormPayload({
+      ...options,
+      roster: [{ ...newTraveler, id: 'draft-1' }, reusedTraveler],
+    });
+
+    expect(payload.travelers).toStrictEqual([newTraveler, { reuse }]);
+    expect(payload.profile.travelerCount).toBe(2);
+    expect(payload.profile).not.toHaveProperty('manualTravelerCount');
+  });
+
+  it('omits travelers when the create roster is empty', () => {
+    expect(toTripFormPayload(options)).not.toHaveProperty('travelers');
+  });
+
+  it('includes the manual traveler count only on edit when the count is dirty', () => {
+    const editOptions = { ...options, mode: 'edit' as const, roster: [reusedTraveler] };
+
+    const changed = toTripFormPayload(editOptions);
+    expect(changed.profile.manualTravelerCount).toBe(2);
+    expect(changed).not.toHaveProperty('travelers');
+    expect(
+      toTripFormPayload({ ...editOptions, values: { ...options.values, travelerCount: '' } })
+        .profile.manualTravelerCount,
+    ).toBe(0);
+    expect(toTripFormPayload({ ...editOptions, countIsDirty: false }).profile).not.toHaveProperty(
+      'manualTravelerCount',
+    );
+  });
+
+  it('includes the default currency only when dirty', () => {
+    expect(toTripFormPayload({ ...options, defaultCurrencyDirty: true }).defaultCurrency).toBe(
+      'BRL',
+    );
+    expect(toTripFormPayload(options)).not.toHaveProperty('defaultCurrency');
+  });
+
+  const staleError = new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, {
+    status: 409,
+    statusText: 'Conflict',
+    headers: new AxiosHeaders(),
+    config: { headers: new AxiosHeaders() },
+    data: { code: 'TRAVELER_REVIEW_STALE' },
+  });
+
+  it.each([
+    ['stale review code', staleError, true],
+    ['404 status', { isAxiosError: true, response: { status: 404 } }, true],
+    [
+      'another API error mentioning the stale review code in its message',
+      { isAxiosError: true, response: { status: 409, data: { message: 'TRAVELER_REVIEW_STALE' } } },
+      false,
+    ],
+    ['non-API error', new Error('TRAVELER_REVIEW_STALE'), false],
+  ] as const)('classifies recovery with a reused traveler by %s', (_label, error, expected) => {
+    const payload = toTripFormPayload({ ...options, roster: [reusedTraveler] });
+    expect(isTravelerReviewRecoverable(error, payload)).toBe(expected);
+  });
+
+  it('does not recover when the payload has no reused traveler', () => {
+    const payload = toTripFormPayload({ ...options, roster: [{ ...newTraveler, id: 'draft-1' }] });
+    expect(isTravelerReviewRecoverable(staleError, payload)).toBe(false);
+    expect(isTravelerReviewRecoverable(staleError, toTripFormPayload(options))).toBe(false);
   });
 });
