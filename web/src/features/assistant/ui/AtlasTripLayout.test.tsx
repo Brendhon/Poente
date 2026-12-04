@@ -57,11 +57,13 @@ const ITINERARY = {
 
 const originalAdapter = apiClient.defaults.adapter;
 let wide = true;
+let coarsePointer = false;
 
 beforeEach(() => {
+  coarsePointer = false;
   stubRequestWithoutSignal();
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('1280') ? wide : wide || !query.includes('1024'),
+    matches: query === '(pointer: coarse)' ? coarsePointer : wide,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
@@ -115,6 +117,7 @@ describe('AtlasTripLayout', () => {
 
   it('opens on small screens only on request and sends the day it was asked from', async () => {
     wide = false;
+    coarsePointer = true;
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
@@ -130,10 +133,17 @@ describe('AtlasTripLayout', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Atlas' });
     expect(router.state.location.search).toContain('focusDate=2027-03-10');
     expect(await screen.findByText('Dia 1 · 10 de mar 2027')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Mensagem para o Atlas'), 'O que fazer?{Enter}');
+    const input = screen.getByLabelText('Mensagem para o Atlas');
+    await userEvent.type(input, 'O que fazer?{Enter}Ao ar livre.');
+    expect(input).toHaveValue('O que fazer?\nAo ar livre.');
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
     expect(await screen.findByText('Que tal um passeio?')).toBeInTheDocument();
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
-    expect(body).toMatchObject({ text: 'O que fazer?', focus: { date: '2027-03-10' } });
+    expect(body).toMatchObject({
+      text: 'O que fazer?\nAo ar livre.',
+      focus: { date: '2027-03-10' },
+    });
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Remover contexto: Dia 1 · 10 de mar 2027' }),

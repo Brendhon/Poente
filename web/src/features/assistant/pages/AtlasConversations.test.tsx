@@ -231,8 +231,8 @@ describe('Atlas conversations', () => {
   });
 
   it('streams a Markdown itinerary in the trip panel after showing each research step', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: true,
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
