@@ -34,17 +34,15 @@ export function DraftTravelerRoster({ onRemove, ...roster }: Props) {
       )}
       renderUnnamed={(unnamed, identifyTraveler) =>
         unnamed > 0 && (
-          <div className="">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={roster.disabled}
-                onClick={identifyTraveler}
-              >
-                Identificar quem já está no grupo
-              </Button>
-            </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={roster.disabled}
+              onClick={identifyTraveler}
+            >
+              Identificar quem já está no grupo
+            </Button>
           </div>
         )
       }
