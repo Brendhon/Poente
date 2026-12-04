@@ -134,6 +134,57 @@ public class AtlasChat {
         return store.memory(owner, id);
     }
 
+    /** Choice IDs the traveler picked from the blocks of turn {@code turnId}. */
+    public record Choice(long turnId, List<String> ids) {}
+
+    /**
+     * The traveler message a turn stores: the text, or the picked choices with their labels. Throws
+     * {@link IllegalArgumentException} for a blank message without a choice, repeated IDs, more than
+     * one ID for a single-pick block, or an ID the turn's blocks do not offer.
+     */
+    public String travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
+        if (choice == null) {
+            if (text == null || text.isBlank()) throw new IllegalArgumentException();
+            return text;
+        }
+        if (new HashSet<>(choice.ids()).size() != choice.ids().size())
+            throw new IllegalArgumentException();
+        var labelById = new HashMap<String, String>();
+        for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
+            if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
+                throw new IllegalArgumentException();
+            boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
+            for (var option : block.path(question ? "choices" : "options")) {
+                String id = option.path(question ? "id" : "placeId").asString();
+                if (choice.ids().contains(id))
+                    labelById.put(id, option.path(question ? "label" : "displayName").asString());
+            }
+        }
+        if (labelById.size() != choice.ids().size()) throw new IllegalArgumentException();
+        // Each label follows its ID, in the order the traveler sent them.
+        var labels = choice.ids().stream().map(labelById::get).toList();
+        return choiceMessage(choice.turnId(), choice.ids(), labels, text);
+    }
+
+    /**
+     * The traveler message stored for picked choices; the live evaluation sends the same text.
+     */
+    public static String choiceMessage(
+            long turnId, List<String> ids, List<String> labels, String text) {
+        return "Escolha do turno "
+                + turnId
+                + " "
+                + ids
+                + ": "
+                + String.join(", ", labels)
+                + (text == null ? "" : " — " + text);
+    }
+
+    /** DEEP only when asked for and its models are configured; anything else runs FAST. */
+    public AiMode mode(String requested) {
+        return "deep".equals(requested) && ai.supports(AiMode.DEEP) ? AiMode.DEEP : AiMode.FAST;
+    }
+
     public record Reply(String text, List<JsonNode> blocks) {}
 
     public Reply reply(
@@ -188,6 +239,10 @@ public class AtlasChat {
                     proposals.complete(
                             principal, id, turn.id(), answer, plan.blocks(), plan.proposals()));
         } catch (RuntimeException failure) {
+            log.warn(
+                    "Atlas reply failed turn={} error={}",
+                    turn.id(),
+                    failure.getClass().getSimpleName());
             store.finish(turn.id(), null);
             throw failure;
         } finally {
