@@ -1,7 +1,5 @@
 package com.poente.api.trips.application;
 
-import com.poente.api.places.application.GetPlaceDetailsUseCase;
-import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceMoney;
@@ -10,6 +8,7 @@ import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.places.domain.PlaceTextSearchQuery;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
+import com.poente.api.places.domain.port.PlacesGateway;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.Activity;
 import com.poente.api.trips.domain.ActivityNotFoundException;
@@ -55,20 +54,17 @@ public class EnrichActivityPlaceUseCase {
 
     private final TripRepository tripRepository;
     private final ActivityRepository activityRepository;
-    private final SearchPlacesUseCase searchPlacesUseCase;
-    private final GetPlaceDetailsUseCase getPlaceDetailsUseCase;
+    private final PlacesGateway placesGateway;
     private final Clock clock;
 
     public EnrichActivityPlaceUseCase(
             TripRepository tripRepository,
             ActivityRepository activityRepository,
-            SearchPlacesUseCase searchPlacesUseCase,
-            GetPlaceDetailsUseCase getPlaceDetailsUseCase,
+            PlacesGateway placesGateway,
             Clock clock) {
         this.tripRepository = tripRepository;
         this.activityRepository = activityRepository;
-        this.searchPlacesUseCase = searchPlacesUseCase;
-        this.getPlaceDetailsUseCase = getPlaceDetailsUseCase;
+        this.placesGateway = placesGateway;
         this.clock = clock;
     }
 
@@ -91,8 +87,7 @@ public class EnrichActivityPlaceUseCase {
         String textQuery = buildTextQuery(activity.title(), trip);
         List<PlaceSearchResult> results;
         try {
-            results = searchPlacesUseCase.searchText(
-                    principal, new PlaceTextSearchQuery(textQuery, null, null));
+            results = placesGateway.searchText(new PlaceTextSearchQuery(textQuery, null, null));
         } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
             return activity;
         }
@@ -104,8 +99,8 @@ public class EnrichActivityPlaceUseCase {
 
         Place details;
         try {
-            details = getPlaceDetailsUseCase.execute(
-                    principal, new PlaceDetailsQuery(bestMatch.get().placeId(), null));
+            details = placesGateway.getPlaceDetails(
+                    new PlaceDetailsQuery(bestMatch.get().placeId(), null));
         } catch (PlaceNotFoundException notFound) {
             return markAttempted(activity, Instant.now(clock));
         } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
