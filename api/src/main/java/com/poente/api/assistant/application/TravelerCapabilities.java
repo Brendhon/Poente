@@ -16,8 +16,8 @@ import com.poente.api.trips.domain.InvalidTripException;
 import com.poente.api.trips.domain.TravelerNotFoundException;
 import com.poente.api.trips.domain.TripProfile;
 import com.poente.api.trips.domain.TripTraveler;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -57,8 +57,14 @@ class TravelerCapabilities implements CapabilityHandler {
             }).toList();
             case savedTravelers -> {
                 var page = savedTravelers.list(p, a.path("page").asInt(0), 20);
-                yield Map.of("self", savedTravelers.self(p), "items", page.items(), "total", page.total(),
-                        "page", page.page(), "size", page.size());
+                // Ordered keys keep the model's context identical across JVMs.
+                var read = new LinkedHashMap<String, Object>();
+                read.put("self", savedTravelers.self(p));
+                read.put("items", page.items());
+                read.put("total", page.total());
+                read.put("page", page.page());
+                read.put("size", page.size());
+                yield read;
             }
             case travelerSources -> {
                 String query = a.path("query").asString("").strip();

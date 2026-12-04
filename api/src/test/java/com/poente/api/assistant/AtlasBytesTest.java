@@ -22,8 +22,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Pins the bytes Atlas sends to the model: policies, the chat's context message, every
@@ -160,30 +158,15 @@ class AtlasBytesTest extends AtlasTestSupport {
                 "read-webSearch-unavailable.txt", readResult(c, step(reads.get("webSearch"))));
     }
 
-    /**
-     * The savedTravelers read is a {@code Map.of}, whose iteration order is salted per JVM start,
-     * and the API mapper keeps it: the bytes vary from one process to the next. Content is pinned
-     * here with sorted keys; ordering the read's keys changes prompt bytes and is its own task.
-     */
     @Test
-    void savedTravelersReadFollowsTheJvmSaltedMapOrder() {
+    void savedTravelersReadHasOrderedKeys() {
         var c = store.create(owner.id(), null).id();
         savedTravelers.create(
                 principal(), new TripTraveler.Details("Rui", "adult", "Vegetariano"));
-        String prefix = "Resultado de savedTravelers para {}: ";
-        String message = plannerRetry(c, "Pode ajudar?", PlanningStage.GENERAL, readStep("savedTravelers"));
-        assertThat(message).startsWith(prefix);
-        var result = json.readTree(message.substring(prefix.length()));
-        // Same keys inserted in the same order as the read's Map.of: colliding keys iterate in
-        // insertion order, so this equals the read's order only while both insert alike.
-        assertThat(result.propertyNames())
-                .containsExactlyElementsOf(
-                        Map.of("self", 0, "items", 0, "total", 0, "page", 0, "size", 0).keySet());
-        var sorted = JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
         Golden.assertMatches(
-                "read-savedTravelers-sorted.txt",
-                // Numbered after sorting, so the placeholders do not follow the JVM's key order.
-                Golden.stable(sorted.writeValueAsString(json.treeToValue(result, Object.class))));
+                "read-savedTravelers.txt",
+                Golden.stable(
+                        plannerRetry(c, "Pode ajudar?", PlanningStage.GENERAL, readStep("savedTravelers"))));
     }
 
     @Test
