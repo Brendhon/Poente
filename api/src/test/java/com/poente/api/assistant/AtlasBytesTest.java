@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.poente.api.assistant.application.AtlasChat;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.domain.AssistantMessage;
 import com.poente.api.assistant.domain.ConversationFailure;
-import com.poente.api.assistant.infrastructure.web.AtlasController;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.places.domain.PlacesUnavailableException;
 import com.poente.api.trips.application.*;
@@ -271,9 +271,9 @@ class AtlasBytesTest extends AtlasTestSupport {
 
     @Test
     void choiceMessageWithAndWithoutText() {
-        assertThat(AtlasController.choiceMessage(7, List.of("1", "3"), List.of("Museu", "Praia"), null))
+        assertThat(AtlasChat.choiceMessage(7, List.of("1", "3"), List.of("Museu", "Praia"), null))
                 .isEqualTo("Escolha do turno 7 [1, 3]: Museu, Praia");
-        assertThat(AtlasController.choiceMessage(7, List.of("2"), List.of("Mirante"), "à tarde"))
+        assertThat(AtlasChat.choiceMessage(7, List.of("2"), List.of("Mirante"), "à tarde"))
                 .isEqualTo("Escolha do turno 7 [2]: Mirante — à tarde");
     }
 

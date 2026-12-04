@@ -9,7 +9,6 @@ import com.poente.api.assistant.AtlasLiveScenarios.Scenario;
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
-import com.poente.api.assistant.infrastructure.web.AtlasController;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -257,7 +256,7 @@ class AtlasLiveTest {
                 ids.add(option.path("placeId").asString());
                 labels.add(option.path("displayName").asString());
             }
-            return AtlasController.choiceMessage(turnId, ids, labels, null);
+            return AtlasChat.choiceMessage(turnId, ids, labels, null);
         }
         var question =
                 previous.blocks().stream()
@@ -276,7 +275,7 @@ class AtlasLiveTest {
             ids.add(choices.get(i).path("id").asString());
             labels.add(offered.get(i));
         }
-        return AtlasController.choiceMessage(turnId, ids, labels, null);
+        return AtlasChat.choiceMessage(turnId, ids, labels, null);
     }
 
     /** Confirms or rejects every item of the previous step's proposal card. */
