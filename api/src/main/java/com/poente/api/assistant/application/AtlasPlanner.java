@@ -247,12 +247,9 @@ public class AtlasPlanner {
     }
 
     private static void reportRead(AtlasProgress progress, Command cmd) {
-        switch (cmd.action()) {
-            case webSearch -> progress.report(AtlasProgress.Step.WEB, text(cmd, "query"));
-            case placesText -> progress.report(AtlasProgress.Step.PLACES, text(cmd, "textQuery"));
-            case placesNearby -> progress.report(AtlasProgress.Step.PLACES, null);
-            default -> progress.report(AtlasProgress.Step.TRIP, null);
-        }
+        var capability = cmd.action();
+        progress.report(capability.progress,
+                capability.progressArgument == null ? null : text(cmd, capability.progressArgument));
     }
 
     private static String text(Command cmd, String field) {
@@ -463,26 +460,7 @@ public class AtlasPlanner {
                 throw new IllegalArgumentException("Use importTravelers for groups from earlier trips");
             }
             if (cmd.action() == Capability.moveActivities) cmd = withCanonicalIds(cmd);
-            String target =
-                    switch (cmd.action()) {
-                        case createActivity -> UUID.randomUUID().toString();
-                        case updateActivity, deleteActivity ->
-                                UUID.fromString(cmd.args().required("activityId").asString())
-                                        .toString();
-                        case createExpense -> "createExpense:" + UUID.randomUUID();
-                        case updateExpense, deleteExpense ->
-                                UUID.fromString(cmd.args().required("expenseId").asString())
-                                        .toString();
-                        case addTraveler -> "addTraveler:" + UUID.randomUUID();
-                        case reuseTraveler ->
-                                "reuseTraveler:"
-                                        + UUID.fromString(cmd.args().required("travelerId").asString());
-                        case updateTraveler, removeTraveler ->
-                                UUID.fromString(cmd.args().required("travelerId").asString()).toString();
-                        // A swap of two days is one move each way.
-                        case moveActivities -> cmd.moveDays();
-                        default -> cmd.action().name();
-                    };
+            String target = tools.target(cmd);
             if (!targets.add(target)) throw new IllegalArgumentException();
             if (cmd.action() == Capability.moveActivities) {
                 var source =
