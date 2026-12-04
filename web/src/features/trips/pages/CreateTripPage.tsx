@@ -1,4 +1,3 @@
-import { readApiError } from '@/shared/api/error-reader';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -6,6 +5,7 @@ import { Card, CardContent, PageHeader } from '@/shared/ui';
 import type { CreateTripPayload } from '../api/trips-api';
 import { useCreateTripMutation } from '../hooks/useTripsQueries';
 import { getTripSaveErrorMessage } from '../model/trip-errors';
+import { isTravelerReviewRecoverable } from '../model/trip-form-schema';
 import { TripForm, type TripFormSubmitHelpers } from '../ui/TripForm';
 
 export function CreateTripPage() {
@@ -23,14 +23,7 @@ export function CreateTripPage() {
       allowNextNavigation();
       navigate(ROUTES.tripDetails(created.id));
     } catch (error) {
-      const parsed = readApiError(error);
-      if (
-        parsed.kind === 'api' &&
-        (parsed.code === 'TRAVELER_REVIEW_STALE' || parsed.status === 404) &&
-        payload.travelers?.some((item) => 'reuse' in item)
-      ) {
-        throw error;
-      }
+      if (isTravelerReviewRecoverable(error, payload)) throw error;
       setSubmitError(getTripSaveErrorMessage(error));
     }
   }

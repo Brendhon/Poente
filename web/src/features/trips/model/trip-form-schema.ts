@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import type { TripCountryDto, TripDto, TripMutationPayload } from '../api/trips-api';
+import { readApiError } from '@/shared/api/error-reader';
+import type {
+  CreateTripPayload,
+  DraftTraveler,
+  TripCountryDto,
+  TripDto,
+  TripMutationPayload,
+} from '../api/trips-api';
 import { findCountryByCode, isValidCountryCode } from './countries';
 import { parseIsoDate } from './trip-dates';
 
@@ -215,4 +222,61 @@ export function toTripMutationPayload(
       groupConstraints: trimmedConstraints.length > 0 ? trimmedConstraints : null,
     },
   };
+}
+
+export function toTripFormPayload({
+  values,
+  country,
+  defaultCurrencyDirty,
+  mode,
+  countIsDirty,
+  roster,
+}: {
+  values: TripFormValues;
+  country?: TripCountryDto;
+  defaultCurrencyDirty: boolean;
+  mode: 'create' | 'edit';
+  countIsDirty: boolean;
+  roster: readonly DraftTraveler[];
+}): CreateTripPayload {
+  const payload: CreateTripPayload = toTripMutationPayload(values, country);
+  if (defaultCurrencyDirty) payload.defaultCurrency = values.defaultCurrency;
+  if (mode === 'edit' && countIsDirty) {
+    payload.profile.manualTravelerCount = Number(values.travelerCount);
+  }
+  if (mode === 'create' && roster.length) {
+    payload.travelers = roster.map(
+      ({
+        reuse,
+        name,
+        ageGroup,
+        notes,
+        preferredPace,
+        mobilityAccessibility,
+        travelInterests,
+        saveForFuture,
+      }) =>
+        reuse
+          ? { reuse }
+          : {
+              name,
+              ageGroup,
+              notes,
+              preferredPace,
+              mobilityAccessibility,
+              travelInterests,
+              saveForFuture,
+            },
+    );
+  }
+  return payload;
+}
+
+export function isTravelerReviewRecoverable(cause: unknown, payload: CreateTripPayload): boolean {
+  const error = readApiError(cause);
+  return (
+    error.kind === 'api' &&
+    (error.code === 'TRAVELER_REVIEW_STALE' || error.status === 404) &&
+    (payload.travelers?.some((item) => 'reuse' in item) ?? false)
+  );
 }
