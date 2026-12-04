@@ -746,6 +746,11 @@ public class AtlasActions {
                     if (patch.has("status")) {
                         patch.put("status", ActivityStatus.fromWire(patch.path("status").asString("")).name());
                     }
+                    if (c.action() == Capability.createActivity
+                            && patch.has("startDate")
+                            && !patch.has("endDate")) {
+                        patch.set("endDate", patch.get("startDate"));
+                    }
                     var v =
                             json.treeToValue(
                                     merge(before, patch, ActivityDetails.class),

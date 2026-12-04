@@ -123,6 +123,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                 """));
 
         assertThat(preview.after().at("/place/placeId").asString()).isEqualTo("hotel-barra");
+        assertThat(preview.after().path("endDate").asString()).isEqualTo("2027-03-12");
         assertThat(preview.after().at("/place/rating").asDouble()).isEqualTo(4.3);
         assertThat(preview.after().at("/place/priceRange/startPrice/currencyCode").asString())
                 .isEqualTo("BRL");
@@ -143,17 +144,20 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         var stranger = user();
         placed(stranger, trip(stranger, "Recife alheio", "BR", "Recife"), "cafe-alheio", "Café Alheio");
 
-        var preview =
-                actions.preview(
-                        principal(),
-                        current,
-                        command(
-                                "createActivity",
-                                """
-                                {"title":"Café","type":"FOOD","startDate":"2027-03-10","endDate":"2027-03-10","placeId":"cafe-anterior"}
-                                """));
+        var card = offer(store.create(owner.id(), current).id(), """
+                [{"action":"createActivity","args":{"title":"Café","type":"FOOD","startDate":"2027-03-10","startTime":"09:00","placeId":"cafe-anterior"}}]
+                """);
+        var item = card.items().getFirst();
+        var preview = item.preview();
         assertThat(preview.after().at("/place/placeId").asString()).isEqualTo("cafe-anterior");
         assertThat(preview.after().at("/place/openingHoursAsOf").isMissingNode()).isFalse();
+        assertThat(preview.after().path("endDate").asString()).isEqualTo("2027-03-10");
+        assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems()).isEmpty();
+        assertThat(proposals.decide(principal(), card.id(), decision(card, "confirm", item), false).stale())
+                .isFalse();
+        assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems())
+                .extracting(scheduled -> scheduled.activity().endDate())
+                .containsExactly(DAY);
 
         assertThatThrownBy(
                         () ->
