@@ -3,18 +3,14 @@ import {
   AlertTriangle,
   Calendar,
   Clock,
-  ExternalLink,
   Loader2,
-  MapPin,
   Pencil,
-  Phone,
   Sparkles,
-  Star,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
@@ -28,18 +24,10 @@ import {
   StateFeedback,
 } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
-import {
-  useActivityQuery,
-  useDeleteActivityMutation,
-  useEnrichActivityPlaceMutation,
-} from '../hooks/useActivitiesQueries';
+import { useActivityPlaceEnrichment } from '../hooks/useActivityPlaceEnrichment';
+import { useActivityQuery, useDeleteActivityMutation } from '../hooks/useActivitiesQueries';
 import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
-import {
-  formatActivityTimeRange,
-  formatPlacePriceLevel,
-  toSafeExternalHref,
-  formatHistoricalHoursNote,
-} from '../model/itinerary-formatters';
+import { formatActivityTimeRange } from '../model/itinerary-formatters';
 import { formatTripDateRange } from '../model/trip-dates';
 import {
   getActivityDeleteErrorMessage,
@@ -48,7 +36,8 @@ import {
 } from '../model/trip-errors';
 import { ActivityStatusBadge } from './ActivityStatus';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
-import { PlacePhotoCarousel } from './PlacePhotoCarousel';
+import { DetailTile } from './DetailTile';
+import { PlaceDetailsCard } from './PlaceDetailsCard';
 
 export interface ActivityDetailSheetProps {
   tripId: string;
@@ -70,9 +59,6 @@ export function ActivityDetailSheet({
   const [params] = useSearchParams();
   const isOpen = Boolean(activityId);
   const deleteMutation = useDeleteActivityMutation(tripId);
-  const enrichMutation = useEnrichActivityPlaceMutation(tripId, activityId ?? '');
-  const { mutate: enrichPlace, isPending: isEnrichingPlace } = enrichMutation;
-  const attemptedEnrichRef = useRef<string | null>(null);
   const activityQuery = useActivityQuery(
     tripId,
     activityId ?? undefined,
@@ -84,20 +70,7 @@ export function ActivityDetailSheet({
 
   const activity = activityQuery.data ?? initialActivity;
 
-  useEffect(() => {
-    if (
-      !isOpen ||
-      !activity ||
-      activity.place !== null ||
-      !activity.canEnrichPlace ||
-      isEnrichingPlace ||
-      attemptedEnrichRef.current === activity.id
-    ) {
-      return;
-    }
-    attemptedEnrichRef.current = activity.id;
-    enrichPlace();
-  }, [activity, enrichPlace, isEnrichingPlace, isOpen]);
+  const { isEnrichingPlace } = useActivityPlaceEnrichment(tripId, activityId, activity, isOpen);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && !deleteMutation.isPending) {
@@ -126,10 +99,6 @@ export function ActivityDetailSheet({
   const category = activity ? getCategoryMeta(activity.type) : null;
   const subTypeLabel = activity ? getSubTypeLabel(activity.type, activity.subType) : null;
   const place = activity?.place ?? null;
-  const mapsHref = toSafeExternalHref(place?.googleMapsUri);
-  const historicalHoursNote = formatHistoricalHoursNote(place?.openingHoursAsOf);
-  const websiteHref = toSafeExternalHref(place?.websiteUri);
-  const priceLabel = place ? formatPlacePriceLevel(place.priceLevel, place.priceRange) : null;
   const isMissing = activityQuery.isError && isActivityMissingOrInvalidIdError(activityQuery.error);
   const cost =
     activity && activity.costAmount !== null && currency
@@ -242,45 +211,20 @@ export function ActivityDetailSheet({
                       cost ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
                     )}
                   >
-                    <div className="flex items-start gap-2.5">
-                      <Calendar
-                        className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-text-secondary">Datas</p>
-                        <p className="text-sm text-text-primary">
-                          {formatTripDateRange(activity.startDate, activity.endDate)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5">
-                      <Clock
-                        className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-text-secondary">Horário</p>
-                        <p className="text-sm text-text-primary">
-                          {formatActivityTimeRange(activity.startTime, activity.endTime)}
-                        </p>
-                      </div>
-                    </div>
-
+                    <DetailTile icon={Calendar} label="Datas">
+                      {formatTripDateRange(activity.startDate, activity.endDate)}
+                    </DetailTile>
+                    <DetailTile icon={Clock} label="Horário">
+                      {formatActivityTimeRange(activity.startTime, activity.endTime)}
+                    </DetailTile>
                     {cost ? (
-                      <div className="flex items-start gap-2.5">
-                        <Wallet
-                          className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-text-secondary">Custo estimado</p>
-                          <p className="text-sm font-medium tabular-nums text-text-primary">
-                            {cost}
-                          </p>
-                        </div>
-                      </div>
+                      <DetailTile
+                        icon={Wallet}
+                        label="Custo estimado"
+                        valueClassName="font-medium tabular-nums"
+                      >
+                        {cost}
+                      </DetailTile>
                     ) : null}
                   </div>
 
@@ -297,108 +241,7 @@ export function ActivityDetailSheet({
                     </div>
                   ) : null}
 
-                  {place ? (
-                    <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-elevated/60 p-4">
-                      <PlacePhotoCarousel
-                        key={place.placeId}
-                        placeId={place.placeId}
-                        placeName={place.displayName}
-                      />
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1">
-                          <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                            Local vinculado
-                          </p>
-                          <h3 className="wrap-anywhere text-base font-semibold text-text-primary">
-                            {place.displayName}
-                          </h3>
-                        </div>
-
-                        {place.rating !== null ? (
-                          <Badge variant="accent" size="sm">
-                            <Star className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
-                            <span>
-                              {place.rating.toFixed(1)}
-                              {place.userRatingCount !== null
-                                ? ` (${place.userRatingCount.toLocaleString('pt-BR')})`
-                                : ''}
-                            </span>
-                          </Badge>
-                        ) : null}
-                      </div>
-
-                      {place.formattedAddress ? (
-                        <p className="flex min-w-0 items-start gap-2 text-sm text-text-secondary">
-                          <MapPin
-                            className="mt-0.5 h-4 w-4 shrink-0 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          <span className="wrap-anywhere">{place.formattedAddress}</span>
-                        </p>
-                      ) : null}
-
-                      {priceLabel ? (
-                        <p className="text-xs text-text-secondary">
-                          Faixa de preço: <span className="text-text-primary">{priceLabel}</span>
-                        </p>
-                      ) : null}
-
-                      {place.internationalPhoneNumber ? (
-                        <p className="flex items-center gap-2 text-xs text-text-secondary">
-                          <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>{place.internationalPhoneNumber}</span>
-                        </p>
-                      ) : null}
-
-                      {place.weekdayDescriptions.length > 0 ? (
-                        <div className="space-y-1 border-t border-border-subtle pt-3">
-                          <p className="text-xs font-medium text-text-secondary">
-                            Horário de funcionamento
-                          </p>
-                          {historicalHoursNote ? (
-                            <p className="text-xs text-warning">{historicalHoursNote}</p>
-                          ) : null}
-                          <ul className="space-y-0.5 text-xs text-text-secondary">
-                            {place.weekdayDescriptions.map((line) => (
-                              <li key={line} className="wrap-anywhere">
-                                {line}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-
-                      {mapsHref || websiteHref ? (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {mapsHref ? (
-                            <a
-                              href={mapsHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                            >
-                              <span>Abrir no Google Maps</span>
-                              <span className="sr-only"> (abre em nova aba)</span>
-                              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            </a>
-                          ) : null}
-
-                          {websiteHref ? (
-                            <a
-                              href={websiteHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                            >
-                              <span>Site oficial</span>
-                              <span className="sr-only"> (abre em nova aba)</span>
-                              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            </a>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+                  {place ? <PlaceDetailsCard place={place} /> : null}
                   {activity.notes ? (
                     <div className="space-y-1.5">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
