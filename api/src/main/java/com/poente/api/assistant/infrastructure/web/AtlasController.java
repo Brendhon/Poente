@@ -246,11 +246,11 @@ public class AtlasController {
                     "done",
                     Map.of("id", turn.id(), "text", answer.text(), "blocks", answer.blocks()));
         } catch (RuntimeException failure) {
+            // History and replay can recover the completed turn after a delivery failure.
             log.warn(
                     "Atlas done event failed turn={} error={}",
                     turn.id(),
                     failure.getClass().getSimpleName());
-            stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
         }
     }
 

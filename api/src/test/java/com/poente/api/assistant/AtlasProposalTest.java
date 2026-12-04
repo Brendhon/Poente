@@ -313,6 +313,106 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void multiPickIgnoresAnUnselectedSinglePickBlock() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var previous = turn(c, "Quais são as opções?");
+        proposals.complete(
+                principal(),
+                c,
+                previous.id(),
+                "Escolha os locais.",
+                List.of(
+                        json.readTree(
+                                """
+                                {"type":"options","mode":"multi","options":[
+                                  {"placeId":"park","displayName":"Parque"},
+                                  {"placeId":"museum","displayName":"Museu"}
+                                ]}
+                                """),
+                        json.readTree(
+                                """
+                                {"type":"question","mode":"single","choices":[{"id":"1","label":"A pé"}]}
+                                """)),
+                List.of());
+        replyWith().thenReturn("Anotado.");
+
+        var response = sendPick(c, previous.id(), "museum", "park");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(store.history(owner.id(), c, 0, 1).items().getFirst().question())
+                .isEqualTo("Escolha do turno " + previous.id() + " [museum, park]: Museu, Parque");
+    }
+
+    @Test
+    void choiceRejectsAnIdOfferedByTwoBlocks() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var previous = turn(c, "Quais são as opções?");
+        proposals.complete(
+                principal(),
+                c,
+                previous.id(),
+                "Escolha uma opção.",
+                List.of(
+                        json.readTree(
+                                """
+                                {"type":"question","mode":"multi","choices":[{"id":"1","label":"A pé"}]}
+                                """),
+                        json.readTree(
+                                """
+                                {"type":"options","mode":"multi","options":[{"placeId":"1","displayName":"Parque"}]}
+                                """)),
+                List.of());
+        replyWith().thenReturn("Anotado.");
+
+        var response = sendPick(c, previous.id(), "1");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).path("code").asString())
+                .isEqualTo("VALIDATION_ERROR");
+    }
+
+    @Test
+    void choiceRejectsIdsFromDifferentBlocks() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var previous = turn(c, "Quais são as opções?");
+        proposals.complete(
+                principal(),
+                c,
+                previous.id(),
+                "Escolha uma opção.",
+                List.of(
+                        json.readTree(
+                                """
+                                {"type":"question","mode":"multi","choices":[{"id":"1","label":"A pé"}]}
+                                """),
+                        json.readTree(
+                                """
+                                {"type":"options","mode":"multi","options":[{"placeId":"park","displayName":"Parque"}]}
+                                """)),
+                List.of());
+        replyWith().thenReturn("Anotado.");
+
+        var response = sendPick(c, previous.id(), "1", "park");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(response.body()).path("code").asString())
+                .isEqualTo("VALIDATION_ERROR");
+    }
+
+    private HttpResponse<String> sendPick(UUID conversation, long turnId, String... ids)
+            throws Exception {
+        var body =
+                Map.of(
+                        "clientMessageId", UUID.randomUUID(),
+                        "choice", Map.of("turnId", turnId, "ids", List.of(ids)));
+        var pick =
+                request("/" + conversation + "/messages")
+                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                        .build();
+        return client.send(pick, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
     void aReplyBlockOfAnUnknownTypeIsNeverStored() {
         var c = store.create(owner.id(), null).id();
         var turn = turn(c, "Olá");
