@@ -26,7 +26,7 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Pins the bytes Atlas sends to the model: planner policies, the chat's context message, every
+ * Pins the bytes Atlas sends to the model: policies, the chat's context message, every
  * read result, the corrections and the choice message. Refactors keep these files unchanged;
  * a change here needs the Atlas live evaluation.
  */
@@ -55,9 +55,14 @@ class AtlasBytesTest extends AtlasTestSupport {
                 .thenReturn(new Classification(Intent.ITINERARY_ADVICE, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(DAY.toString()));
         planAt(PlanningStage.GENERAL).thenReturn(textStep());
+        clearInvocations(provider);
         reply(c, turn(c, "O que cabe no dia?"), ignored -> {});
         Golden.assertMatches(
                 "policy-itinerary-lookup.txt", policyAt(PlanningStage.ITINERARY_LOOKUP));
+        var replyPolicy = ArgumentCaptor.forClass(String.class);
+        verify(provider).streamReply(
+                eq(AiProvider.Operation.REPLY), replyPolicy.capture(), anyList(), anyInt(), any());
+        Golden.assertMatches("reply-policy-trip.txt", replyPolicy.getValue());
 
         when(provider.classify(anyList()))
                 .thenReturn(new Classification(Intent.DESTINATION_INFO, false));
