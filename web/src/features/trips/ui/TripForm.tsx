@@ -45,8 +45,8 @@ import {
 import { hasTripProfileData } from '../model/trip-profile-options';
 import { CountryCombobox } from './CountryCombobox';
 import { DestinationsField } from './DestinationsField';
+import { DraftTravelerRoster } from './DraftTravelerRoster';
 import { TripProfileSection } from './TripProfileSection';
-import { TravelerRoster } from './TravelerRoster';
 
 export interface TripFormSubmitHelpers {
   allowNextNavigation: () => void;
@@ -434,7 +434,7 @@ export function TripForm({
           </p>
         )}
         {mode === 'create' ? (
-          <TravelerRoster
+          <DraftTravelerRoster
             travelers={roster}
             manualCount={unnamedCount}
             disabled={isSubmitting}
