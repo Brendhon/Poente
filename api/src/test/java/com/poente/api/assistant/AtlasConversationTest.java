@@ -27,6 +27,8 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +40,67 @@ import tools.jackson.databind.*;
 
 /** Chat streaming, replay, compaction, conversation isolation and account cascade. */
 class AtlasConversationTest extends AtlasTestSupport {
+    @ParameterizedTest
+    @CsvSource({"options,Peskesi", "text,Salvei a alteração", "failure,Não consegui concluir", "null,Não consegui concluir"})
+    void closingDecisionStreamsOneReadOnlyReplyAndReplaysIt(String outcome, String expected) throws Exception {
+        UUID conversation = store.create(owner.id(), null).id();
+        proposeTrip(conversation);
+        var card = offer(conversation, """
+                [{"action":"createActivity","args":{"title":"Cafe Avissinia","type":"FOOD","startDate":"2027-03-10","endDate":"2027-03-10"}},
+                 {"action":"createActivity","args":{"title":"Maiandros","type":"FOOD","startDate":"2027-03-11","endDate":"2027-03-11"}}]
+                """);
+        var partial = decision(card, "confirm", card.items().getFirst());
+        var accepted = (Card) decisions.decide(principal(), card.id(), partial, false).result();
+        assertThat(continueAfter(conversation, partial.decisionId()).statusCode()).isEqualTo(409);
+        var closing = decision(accepted, "reject", accepted.items().getLast());
+        decisions.decide(principal(), card.id(), closing, false);
+
+        when(places.searchText(any(), any())).thenReturn(List.of(new PlaceSearchResult("heraklion-1", "Peskesi", "Heraklion")));
+        planAnyStage().thenReturn(
+                step("""
+                        {"type":"read","action":"placesText","args":{"textQuery":"restaurantes tradicionais em Heraklion"}}
+                        """),
+                step(outcome.equals("text") ? "{\"type\":\"text\"}" : """
+                        {"type":"options","mode":"multi","text":"Em Heraklion, veja esta opção.","ids":["heraklion-1"]}
+                        """));
+        when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(call -> switch (outcome) {
+                    case "failure" -> throw new IllegalStateException("Unexpected generation failure");
+                    case "null" -> null;
+                    default -> throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                });
+        clearInvocations(provider, places);
+
+        UUID other = store.create(user().id(), null).id();
+        assertThat(continueAfter(other, closing.decisionId()).statusCode()).isEqualTo(404);
+        var manual = store.reserve(owner.id(), conversation, UUID.randomUUID(), "Minha pergunta");
+        assertThat(continueAfter(conversation, closing.decisionId()).statusCode()).isEqualTo(409);
+        store.finish(manual.turn().id(), "Resposta à minha pergunta");
+
+        var response = continueAfter(conversation, closing.decisionId());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("event: done", "Salvei a alteração", expected)
+                .doesNotContain("Não consegui trazer opções de lugares");
+        var replay = continueAfter(conversation, closing.decisionId());
+        assertThat(replay.body()).contains("event: done", expected).doesNotContain("event: delta");
+        verify(places).searchText(any(), any());
+        verify(provider, times(2)).plan(anyString(), anyList(), argThat(caps -> caps.stream()
+                .allMatch(AtlasActions.Capability::readOnly)), anyBoolean(), eq(PlanningStage.GENERAL));
+        assertThat(store.history(owner.id(), conversation, 0, 20).items())
+                .filteredOn(turn -> turn.clientMessageId().equals(closing.decisionId()))
+                .singleElement().satisfies(turn -> {
+                    assertThat(turn.question()).isEmpty();
+                    assertThat(turn.answer()).contains("Salvei a alteração");
+                });
+    }
+
+    private HttpResponse<String> continueAfter(UUID conversation, UUID decisionId) throws Exception {
+        var req = request("/" + conversation + "/messages").header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"afterDecisionId\":\"" + decisionId + "\"}"))
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
     @Test
     void manualCompactionIsExclusiveAndFailureKeepsHistory() throws Exception {
         UUID id = store.create(owner.id(), null).id();
@@ -315,7 +378,7 @@ class AtlasConversationTest extends AtlasTestSupport {
                 .writeValueAsString(
                         argThat(value -> value instanceof Map<?, ?> map && map.containsKey("blocks")));
         var controller = new AtlasController(store, chat, eventJson, proposals, null, null, provider);
-        var request = new AtlasController.Send(UUID.randomUUID(), "Planejar Recife", null, null, null);
+        var request = new AtlasController.Send(UUID.randomUUID(), "Planejar Recife", null, null, null, null);
         var first = new MockHttpServletResponse();
 
         controller.send(principal(), id, request, first);

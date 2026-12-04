@@ -8,6 +8,7 @@ import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
+import com.poente.api.assistant.application.port.ProposalRepository.Card;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -61,11 +62,12 @@ public class AtlasController {
 
     /** {@code mode} is fast (default) or deep; deep runs as fast when it has no models. */
     public record Send(
-            @NotNull UUID clientMessageId,
+            UUID clientMessageId,
             @Size(max = 4000) String text,
             @Valid Choice choice,
             AtlasSnapshot.Focus focus,
-            @Pattern(regexp = "fast|deep") String mode) {}
+            @Pattern(regexp = "fast|deep") String mode,
+            UUID afterDecisionId) {}
 
     public record Modes(List<String> modes) {}
 
@@ -160,14 +162,17 @@ public class AtlasController {
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
                     and done contains id, persisted text and typed blocks (question, options, proposal, sources).
-                    status reports work before text streams: step (memory, understanding, thinking, trip, places, web, writing)
+                    status reports work while a reply is being prepared: step (memory, understanding, thinking, trip, places, web, writing)
                     and an optional detail with the search it runs; clients ignore unknown steps.
                     An optional mode (fast or deep) picks the models for the turn; see GET /modes.
                     A sources block lists the pages a web search cited; its searchSuggestions HTML comes only in a live done.
                     error carries ATLAS_GENERATION_FAILED.
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
-                    Retry a failed turn explicitly with a new clientMessageId. An optional focus {date, activityId}
+                    Retry a failed traveler turn explicitly with a new clientMessageId. An optional focus {date, activityId}
                     names the trip day or activity the traveler asked from; it is live context for that turn only.
+                    Instead of clientMessageId, text, choice, and focus, send afterDecisionId for a
+                    successful closing decision of an owned proposal. Its id is the replay key for
+                    a read-only Atlas reply with no traveler message.
                     Before streaming, invalid input
                     returns 400, unknown or foreign resources 404, and conflicting operations 409.
                     """)
@@ -177,15 +182,24 @@ public class AtlasController {
             @Valid @RequestBody Send send,
             HttpServletResponse response)
             throws IOException {
-        var message =
-                chat.travelerMessage(
-                        principal.userId(),
-                        id,
-                        send.text(),
-                        send.choice() == null
-                                ? null
-                                : new AtlasChat.Choice(send.choice().turnId(), send.choice().ids()));
-        var reservation = store.reserve(principal.userId(), id, send.clientMessageId(), message.text());
+        var owner = principal.userId();
+        UUID key;
+        AtlasChat.TravelerMessage message;
+        Card receipt;
+        if (send.afterDecisionId() == null) {
+            key = send.clientMessageId();
+            if (key == null) throw new IllegalArgumentException();
+            receipt = null;
+            message = chat.travelerMessage(owner, id, send.text(), send.choice() == null
+                    ? null : new AtlasChat.Choice(send.choice().turnId(), send.choice().ids()));
+        } else {
+            if (send.clientMessageId() != null || send.text() != null || send.choice() != null || send.focus() != null)
+                throw new IllegalArgumentException();
+            key = send.afterDecisionId();
+            receipt = chat.continuationReceipt(owner, id, key);
+            message = new AtlasChat.TravelerMessage("", null);
+        }
+        var reservation = store.reserve(owner, id, key, message.text());
         // Only a new turn reads the focus; a replay answers from what was stored.
         if (reservation.fresh() && send.focus() != null) {
             try {
@@ -232,7 +246,8 @@ public class AtlasController {
                                             message.singleChoiceId(),
                                             send.focus(),
                                             stream::delta,
-                                            stream::status));
+                                            stream::status,
+                                            receipt));
         } catch (RuntimeException failure) {
             // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));

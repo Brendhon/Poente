@@ -1,6 +1,8 @@
 package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.port.*;
+import com.poente.api.assistant.application.port.ProposalRepository.Card;
+import com.poente.api.assistant.application.port.ProposalRepository.Item;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.TripCalendar;
@@ -105,8 +107,10 @@ public class AtlasChat {
         }
         if (cut == 0) return memory;
         var data = new StringBuilder(memory.compactedSummary());
-        for (var t : turns.subList(0, cut))
-            data.append("\nViajante: ").append(t.question()).append("\nAtlas: ").append(t.answer());
+        for (var t : turns.subList(0, cut)) {
+            if (!t.question().isEmpty()) data.append("\nViajante: ").append(t.question());
+            data.append("\nAtlas: ").append(t.answer());
+        }
         long until = turns.get(cut - 1).id();
         UUID lease = UUID.randomUUID();
         if (!store.claimCompaction(owner, id, memory.compactedUntilMessageId(), lease, manual)) {
@@ -195,6 +199,17 @@ public class AtlasChat {
 
     public record Reply(String text, List<JsonNode> blocks) {}
 
+    public Card continuationReceipt(UUID owner, UUID conversation, UUID decisionId) {
+        var card = proposals.decisionCard(owner, conversation, decisionId)
+                .orElseThrow(() -> new ConversationFailure(ConversationFailure.Reason.NOT_FOUND));
+        if (store.owned(owner, conversation, false).archived()
+                || card.items().stream().anyMatch(item -> Item.PENDING.equals(item.status()))
+                || card.items().stream().noneMatch(item -> Item.CONFIRMED.equals(item.status()))
+                || card.items().stream().anyMatch(item -> item.tripId() != null))
+            throw new ConversationFailure(ConversationFailure.Reason.CONFLICT);
+        return card;
+    }
+
     public Reply reply(
             AuthPrincipal principal,
             UUID id,
@@ -213,8 +228,28 @@ public class AtlasChat {
             AtlasSnapshot.Focus focus,
             Consumer<String> delta,
             AtlasProgress progress) {
+        return reply(principal, id, turn, singleChoiceId, focus, delta, progress, null);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            String singleChoiceId,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta,
+            AtlasProgress progress,
+            Card receipt) {
         UUID owner = principal.userId();
         meter.start();
+        var saved = receipt == null ? List.<Item>of() : receipt.items().stream()
+                .filter(item -> Item.CONFIRMED.equals(item.status())).toList();
+        String acknowledgement = saved.size() == 1 ? "Salvei a alteração." : "Salvei as " + saved.size() + " alterações.";
+        var streamed = new StringBuilder();
+        Consumer<String> publish = receipt == null ? delta : chunk -> {
+            streamed.append(chunk);
+            delta.accept(chunk);
+        };
         try {
             if (AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId)) {
                 String answer = "Tudo bem. Podemos planejar as atividades quando você quiser.";
@@ -223,11 +258,12 @@ public class AtlasChat {
                 return new Reply(answer, blocks);
             }
             var conversation = store.owned(owner, id, false);
+            if (receipt != null) publish.accept(acknowledgement);
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
             for (var t : store.latest(id, memory.compactedUntilMessageId(), maxTurns)) {
-                messages.add(message(AssistantMessage.Role.USER, t.question()));
+                if (!t.question().isEmpty()) messages.add(message(AssistantMessage.Role.USER, t.question()));
                 messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));
             }
             var question = new StringBuilder("Dados atuais:\n").append(today()).append(context);
@@ -236,30 +272,53 @@ public class AtlasChat {
                 question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
             if (AtlasPlanner.PLAN_ACTIVITIES_ID.equals(singleChoiceId))
                 question.append(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES);
-            question.append(AtlasPlanner.TRAVELER_MESSAGE);
-            messages.add(
-                    message(
-                            AssistantMessage.Role.USER,
-                            question.append(turn.question()).toString()));
-            var plan = planner.plan(principal, conversation.tripId(), messages, progress);
-            String answer = plan.answer();
-            var cards = optionsBlock(plan.blocks());
-            String instruction =
-                    AtlasPrompts.REPLY
-                            + " "
-                            + (conversation.tripId() == null
-                                    ? AtlasPrompts.REPLY_DASHBOARD
-                                    : AtlasPrompts.REPLY_TRIP)
-                            + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS);
-            if (plan.followUp()) answer = followUp(instruction, messages, answer, delta, progress);
-            else if (answer != null) delta.accept(answer);
-            else if (cards != null)
-                answer = optionsReply(instruction, messages, cards, delta, progress);
+            if (receipt == null) question.append(AtlasPlanner.TRAVELER_MESSAGE).append(turn.question());
             else {
-                progress.report(AtlasProgress.Step.WRITING, null);
-                answer =
-                        ai.streamReply(
-                                AiProvider.Operation.REPLY, instruction, messages, 4096, delta);
+                question.append("Alterações confirmadas:\n");
+                for (var item : saved) {
+                    var preview = item.preview();
+                    var details = preview.after() == null ? preview.before() : preview.after();
+                    question.append(preview.command().action()).append(' ').append(details).append('\n');
+                }
+            }
+            messages.add(message(AssistantMessage.Role.USER, question.toString()));
+            AtlasPlanner.Result plan;
+            String answer;
+            try {
+                plan = planner.plan(principal, conversation.tripId(), messages, progress, receipt != null);
+                answer = plan.answer();
+                var cards = optionsBlock(plan.blocks());
+                String instruction =
+                        AtlasPrompts.REPLY
+                                + " "
+                                + (conversation.tripId() == null
+                                        ? AtlasPrompts.REPLY_DASHBOARD
+                                        : AtlasPrompts.REPLY_TRIP)
+                                + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS)
+                                + (receipt == null ? "" : " " + AtlasPrompts.AFTER_DECISION);
+                if (answer == null || !answer.isBlank()) {
+                    if (receipt != null) publish.accept("\n\n");
+                    if (plan.followUp()) answer = followUp(instruction, messages, answer, publish, progress);
+                    else if (answer != null) publish.accept(answer);
+                    else if (cards != null)
+                        answer = optionsReply(instruction, messages, cards, publish, progress);
+                    else {
+                        progress.report(AtlasProgress.Step.WRITING, null);
+                        answer = ai.streamReply(AiProvider.Operation.REPLY, instruction, messages, 4096, publish);
+                    }
+                }
+                if (receipt != null) {
+                    if (answer == null)
+                        throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                    answer = answer.isBlank() ? acknowledgement : acknowledgement + "\n\n" + answer;
+                }
+            } catch (RuntimeException failure) {
+                if (receipt == null) throw failure;
+                log.warn("Atlas continuation generation failed turn={} error={}", turn.id(), failure.getClass().getSimpleName());
+                String fallback = "Não consegui concluir a próxima consulta agora. Você pode seguir com outra pergunta.";
+                delta.accept(streamed.toString().endsWith("\n\n") ? fallback : "\n\n" + fallback);
+                answer = streamed.toString().stripTrailing() + "\n\n" + fallback;
+                plan = new AtlasPlanner.Result(List.of(), List.of(), answer);
             }
             return new Reply(
                     answer,

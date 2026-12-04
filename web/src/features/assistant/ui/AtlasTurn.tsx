@@ -37,6 +37,7 @@ export interface AtlasReplyProps {
   streaming?: boolean;
   /** What the server reported it is doing while no text has streamed yet. */
   progress?: AtlasProgress;
+  showProgress?: boolean;
   /** Only the latest reply's question and options still accept an answer. */
   interactive: boolean;
   /** An archived conversation: proposals show their final state and take no decision. */
@@ -46,6 +47,7 @@ export interface AtlasReplyProps {
   onAnswer: (draft: AtlasDraft) => void;
   onTripCreated?: (tripId: string) => void;
   onTripDeleted?: () => void;
+  onProposalClosed?: (decisionId: string) => void;
 }
 
 export function AtlasReply({
@@ -54,6 +56,7 @@ export function AtlasReply({
   blocks,
   streaming = false,
   progress,
+  showProgress,
   interactive,
   readOnly = false,
   conversationId,
@@ -61,6 +64,7 @@ export function AtlasReply({
   onAnswer,
   onTripCreated,
   onTripDeleted,
+  onProposalClosed,
 }: AtlasReplyProps) {
   return (
     <div className="space-y-3">
@@ -74,7 +78,8 @@ export function AtlasReply({
             />
           ) : null}
         </div>
-      ) : streaming ? (
+      ) : null}
+      {streaming && (!text || showProgress) ? (
         <p className="flex items-center gap-2 text-sm text-text-secondary">
           <span
             className="h-2 w-2 animate-pulse rounded-full bg-accent-text motion-reduce:animate-none"
@@ -87,7 +92,8 @@ export function AtlasReply({
         // Atlas often repeats its reply as the block's lead-in; show that sentence once.
         if (
           (block.type === 'question' || block.type === 'options') &&
-          block.text?.trim() === text?.trim()
+          block.text &&
+          (block.text.trim() === text?.trim() || text?.trim().endsWith(`\n\n${block.text.trim()}`))
         ) {
           block = { ...block, text: '' };
         }
@@ -122,6 +128,7 @@ export function AtlasReply({
                 readOnly={readOnly}
                 onTripCreated={onTripCreated}
                 onTripDeleted={onTripDeleted}
+                onProposalClosed={onProposalClosed}
               />
             );
           case 'sources':

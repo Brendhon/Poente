@@ -4,7 +4,8 @@ description: >-
   Perform an independent, read-only code and security review of Poente's working tree (git diff +
   untracked files) against module guidelines, ownership isolation, PostgreSQL/Flyway traps,
   frontend layer boundaries, acceptance criteria, and the maintainability of touched code, running
-  the client's native code review first when one exists. Use when asked to review changes, invoke the poente-review skill, or
+  the client's native code review first when one exists (or a read-only Claude worker inside
+  Orca). Use when asked to review changes, invoke the poente-review skill, or
   during ship-task.
 ---
 
@@ -34,11 +35,28 @@ which no generic reviewer knows.
      scope at `medium` effort unless the user names another level, and never at `max`/`ultra`
      unless the user explicitly asks — those are the costliest levels. Keep it read-only: no
      `--fix`, no `--comment`; fixes happen after the report, in the main session.
-   - **No native review:** when reviewing changes written in the same session and your client
-     supports read-only subagents, delegate the review with the diff/file list and the checklist
-     below so the reviewer has fresh eyes and cannot alter files (clean up the subagent once it
-     returns its final report if your client requires explicit termination). Otherwise perform a
-     strict read-only self-review pass against the same diff and checklist.
+   - **No native review, running inside Orca:** delegate the whole review to a Claude worker so it
+     runs Claude Code's native review with fresh eyes. Orca counts as available only when
+     `ORCA_CLI_COMMAND` is set and `"$ORCA_CLI_COMMAND" status --json` succeeds; otherwise skip
+     to the next bullet.
+     1. Record `git status --short --untracked-files=all` and `git diff HEAD | sha256sum`.
+     2. Write a spec file (outside the repository) that tells the worker to run this skill on the
+        same scope, edit nothing, never pass `--fix` or `--comment`, and put the complete pt-BR
+        report from section 3 in the `worker_done` body.
+     3. Load the `orchestration` skill and start one worker:
+        `"$ORCA_CLI_COMMAND" orchestration worker-start --environment local --worktree current
+        --agent claude --spec-file <spec>`. Never pass `--keep-open`: a finished worker closes
+        with its terminal. End your turn; Orca wakes you with the report.
+     4. Repeat step 1. If the status or hash differs, tell the user which files the reviewer
+        changed before anything else, since the worker shares this working tree and Orca does
+        not enforce read-only.
+     5. Treat the report as native findings and continue with the merge below. If the worker
+        fails to start or ends without a report, fall back to the next bullet and say so.
+   - **No native review, outside Orca:** when reviewing changes written in the same session and
+     your client supports read-only subagents, delegate the review with the diff/file list and
+     the checklist below so the reviewer has fresh eyes and cannot alter files (clean up the
+     subagent once it returns its final report if your client requires explicit termination).
+     Otherwise perform a strict read-only self-review pass against the same diff and checklist.
 2. **Poente checklist — always.** Even after a native review, check every touched area against the
    invariants below.
 3. **Merge.** Fold the native findings into the report in section 3: keep only findings you

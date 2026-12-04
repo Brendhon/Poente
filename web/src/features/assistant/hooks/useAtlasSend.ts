@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { isApiWakeupError } from '@/shared/api/api-readiness';
+import { StreamHttpError } from '@/shared/api/sse-stream';
 import { useApiReadiness } from '@/shared/providers';
 import { startConversation } from '../api/atlas-api';
 import { sendAtlasMessage } from '../api/atlas-stream';
@@ -22,6 +23,7 @@ export interface AtlasDraft {
   /** A pick is sent alone: the stored message cannot tell a note from a label. */
   choice?: { turnId: number; ids: string[]; labels: string[] };
   focus?: AtlasFocus;
+  afterDecisionId?: string;
 }
 
 /** The turn being streamed, shown until it lands in the history cache. */
@@ -32,6 +34,7 @@ export interface LiveTurn {
   /** The latest step the server reported before text streams. */
   progress?: AtlasProgress;
   error?: string;
+  terminal?: boolean;
   draft: AtlasDraft;
 }
 
@@ -87,7 +90,8 @@ export function useAtlasSend(
   );
 
   async function send(draft: AtlasDraft, retriedAfterWakeup = false): Promise<void> {
-    if (!retriedAfterWakeup && live?.status === 'streaming') return;
+    if (!retriedAfterWakeup && abortRef.current) return;
+    if (draft.afterDecisionId && !conversation) return;
     const controller = new AbortController();
     abortRef.current = controller;
     const question = questionOf(draft);
@@ -121,13 +125,18 @@ export function useAtlasSend(
         });
         queryClient.setQueryData(atlasKeys.active(tripId), target);
       }
-      const body: AtlasSendBody = {
-        clientMessageId: crypto.randomUUID(),
-        ...(draft.text ? { text: draft.text } : {}),
-        ...(draft.choice ? { choice: { turnId: draft.choice.turnId, ids: draft.choice.ids } } : {}),
-        ...(draft.focus ? { focus: draft.focus } : {}),
-        mode,
-      };
+      const clientMessageId = draft.afterDecisionId ?? crypto.randomUUID();
+      const body: AtlasSendBody = draft.afterDecisionId
+        ? { afterDecisionId: draft.afterDecisionId, mode }
+        : {
+            clientMessageId,
+            ...(draft.text ? { text: draft.text } : {}),
+            ...(draft.choice
+              ? { choice: { turnId: draft.choice.turnId, ids: draft.choice.ids } }
+              : {}),
+            ...(draft.focus ? { focus: draft.focus } : {}),
+            mode,
+          };
       streamingIn.current = target.id;
       for await (const event of sendAtlasMessage(target.id, body, controller.signal)) {
         if (event.type === 'status') {
@@ -139,7 +148,7 @@ export function useAtlasSend(
         } else if (event.type === 'done') {
           const turn: AtlasTurn = {
             id: event.id,
-            clientMessageId: body.clientMessageId,
+            clientMessageId,
             question,
             answer: event.text,
             status: 'completed',
@@ -171,6 +180,15 @@ export function useAtlasSend(
       setLive(null);
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (
+        draft.afterDecisionId &&
+        error instanceof StreamHttpError &&
+        error.code === 'ATLAS_CONFLICT'
+      ) {
+        streamingIn.current = null;
+        setLive(null);
+        return;
+      }
       if (!retriedAfterWakeup && answer === '' && isApiWakeupError(error)) {
         streamingIn.current = null;
         const woke = await notifyPossiblySleeping();
@@ -195,24 +213,30 @@ export function useAtlasSend(
       }
       streamingIn.current = null;
       const code = (error as { atlasCode?: string }).atlasCode;
+      const terminal = Boolean(draft.afterDecisionId && code === 'ATLAS_GENERATION_FAILED');
       setLive((current) =>
         current
           ? {
               ...current,
               status: 'failed',
-              error: code
-                ? 'O Atlas não conseguiu responder agora. Tente novamente.'
-                : getAtlasErrorMessage(error),
+              terminal,
+              error: terminal
+                ? 'A alteração foi salva. O Atlas não conseguiu continuar a conversa agora.'
+                : code
+                  ? 'O Atlas não conseguiu responder agora. Tente novamente.'
+                  : getAtlasErrorMessage(error),
             }
           : current,
       );
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
   }
 
   return {
     live,
     send,
-    retry: () => (live ? send(live.draft) : undefined),
+    retry: () => (live && !live.terminal ? send(live.draft) : undefined),
     dismiss: () => setLive(null),
   };
 }

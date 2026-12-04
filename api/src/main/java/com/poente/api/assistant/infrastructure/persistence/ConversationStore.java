@@ -274,7 +274,7 @@ public class ConversationStore implements ConversationRepository {
                         "select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' and question<>'' order by id limit ?")
+                                + " status='completed' and (question<>'' or answer<>'') order by id limit ?")
                 .param(id)
                 .param(cursor)
                 .param(limit)
@@ -287,7 +287,8 @@ public class ConversationStore implements ConversationRepository {
                         "select * from (select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' and question<>'' order by id desc limit ?) t order by id")
+                                + " status='completed' and (question<>'' or answer<>'')"
+                                + " order by id desc limit ?) t order by id")
                 .param(id)
                 .param(cursor)
                 .param(limit)

@@ -230,6 +230,21 @@ public class ProposalStore implements ProposalRepository {
                 .update();
     }
 
+    public Optional<Card> decisionCard(UUID owner, UUID conversation, UUID decisionId) {
+        return db.sql(
+                        """
+                        select d.response::text from assistant_decisions d
+                        join assistant_proposals p on p.id=d.proposal_id
+                        join assistant_messages m on m.id=p.message_id
+                        join assistant_conversations c on c.id=m.conversation_id
+                        where d.owner_user_id=? and c.owner_user_id=? and c.id=? and d.decision_id=?
+                          and d.response->>'type'='proposal'
+                        """)
+                .params(owner, owner, conversation, decisionId)
+                .query((row, index) -> json.readValue(row.getString(1), Card.class))
+                .optional();
+    }
+
     public void saveCard(Card card, long message) {
         db.sql("update assistant_proposals set revision=?,items=?::jsonb where id=?")
                 .params(card.revision(), json.writeValueAsString(card.items()), card.id())

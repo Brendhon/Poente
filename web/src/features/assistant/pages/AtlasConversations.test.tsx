@@ -97,6 +97,93 @@ function changesOf(row: HTMLElement): Record<string, string | null | undefined> 
 }
 
 describe('Atlas conversations', () => {
+  it('continues once from the closing decision, with no traveler message', async () => {
+    const user = userEvent.setup();
+    let card: ProposalBlock = {
+      type: 'proposal',
+      id: 'athens',
+      revision: 1,
+      items: ['Cafe Avissinia', 'Maiandros'].map((title) => ({
+        id: title,
+        status: 'pending',
+        preview: { command: { action: 'createActivity' }, after: { title } },
+      })),
+    };
+    const calls = mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url.includes('/messages?'))
+        return [
+          200,
+          history([turn({ id: 1, question: 'Restaurantes em Atenas', blocks: [card] })]),
+        ];
+      if (call.url === '/assistant/proposals/athens/decisions') {
+        const { action, itemIds } = call.data as { action: string; itemIds: string[] };
+        card = {
+          ...card,
+          revision: card.revision + 1,
+          items: card.items.map((item) =>
+            itemIds.includes(item.id)
+              ? { ...item, status: action === 'confirm' ? 'confirmed' : 'rejected' }
+              : item,
+          ),
+        };
+        return [200, card];
+      }
+      throw new Error(`Unexpected request ${call.url}`);
+    });
+    const stream = controlledSse();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(sseResponse([['error', { code: 'ATLAS_GENERATION_FAILED' }]]))
+      .mockResolvedValueOnce(
+        sseResponse([['done', { id: 2, text: 'Resposta do Atlas', blocks: [] }]]),
+      )
+      .mockResolvedValueOnce(stream.response);
+    vi.stubGlobal('fetch', fetchMock);
+    renderRoutes(
+      [
+        {
+          path: '/',
+          element: <AtlasChat tripId={null} title="Atlas" starters={[]} layout="page" />,
+        },
+      ],
+      '/',
+    );
+
+    await user.click((await screen.findAllByRole('button', { name: 'Confirmar' }))[0]);
+    await screen.findByText('Confirmado');
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.type(input(), 'Minha outra pergunta{Enter}');
+    const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+    await user.click(screen.getByRole('button', { name: 'Recusar' }));
+    await screen.findByText('Recusado');
+    expect(retry).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(retry);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const closing = calls.filter((call) => call.method === 'POST').at(-1)?.data as {
+      decisionId: string;
+    };
+    expect(bodyOf(fetchMock, 2)).toEqual({ afterDecisionId: closing.decisionId, mode: 'fast' });
+
+    await act(async () => {
+      stream.emit('status', { step: 'places', detail: 'restaurantes em Heraklion' });
+      stream.emit('delta', { text: 'Salvei a alteração.' });
+    });
+    expect(await screen.findByText('Salvei a alteração.')).toBeVisible();
+    await act(async () => {
+      stream.emit('done', {
+        id: 3,
+        text: 'Salvei a alteração. Quer ver restaurantes em Heraklion?',
+        blocks: [],
+      });
+      stream.close();
+    });
+    expect(await screen.findByText(/Quer ver restaurantes em Heraklion/)).toBeVisible();
+    expect(screen.queryByText(closing.decisionId)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('plans a family trip from a starter to a confirmed draft, correcting it on the way', async () => {
     // The server's stored turns: each reply lands here, so history reads match what streamed.
     const server: AtlasTurn[] = [];
