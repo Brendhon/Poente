@@ -26,7 +26,6 @@ import tools.jackson.databind.json.JsonMapper;
 @EnableConfigurationProperties(GeminiRoutes.class)
 public class GeminiAdapter implements AiProvider {
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
-    private static final int SEARCH_SOURCES = 5;
     private static final int THINKING_TOKENS = 16384;
 
     private final Client client;
@@ -184,10 +183,7 @@ public class GeminiAdapter implements AiProvider {
         } finally {
             if (failure == null
                     && (finishReason != FinishReason.Known.STOP || answer.toString().isBlank()))
-                failure =
-                        finishReason == FinishReason.Known.MAX_TOKENS
-                                ? Failure.TRUNCATED
-                                : Failure.PROVIDER;
+                failure = unfinished(finishReason);
             logUsage(operation, route, start, usage, finishReason, "");
             record(operation, route, start, usage, 0, failure);
         }
@@ -247,11 +243,7 @@ public class GeminiAdapter implements AiProvider {
                             .flatMap(GroundingMetadata::webSearchQueries)
                             .map(List::size)
                             .orElse(0);
-            if (failure == null && text.isBlank())
-                failure =
-                        finishReason == FinishReason.Known.MAX_TOKENS
-                                ? Failure.TRUNCATED
-                                : Failure.PROVIDER;
+            if (failure == null && text.isBlank()) failure = unfinished(finishReason);
             var usage = response == null ? null : response.usageMetadata().orElse(null);
             logUsage(
                     Operation.SEARCH,
@@ -278,7 +270,7 @@ public class GeminiAdapter implements AiProvider {
                         .map(web -> new Source(web.title().orElse("").strip(), web.uri().orElse("")))
                         .filter(s -> !s.title().isBlank() && s.url().startsWith("https://"))
                         .filter(s -> titles.add(s.title()))
-                        .limit(SEARCH_SOURCES)
+                        .limit(AiProvider.SEARCH_SOURCES)
                         .toList();
         String suggestions =
                 grounding
@@ -286,6 +278,11 @@ public class GeminiAdapter implements AiProvider {
                         .flatMap(SearchEntryPoint::renderedContent)
                         .orElse("");
         return new Search(text, sources, suggestions);
+    }
+
+    /** Why a reply that did not finish cleanly failed: cut at the token budget, or anything else. */
+    private static Failure unfinished(FinishReason.Known finishReason) {
+        return finishReason == FinishReason.Known.MAX_TOKENS ? Failure.TRUNCATED : Failure.PROVIDER;
     }
 
     private static void think(GenerateContentConfig.Builder config, Route route) {

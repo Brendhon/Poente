@@ -60,6 +60,9 @@ public interface AiProvider {
     /** A cited page; {@code url} is the provider's https link, kept exactly as returned. */
     record Source(String title, String url) {}
 
+    /** The most distinct cited pages a search, and a turn's sources block, carry. */
+    int SEARCH_SOURCES = 5;
+
     /** Whether {@code mode} has its own models; an unsupported mode runs as FAST. */
     default boolean supports(AiMode mode) {
         return mode == AiMode.FAST;

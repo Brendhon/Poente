@@ -741,7 +741,7 @@ public class AtlasPlanner {
                 turn.searches.stream()
                         .flatMap(search -> search.sources().stream())
                         .filter(source -> titles.add(source.title()))
-                        .limit(5)
+                        .limit(AiProvider.SEARCH_SOURCES)
                         .toList();
         var suggestions =
                 turn.searches.stream()
