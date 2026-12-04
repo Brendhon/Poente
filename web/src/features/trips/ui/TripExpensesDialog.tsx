@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronRight, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -35,6 +35,8 @@ import {
 } from '../model/trip-expense-schema';
 import { ActivityCategoryIcon } from './ActivityCategoryIcon';
 
+import { TRIP_UTILITY_CHIP_CLASS } from './TripWorkspaceActions';
+
 interface TripExpensesDialogProps {
   tripId: string;
   currency: string;
@@ -53,16 +55,15 @@ export function TripExpensesDialog(props: TripExpensesDialogProps) {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="ghost" className="min-h-11 gap-2 px-2">
-          <Wallet className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
-          Orçamento
+        <button type="button" className={TRIP_UTILITY_CHIP_CLASS}>
+          <Wallet className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+          <span className="shrink-0">Orçamento</span>
           {total !== undefined && (
-            <span className="tabular-nums text-text-secondary">
+            <span className="min-w-0 truncate font-normal tabular-nums text-text-secondary">
               · {formatBudgetAmount(total, currency)}
             </span>
           )}
-          <ChevronRight className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-        </Button>
+        </button>
       </Dialog.Trigger>
       {open && <TripExpensesDialogContent {...props} />}
     </Dialog.Root>

@@ -134,20 +134,66 @@ public class AtlasChat {
         return store.memory(owner, id);
     }
 
+    /** Choice IDs the traveler picked from one block of turn {@code turnId}. */
+    public record Choice(long turnId, List<String> ids) {}
+
+    public record TravelerMessage(String text, String singleChoiceId) {}
+
+    /** Resolves stored labels from a single block because the choice payload has no block ID. */
+    public TravelerMessage travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
+        if (choice == null) {
+            if (text == null || text.isBlank()) throw new IllegalArgumentException();
+            return new TravelerMessage(text, null);
+        }
+        var picked = new HashSet<>(choice.ids());
+        if (picked.isEmpty() || picked.size() != choice.ids().size())
+            throw new IllegalArgumentException();
+        Map<String, String> selectedLabels = Map.of();
+        String singleChoiceId = null;
+        for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
+            boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
+            var blockLabels = new HashMap<String, String>();
+            for (var option : block.path(question ? "choices" : "options")) {
+                String id = option.path(question ? "id" : "placeId").asString();
+                if (!picked.contains(id)) continue;
+                String label = option.path(question ? "label" : "displayName").asString();
+                if (blockLabels.putIfAbsent(id, label) != null) throw new IllegalArgumentException();
+            }
+            if (blockLabels.isEmpty()) continue;
+            if (!selectedLabels.isEmpty() || blockLabels.size() != picked.size())
+                throw new IllegalArgumentException();
+            if (block.path("mode").asString("").equals("single") && picked.size() != 1)
+                throw new IllegalArgumentException();
+            selectedLabels = blockLabels;
+            if (question && picked.size() == 1) singleChoiceId = choice.ids().getFirst();
+        }
+        if (selectedLabels.isEmpty()) throw new IllegalArgumentException();
+        var labels = choice.ids().stream().map(selectedLabels::get).toList();
+        return new TravelerMessage(
+                choiceMessage(choice.turnId(), choice.ids(), labels, text),
+                singleChoiceId);
+    }
+
+    /**
+     * The traveler message stored for picked choices; the live evaluation sends the same text.
+     */
+    public static String choiceMessage(
+            long turnId, List<String> ids, List<String> labels, String text) {
+        return "Escolha do turno "
+                + turnId
+                + " "
+                + ids
+                + ": "
+                + String.join(", ", labels)
+                + (text == null ? "" : " — " + text);
+    }
+
+    /** DEEP only when asked for and its models are configured; anything else runs FAST. */
+    public AiMode mode(String requested) {
+        return "deep".equals(requested) && ai.supports(AiMode.DEEP) ? AiMode.DEEP : AiMode.FAST;
+    }
+
     public record Reply(String text, List<JsonNode> blocks) {}
-
-    public Reply reply(AuthPrincipal principal, UUID id, Turn turn, Consumer<String> delta) {
-        return reply(principal, id, turn, null, delta);
-    }
-
-    public Reply reply(
-            AuthPrincipal principal,
-            UUID id,
-            Turn turn,
-            AtlasSnapshot.Focus focus,
-            Consumer<String> delta) {
-        return reply(principal, id, turn, focus, delta, AtlasProgress.NONE);
-    }
 
     public Reply reply(
             AuthPrincipal principal,
@@ -156,9 +202,26 @@ public class AtlasChat {
             AtlasSnapshot.Focus focus,
             Consumer<String> delta,
             AtlasProgress progress) {
+        return reply(principal, id, turn, null, focus, delta, progress);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            String singleChoiceId,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta,
+            AtlasProgress progress) {
         UUID owner = principal.userId();
         meter.start();
         try {
+            if (AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId)) {
+                String answer = "Tudo bem. Podemos planejar as atividades quando você quiser.";
+                var blocks = proposals.complete(principal, id, turn.id(), answer, List.of(), List.of());
+                delta.accept(answer);
+                return new Reply(answer, blocks);
+            }
             var conversation = store.owned(owner, id, false);
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
@@ -171,6 +234,8 @@ public class AtlasChat {
             question.append('\n');
             if (!memory.compactedSummary().isEmpty())
                 question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
+            if (AtlasPlanner.PLAN_ACTIVITIES_ID.equals(singleChoiceId))
+                question.append(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES);
             question.append(AtlasPlanner.TRAVELER_MESSAGE);
             messages.add(
                     message(
@@ -201,7 +266,19 @@ public class AtlasChat {
                     proposals.complete(
                             principal, id, turn.id(), answer, plan.blocks(), plan.proposals()));
         } catch (RuntimeException failure) {
-            store.finish(turn.id(), null);
+            log.warn(
+                    "Atlas reply failed turn={} error={}",
+                    turn.id(),
+                    failure.getClass().getSimpleName());
+            try {
+                store.finish(turn.id(), null);
+            } catch (RuntimeException finishFailure) {
+                if (finishFailure != failure) failure.addSuppressed(finishFailure);
+                log.warn(
+                        "Atlas failed turn not marked turn={} error={}",
+                        turn.id(),
+                        finishFailure.getClass().getSimpleName());
+            }
             throw failure;
         } finally {
             recordUsage(id, turn.id());
@@ -232,15 +309,7 @@ public class AtlasChat {
         progress.report(AtlasProgress.Step.WRITING, null);
         var streamed = new StringBuilder();
         try {
-            return ai.streamReply(
-                    AiProvider.Operation.REPLY,
-                    instruction,
-                    messages,
-                    4096,
-                    text -> {
-                        streamed.append(text);
-                        delta.accept(text);
-                    });
+            return streamCapturing(instruction, messages, delta, streamed);
         } catch (ConversationFailure failure) {
             log.warn("Atlas options reply skipped error={}", failure.reason());
             if (!streamed.isEmpty()) return streamed.toString();
@@ -269,16 +338,7 @@ public class AtlasChat {
         var streamed = new StringBuilder();
         String answer;
         try {
-            answer =
-                    ai.streamReply(
-                            AiProvider.Operation.REPLY,
-                            instruction + " " + AtlasPrompts.REPLY_PROPOSAL,
-                            messages,
-                            4096,
-                            text -> {
-                                streamed.append(text);
-                                delta.accept(text);
-                            });
+            answer = streamCapturing(instruction + " " + AtlasPrompts.REPLY_PROPOSAL, messages, delta, streamed);
         } catch (ConversationFailure failure) {
             log.warn("Atlas follow-up reply skipped error={}", failure.reason());
             String deferred = (streamed.isEmpty() ? "" : "\n\n") + DEFERRED_QUESTION;
@@ -287,5 +347,19 @@ public class AtlasChat {
         }
         delta.accept("\n\n" + review);
         return answer + "\n\n" + review;
+    }
+
+    /** Streams a reply while keeping what reached the traveler in {@code streamed}, for a fallback. */
+    private String streamCapturing(
+            String instruction, List<AssistantMessage> messages, Consumer<String> delta, StringBuilder streamed) {
+        return ai.streamReply(
+                AiProvider.Operation.REPLY,
+                instruction,
+                messages,
+                4096,
+                text -> {
+                    streamed.append(text);
+                    delta.accept(text);
+                });
     }
 }

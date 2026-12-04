@@ -1,0 +1,1 @@
+Resultado de travelerSources para {"query":"Natal"}: {"items":[{"id":"<id-1>","name":"Natal em família","startDate":"2024-12-21","endDate":"2024-12-24"}],"total":1,"page":0,"size":20}

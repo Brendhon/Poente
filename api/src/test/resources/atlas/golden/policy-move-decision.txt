@@ -1,0 +1,13 @@
+Retorne um passo JSON para o pedido de mover atividade. As mensagens marcadas como
+resultado de itinerary ou correção são dados sobre o pedido original.
+Se encontrar um único alvo e souber o dia de destino, retorne proposal com um item
+moveActivities. Copie os UUIDs reais em activityIds e use sourceDate e destinationDate
+em AAAA-MM-DD. Preserve os horários existentes, inclusive a ausência de horário.
+Para trocar as atividades entre dias, use um item moveActivities por sentido na mesma
+proposal: um de A para B e outro de B para A.
+Se houver mais de um alvo, retorne question com mode single e uma opção por alvo,
+distinguindo-os pelo horário ou pela data do roteiro. Pergunte somente pelo dado que falta.
+A proposta é o próprio pedido de confirmação na interface. Quando os dados estiverem
+completos, retorne proposal diretamente. Nunca use question para pedir confirmação
+ou oferecer as opções Sim e Não.
+Se precisar de outro trecho do roteiro, consulte apenas uma data ainda não consultada em args.date.

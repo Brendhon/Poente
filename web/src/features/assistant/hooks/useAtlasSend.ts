@@ -42,7 +42,7 @@ function questionOf(draft: AtlasDraft): string {
   return `Escolha do turno ${turnId} [${ids.join(', ')}]: ${labels.join(', ')}`;
 }
 
-function prependTurn(data: HistoryData | undefined, turn: AtlasTurn): HistoryData {
+function mergeTurn(data: HistoryData | undefined, turn: AtlasTurn): HistoryData {
   if (!data) {
     return {
       pages: [{ items: [turn], total: 1, page: 0, size: 30, compactedUntilMessageId: 0 }],
@@ -50,8 +50,10 @@ function prependTurn(data: HistoryData | undefined, turn: AtlasTurn): HistoryDat
     };
   }
   const [first, ...rest] = data.pages;
-  const items = [turn, ...first.items.filter((item) => item.id !== turn.id)];
-  return { ...data, pages: [{ ...first, items, total: first.total + 1 }, ...rest] };
+  const existing = first.items.filter((item) => item.id !== turn.id);
+  const items = [turn, ...existing].sort((a, b) => b.id - a.id);
+  const total = existing.length === first.items.length ? first.total + 1 : first.total;
+  return { ...data, pages: [{ ...first, items, total }, ...rest] };
 }
 
 function draftsTrip(blocks: ReplyBlock[]): boolean {
@@ -146,15 +148,15 @@ export function useAtlasSend(
           };
           // A history read still in flight (e.g. for a just-created conversation) predates this
           // turn; cancel it so it cannot overwrite the reply.
-          await queryClient.cancelQueries({ queryKey: atlasKeys.history(target.id) });
-          queryClient.setQueryData<HistoryData>(atlasKeys.history(target.id), (data) =>
-            prependTurn(data, turn),
-          );
+          const historyKey = atlasKeys.history(target.id);
+          await queryClient.cancelQueries({ queryKey: historyKey });
+          const historyWasInvalidated = queryClient.getQueryState(historyKey)?.isInvalidated;
+          queryClient.setQueryData<HistoryData>(historyKey, (data) => mergeTurn(data, turn));
           streamingIn.current = null;
           void queryClient.invalidateQueries({ queryKey: atlasKeys.usage(target.id) });
-          // A new trip draft supersedes older ones on the server; read their new state.
-          if (draftsTrip(turn.blocks)) {
-            void queryClient.invalidateQueries({ queryKey: atlasKeys.history(target.id) });
+          // Resume a canceled refresh that may be fetching a newer turn, such as the itinerary offer.
+          if (historyWasInvalidated || draftsTrip(turn.blocks)) {
+            void queryClient.invalidateQueries({ queryKey: historyKey });
           }
           setLive(null);
           return;

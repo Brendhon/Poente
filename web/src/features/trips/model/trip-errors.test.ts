@@ -9,6 +9,7 @@ import {
   getTripDeleteErrorMessage,
   getTripSaveErrorMessage,
   getTripsLoadErrorMessage,
+  getTravelerSaveErrorMessage,
   isActivityMissingOrInvalidIdError,
   isTripDatesConflictError,
   isTripMissingOrInvalidIdError,
@@ -104,5 +105,14 @@ describe('trip-errors', () => {
     expect(getPlacesErrorMessage(makeApiError(404, 'PLACE_NOT_FOUND'))).toContain(
       'detalhes deste local',
     );
+  });
+
+  it('maps traveler save errors to pt-BR copy without backend prose', () => {
+    expect(getTravelerSaveErrorMessage(makeApiError(404, 'TRAVELER_NOT_FOUND'))).toBe(
+      'Este viajante já foi removido. Atualize a página e tente novamente.',
+    );
+    const generic = getTravelerSaveErrorMessage(makeApiError(500, 'INTERNAL'));
+    expect(generic).toBe('Não foi possível salvar a alteração. Tente novamente.');
+    expect(getTravelerSaveErrorMessage(new AxiosError('Network', 'ERR_NETWORK'))).toBe(generic);
   });
 });

@@ -1,9 +1,11 @@
 package com.poente.api.assistant.application.port;
 
 import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.domain.AssistantMessage;
 import java.util.List;
 import java.util.function.Consumer;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Outbound port isolating the AI model provider (e.g. Gemini) from domain and use cases. */
 public interface AiProvider {
@@ -41,12 +43,12 @@ public interface AiProvider {
     record Step(
             String type,
             String action,
-            tools.jackson.databind.node.ObjectNode args,
+            ObjectNode args,
             String text,
             String mode,
             List<String> choices,
             List<String> ids,
-            List<com.poente.api.assistant.application.AtlasActions.Command> items) {}
+            List<Command> items) {}
 
     /**
      * Web-grounded summary for a destination question, with the cited pages and the provider's
@@ -57,6 +59,9 @@ public interface AiProvider {
 
     /** A cited page; {@code url} is the provider's https link, kept exactly as returned. */
     record Source(String title, String url) {}
+
+    /** The most distinct cited pages a search, and a turn's sources block, carry. */
+    int SEARCH_SOURCES = 5;
 
     /** Whether {@code mode} has its own models; an unsupported mode runs as FAST. */
     default boolean supports(AiMode mode) {

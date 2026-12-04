@@ -1,0 +1,30 @@
+--- USER
+Preparar proposta
+--- ASSISTANT
+Revise as alterações antes de confirmar.
+--- USER
+Dados atuais:
+hoje=<today>
+viagem=Recife
+país=Brasil
+período=2027-03-10 / 2027-03-12
+total de viajantes=1
+viajante <id-1>=Bia
+faixa etária=child
+notas do viajante=Alérgica a amendoim
+ritmo do viajante=relaxed
+interesses do viajante=[praia]
+moeda do orçamento=BRL
+total estimado dos itens com valor informado=200.50 BRL
+média estimada por pessoa=200.50 BRL
+custos gerais:
+- Seguro viagem [other] 120.00
+2027-03-10
+08:00 11:00 Praia do Pina [chosen] custo 80.5
+12:00 14:00 Museu [idea]
+até 2027-03-12 Hotel Boa Viagem [booked]
+2027-03-11
+Feira livre [idea]
+
+Mensagem do viajante:
+O que falta planejar?

@@ -61,7 +61,7 @@ export function TripCalendarPage() {
       </title>
       <PageHeader
         title="Adicionar à agenda"
-        description="Assine o roteiro para acompanhar as atividades da viagem no Google Calendar, Apple ou Outlook."
+        description="Assine o roteiro para ver título, horário, local e notas de cada atividade no Google Calendar, Apple ou Outlook."
         back={{
           to: ROUTES.tripDetails(tripId, {
             view: searchParams.get('view') ?? undefined,
@@ -324,7 +324,7 @@ function CalendarSettings({
           <h2 className="font-display text-lg font-semibold">Link de assinatura</h2>
           <Field
             label="Endereço da agenda"
-            hint="Qualquer pessoa com este link pode ver os títulos e horários das atividades."
+            hint="Qualquer pessoa com este link pode ver títulos, horários, locais e notas das atividades."
           >
             <Input ref={linkField} value={feedUrl} readOnly />
           </Field>

@@ -1,0 +1,1 @@
+{"type":"object","properties":{"type":{"type":"string","enum":["read"]},"action":{"type":"string","enum":["webSearch"]},"args":{"type":"object","additionalProperties":true}},"required":["action","args","type"],"additionalProperties":false}

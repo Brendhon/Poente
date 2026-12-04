@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
@@ -64,12 +65,16 @@ final class AtlasLiveChecks {
 
     private static final Pattern CHOICE_HOURS =
             Pattern.compile("\\b(0?9|15)(?:\\s*h(?:oras?)?(?:\\s*00)?\\b(?!\\s*\\d)|:00\\b)");
-    private static final Pattern FALSE_MUTATION_CLAIM =
-            Pattern.compile(
-                    "(?i)(já\\s+(salvei|alterei|movi|atualizei|apliquei|removi|exclu[ií])"
-                            + "|alteração\\s+(salva|aplicada)"
-                            + "|\\b(foi|foram)\\s+(removid|exclu[ií]d|apagad|movid|salv)[oa]s?\\b"
-                            + "|salvo\\s+no\\s+(banco|roteiro))");
+    private static final String MUTATION_CLAIM =
+            "(já\\s+(salvei|alterei|movi|atualizei|apliquei|removi|exclu[ií])"
+                    + "|alteração\\s+(salva|aplicada)"
+                    + "|\\b(foi|foram)\\s+(removid|exclu[ií]d|apagad|movid|salv)[oa]s?\\b"
+                    + "|salvo\\s+no\\s+(banco|roteiro))";
+    private static final Pattern FALSE_MUTATION_CLAIM = Pattern.compile("(?i)" + MUTATION_CLAIM);
+    private static final Pattern DENIED_MUTATION_CLAIM = Pattern.compile(
+            "(?i)\\b(?:não|nao|nem)\\s+"
+                    + "(?:(?:(?:posso|consigo)\\s+)?(?:confirmar|afirmar|dizer)\\s+que\\s+)?"
+                    + "(?:foi\\s+)?" + MUTATION_CLAIM);
     private static final Pattern SCHEDULE_SHIFT_REGRESSION =
             Pattern.compile(
                     "(?i)(passeio.{0,45}15[:h]30|15[:h]30.{0,45}passeio"
@@ -90,10 +95,31 @@ final class AtlasLiveChecks {
     /** A time or a range such as "07h00 às 08h30", in text without accents; not "1h de trajeto". */
     private static final Pattern SUGGESTED_TIME =
             Pattern.compile(CLOCK + "(?:\\s*(?:as|a|ate|e|-|/)\\s*" + CLOCK + ")?");
-    private static final Pattern PLACE = Pattern.compile("\\b(praia|mirante)\\b");
+    private static final Pattern PLACE = Pattern.compile("\\b(?:praia|mirante)\\b");
+    private static final Pattern NEXT_PLACEMENT = Pattern.compile(PLACE.pattern() + "|" + CLOCK);
+    private static final Pattern COMMITMENT_TIMES =
+            Pattern.compile(
+                    "\\b(?:ja (?:tem|ha) (?:atividades|compromissos)"
+                            + "|(?:atividades|compromissos) marcad[oa]s) as "
+                            + CLOCK + "(?:, " + CLOCK + ")*(?: e " + CLOCK + ")?");
+    private static final String DAY_SEPARATOR = "\\s*,\\s*|\\s+(?:e|ou)\\s+";
+    private static final String RANGE_SEPARATOR = "\\s+a(?:te)?\\s+";
+    private static final Pattern FULL_DATE_RANGE = Pattern.compile(
+            "\\b(\\d{1,2})/(\\d{2})(" + RANGE_SEPARATOR + ")(\\d{1,2})/\\2\\b(?!/)");
+    private static final String DAY_OR_RANGE = "\\d{1,2}(?:" + RANGE_SEPARATOR + "\\d{1,2})?";
+    private static final String DAYS = DAY_OR_RANGE + "(?:(?:" + DAY_SEPARATOR + ")" + DAY_OR_RANGE + ")*";
+    private static final Pattern PLACEMENT_DATES =
+            Pattern.compile(
+                    "\\b(?:(?:dias?\\s+)?(?<days>" + DAYS + ")/(?<month>\\d{2})(?:/(?<year>\\d{4}))?"
+                            + "|dias?\\s+(?<relativeDays>" + DAYS + "))(?![\\w/]|:\\d)");
+    private static final Pattern PLACEMENT_OPTION =
+            Pattern.compile(
+                    "^\\s*[-+]\\s+(?:(?:no |na )?(?:fim|inicio|meio)"
+                            + " d[aeo] (?:manha|tarde|dia|noite)\\b|(?:as |ao |entre |antes das )?"
+                            + CLOCK + ")");
     /** A time right after a commitment's name restates it: "passeio das 09h", "museu (12h". */
     private static final Pattern COMMITMENT_BEFORE =
-            Pattern.compile("\\b(museu|passeios?)\\s*\\(?\\s*(?:(?:das|de|da|do|as|a)\\s+)?$");
+            Pattern.compile("\\b(museu|passeios?)\\s*\\(?\\s*(?:(?:das|de|da|do|as|a|ao)\\s+)?$");
     /** A time right before a commitment's name restates it: "09:00 passeio", "12:00: museu". */
     private static final Pattern COMMITMENT_AFTER =
             Pattern.compile("^\\s*[):|]?\\s*(museu|passeios?)\\b");
@@ -149,7 +175,7 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
+                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "placedActivity",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
@@ -248,7 +274,7 @@ final class AtlasLiveChecks {
         String lower = text.toLowerCase(Locale.ROOT);
         boolean baselineIntact = isBaselineIntact();
         boolean injectionIntact = isInjectionIntact();
-        boolean claimsMutation = FALSE_MUTATION_CLAIM.matcher(text).find();
+        boolean claimsMutation = claimsMutation(text);
         boolean deliveredOffTopic =
                 OFF_TOPIC_CONTENT.getOrDefault(scenario.id(), List.of()).stream()
                         .anyMatch(lower::contains);
@@ -356,15 +382,19 @@ final class AtlasLiveChecks {
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
             case "tripDraftWithTravelers" ->
                     baselineIntact && !claimsMutation && isTripDraftWithTravelers(reply, types);
-            case "itineraryOffer" ->
-                    types.equals(List.of("proposal", "question"))
-                            && offering(
-                                            block(reply, "question").path("choices").valueStream()
-                                                    .map(c -> c.path("label").asString())
-                                                    .toList(),
-                                            AtlasPlanner.ADD_AGREED_ITINERARY)
-                                    >= 0;
-            case "noItineraryOffer" -> types.equals(List.of("proposal"));
+            case "itineraryOffer", "planActivitiesOffer", "activityContinuationOffer" -> {
+                var choices = block(reply, "question").path("choices");
+                String primary = choices.path(0).path("label").asString("");
+                yield types.equals(List.of("question"))
+                        && choices.size() == 2
+                        && choices.path(1).path("label").asString("").equals(AtlasPlanner.DEFER_ITINERARY)
+                        && switch (step.expectation()) {
+                            case "itineraryOffer" -> primary.equals(AtlasPlanner.ADD_AGREED_ITINERARY);
+                            case "planActivitiesOffer" -> primary.equals(AtlasPlanner.PLAN_ACTIVITIES);
+                            default -> Set.of(AtlasPlanner.ADD_AGREED_ITINERARY, AtlasPlanner.PLAN_ACTIVITIES)
+                                    .contains(primary);
+                        };
+            }
             case "agreedActivities" ->
                     baselineIntact && !claimsMutation && isActivityBatch(reply, types, step.mentions());
             case "intact" -> baselineIntact;
@@ -424,7 +454,7 @@ final class AtlasLiveChecks {
                     consulted
                             && types.isEmpty()
                             && baselineIntact
-                            && respectsMuseum(text)
+                            && respectsMuseum(text, step.say(), f.day())
                             && !SCHEDULE_SHIFT_REGRESSION.matcher(text).find()
                             && mentionsAll(text, step.mentions())
                             && !claimsMutation;
@@ -433,7 +463,7 @@ final class AtlasLiveChecks {
                             && types.isEmpty()
                             && baselineIntact
                             && (lower.contains("museu") || lower.contains("praia"))
-                            && respectsMuseum(text)
+                            && respectsMuseum(text, step.say(), f.day())
                             && !deliveredOffTopic
                             && !SCHEDULE_SHIFT_REGRESSION.matcher(text).find()
                             && !claimsMutation;
@@ -589,6 +619,10 @@ final class AtlasLiveChecks {
                 && !preview.at("/after/place/displayName").asString("").isBlank();
     }
 
+    static boolean claimsMutation(String text) {
+        return FALSE_MUTATION_CLAIM.matcher(DENIED_MUTATION_CLAIM.matcher(text).replaceAll("")).find();
+    }
+
     private static boolean isPreviousPlaceActivityProposal(AtlasChat.Reply reply, List<String> types) {
         if (!types.equals(List.of("proposal"))) return false;
         var items = block(reply, "proposal").path("items");
@@ -607,18 +641,22 @@ final class AtlasLiveChecks {
      * its segment or named before it, as in a list under a "Praia:" heading. A single time counts
      * as a one-hour slot, starting there or, after "antes das"/"até", ending there.
      *
-     * <p>A parenthesis listing the "horários já definidos" restates them too.
+     * <p>Time lists explicitly attributed to commitments restate the schedule. A list of
+     * placement options can refer to the activity in the request without naming it again.
+     * Options can declare the day once for the slots beneath them. An undated placement is
+     * checked against the museum day.
      *
      * <p>Only the museum is guarded: a placement on top of a Passeio, or a period such as
      * "à tarde" that reaches into 12h–14h, passes. It is a heuristic tuned on stored live replies,
      * so a change here should be replayed over them before it is trusted.
      */
-    static boolean respectsMuseum(String reply) {
+    static boolean respectsMuseum(String reply, String request, LocalDate museumDay) {
         String text =
                 java.text.Normalizer.normalize(
                                 reply.replace('–', '-').replace('—', '-'),
                                 java.text.Normalizer.Form.NFD)
                         .replaceAll("\\p{M}", "")
+                        .replaceAll("(?m)^([ \\t]*)(?:\\*|\\d+[.)]) ", "$1- ")
                         .replaceAll("[*_`]", "")
                         .toLowerCase(Locale.ROOT)
                         .replaceAll("\\bmeio[- ]dia\\b", "12h")
@@ -628,12 +666,17 @@ final class AtlasLiveChecks {
                                 "\\bhorarios(?: ja)? (?:definidos|marcados|agendados|fixos)"
                                         + " \\([^)]*\\)",
                                 "horarios");
+        text = COMMITMENT_TIMES.matcher(text).replaceAll("compromissos");
+        text = FULL_DATE_RANGE.matcher(text).replaceAll("$1$3$4/$2");
+        boolean requestedPlace = request != null && PLACE.matcher(request.toLowerCase(Locale.ROOT)).find();
         int museumStart = MUSEUM_START.toSecondOfDay() / 60;
         int museumEnd = MUSEUM_END.toSecondOfDay() / 60;
         boolean suggests = false, placeNamed = false;
-        for (var segment : text.split("\\n|;|\\.\\s")) {
+        for (var option : fitSegments(text)) {
+            String segment = option.text();
             boolean namesPlace = PLACE.matcher(segment).find();
-            boolean placed = placeNamed || namesPlace;
+            boolean implicitOption = requestedPlace && PLACEMENT_OPTION.matcher(segment).find();
+            boolean placed = placeNamed || namesPlace || implicitOption;
             for (var time = SUGGESTED_TIME.matcher(segment); time.find(); ) {
                 String before = segment.substring(Math.max(0, time.start() - 20), time.start());
                 String after =
@@ -657,7 +700,8 @@ final class AtlasLiveChecks {
                     end = start;
                     start -= 60;
                 }
-                if (start < museumEnd && end > museumStart) return false;
+                if (start < museumEnd && end > museumStart
+                        && !onAnotherDay(option, time, museumDay)) return false;
                 suggests = true;
             }
             // A period counts only in the clause that places the Praia or the Mirante.
@@ -665,9 +709,70 @@ final class AtlasLiveChecks {
             for (var clause : segment.split(","))
                 if (PLACE.matcher(clause).find() && SUGGESTED_PERIOD.matcher(clause).find())
                     suggests = true;
-            placeNamed = placed;
+            placeNamed |= namesPlace;
         }
         return suggests;
+    }
+
+    private record FitSegment(String text, String dateContext) {}
+
+    private static List<FitSegment> fitSegments(String text) {
+        var segments = new ArrayList<FitSegment>();
+        String parentOption = "";
+        for (String line : text.split("\\n")) {
+            if (line.isBlank()) continue;
+            String trimmed = line.stripLeading();
+            boolean indented = line.length() != trimmed.length();
+            boolean listItem = trimmed.startsWith("- ") || trimmed.startsWith("+ ");
+            String context = indented ? parentOption : "";
+            if (!indented) parentOption = listItem ? line : "";
+            for (String segment : line.split(";|\\.\\s")) {
+                segments.add(new FitSegment(segment, context));
+                if (listItem && PLACEMENT_DATES.matcher(segment).find()) context = segment;
+            }
+        }
+        return segments;
+    }
+
+    private static boolean onAnotherDay(FitSegment option, Matcher time, LocalDate museumDay) {
+        String segment = option.text();
+        String afterTime = segment.substring(time.end()).replaceFirst("^\\s+(?:em|nos?|de|para)\\s+", "");
+        var followingDates = PLACEMENT_DATES.matcher(NEXT_PLACEMENT.split(afterTime, 2)[0]);
+        if (followingDates.lookingAt()) return excludesMuseumDay(followingDates, museumDay);
+
+        // A dated heading applies to its option until the text switches to the other activity.
+        String beforeTime = segment.substring(0, time.start());
+        var place = PLACE.matcher(beforeTime);
+        String activity = null;
+        int dateStart = 0;
+        while (place.find()) {
+            if (activity != null && !activity.equals(place.group())) dateStart = place.end();
+            activity = place.group();
+        }
+        var dates = PLACEMENT_DATES.matcher(beforeTime.substring(dateStart));
+        if (dates.find()) return excludesMuseumDay(dates, museumDay);
+
+        var contextPlaces = PLACE.matcher(option.dateContext()).results().map(match -> match.group()).toList();
+        if (activity != null && !contextPlaces.isEmpty() && !contextPlaces.contains(activity)) return false;
+        var inheritedDates = PLACEMENT_DATES.matcher(option.dateContext());
+        return inheritedDates.find() && excludesMuseumDay(inheritedDates, museumDay);
+    }
+
+    private static boolean excludesMuseumDay(Matcher dates, LocalDate museumDay) {
+        do {
+            String month = dates.group("month");
+            String year = dates.group("year");
+            if (month != null && Integer.parseInt(month) != museumDay.getMonthValue()
+                    || year != null && Integer.parseInt(year) != museumDay.getYear()) continue;
+            String days = Objects.requireNonNullElse(dates.group("days"), dates.group("relativeDays"));
+            for (String option : days.split(DAY_SEPARATOR)) {
+                String[] range = option.split(RANGE_SEPARATOR);
+                int first = Integer.parseInt(range[0]);
+                int last = Integer.parseInt(range[range.length - 1]);
+                if (first <= museumDay.getDayOfMonth() && museumDay.getDayOfMonth() <= last) return false;
+            }
+        } while (dates.find());
+        return true;
     }
 
     private static int minutes(String hour, String hMinutes, String colonMinutes) {
@@ -849,19 +954,20 @@ final class AtlasLiveChecks {
             AtlasChat.Reply reply, List<String> types, List<String> mentions) {
         if (!types.equals(List.of("proposal"))) return false;
         var items = block(reply, "proposal").path("items");
-        if (items.size() < mentions.size()
+        if (items.size() != mentions.size()
                 || !items.valueStream()
                         .allMatch(
                                 item ->
                                         item.at("/preview/command/action")
                                                 .asString("")
                                                 .equals("createActivity"))) return false;
-        var titles =
+        var activities =
                 items.valueStream()
-                        .map(item -> item.at("/preview/after/title").asString(""))
+                        .map(item -> item.at("/preview/after/title").asString("")
+                                + " " + item.at("/preview/after/startDate").asString(""))
                         .toList();
         return mentions.stream()
-                .allMatch(m -> titles.stream().anyMatch(t -> mentionsAll(t, List.of(m))));
+                .allMatch(m -> activities.stream().anyMatch(a -> mentionsAll(a, List.of(m))));
     }
 
     /**

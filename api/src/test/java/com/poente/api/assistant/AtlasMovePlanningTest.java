@@ -81,7 +81,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         });
 
         var turn = turn(conversation, "Mova a Praia para amanhã");
-        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        var reply = reply(conversation, turn, ignored -> {});
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
         assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(date);
         // One classification per turn: the Dashboard trip-creation turn and the move turn.
@@ -89,7 +89,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
 
         planAt(PlanningStage.MOVE_DECISION).thenReturn(textStep());
         var retry = turn(conversation, "Passe a Praia para amanhã");
-        assertThat(chat.reply(principal(), conversation, retry, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(conversation, retry, ignored -> {}).blocks()).isEmpty();
         verify(provider, never())
                 .streamReply(
                         eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
@@ -110,7 +110,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                     + " atividade?\",\"choices\":[]}"));
 
         var turn = turn(conversation, "Mova a atividade para amanhã");
-        var reply = chat.reply(principal(), conversation, turn, ignored -> {});
+        var reply = reply(conversation, turn, ignored -> {});
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("question");
         verifyPlan(times(1), PlanningStage.MOVE_DECISION);
         verifyPlan(times(1), PlanningStage.MOVE_RESOLUTION);
@@ -145,7 +145,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                                                         "2027-03-20")))))));
 
         var outTurn = turn(c, "Mova a Praia para 2027-03-20");
-        assertThat(chat.reply(principal(), c, outTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, outTurn, ignored -> {}).blocks()).isEmpty();
         assertThat(
                         db.sql("select count(*) from assistant_proposals where message_id=?")
                                 .param(outTurn.id())
@@ -171,7 +171,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                                                         "activityId",
                                                                         UUID.randomUUID())))))));
         var missingTurn = turn(c, "Remova atividade inexistente");
-        assertThat(chat.reply(principal(), c, missingTurn, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, missingTurn, ignored -> {}).blocks()).isEmpty();
         assertThat(
                         db.sql("select count(*) from assistant_proposals where message_id=?")
                                 .param(missingTurn.id())
@@ -202,7 +202,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                     "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual dia?\",\"choices\":[]}");
                         });
         var turn = turn(c, "Mova a Praia para o dia 11");
-        chat.reply(principal(), c, turn, ignored -> {});
+        reply(c, turn, ignored -> {});
         long praiaListings =
                 contexts.stream()
                         .filter(m -> m.startsWith("Resultado de itinerary"))
@@ -243,7 +243,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         for (var pick : List.of(one, both)) {
             decision.set(move.formatted(pick));
             var turn = turn(c, "Mova o Passeio para o dia 11");
-            var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+            var block = reply(c, turn, ignored -> {}).blocks().getFirst();
             assertThat(block.path("type").asString()).isEqualTo("question");
             assertThat(block.toString()).contains("Passeio às 09:00", "Passeio às 15:00");
         }
@@ -255,7 +255,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         .entrySet()) {
             decision.set(move.formatted(accepted.getKey()));
             var turn = store.reserve(owner.id(), c, UUID.randomUUID(), accepted.getValue()).turn();
-            assertThat(chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst().toString())
+            assertThat(reply(c, turn, ignored -> {}).blocks().getFirst().toString())
                     .contains("proposal", ids.getFirst().toString());
         }
 
@@ -273,7 +273,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         });
         var degenerate = turn(c, "Mova a atividade para o dia 11");
         // Two rejected steps end the turn without a question block or a proposal.
-        assertThat(chat.reply(principal(), c, degenerate, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, degenerate, ignored -> {}).blocks()).isEmpty();
         assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
                 .isEqualTo(day);
     }
@@ -307,7 +307,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                                     morning.id().toString().toUpperCase(Locale.ROOT));
                         });
         var turn = turn(c, "Escolha do turno 3 [1]: Passeio às 09:00");
-        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        var block = reply(c, turn, ignored -> {}).blocks().getFirst();
         assertThat(block.path("type").asString()).isEqualTo("proposal");
         assertThat(block.toString()).contains(morning.id().toString());
 
@@ -319,11 +319,11 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                 .thenReturn(
                         questionStep("single", "Para qual dia?", "Passeio no dia 11", "Passeio no dia 12"));
         var ask = turn(c, "Mova o Passeio para o dia 11");
-        var question = chat.reply(principal(), c, ask, ignored -> {}).blocks().getFirst();
+        var question = reply(c, ask, ignored -> {}).blocks().getFirst();
         assertThat(question.path("type").asString()).isEqualTo("question");
         assertThat(question.path("mode").asString()).isEqualTo("multi");
         var dates = turn(c, "Escolha do turno 4 [1]: Passeio das 09:00");
-        var dateQuestion = chat.reply(principal(), c, dates, ignored -> {}).blocks().getFirst();
+        var dateQuestion = reply(c, dates, ignored -> {}).blocks().getFirst();
         assertThat(dateQuestion.path("mode").asString()).isEqualTo("single");
         assertThat(getActivity.execute(principal(), trip, morning.id()).startDate()).isEqualTo(day);
     }
@@ -347,7 +347,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         });
         var turn =
                 turn(c, "Escolha do turno 3 [1, 2]: Passeio às 09:00, Passeio às 15:00");
-        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        var block = reply(c, turn, ignored -> {}).blocks().getFirst();
         assertThat(block.path("type").asString()).isEqualTo("proposal");
         assertThat(block.path("items").size()).isEqualTo(2);
         assertThat(block.toString()).contains(morning.id().toString(), afternoon.id().toString());
@@ -371,7 +371,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
         var turn =
                 turn(c, "Escolha do turno 3 [1, 2]: Passeio às 09:00, Passeio às 15:00");
-        var block = chat.reply(principal(), c, turn, ignored -> {}).blocks().getFirst();
+        var block = reply(c, turn, ignored -> {}).blocks().getFirst();
         assertThat(block.path("type").asString()).isEqualTo("proposal");
         assertThat(block.toString()).contains(morning.id().toString(), afternoon.id().toString());
 
@@ -382,7 +382,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-c"))
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
         var again = turn(c, "Mova o Passeio das 9h para o dia 11");
-        assertThat(chat.reply(principal(), c, again, ignored -> {}).blocks()).isEmpty();
+        assertThat(reply(c, again, ignored -> {}).blocks()).isEmpty();
     }
 
     /** A proposal of several moves, each {@code {sourceDate, destinationDate, ids...}}. */
@@ -428,7 +428,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         });
 
         var reply =
-                chat.reply(principal(), c, turn(c, "Troque as atividades de domingo com as de terça"), ignored -> {});
+                reply(c, turn(c, "Troque as atividades de domingo com as de terça"), ignored -> {});
 
         assertThat(reply.text()).contains("Os horários foram mantidos", "depois de confirmar");
         var items = reply.blocks().getFirst().path("items");
@@ -461,7 +461,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         proposalStep(
                                 new AtlasActions.Command(AtlasActions.Capability.moveActivities, move),
                                 new AtlasActions.Command(AtlasActions.Capability.updateActivity, edit)));
-        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia e anote o protetor"), ignored -> {});
+        var reply = reply(c, turn(c, "Mova a Praia e anote o protetor"), ignored -> {});
         assertThat(reply.blocks()).isEmpty();
         assertThat(reply.text()).startsWith("Não consegui validar");
 
@@ -470,7 +470,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         movesStep(
                                 new Object[] {day, day.plusDays(1), beach.id()},
                                 new Object[] {day, day.plusDays(2), beach.id()}));
-        var twice = chat.reply(principal(), c, turn(c, "Mova a Praia para o dia 11 e o dia 12"), ignored -> {});
+        var twice = reply(c, turn(c, "Mova a Praia para o dia 11 e o dia 12"), ignored -> {});
         assertThat(twice.blocks()).isEmpty();
         assertThat(getActivity.execute(principal(), trip, beach.id()).startDate()).isEqualTo(day);
     }
@@ -503,9 +503,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var streamed = new StringBuilder();
 
         var reply =
-                chat.reply(
-                        principal(),
-                        c,
+                reply(c,
                         turn(c, "Mova a Praia para amanhã? E o dia 11 fica cheio?"),
                         streamed::append);
 
@@ -528,7 +526,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var day = java.time.LocalDate.of(2027, 3, 10);
         stubMove(activity(trip, "Praia", day), day, false);
 
-        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia para amanhã"), ignored -> {});
+        var reply = reply(c, turn(c, "Mova a Praia para amanhã"), ignored -> {});
 
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
         assertThat(reply.text()).startsWith("Revise as alterações");
@@ -553,7 +551,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         });
         var streamed = new StringBuilder();
 
-        var reply = chat.reply(principal(), c, turn(c, "Mova a Praia? E o dia 11?"), streamed::append);
+        var reply = reply(c, turn(c, "Mova a Praia? E o dia 11?"), streamed::append);
 
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
         assertThat(reply.text())
@@ -571,7 +569,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         planAnyStage().thenReturn(textStep());
         replyWith().thenReturn("Resposta.");
 
-        var reply = chat.reply(principal(), c, turn(c, "O dia 11 fica cheio?"), ignored -> {});
+        var reply = reply(c, turn(c, "O dia 11 fica cheio?"), ignored -> {});
 
         assertThat(reply.text()).isEqualTo("Resposta.");
         verify(provider, times(1))

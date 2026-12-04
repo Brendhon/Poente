@@ -69,7 +69,7 @@ class AtlasLiveScenariosTest {
                 if (!step.choose().isEmpty())
                     assertThat(previous).as(id + " choose after a question or cards").isNotNull()
                             .extracting(Step::expectation)
-                            .isIn("question", "itineraryOffer", "stayOptions");
+                            .isIn("question", "itineraryOffer", "planActivitiesOffer", "activityContinuationOffer", "stayOptions");
                 if (step.decide() != null) {
                     assertThat(step.decide()).as(id).isIn("confirm", "reject");
                     assertThat(previous).as(id + " decide after a proposal").isNotNull();

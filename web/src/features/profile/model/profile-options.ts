@@ -1,4 +1,5 @@
 import type { MobilityAccessibility, TravelPace, UserProfile } from '../api/profile-api';
+import type { TravelerAgeGroup } from '../api/saved-travelers-api';
 
 export interface MobilityAccessibilityOption {
   value: MobilityAccessibility;
@@ -16,6 +17,14 @@ export interface TravelPaceOption {
   label: string;
   description: string;
 }
+
+export const TRAVELER_AGE_OPTIONS = [
+  { value: 'none', label: 'Não informada' },
+  { value: 'child', label: '0 a 12 anos' },
+  { value: 'teen', label: '13 a 17 anos' },
+  { value: 'adult', label: '18 a 59 anos' },
+  { value: 'older_adult', label: '60 anos ou mais' },
+] as const satisfies readonly { value: TravelerAgeGroup | 'none'; label: string }[];
 
 export const MOBILITY_ACCESSIBILITY_OPTIONS: readonly MobilityAccessibilityOption[] = [
   {

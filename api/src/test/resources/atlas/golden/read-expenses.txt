@@ -1,0 +1,1 @@
+Resultado de expenses para {}: [{"expenseId":"<id-1>","title":"Seguro viagem","category":"other","costAmount":"120","notes":"Cobertura total"}]

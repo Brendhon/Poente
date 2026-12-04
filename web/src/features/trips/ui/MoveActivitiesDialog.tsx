@@ -8,6 +8,7 @@ import type { ItineraryDayDto } from '../api/activities-api';
 import { tripKeys } from '../hooks/trip-query-keys';
 import { useActivityMovePreview, useMoveActivitiesMutation } from '../hooks/useActivitiesQueries';
 import type { SharedActivityMove } from '../model/activity-move-summary';
+import { dayActivities } from '../model/day-activities';
 import {
   formatActivityTimeRange,
   formatItineraryDayHeading,
@@ -63,7 +64,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
   const movedSuccessfully = useRef(false);
   const queryClient = useQueryClient();
   const move = useMoveActivitiesMutation(tripId);
-  const candidates = [...day.timedItems.map(({ activity }) => activity), ...day.untimedItems];
+  const candidates = dayActivities(day, ['timed', 'untimed']);
   const destinationDate = days.some(({ date }) => date === destination && date !== day.date)
     ? destination
     : '';
@@ -79,11 +80,9 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
   const hasOverlaps = selectedSchedule?.some((entry) => entry.hasTimeConflict) ?? false;
   const acceptOverlaps = acceptedToken !== null && acceptedToken === preview.data?.previewToken;
   const destinationItems = destinationDay
-    ? [
-        ...destinationDay.banners,
-        ...destinationDay.timedItems.map(({ activity }) => activity),
-        ...destinationDay.untimedItems,
-      ].filter(({ id }) => !activityIds.includes(id))
+    ? dayActivities(destinationDay, ['banners', 'timed', 'untimed']).filter(
+        ({ id }) => !activityIds.includes(id),
+      )
     : [];
 
   function refreshItineraryAndPreview() {

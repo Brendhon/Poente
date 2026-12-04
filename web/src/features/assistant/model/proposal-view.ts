@@ -1,6 +1,20 @@
 import { format, isValid, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import type { SharedActivityMove } from '@/features/trips';
+import {
+  MOBILITY_ACCESSIBILITY_OPTIONS,
+  TRAVEL_PACE_OPTIONS,
+  TRAVELER_AGE_OPTIONS,
+  travelerInterestOption,
+} from '@/features/profile';
+import {
+  ACTIVITY_CATEGORIES,
+  ACTIVITY_STATUS_LABELS,
+  BUDGET_TIER_OPTIONS,
+  GROUP_COMPOSITION_OPTIONS,
+  TRIP_INTEREST_OPTIONS,
+  TRIP_PACE_OPTIONS,
+  type SharedActivityMove,
+} from '@/features/trips';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
 
@@ -55,46 +69,42 @@ const FIELD_LABELS: Record<string, string> = {
   saveForFuture: 'Salvar na conta',
 };
 
-const VALUE_LABELS: Record<string, string> = {
-  idea: 'Ideia',
-  quoted: 'Cotada',
-  chosen: 'Escolhida',
-  booked: 'Reservada',
-  child: '0 a 12 anos',
-  teen: '13 a 17 anos',
-  adult: '18 a 59 anos',
-  older_adult: '60 anos ou mais',
-  accommodation: 'Acomodação',
-  transportation: 'Transporte',
-  food: 'Alimentação',
-  leisure: 'Lazer',
-  other: 'Outro',
-  solo: 'Sozinho(a)',
-  couple: 'Casal',
-  family_with_kids: 'Família com crianças',
-  friends: 'Amigos',
-  group: 'Grupo',
-  budget: 'Econômico',
-  moderate: 'Moderado',
-  comfort: 'Conforto',
-  luxury: 'Luxo',
-  relaxed: 'Tranquilo',
-  balanced: 'Equilibrado',
-  intense: 'Intenso',
-  none: 'Nenhuma',
-  limited_walking: 'Caminhada limitada',
-  wheelchair: 'Cadeira de rodas',
-  stroller: 'Carrinho de bebê',
-  nature: 'Natureza',
-  gastronomy: 'Gastronomia',
-  culture: 'Cultura e museus',
-  history: 'História',
-  beaches: 'Praias',
-  adventure: 'Aventura',
-  shopping: 'Compras',
-  family: 'Família',
-  wellness: 'Bem-estar',
-  nightlife: 'Vida noturna',
+type LabelOption = { readonly value: string; readonly label: string };
+
+function optionLabel(options: readonly LabelOption[]) {
+  return (value: string) => options.find((option) => option.value === value)?.label;
+}
+
+const activityCategoryLabel = optionLabel(ACTIVITY_CATEGORIES);
+
+/** Searches the record's category, or every category when the record carries none. */
+function activitySubTypeLabel(value: string, record: JsonRecord): string | undefined {
+  const type = typeof record.type === 'string' ? record.type.toLowerCase() : undefined;
+  return ACTIVITY_CATEGORIES.filter((category) => !type || category.value === type)
+    .flatMap((category) => category.subTypes)
+    .find((subType) => subType.value === value)?.label;
+}
+
+/**
+ * Value labels per field, taken from the option lists the forms show, so a proposal reads like
+ * the form it replaces; the same value (e.g. `other`) can mean different things per field.
+ */
+const FIELD_VALUE_LABELS: Record<
+  string,
+  (value: string, record: JsonRecord) => string | undefined
+> = {
+  status: (value) => (ACTIVITY_STATUS_LABELS as Record<string, string>)[value],
+  type: activityCategoryLabel,
+  category: activityCategoryLabel,
+  subType: activitySubTypeLabel,
+  ageGroup: optionLabel(TRAVELER_AGE_OPTIONS),
+  groupComposition: optionLabel(GROUP_COMPOSITION_OPTIONS),
+  budgetTier: optionLabel(BUDGET_TIER_OPTIONS),
+  pace: optionLabel(TRIP_PACE_OPTIONS),
+  preferredPace: optionLabel(TRAVEL_PACE_OPTIONS),
+  mobilityAccessibility: optionLabel(MOBILITY_ACCESSIBILITY_OPTIONS),
+  tripInterests: (value) => TRIP_INTEREST_OPTIONS.find(({ id }) => id === value)?.label,
+  travelInterests: (value) => travelerInterestOption(value)?.label,
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -120,9 +130,10 @@ export function readableDates(text: string): string {
   );
 }
 
-export function formatValue(value: unknown): string {
+function formatValue(value: unknown, field?: string, record: JsonRecord = {}): string {
   if (isEmpty(value)) return '—';
-  if (Array.isArray(value)) return value.map(formatValue).join(', ');
+  if (Array.isArray(value))
+    return value.map((entry) => formatValue(entry, field, record)).join(', ');
   if (typeof value === 'object') {
     const record = value as JsonRecord;
     if (
@@ -140,7 +151,7 @@ export function formatValue(value: unknown): string {
     const time = TIME.exec(value);
     if (time) return time[1];
     // Previews carry enum names as the API serializes them (e.g. `FOOD`).
-    return VALUE_LABELS[value.toLowerCase()] ?? value;
+    return (field && FIELD_VALUE_LABELS[field]?.(value.toLowerCase(), record)) ?? value;
   }
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   return String(value);
@@ -207,7 +218,7 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
       }
       return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
         ? []
-        : [{ label, after: formatValue(source[key]) }];
+        : [{ label, after: formatValue(source[key], key, source) }];
     }
     if (
       !(key in after) ||
@@ -215,7 +226,13 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     ) {
       return [];
     }
-    return [{ label, before: formatValue(before[key]), after: formatValue(after[key]) }];
+    return [
+      {
+        label,
+        before: formatValue(before[key], key, before),
+        after: formatValue(after[key], key, after),
+      },
+    ];
   });
   if (changesRoster && (before.travelerCount !== undefined || after.travelerCount !== undefined)) {
     changes.push({
@@ -251,6 +268,10 @@ export interface ProposedTraveler {
   saveForFuture: boolean;
 }
 
+function optionalValue(record: JsonRecord, field: string): string | undefined {
+  return isEmpty(record[field]) ? undefined : formatValue(record[field], field, record);
+}
+
 /** Named travelers included in a trip creation proposal, formatted for review. */
 export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
   if (item.preview.command.action !== 'createTrip') return [];
@@ -264,16 +285,10 @@ export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
     return [
       {
         name,
-        ageGroup: isEmpty(record.ageGroup) ? undefined : formatValue(record.ageGroup),
-        preferredPace: isEmpty(record.preferredPace)
-          ? undefined
-          : formatValue(record.preferredPace),
-        mobilityAccessibility: isEmpty(record.mobilityAccessibility)
-          ? undefined
-          : formatValue(record.mobilityAccessibility),
-        travelInterests: isEmpty(record.travelInterests)
-          ? undefined
-          : formatValue(record.travelInterests),
+        ageGroup: optionalValue(record, 'ageGroup'),
+        preferredPace: optionalValue(record, 'preferredPace'),
+        mobilityAccessibility: optionalValue(record, 'mobilityAccessibility'),
+        travelInterests: optionalValue(record, 'travelInterests'),
         notes: isEmpty(record.notes) ? undefined : String(record.notes),
         reused: record.reused === true,
         saveForFuture: record.saveForFuture === true,

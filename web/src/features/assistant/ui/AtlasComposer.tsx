@@ -1,5 +1,6 @@
 import { ArrowUp, Crosshair, X } from 'lucide-react';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { Button } from '@/shared/ui';
 import type { AtlasMode } from '../model/atlas-types';
 import { AtlasModePicker } from './AtlasModePicker';
@@ -25,6 +26,7 @@ export function AtlasComposer({
   modePicker,
 }: AtlasComposerProps) {
   const [text, setText] = useState('');
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
   const trimmed = text.trim();
 
   function submit(event?: FormEvent) {
@@ -35,7 +37,12 @@ export function AtlasComposer({
   }
 
   function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (
+      event.key === 'Enter' &&
+      !coarsePointer &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault();
       submit();
     }
@@ -68,6 +75,7 @@ export function AtlasComposer({
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKey}
+          enterKeyHint="enter"
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder={placeholder}

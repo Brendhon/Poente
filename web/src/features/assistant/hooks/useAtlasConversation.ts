@@ -39,7 +39,7 @@ export function useConversationHistory(conversationId: string | null) {
     enabled: Boolean(conversationId),
     // A turn still pending after a reload resolves on the server; poll until it does.
     refetchInterval: (query) =>
-      query.state.data?.pages[0]?.items[0]?.status === 'pending' ? 2000 : false,
+      query.state.data?.pages[0]?.items.some((turn) => turn.status === 'pending') ? 2000 : false,
   });
 
   const pages = historyQuery.data?.pages ?? [];

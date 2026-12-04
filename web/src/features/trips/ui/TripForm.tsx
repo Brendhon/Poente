@@ -28,16 +28,16 @@ import {
 } from '@/shared/ui';
 import { Link, useLocation } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { readApiError } from '@/shared/api/error-reader';
-import { refreshTravelerReviews } from '../api/trips-api';
-import type { CreateTripPayload, DraftTraveler, TripDto } from '../api/trips-api';
+import type { CreateTripPayload, TripDto } from '../api/trips-api';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { useCreateTripRoster } from '../hooks/useCreateTripRoster';
 import { getCountryOptions } from '../model/countries';
 import {
   mergeDestinations,
   parseDestinationInput,
+  toManualTravelerCountValue,
+  toTripFormPayload,
   toTripFormValues,
-  toTripMutationPayload,
   tripFormSchema,
   TRIP_TRAVELER_COUNT_MAX,
   type TripFormValues,
@@ -45,8 +45,8 @@ import {
 import { hasTripProfileData } from '../model/trip-profile-options';
 import { CountryCombobox } from './CountryCombobox';
 import { DestinationsField } from './DestinationsField';
+import { DraftTravelerRoster } from './DraftTravelerRoster';
 import { TripProfileSection } from './TripProfileSection';
-import { TravelerRoster } from './TravelerRoster';
 
 export interface TripFormSubmitHelpers {
   allowNextNavigation: () => void;
@@ -129,11 +129,7 @@ export function TripForm({
   const [profileOpen, setProfileOpen] = useState(
     mode === 'edit' && hasTripProfileData(initialTrip?.profile),
   );
-  const [reviewNotice, setReviewNotice] = useState<string>();
   const [travelersOpen, setTravelersOpen] = useState(focusTravelerCount);
-  const [roster, setRoster] = useState<DraftTraveler[]>([]);
-  const [travelerDraftDirty, setTravelerDraftDirty] = useState(false);
-  const namedCount = initialTrip?.profile.namedTravelerCount ?? roster.length;
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
 
@@ -167,11 +163,7 @@ export function TripForm({
     control,
     name: ['destinations', 'startDate', 'travelerCount'],
   });
-  const manualCountFromServer =
-    initialTrip?.profile.manualTravelerCount === undefined
-      ? initialTrip?.profile.travelerCount
-      : initialTrip.profile.manualTravelerCount;
-  const serverCount = String(manualCountFromServer ?? '');
+  const serverCount = toManualTravelerCountValue(initialTrip);
   const countIsDirty = Boolean(dirtyFields.travelerCount);
   useEffect(() => {
     if (mode === 'edit' && !countIsDirty) {
@@ -180,6 +172,25 @@ export function TripForm({
   }, [countIsDirty, mode, resetField, serverCount]);
   const count = Number(mode === 'edit' && !countIsDirty ? serverCount : travelerCount);
   const unnamedCount = Number.isInteger(count) && count > 0 ? count : 0;
+  const {
+    roster,
+    reviewNotice,
+    travelerDraftDirty,
+    setTravelerDraftDirty,
+    saveTraveler,
+    pickTravelers,
+    removeTraveler,
+    prepareRosterSubmission,
+    recoverStaleReview,
+  } = useCreateTripRoster({
+    revealTravelers: () => reveal('travelers'),
+    decrementManualCount: () =>
+      setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
+        shouldDirty: true,
+        shouldValidate: true,
+      }),
+  });
+  const namedCount = initialTrip?.profile.namedTravelerCount ?? roster.length;
   const total = namedCount + unnamedCount;
   const hasUnsavedChanges =
     isDirty ||
@@ -235,70 +246,22 @@ export function TripForm({
           setInvalidAttempt((attempt) => attempt + 1);
           return;
         }
-        if (roster.some((person) => person.reuseUnavailable)) {
-          reveal('travelers');
-          setReviewNotice(
-            'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.',
-          );
-          return;
-        }
-        const payload: CreateTripPayload = toTripMutationPayload(values, initialTrip?.country);
-        if (dirtyFields.defaultCurrency) payload.defaultCurrency = values.defaultCurrency;
-        if (mode === 'edit' && countIsDirty) {
-          payload.profile.manualTravelerCount = Number(values.travelerCount);
-        }
-        if (mode === 'create' && roster.length) {
-          payload.travelers = roster.map(
-            ({
-              reuse,
-              name,
-              ageGroup,
-              notes,
-              preferredPace,
-              mobilityAccessibility,
-              travelInterests,
-              saveForFuture,
-            }) =>
-              reuse
-                ? { reuse }
-                : {
-                    name,
-                    ageGroup,
-                    notes,
-                    preferredPace,
-                    mobilityAccessibility,
-                    travelInterests,
-                    saveForFuture,
-                  },
-          );
-        }
-        setReviewNotice(undefined);
+        if (!prepareRosterSubmission()) return;
+        const payload = toTripFormPayload({
+          values,
+          country: initialTrip?.country,
+          defaultCurrencyDirty: Boolean(dirtyFields.defaultCurrency),
+          mode,
+          countIsDirty,
+          roster,
+        });
         try {
           await onSubmit(payload, {
             allowNextNavigation: guard.allowNextNavigation,
             resetWithValues,
           });
         } catch (cause) {
-          const error = readApiError(cause);
-          if (
-            error.kind !== 'api' ||
-            (error.code !== 'TRAVELER_REVIEW_STALE' && error.status !== 404)
-          )
-            throw cause;
-          reveal('travelers');
-          try {
-            const replacements = await refreshTravelerReviews(roster);
-            setRoster(replacements);
-            setReviewNotice(
-              replacements.some((person) => person.reuseUnavailable)
-                ? 'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.'
-                : 'As preferências mudaram. Confira a lista atualizada antes de criar a viagem.',
-            );
-          } catch {
-            setReviewNotice(
-              'Não foi possível atualizar as preferências. Tente criar a viagem novamente.',
-            );
-          }
+          await recoverStaleReview(cause, payload);
         }
       },
       (invalidFields) => {
@@ -471,45 +434,14 @@ export function TripForm({
           </p>
         )}
         {mode === 'create' ? (
-          <TravelerRoster
+          <DraftTravelerRoster
             travelers={roster}
             manualCount={unnamedCount}
             disabled={isSubmitting}
             onDraftChange={setTravelerDraftDirty}
-            onSave={(payload, id, alreadyCounted) => {
-              if (alreadyCounted) {
-                setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }
-              setRoster((current) =>
-                id
-                  ? current.map((person) => (person.id === id ? { ...person, ...payload } : person))
-                  : [...current, { ...payload, id: crypto.randomUUID() }],
-              );
-            }}
-            onPick={(people, alreadyCounted) => {
-              if (alreadyCounted) {
-                setValue('travelerCount', unnamedCount > 1 ? String(unnamedCount - 1) : '', {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-              }
-              setRoster((current) => [
-                ...current,
-                ...people.map(({ details, personKey, reference }) => ({
-                  ...details,
-                  personKey,
-                  id: crypto.randomUUID(),
-                  reuse: { reference, details },
-                })),
-              ]);
-            }}
-            onRemove={(id) => {
-              setRoster((current) => current.filter((person) => person.id !== id));
-              setReviewNotice(undefined);
-            }}
+            onSave={saveTraveler}
+            onPick={pickTravelers}
+            onRemove={removeTraveler}
           />
         ) : (
           initialTrip && (
@@ -624,7 +556,7 @@ export function TripForm({
                 description={sectionDescriptions.travelers}
                 open={travelersOpen}
                 onToggle={() => setTravelersOpen(!travelersOpen)}
-                keepMounted={mode === 'edit'}
+                keepMounted={false}
                 disabled={isSubmitting}
               >
                 {sectionFields.travelers}

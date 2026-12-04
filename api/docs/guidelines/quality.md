@@ -53,6 +53,11 @@ The build fails whenever a scenario fails; read the `Atlas live scenarios=N fail
 `-Datlas.mode=deep` runs every turn as "Caprichado"; each `Atlas operation=` log line names the
 model and `thinking=` level the call was sent with.
 
+`AtlasBytesTest` and `PlanningSchemaGoldenTest` pin the bytes the model receives (policies,
+chat context, read results, corrections, schemas) against `src/test/resources/atlas/golden/`. An
+unchanged golden directory is the proof that a change sends the same bytes; after an intended
+change, rewrite the files with `-Dgolden.update=true` and review their diff.
+
 What a change to `assistant/` needs, after the gate:
 
 | Change | Live run |

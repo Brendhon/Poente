@@ -60,7 +60,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                 {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
                                 """));
         replyWith().thenReturn("O Café Anterior combina com o seu pedido.");
-        var reply = chat.reply(principal(), c, turn(c, "Quero voltar naquele café"), ignored -> {});
+        var reply = reply(c, turn(c, "Quero voltar naquele café"), ignored -> {});
         var blocks = reply.blocks();
         assertThat(blocks).hasSize(1);
         assertThat(blocks.getFirst().path("type").asString()).isEqualTo("options");
@@ -82,7 +82,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
 
         // A failed reply keeps the cards and falls back to the block's title.
         replyWith().thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
-        var fallback = chat.reply(principal(), c, turn(c, "E outro café?"), ignored -> {});
+        var fallback = reply(c, turn(c, "E outro café?"), ignored -> {});
         assertThat(fallback.text()).isEqualTo("Escolha um local.");
         assertThat(fallback.blocks().getFirst().at("/options/0/placeId").asString())
                 .isEqualTo("cafe-anterior");
@@ -123,6 +123,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                 """));
 
         assertThat(preview.after().at("/place/placeId").asString()).isEqualTo("hotel-barra");
+        assertThat(preview.after().path("endDate").asString()).isEqualTo("2027-03-12");
         assertThat(preview.after().at("/place/rating").asDouble()).isEqualTo(4.3);
         assertThat(preview.after().at("/place/priceRange/startPrice/currencyCode").asString())
                 .isEqualTo("BRL");
@@ -143,17 +144,20 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         var stranger = user();
         placed(stranger, trip(stranger, "Recife alheio", "BR", "Recife"), "cafe-alheio", "Café Alheio");
 
-        var preview =
-                actions.preview(
-                        principal(),
-                        current,
-                        command(
-                                "createActivity",
-                                """
-                                {"title":"Café","type":"FOOD","startDate":"2027-03-10","endDate":"2027-03-10","placeId":"cafe-anterior"}
-                                """));
+        var card = offer(store.create(owner.id(), current).id(), """
+                [{"action":"createActivity","args":{"title":"Café","type":"FOOD","startDate":"2027-03-10","startTime":"09:00","placeId":"cafe-anterior"}}]
+                """);
+        var item = card.items().getFirst();
+        var preview = item.preview();
         assertThat(preview.after().at("/place/placeId").asString()).isEqualTo("cafe-anterior");
         assertThat(preview.after().at("/place/openingHoursAsOf").isMissingNode()).isFalse();
+        assertThat(preview.after().path("endDate").asString()).isEqualTo("2027-03-10");
+        assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems()).isEmpty();
+        assertThat(decisions.decide(principal(), card.id(), decision(card, "confirm", item), false).stale())
+                .isFalse();
+        assertThat(itinerary.execute(principal(), current).days().getFirst().timedItems())
+                .extracting(scheduled -> scheduled.activity().endDate())
+                .containsExactly(DAY);
 
         assertThatThrownBy(
                         () ->

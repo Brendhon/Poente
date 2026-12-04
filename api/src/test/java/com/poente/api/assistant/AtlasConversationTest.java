@@ -10,6 +10,7 @@ import com.poente.api.assistant.application.port.AiProvider.Intent;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.assistant.infrastructure.web.AtlasController;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
 import com.poente.api.places.application.SearchPlacesUseCase;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.*;
@@ -297,6 +299,63 @@ class AtlasConversationTest extends AtlasTestSupport {
     }
 
     @Test
+    void doneSerializationFailureLeavesCompletedTurnAndProposalAvailableForReplay() throws Exception {
+        var id = store.create(owner.id(), null).id();
+        planAnyStage().thenReturn(
+                step(
+                        """
+                        {"type":"proposal","items":[{"action":"createTrip","args":{
+                          "name":"Recife","country":{"code":"BR","name":"Brasil"},
+                          "startDate":"2027-03-10","endDate":"2027-03-12"}}]}
+                        """));
+        var eventJson = spy(json);
+        doThrow(new IllegalStateException("Could not serialize done"))
+                .doCallRealMethod()
+                .when(eventJson)
+                .writeValueAsString(
+                        argThat(value -> value instanceof Map<?, ?> map && map.containsKey("blocks")));
+        var controller = new AtlasController(store, chat, eventJson, proposals, null, null, provider);
+        var request = new AtlasController.Send(UUID.randomUUID(), "Planejar Recife", null, null, null);
+        var first = new MockHttpServletResponse();
+
+        controller.send(principal(), id, request, first);
+
+        var saved = store.history(owner.id(), id, 0, 1).items().getFirst();
+        assertThat(saved.status()).isEqualTo("completed");
+        var card = json.treeToValue(saved.blocks().getFirst(), Card.class);
+        assertThat(card.type()).isEqualTo("proposal");
+        assertThat(first.getContentAsString())
+                .contains("event: accepted")
+                .doesNotContain("event: error", "event: done");
+
+        var replay = new MockHttpServletResponse();
+        controller.send(principal(), id, request, replay);
+
+        assertThat(replay.getContentAsString()).contains("event: done", card.id().toString());
+        assertThat(store.history(owner.id(), id, 0, 20).items())
+                .extracting(ConversationRepository.HistoryTurn::id)
+                .containsExactly(saved.id());
+    }
+
+    @Test
+    void finishFailureDoesNotReplaceTheOriginalReplyFailure() {
+        var id = store.create(owner.id(), null).id();
+        var pending = turn(id, "Olá");
+        var unavailable = mock(ConversationRepository.class);
+        var replyFailure = new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        var finishFailure = new IllegalStateException("Could not finish");
+        when(unavailable.owned(owner.id(), id, false)).thenThrow(replyFailure);
+        when(unavailable.finish(pending.id(), null)).thenThrow(finishFailure);
+        var failingChat =
+                new AtlasChat(unavailable, null, null, null, null, new AtlasMeter(), null, 8, 3000);
+
+        assertThatThrownBy(
+                        () -> failingChat.reply(principal(), id, pending, null, ignored -> {}, AtlasProgress.NONE))
+                .isSameAs(replyFailure)
+                .hasSuppressedException(finishFailure);
+    }
+
+    @Test
     void archivedListingShowsOnlyArchivedTurnsOfTheScopeNewestFirst() throws Exception {
         UUID trip = UUID.randomUUID();
         db.sql(
@@ -466,7 +525,9 @@ class AtlasConversationTest extends AtlasTestSupport {
                     new com.poente.api.shared.security.AuthPrincipal(owner.id(), null, null),
                     id,
                     turn,
-                    s -> {});
+                    null,
+                    s -> {},
+                    AtlasProgress.NONE);
         }
         assertThat(store.history(owner.id(), id, 0, 1).total()).isEqualTo(100);
         assertThat(calls.get()).isBetween(1, 25);

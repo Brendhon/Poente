@@ -2,3 +2,5 @@
 *.sh text eol=lf
 *.mjs text eol=lf
 mvnw text eol=lf
+# Atlas golden files pin bytes sent to the model; never convert their line endings.
+api/src/test/resources/atlas/golden/** text eol=lf

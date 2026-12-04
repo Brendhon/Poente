@@ -7,10 +7,14 @@ import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.trips.domain.port.TripRepository;
+import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class ConversationStore implements ConversationRepository {
@@ -21,10 +25,10 @@ public class ConversationStore implements ConversationRepository {
                     + " expires_at<=now() then 'failed' else status end as status, created_at";
     private final JdbcClient db;
     private final TripRepository trips;
-    private final tools.jackson.databind.ObjectMapper json;
+    private final ObjectMapper json;
 
     public ConversationStore(
-            JdbcClient db, TripRepository trips, tools.jackson.databind.ObjectMapper json) {
+            JdbcClient db, TripRepository trips, ObjectMapper json) {
         this.json = json;
         this.db = db;
         this.trips = trips;
@@ -129,6 +133,17 @@ public class ConversationStore implements ConversationRepository {
                 .update();
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void appendItineraryOffer(UUID id, JsonNode offer) {
+        db.sql(
+                        "insert into assistant_messages"
+                                + " (conversation_id,client_message_id,question,answer,status,expires_at,blocks)"
+                                + " values(?,?,'','','completed',now(),?::jsonb)")
+                .params(id, UUID.randomUUID(), json.writeValueAsString(List.of(offer)))
+                .update();
+        db.sql("update assistant_conversations set updated_at=now() where id=?").param(id).update();
+    }
+
     public Conversation owned(UUID owner, UUID id, boolean lock) {
         return db.sql(
                         "select "
@@ -161,11 +176,11 @@ public class ConversationStore implements ConversationRepository {
                                                 r.getString(3),
                                                 r.getString(4),
                                                 r.getString(5),
-                                                r.getObject(6, java.time.OffsetDateTime.class),
+                                                r.getObject(6, OffsetDateTime.class),
                                                 List.of(
                                                         json.readValue(
                                                                 r.getString(7),
-                                                                tools.jackson.databind.JsonNode[]
+                                                                JsonNode[]
                                                                         .class))))
                         .list();
         long total =
@@ -259,7 +274,7 @@ public class ConversationStore implements ConversationRepository {
                         "select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' order by id limit ?")
+                                + " status='completed' and question<>'' order by id limit ?")
                 .param(id)
                 .param(cursor)
                 .param(limit)
@@ -272,7 +287,7 @@ public class ConversationStore implements ConversationRepository {
                         "select * from (select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' order by id desc limit ?) t order by id")
+                                + " status='completed' and question<>'' order by id desc limit ?) t order by id")
                 .param(id)
                 .param(cursor)
                 .param(limit)
@@ -363,7 +378,7 @@ public class ConversationStore implements ConversationRepository {
                                 new UsageRow(
                                         r.getObject(1, Long.class),
                                         r.getString(2),
-                                        r.getObject(3, java.time.OffsetDateTime.class),
+                                        r.getObject(3, OffsetDateTime.class),
                                         new UsageMeter.Usage(
                                                 AiProvider.Operation.valueOf(r.getString(4)),
                                                 r.getString(5),

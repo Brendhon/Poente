@@ -1,0 +1,11 @@
+format: Retorne um passo no formato indicado, com todos os campos obrigatórios.
+confirmation: A confirmação acontece no cartão de proposta. Se os dados da alteração estão completos, retorne proposal; senão, pergunte só o dado que falta.
+degenerate: Uma question traz uma pergunta real e nenhuma ou pelo menos duas opções. Se os dados estão completos, retorne proposal; senão, pergunte só o dado que falta.
+ungrounded: Consulte itinerary antes de oferecer opções sobre a viagem. As opções devem vir do roteiro consultado.
+option_ids: Em options, use entre 1 e 8 placeIds exatos retornados por placesText, placesNearby ou previousPlaces neste turno. Se faltar algum local, busque com placesText antes; se nenhum local foi encontrado, retorne {"type":"text"}.
+option_text: Em options, text deve ser uma frase curta de chamada (até 500 caracteres); a explicação detalhada dos locais será escrita na resposta.
+duplicate: Já existe a atividade "Museu" nesse dia. Para mudar a existente, use updateActivity com o activityId do roteiro. Só repita createActivity com "allowDuplicate": true nos args se o viajante pediu explicitamente outra atividade com o mesmo nome.
+capability: Revise a ação placesNearby e seus argumentos: activityId de local salvo, includedType
+advice: O viajante pediu só uma sugestão, sem alterar o roteiro. Retorne {"type":"text"}.
+move: Consulte itinerary para obter IDs reais. Use activityIds como lista de UUIDs e sourceDate e destinationDate como AAAA-MM-DD. Se houver mais de um alvo possível, use question. Para trocar dias, use um item moveActivities por sentido, sem repetir o mesmo par de datas.
+repeated: O viajante já escolheu as atividades na última mensagem. Retorne proposal com os activityIds das atividades escolhidas.

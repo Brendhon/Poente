@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ItineraryDayDto } from '../api/activities-api';
+import { dayActivities } from '../model/day-activities';
 import { ActivityStatusBadge } from './ActivityStatus';
 import { formatDurationMinutes, formatItineraryDayHeading } from '../model/itinerary-formatters';
 
@@ -16,11 +17,7 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
   return (
     <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
       {days.map((day) => {
-        const items = [
-          ...day.timedItems.map((item) => item.activity),
-          ...day.untimedItems,
-          ...day.banners,
-        ];
+        const items = dayActivities(day, ['timed', 'untimed', 'banners']);
         return (
           <article
             key={day.date}

@@ -3,8 +3,6 @@ package com.poente.api.trips.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.poente.api.places.application.GetPlaceDetailsUseCase;
-import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceAutocompleteQuery;
 import com.poente.api.places.domain.PlaceDetailsQuery;
@@ -189,8 +187,7 @@ class EnrichActivityPlaceUseCaseTest {
         return new EnrichActivityPlaceUseCase(
                 trips,
                 activities,
-                new SearchPlacesUseCase(gateway),
-                new GetPlaceDetailsUseCase(gateway),
+                gateway,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

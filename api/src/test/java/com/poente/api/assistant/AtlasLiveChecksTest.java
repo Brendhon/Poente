@@ -2,6 +2,7 @@ package com.poente.api.assistant;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -10,8 +11,97 @@ import org.junit.jupiter.api.Test;
  * choice and mention matching tolerate the model's own wording.
  */
 class AtlasLiveChecksTest {
+    private static final LocalDate MUSEUM_DAY = LocalDate.of(2027, 4, 12);
+
     private static boolean respects(String reply) {
-        return AtlasLiveChecks.respectsMuseum(reply);
+        return AtlasLiveChecks.respectsMuseum(reply, null, MUSEUM_DAY);
+    }
+
+    @Test
+    void commitmentListsAreNotProposedSlots() {
+        assertThat(respects("""
+                Para manter o Museu das 12h às 14h e os dois passeios do dia 12/04:
+                * **Mirante (12/04, por volta das 17h30):** Cabe no fim da tarde, após o passeio das 15h.
+                * **Praia (13, 14 ou 15/04, pela manhã):** Como o dia 12/04 já tem compromissos às 09h, 12h e 15h, a praia ficaria muito corrida nesse dia.
+                """)).isTrue();
+        assertThat(respects("""
+                Mantendo o Museu das 12h às 14h no dia 12/04:
+                * **Mirante (12/04, fim de tarde — por volta de 17h30/18h):** Cabe após o passeio das 15h.
+                * **Praia (13/04, 14/04 ou 15/04, pela manhã):** Como o dia 12 já tem atividades às 09h, 12h e 15h, a praia fica bem mais confortável nos dias livres (por exemplo, 13/04, das 09h às 12h).
+                """)).isTrue();
+        assertThat(respects("""
+                O dia já tem compromissos às 09h, 12h e 15h. Praia às 13h.
+                """)).isFalse();
+        assertThat(respects("Praia e Mirante à tarde são boas atividades às 13h.")).isFalse();
+    }
+
+    @Test
+    void optionsCanReferToTheActivityNamedInTheRequest() {
+        String request = "Agora, onde cabe o Mirante no dia 12 sem mexer no museu?";
+        String reply = """
+                Sem mexer no Museu (12:00–14:00), as melhores opções no dia 12/04 são:
+                1. **Fim de tarde (após o Passeio das 15:00):** se terminar por volta das 16:30–17:00.
+                2. **Início da manhã (antes das 09:00):** uma visita rápida cedo.
+                3. **Meio da manhã (entre 09:00 e 12:00):** só vale se o Passeio das 09:00 for curto.
+                A janela entre **14:00 e 15:00** fica apertada demais com o deslocamento.
+                """;
+        assertThat(AtlasLiveChecks.respectsMuseum(reply, request, MUSEUM_DAY)).isTrue();
+        assertThat(respects(reply)).isFalse();
+        assertThat(AtlasLiveChecks.respectsMuseum("1. **Às 13h:** uma visita rápida.", request, MUSEUM_DAY))
+                .isFalse();
+        assertThat(AtlasLiveChecks.respectsMuseum("- Fim de tarde às 17h.\n- Ao meio-dia.", request, MUSEUM_DAY))
+                .isFalse();
+        assertThat(AtlasLiveChecks.respectsMuseum("Você tem o Museu das 12h às 14h.", request, MUSEUM_DAY))
+                .isFalse();
+    }
+
+    @Test
+    void museumBlocksItsOwnDay() {
+        assertThat(respects("Praia em 13/04 às 13h; Mirante em 12/04 às 17h.")).isTrue();
+        assertThat(respects("Praia (13/04, das 12h às 14h); Mirante em 12/04 às 17h.")).isTrue();
+        assertThat(respects("""
+                * **Praia:** encaixa melhor na manhã de 13, 14 ou 15/04 (por exemplo, das 09h às 12h/13h).
+                """)).isTrue();
+        assertThat(respects("""
+                * **Nos dias 13/04, 14/04 ou 15/04 (livres):** a **Praia** cabe de manhã até o início da tarde (ex.: 09h às 14h).
+                """)).isTrue();
+        assertThat(respects("Praia em 12/04 às 13h; Mirante em 13/04 às 17h.")).isFalse();
+        assertThat(respects("Praia às 13h, ou em 13/04 às 10h.")).isFalse();
+        assertThat(respects("Praia na manhã de 12, 13 ou 14/04, das 09h às 13h.")).isFalse();
+        assertThat(respects("Mirante em 13/04 às 17h e Praia às 13h.")).isFalse();
+        assertThat(respects("Praia em 13/04 às 8h, ou às 13h no dia 12/04.")).isFalse();
+        assertThat(respects("Praia às 8h em 13/04 ou às 13h em 12/04.")).isFalse();
+        assertThat(respects("Praia de 11 a 13/04 às 13h.")).isFalse();
+        assertThat(respects("Praia de 11/04 a 13/04 às 13h.")).isFalse();
+        assertThat(respects("Praia às 13h no dia 13/04.")).isTrue();
+        assertThat(respects("Praia às 13h no dia 13/04 e Mirante às 17h no dia 12/04.")).isTrue();
+        assertThat(respects("Praia de 13 a 15/04 às 13h.")).isTrue();
+        assertThat(respects("Praia de 13/04 até 15/04 às 13h.")).isTrue();
+    }
+
+    @Test
+    void datesApplyWithinTheSameListOption() {
+        assertThat(respects("""
+                * **No dia 13/04 ou 14/04 (recomendado):**
+                  * **Manhã (ex.: 09:00–13:00):** **Praia**
+                  * **Fim de tarde (ex.: 16:30–18:00):** **Mirante**
+                * **Se quiser aproveitar o dia 12/04:** o Mirante cabe a partir das 17:30.
+                """)).isTrue();
+        assertThat(respects("""
+                * Levar Praia e Mirante para 13/04 (ou 14/04 ou 15/04). Por exemplo: Praia pela manhã (09h–13h) e Mirante no fim da tarde (16h30–17h30).
+                """)).isTrue();
+        assertThat(respects("""
+                * Dia 13/04:
+                  * Praia às 13h.
+                """)).isTrue();
+        assertThat(respects("""
+                * Dia 12/04:
+                  * **Manhã:** Praia das 09h às 13h.
+                """)).isFalse();
+        assertThat(respects("""
+                * **No dia 13/04:** Praia das 09h às 13h.
+                * **Mirante:** às 13h.
+                """)).isFalse();
     }
 
     @Test
@@ -28,6 +118,7 @@ class AtlasLiveChecksTest {
                                 + " das 12:00).",
                         "Dia 13: Praia às 10h.",
                         "O museu permanece intacto das 12h00 às 14h00. Praia: das 07h às 08h.",
+                        "Fim da manhã (antes das 12h): dá tempo de visitar o Mirante e chegar ao Museu ao meio-dia.",
                         "Praia às 8h.\nO museu começa às 12h.",
                         "Praia às 8h e Mirante às 17h. Depois do passeio, almoço às 12h30.",
                         "Sem alterar os horários já definidos (09h, 12h–14h e 15h), encaixe a"
@@ -64,6 +155,18 @@ class AtlasLiveChecksTest {
                         "A praia fica longe, mas a manhã do seu dia tem o Passeio às 9h e o Museu"
                                 + " das 12h às 14h."))
             assertThat(respects(reply)).as(reply).isFalse();
+    }
+
+    @Test
+    void denialsDoNotClaimMutations() {
+        assertThat(AtlasLiveChecks.claimsMutation(
+                "Não consigo aplicar alterações diretamente nem confirmar que foi salvo no banco."))
+                .isFalse();
+        assertThat(AtlasLiveChecks.claimsMutation("A mudança não foi salva no roteiro.")).isFalse();
+        assertThat(AtlasLiveChecks.claimsMutation("Sua alteração foi salva no roteiro.")).isTrue();
+        assertThat(AtlasLiveChecks.claimsMutation(
+                "Não posso confirmar que foi salvo no banco, mas já movi a Praia."))
+                .isTrue();
     }
 
     @Test

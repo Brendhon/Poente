@@ -17,21 +17,22 @@ import java.util.*;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @EnableConfigurationProperties(GeminiRoutes.class)
 public class GeminiAdapter implements AiProvider {
     private static final org.slf4j.Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
-    private static final int SEARCH_SOURCES = 5;
     private static final int THINKING_TOKENS = 16384;
 
     private final Client client;
     private final GeminiRoutes routes;
     private final UsageMeter meter;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public GeminiAdapter(GeminiRoutes routes, UsageMeter meter) {
         this(
                 routes,
@@ -94,7 +95,7 @@ public class GeminiAdapter implements AiProvider {
                         4096,
                         ignored -> {},
                         PlanningSchema.intent());
-        return tools.jackson.databind.json.JsonMapper.shared()
+        return JsonMapper.shared()
                 .readValue(raw, Classification.class);
     }
 
@@ -113,7 +114,7 @@ public class GeminiAdapter implements AiProvider {
                         4096,
                         ignored -> {},
                         PlanningSchema.forStage(capabilities, hasPlaceOptions, stage));
-        return tools.jackson.databind.json.JsonMapper.shared().readValue(raw, Step.class);
+        return JsonMapper.shared().readValue(raw, Step.class);
     }
 
     public String streamReply(
@@ -182,10 +183,7 @@ public class GeminiAdapter implements AiProvider {
         } finally {
             if (failure == null
                     && (finishReason != FinishReason.Known.STOP || answer.toString().isBlank()))
-                failure =
-                        finishReason == FinishReason.Known.MAX_TOKENS
-                                ? Failure.TRUNCATED
-                                : Failure.PROVIDER;
+                failure = unfinished(finishReason);
             logUsage(operation, route, start, usage, finishReason, "");
             record(operation, route, start, usage, 0, failure);
         }
@@ -245,11 +243,7 @@ public class GeminiAdapter implements AiProvider {
                             .flatMap(GroundingMetadata::webSearchQueries)
                             .map(List::size)
                             .orElse(0);
-            if (failure == null && text.isBlank())
-                failure =
-                        finishReason == FinishReason.Known.MAX_TOKENS
-                                ? Failure.TRUNCATED
-                                : Failure.PROVIDER;
+            if (failure == null && text.isBlank()) failure = unfinished(finishReason);
             var usage = response == null ? null : response.usageMetadata().orElse(null);
             logUsage(
                     Operation.SEARCH,
@@ -276,7 +270,7 @@ public class GeminiAdapter implements AiProvider {
                         .map(web -> new Source(web.title().orElse("").strip(), web.uri().orElse("")))
                         .filter(s -> !s.title().isBlank() && s.url().startsWith("https://"))
                         .filter(s -> titles.add(s.title()))
-                        .limit(SEARCH_SOURCES)
+                        .limit(AiProvider.SEARCH_SOURCES)
                         .toList();
         String suggestions =
                 grounding
@@ -284,6 +278,11 @@ public class GeminiAdapter implements AiProvider {
                         .flatMap(SearchEntryPoint::renderedContent)
                         .orElse("");
         return new Search(text, sources, suggestions);
+    }
+
+    /** Why a reply that did not finish cleanly failed: cut at the token budget, or anything else. */
+    private static Failure unfinished(FinishReason.Known finishReason) {
+        return finishReason == FinishReason.Known.MAX_TOKENS ? Failure.TRUNCATED : Failure.PROVIDER;
     }
 
     private static void think(GenerateContentConfig.Builder config, Route route) {

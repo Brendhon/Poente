@@ -1,0 +1,1 @@
+O viajante escolheu planejar as atividades da viagem que acabou de criar. Se já houver atividades combinadas por dia na conversa ou na memória, proponha essas atividades em um único card createActivity. Se faltarem dados essenciais, pergunte apenas o que falta. Se ainda não houver um roteiro combinado, ajude a planejar sem tratar sugestões como atividades já aprovadas.

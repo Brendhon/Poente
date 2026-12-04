@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.*;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class AtlasPlanner {
@@ -110,10 +112,6 @@ public class AtlasPlanner {
         Capability capability;
     }
 
-    public Result plan(AuthPrincipal p, UUID trip, List<AssistantMessage> messages) {
-        return plan(p, trip, messages, AtlasProgress.NONE);
-    }
-
     public Result plan(
             AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress) {
         var turn = new PlanningTurn(p, trip, messages, progress);
@@ -122,7 +120,7 @@ public class AtlasPlanner {
             try {
                 var result = step(turn, attempt);
                 if (result != null) return withFollowUp(turn, withSources(turn, result));
-            } catch (tools.jackson.core.JacksonException
+            } catch (JacksonException
                     | IllegalArgumentException
                     | DateTimeException
                     | ActivityNotFoundException
@@ -130,9 +128,9 @@ public class AtlasPlanner {
                     | TripExpenseNotFoundException
                     | InvalidTripExpenseException
                     | InvalidTripException
-                    | com.poente.api.trips.domain.SavedTravelerNotFoundException
-                    | com.poente.api.trips.domain.TripNotFoundException
-                    | com.poente.api.trips.domain.TravelerNotFoundException
+                    | SavedTravelerNotFoundException
+                    | TripNotFoundException
+                    | TravelerNotFoundException
                     | TripDatesConflictWithActivitiesException
                     | UserProfileValidationException
                     | InvalidPlaceQueryException invalid) {
@@ -149,7 +147,7 @@ public class AtlasPlanner {
                 if (free) turn.freeRetryUsed = true;
                 else if (++turn.errors > 1) {
                     meter.flagInvalidPlan();
-                    return withSources(turn, clarify());
+                    return withSources(turn, CLARIFY);
                 }
                 messages.add(
                         new AssistantMessage(
@@ -249,12 +247,9 @@ public class AtlasPlanner {
     }
 
     private static void reportRead(AtlasProgress progress, Command cmd) {
-        switch (cmd.action()) {
-            case webSearch -> progress.report(AtlasProgress.Step.WEB, text(cmd, "query"));
-            case placesText -> progress.report(AtlasProgress.Step.PLACES, text(cmd, "textQuery"));
-            case placesNearby -> progress.report(AtlasProgress.Step.PLACES, null);
-            default -> progress.report(AtlasProgress.Step.TRIP, null);
-        }
+        var capability = cmd.action();
+        progress.report(capability.progress,
+                capability.progressArgument == null ? null : text(cmd, capability.progressArgument));
     }
 
     private static String text(Command cmd, String field) {
@@ -290,7 +285,7 @@ public class AtlasPlanner {
             return new Result(List.of(), List.of(), null);
         int limit = stage == PlanningStage.GENERAL ? MAX_GENERAL_READS : MAX_STAGE_READS;
         if (++turn.reads > limit)
-            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : clarify();
+            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : CLARIFY;
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
@@ -465,29 +460,7 @@ public class AtlasPlanner {
                 throw new IllegalArgumentException("Use importTravelers for groups from earlier trips");
             }
             if (cmd.action() == Capability.moveActivities) cmd = withCanonicalIds(cmd);
-            String target =
-                    switch (cmd.action()) {
-                        case createActivity -> UUID.randomUUID().toString();
-                        case updateActivity, deleteActivity ->
-                                UUID.fromString(cmd.args().required("activityId").asString())
-                                        .toString();
-                        case createExpense -> "createExpense:" + UUID.randomUUID();
-                        case updateExpense, deleteExpense ->
-                                UUID.fromString(cmd.args().required("expenseId").asString())
-                                        .toString();
-                        case addTraveler -> "addTraveler:" + UUID.randomUUID();
-                        case reuseTraveler ->
-                                "reuseTraveler:"
-                                        + UUID.fromString(cmd.args().required("travelerId").asString());
-                        case updateTraveler, removeTraveler ->
-                                UUID.fromString(cmd.args().required("travelerId").asString()).toString();
-                        // A swap of two days is one move each way.
-                        case moveActivities ->
-                                cmd.args().path("sourceDate").asString("")
-                                        + ">"
-                                        + cmd.args().path("destinationDate").asString("");
-                        default -> cmd.action().name();
-                    };
+            String target = tools.target(cmd);
             if (!targets.add(target)) throw new IllegalArgumentException();
             if (cmd.action() == Capability.moveActivities) {
                 var source =
@@ -571,7 +544,7 @@ public class AtlasPlanner {
      */
     private Command withCanonicalIds(Command move) {
         if (!move.args().path("activityIds").isArray()) return move;
-        var args = (tools.jackson.databind.node.ObjectNode) move.args().deepCopy();
+        var args = (ObjectNode) move.args().deepCopy();
         var ids = args.putArray("activityIds");
         for (var id : move.args().path("activityIds")) {
             String text = id.asString("");
@@ -717,18 +690,27 @@ public class AtlasPlanner {
                 "allowFreeText", true);
     }
 
-    /** The choice that asks for the agreed itinerary; its label is the traveler's request. */
     public static final String ADD_AGREED_ITINERARY = "Adicionar o roteiro combinado";
+    public static final String PLAN_ACTIVITIES = "Planejar as atividades agora";
+    public static final String DEFER_ITINERARY = "Agora não";
 
-    /**
-     * The question a confirmed trip draft adds to its own turn when the conversation agreed
-     * activities by day, so the traveler need not know to ask for them.
-     */
-    public static Map<String, Object> itineraryOffer() {
-        return questionBlock(
-                "Quer que eu adicione ao roteiro as atividades que combinamos?",
-                "single",
-                List.of(ADD_AGREED_ITINERARY, "Agora não"));
+    static final String ADD_AGREED_ITINERARY_ID = "add-agreed-itinerary";
+    static final String PLAN_ACTIVITIES_ID = "plan-activities";
+    static final String DEFER_ITINERARY_ID = "defer-itinerary";
+
+    public static Map<String, Object> itineraryOffer(boolean agreed) {
+        return Map.of(
+                "type", ReplyBlock.QUESTION.type,
+                "text", agreed
+                        ? "Quer que eu adicione ao roteiro as atividades que combinamos?"
+                        : "Quer planejar as atividades da viagem agora?",
+                "mode", "single",
+                "choices", List.of(
+                        Map.of(
+                                "id", agreed ? ADD_AGREED_ITINERARY_ID : PLAN_ACTIVITIES_ID,
+                                "label", agreed ? ADD_AGREED_ITINERARY : PLAN_ACTIVITIES),
+                        Map.of("id", DEFER_ITINERARY_ID, "label", DEFER_ITINERARY)),
+                "allowFreeText", true);
     }
 
     /**
@@ -743,7 +725,7 @@ public class AtlasPlanner {
                 turn.searches.stream()
                         .flatMap(search -> search.sources().stream())
                         .filter(source -> titles.add(source.title()))
-                        .limit(5)
+                        .limit(AiProvider.SEARCH_SOURCES)
                         .toList();
         var suggestions =
                 turn.searches.stream()
@@ -785,8 +767,4 @@ public class AtlasPlanner {
                     List.of(),
                     List.of(),
                     "Não consegui validar os dados para este pedido. Você pode tentar novamente.");
-
-    private static Result clarify() {
-        return CLARIFY;
-    }
 }

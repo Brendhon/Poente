@@ -10,6 +10,15 @@ public interface ProposalRepository {
     /** {@code tripId} names the trip a confirmed {@code createTrip} item created. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Item(UUID id, String status, Preview preview, UUID tripId) {
+        /** Wire values of {@code status}; web/ reads them as they are. */
+        public static final String PENDING = "pending";
+
+        public static final String CONFIRMED = "confirmed";
+        public static final String REJECTED = "rejected";
+        public static final String UNAVAILABLE = "unavailable";
+        /** A trip draft replaced by a newer one in the same conversation. */
+        public static final String SUPERSEDED = "superseded";
+
         public Item(UUID id, String status, Preview preview) {
             this(id, status, preview, null);
         }
@@ -34,7 +43,30 @@ public interface ProposalRepository {
             List<JsonNode> blocks,
             List<Preview> proposals);
 
-    Outcome decide(AuthPrincipal principal, UUID proposal, Decision decision, boolean dedicated);
+    /** A proposal card read under its row lock, with the message and conversation it belongs to. */
+    record Locked(UUID conversation, long message, int revision, List<Item> items) {}
+
+    /**
+     * Serializes the owner's decisions, then returns the response stored for {@code decisionId};
+     * the same id with a different {@code request} fails with CONFLICT.
+     */
+    Optional<JsonNode> lockDecision(UUID owner, UUID decisionId, String request);
+
+    /** Locks the proposal and its conversation; fails with NOT_FOUND unless the owner holds it. */
+    Locked lockProposal(UUID owner, UUID proposal);
+
+    /** Fails with NOT_FOUND unless the owner holds the trip. */
+    void lockTrip(UUID owner, UUID trip);
+
+    /** Locks the owner's user row and, when present, the profile row. */
+    void lockUser(UUID owner);
+
+    void saveCard(Card card, long message);
+
+    void recordDecision(UUID owner, UUID decisionId, UUID proposal, String request, Object response);
+
+    /** A deleteTrip preview with the trip's conversation and message counts; others unchanged. */
+    Preview deletionImpact(UUID owner, UUID trip, Preview preview);
 
     List<JsonNode> blocks(UUID owner, UUID conversation, long turn);
 }

@@ -1,0 +1,1 @@
+Resultado de trip para {}: {"name":"Recife","description":null,"country":{"code":"BR","name":"Brasil"},"destinations":[],"startDate":"2027-03-10","endDate":"2027-03-12","profile":{"travelerCount":null,"groupComposition":null,"budgetTier":null,"pace":null,"tripInterests":[],"groupConstraints":null},"defaultCurrency":"BRL","travelerCount":1,"namedTravelerCount":1}

@@ -1,0 +1,10 @@
+--- USER
+Olá
+--- ASSISTANT
+Posso ajudar a planejar.
+--- USER
+Dados atuais:
+hoje=<today>
+
+Mensagem do viajante:
+Quero viajar em março

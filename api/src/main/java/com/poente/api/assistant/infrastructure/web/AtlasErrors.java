@@ -2,14 +2,20 @@ package com.poente.api.assistant.infrastructure.web;
 
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.shared.web.ApiErrorResponse;
+import com.poente.api.trips.application.MoveActivitiesUseCase;
+import com.poente.api.trips.domain.TravelerReviewStaleException;
+import com.poente.api.trips.domain.TripDatesConflictWithActivitiesException;
 import org.springframework.http.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes = {AtlasController.class, ProposalController.class})
 public class AtlasErrors {
     @ExceptionHandler({
         IllegalArgumentException.class,
-        org.springframework.web.bind.MethodArgumentNotValidException.class
+        MethodArgumentNotValidException.class
     })
     ResponseEntity<ApiErrorResponse> invalidFields() {
         return ResponseEntity.badRequest()
@@ -20,8 +26,8 @@ public class AtlasErrors {
     }
 
     @ExceptionHandler({
-        org.springframework.http.converter.HttpMessageNotReadableException.class,
-        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class
     })
     ResponseEntity<ApiErrorResponse> invalidRequest() {
         return ResponseEntity.badRequest()
@@ -34,9 +40,9 @@ public class AtlasErrors {
     }
 
     @ExceptionHandler(
-            com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictException.class)
+            MoveActivitiesUseCase.MoveConflictException.class)
     ResponseEntity<ApiErrorResponse> overlap(
-            com.poente.api.trips.application.MoveActivitiesUseCase.MoveConflictException failure) {
+            MoveActivitiesUseCase.MoveConflictException failure) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(
                         new ApiErrorResponse(
@@ -45,7 +51,7 @@ public class AtlasErrors {
                                 "Revise os conflitos antes de confirmar."));
     }
 
-    @ExceptionHandler(com.poente.api.trips.domain.TripDatesConflictWithActivitiesException.class)
+    @ExceptionHandler(TripDatesConflictWithActivitiesException.class)
     ResponseEntity<ApiErrorResponse> tripDates() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(
@@ -55,7 +61,7 @@ public class AtlasErrors {
                                 "Há atividades fora das datas propostas."));
     }
 
-    @ExceptionHandler(com.poente.api.trips.domain.TravelerReviewStaleException.class)
+    @ExceptionHandler(TravelerReviewStaleException.class)
     ResponseEntity<ApiErrorResponse> travelerReview() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiErrorResponse("Conflict", "TRAVELER_REVIEW_STALE", "Traveler details changed since review"));

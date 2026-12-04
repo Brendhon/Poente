@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import type { TripCountryDto, TripDto, TripMutationPayload } from '../api/trips-api';
+import { readApiError } from '@/shared/api/error-reader';
+import type {
+  CreateTripPayload,
+  DraftTraveler,
+  TripCountryDto,
+  TripDto,
+  TripMutationPayload,
+} from '../api/trips-api';
 import { findCountryByCode, isValidCountryCode } from './countries';
 import { parseIsoDate } from './trip-dates';
 
@@ -158,6 +165,16 @@ export const tripFormSchema = z
 
 export type TripFormValues = z.infer<typeof tripFormSchema>;
 
+/** The unnamed-traveler count field value: the manual count when set, else the trip total. */
+export function toManualTravelerCountValue(trip?: TripDto): string {
+  const profile = trip?.profile;
+  return String(
+    (profile?.manualTravelerCount === undefined
+      ? profile?.travelerCount
+      : profile.manualTravelerCount) ?? '',
+  );
+}
+
 export function toTripFormValues(trip?: TripDto): TripFormValues {
   const profile = trip?.profile;
   return {
@@ -168,11 +185,7 @@ export function toTripFormValues(trip?: TripDto): TripFormValues {
     endDate: trip?.endDate ?? '',
     destinations: trip?.destinations ?? [],
     description: trip?.description ?? '',
-    travelerCount: String(
-      (profile?.manualTravelerCount === undefined
-        ? profile?.travelerCount
-        : profile.manualTravelerCount) ?? '',
-    ),
+    travelerCount: toManualTravelerCountValue(trip),
     groupComposition: profile?.groupComposition ?? '',
     budgetTier: profile?.budgetTier ?? '',
     pace: profile?.pace ?? '',
@@ -209,4 +222,61 @@ export function toTripMutationPayload(
       groupConstraints: trimmedConstraints.length > 0 ? trimmedConstraints : null,
     },
   };
+}
+
+export function toTripFormPayload({
+  values,
+  country,
+  defaultCurrencyDirty,
+  mode,
+  countIsDirty,
+  roster,
+}: {
+  values: TripFormValues;
+  country?: TripCountryDto;
+  defaultCurrencyDirty: boolean;
+  mode: 'create' | 'edit';
+  countIsDirty: boolean;
+  roster: readonly DraftTraveler[];
+}): CreateTripPayload {
+  const payload: CreateTripPayload = toTripMutationPayload(values, country);
+  if (defaultCurrencyDirty) payload.defaultCurrency = values.defaultCurrency;
+  if (mode === 'edit' && countIsDirty) {
+    payload.profile.manualTravelerCount = Number(values.travelerCount);
+  }
+  if (mode === 'create' && roster.length) {
+    payload.travelers = roster.map(
+      ({
+        reuse,
+        name,
+        ageGroup,
+        notes,
+        preferredPace,
+        mobilityAccessibility,
+        travelInterests,
+        saveForFuture,
+      }) =>
+        reuse
+          ? { reuse }
+          : {
+              name,
+              ageGroup,
+              notes,
+              preferredPace,
+              mobilityAccessibility,
+              travelInterests,
+              saveForFuture,
+            },
+    );
+  }
+  return payload;
+}
+
+export function isTravelerReviewRecoverable(cause: unknown, payload: CreateTripPayload): boolean {
+  const error = readApiError(cause);
+  return (
+    error.kind === 'api' &&
+    (error.code === 'TRAVELER_REVIEW_STALE' || error.status === 404) &&
+    (payload.travelers?.some((item) => 'reuse' in item) ?? false)
+  );
 }

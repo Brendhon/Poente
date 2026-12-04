@@ -106,11 +106,11 @@ export function useUpdateActivityStatusMutation(tripId: string, activityId: stri
   });
 }
 
-export function useEnrichActivityPlaceMutation(tripId: string, activityId: string) {
+export function useEnrichActivityPlaceMutation(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => enrichActivityPlace(tripId, activityId),
-    onSuccess: async (updated) => {
+    mutationFn: (activityId: string) => enrichActivityPlace(tripId, activityId),
+    onSuccess: async (updated, activityId) => {
       const key = tripKeys.activity(tripId, activityId);
       await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData(key, updated);

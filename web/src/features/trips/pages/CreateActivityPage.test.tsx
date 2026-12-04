@@ -177,6 +177,17 @@ describe('CreateActivityPage', () => {
           config,
         };
       }
+      // The save awaits the itinerary refetch before navigating; a failing stub would add the
+      // query's real 1s retry delay and race the navigation assertion.
+      if (config.method === 'get' && config.url === `/trips/${TRIP.id}/itinerary`) {
+        return {
+          data: { days: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
       if (config.method === 'post' && config.url === '/places/autocomplete') {
         const body = JSON.parse(String(config.data)) as { sessionToken?: string };
         autocompleteSessionToken = body.sessionToken;
@@ -259,9 +270,7 @@ describe('CreateActivityPage', () => {
     await user.type(screen.getByLabelText(/Horário de término/i), '12:30');
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }));
 
-    await waitFor(() => {
-      expect(screen.getByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Workspace da Viagem act-created-1')).toBeInTheDocument();
     expect(createdPayload).toMatchObject({
       type: 'leisure',
       subType: 'museum',

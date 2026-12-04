@@ -4,7 +4,6 @@ import com.poente.api.assistant.application.AtlasChat;
 import com.poente.api.assistant.application.AtlasProgress;
 import com.poente.api.assistant.application.AtlasSnapshot;
 import com.poente.api.assistant.application.AtlasUsageReport;
-import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
@@ -17,7 +16,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -27,6 +29,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequestMapping("/assistant/conversations")
 @Tag(name = "Atlas", description = "Private travel planning conversations")
 public class AtlasController {
+    private static final Logger log = LoggerFactory.getLogger(AtlasController.class);
     private final ConversationRepository store;
     private final AtlasChat chat;
     private final ObjectMapper json;
@@ -72,45 +75,6 @@ public class AtlasController {
             description = "fast is always listed; deep only when its models are configured.")
     public Modes modes() {
         return new Modes(ai.supports(AiMode.DEEP) ? List.of("fast", "deep") : List.of("fast"));
-    }
-
-    private String travelerMessage(UUID owner, UUID conversation, Send send) {
-        if (send.choice() == null) {
-            if (send.text() == null || send.text().isBlank()) throw new IllegalArgumentException();
-            return send.text();
-        }
-        var choice = send.choice();
-        if (new HashSet<>(choice.ids()).size() != choice.ids().size())
-            throw new IllegalArgumentException();
-        var labelById = new HashMap<String, String>();
-        for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
-            if (block.path("mode").asString("").equals("single") && choice.ids().size() != 1)
-                throw new IllegalArgumentException();
-            boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
-            for (var option : block.path(question ? "choices" : "options")) {
-                String id = option.path(question ? "id" : "placeId").asString();
-                if (choice.ids().contains(id))
-                    labelById.put(id, option.path(question ? "label" : "displayName").asString());
-            }
-        }
-        if (labelById.size() != choice.ids().size()) throw new IllegalArgumentException();
-        // Each label follows its ID, in the order the traveler sent them.
-        var labels = choice.ids().stream().map(labelById::get).toList();
-        return choiceMessage(choice.turnId(), choice.ids(), labels, send.text());
-    }
-
-    /**
-     * The traveler message stored for picked choices; the live evaluation sends the same text.
-     */
-    public static String choiceMessage(
-            long turnId, List<String> ids, List<String> labels, String text) {
-        return "Escolha do turno "
-                + turnId
-                + " "
-                + ids
-                + ": "
-                + String.join(", ", labels)
-                + (text == null ? "" : " — " + text);
     }
 
     public record Cursor(long compactedUntilMessageId) {}
@@ -213,12 +177,15 @@ public class AtlasController {
             @Valid @RequestBody Send send,
             HttpServletResponse response)
             throws IOException {
-        var reservation =
-                store.reserve(
+        var message =
+                chat.travelerMessage(
                         principal.userId(),
                         id,
-                        send.clientMessageId(),
-                        travelerMessage(principal.userId(), id, send));
+                        send.text(),
+                        send.choice() == null
+                                ? null
+                                : new AtlasChat.Choice(send.choice().turnId(), send.choice().ids()));
+        var reservation = store.reserve(principal.userId(), id, send.clientMessageId(), message.text());
         // Only a new turn reads the focus; a replay answers from what was stored.
         if (reservation.fresh() && send.focus() != null) {
             try {
@@ -252,25 +219,35 @@ public class AtlasController {
                 stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
             return;
         }
-        var mode =
-                "deep".equals(send.mode()) && ai.supports(AiMode.DEEP) ? AiMode.DEEP : AiMode.FAST;
+        AtlasChat.Reply answer;
         try {
-            var answer =
+            answer =
                     AiMode.using(
-                            mode,
+                            chat.mode(send.mode()),
                             () ->
                                     chat.reply(
                                             principal,
                                             id,
                                             turn,
+                                            message.singleChoiceId(),
                                             send.focus(),
                                             stream::delta,
                                             stream::status));
+        } catch (RuntimeException failure) {
+            // AtlasChat.reply logs the failures of its turn.
+            stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
+            return;
+        }
+        try {
             stream.emit(
                     "done",
                     Map.of("id", turn.id(), "text", answer.text(), "blocks", answer.blocks()));
         } catch (RuntimeException failure) {
-            stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));
+            // History and replay can recover the completed turn after a delivery failure.
+            log.warn(
+                    "Atlas done event failed turn={} error={}",
+                    turn.id(),
+                    failure.getClass().getSimpleName());
         }
     }
 
@@ -302,7 +279,7 @@ public class AtlasController {
                 var out = response.getOutputStream();
                 out.write(
                         ("event: " + event + "\ndata: " + json.writeValueAsString(data) + "\n\n")
-                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                                .getBytes(StandardCharsets.UTF_8));
                 response.flushBuffer();
             } catch (IOException ex) {
                 disconnected = true;

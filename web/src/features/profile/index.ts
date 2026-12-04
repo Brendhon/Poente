@@ -8,7 +8,12 @@ export {
   type UserProfile,
 } from './api/profile-api';
 export { useUpdateUserProfileMutation, useUserProfileQuery } from './hooks/useProfileQueries';
-export { needsOnboarding } from './model/profile-options';
+export {
+  MOBILITY_ACCESSIBILITY_OPTIONS,
+  needsOnboarding,
+  TRAVEL_PACE_OPTIONS,
+  TRAVELER_AGE_OPTIONS,
+} from './model/profile-options';
 export { OnboardingPage } from './pages/OnboardingPage';
 export { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 export {
@@ -20,7 +25,11 @@ export {
   type TravelerDetails,
 } from './api/saved-travelers-api';
 export { savedTravelerKeys, useSavedTravelers } from './hooks/useSavedTravelers';
-export { customTravelerInterests, parseTravelerInterests } from './model/traveler-preferences';
+export {
+  customTravelerInterests,
+  parseTravelerInterests,
+  travelerInterestOption,
+} from './model/traveler-preferences';
 export {
   TravelerPreferenceFields,
   travelerPreferencesText,

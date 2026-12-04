@@ -12,6 +12,7 @@ import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
 export function TravelerMessage({ question }: { question: string }) {
+  if (!question) return null;
   const choice = readChoiceMessage(question);
   return (
     <div className="flex justify-end">

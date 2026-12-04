@@ -1,0 +1,1 @@
+Resultado de previousPlaces para {}: [{"placeId":"se-1","displayName":"Alto da Sé","formattedAddress":"Alto da Sé, Pernambuco","tripName":"Olinda","weekdayDescriptions":["segunda-feira: 08:00 – 18:00"],"openingHoursAsOf":"2026-11-01"}]

@@ -30,6 +30,17 @@ export function isActivityMissingOrInvalidIdError(error: unknown): boolean {
   );
 }
 
+/** A place lookup failure that a later retry can fix: no connection, throttling, or a server error. */
+export function isTransientError(error: unknown): boolean {
+  const parsed = readApiError(error);
+  return (
+    parsed.kind === 'network' ||
+    (parsed.kind === 'api' &&
+      parsed.status !== undefined &&
+      (parsed.status === 429 || parsed.status >= 500))
+  );
+}
+
 export function isTripDatesConflictError(error: unknown): boolean {
   const parsed = readApiError(error);
   return parsed.kind === 'api' && parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES';
@@ -234,4 +245,12 @@ export function getTripExpenseDeleteErrorMessage(error: unknown): string {
   }
 
   return 'Não foi possível excluir o custo geral agora. Tente novamente em instantes.';
+}
+
+export function getTravelerSaveErrorMessage(error: unknown): string {
+  const parsed = readApiError(error);
+  if (parsed.kind === 'api' && parsed.code === 'TRAVELER_NOT_FOUND') {
+    return 'Este viajante já foi removido. Atualize a página e tente novamente.';
+  }
+  return 'Não foi possível salvar a alteração. Tente novamente.';
 }

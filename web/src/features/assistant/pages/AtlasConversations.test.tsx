@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TripWorkspacePage } from '@/features/trips/pages/TripWorkspacePage';
@@ -16,12 +16,15 @@ import {
   stubRequestWithoutSignal,
   turn,
 } from '../atlas-test-utils';
+import { atlasKeys } from '../hooks/atlas-query-keys';
+import type { HistoryData } from '../hooks/useAtlasConversation';
 import type {
   AtlasTurn,
   ProposalBlock,
   ProposalItemStatus,
   ReplyBlock,
 } from '../model/atlas-types';
+import { AtlasChat } from '../ui/AtlasChat';
 import { AtlasTripLayout } from '../ui/AtlasTripLayout';
 import { AtlasPage } from './AtlasPage';
 
@@ -112,14 +115,32 @@ describe('Atlas conversations', () => {
       }
       if (call.url === '/assistant/proposals/p2/decisions') {
         const card = tripDraft('p2', 5);
-        return [
-          200,
-          {
-            ...card,
-            revision: 2,
-            items: [{ ...card.items[0], status: 'confirmed', tripId: 't9' }],
-          },
-        ];
+        const confirmed: ProposalBlock = {
+          ...card,
+          revision: 2,
+          items: [{ ...card.items[0], status: 'confirmed', tripId: 't9' }],
+        };
+        server[3] = { ...server[3], blocks: [confirmed] };
+        server.push(
+          turn({ id: 5, question: 'Qual é a previsão de chuva?', status: 'pending', answer: null }),
+          turn({
+            id: 6,
+            question: '',
+            answer: '',
+            blocks: [
+              {
+                type: 'question',
+                text: 'Quer planejar as atividades da viagem agora?',
+                mode: 'single',
+                choices: [
+                  { id: 'plan-activities', label: 'Planejar as atividades agora' },
+                  { id: 'defer-itinerary', label: 'Agora não' },
+                ],
+              },
+            ],
+          }),
+        );
+        return [200, confirmed];
       }
       return [200, history(server)];
     });
@@ -130,7 +151,12 @@ describe('Atlas conversations', () => {
     const { router } = renderRoutes(
       [
         { path: ROUTES.assistant, element: <AtlasPage /> },
-        { path: ROUTES.tripDetailsPattern, element: <p>Workspace da viagem</p> },
+        {
+          path: ROUTES.tripDetailsPattern,
+          element: (
+            <AtlasChat tripId="t9" title="Workspace da viagem" starters={[]} layout="page" />
+          ),
+        },
       ],
       ROUTES.assistant,
     );
@@ -228,11 +254,86 @@ describe('Atlas conversations', () => {
     expect(
       calls.find((call) => call.url === '/assistant/proposals/p2/decisions')?.data,
     ).toMatchObject({ action: 'confirm', itemIds: ['p2-trip'] });
+
+    const defer = await screen.findByRole('button', { name: 'Agora não' });
+    expect(defer).toBeDisabled();
+    server[4] = { ...server[4], status: 'completed', answer: 'Pode chover.' };
+    await waitFor(() => expect(defer).toBeEnabled(), { timeout: 4000 });
+    fetchMock.mockResolvedValueOnce(
+      sseResponse([
+        ['done', reply(7, 'Escolha do turno 6 [defer-itinerary]: Agora não', 'Tudo bem.')],
+      ]),
+    );
+    await userEvent.click(defer);
+    expect(await screen.findByText('Tudo bem.')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 4)).toMatchObject({
+      choice: { turnId: 6, ids: ['defer-itinerary'] },
+    });
   });
 
+  it.each(['cached', 'invalidated'])(
+    'keeps the itinerary offer actionable when an older stream completes with %s history',
+    async (historyState) => {
+      const first = turn({ id: 1 });
+      const pending = turn({ id: 2, question: 'E o clima?', answer: null, status: 'pending' });
+      const offer = turn({
+        id: 3,
+        question: '',
+        answer: '',
+        blocks: [
+          {
+            type: 'question',
+            text: 'Quer planejar as atividades da viagem agora?',
+            mode: 'single',
+            choices: [{ id: 'plan-activities', label: 'Planejar as atividades agora' }],
+          },
+        ],
+      });
+      let stored = [first];
+      mockApi((call) =>
+        call.url.startsWith('/assistant/conversations/active')
+          ? [200, { ...CONVERSATION, tripId: 't9' }]
+          : [200, history(stored)],
+      );
+      const stream = controlledSse();
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stream.response));
+      const { queryClient } = renderRoutes(
+        [
+          {
+            path: '/',
+            element: <AtlasChat tripId="t9" title="Atlas" starters={[]} layout="page" />,
+          },
+        ],
+        '/',
+      );
+      await screen.findByText(first.answer!);
+      await userEvent.type(input(), 'E o clima?{Enter}');
+      await screen.findByText('E o clima?');
+
+      const key = atlasKeys.history('c1');
+      if (historyState === 'cached') {
+        act(() => {
+          queryClient.setQueryData<HistoryData>(key, {
+            pages: [history([first, pending, offer])],
+            pageParams: [0],
+          });
+        });
+      } else {
+        await queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
+      }
+      stored = [first, { ...pending, status: 'completed', answer: 'Pode chover.' }, offer];
+      stream.emit('done', { id: 2, text: 'Pode chover.', blocks: [] });
+      stream.close();
+
+      const choice = await screen.findByRole('button', { name: 'Planejar as atividades agora' });
+      await waitFor(() => expect(choice).toBeEnabled());
+      expect(queryClient.getQueryData<HistoryData>(key)?.pages[0]?.total).toBe(3);
+    },
+  );
+
   it('streams a Markdown itinerary in the trip panel after showing each research step', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: true,
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
