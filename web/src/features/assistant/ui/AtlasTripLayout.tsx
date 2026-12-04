@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
-import { useTripItineraryQuery, useTripQuery } from '@/features/trips';
+import { dayActivities, useTripItineraryQuery, useTripQuery } from '@/features/trips';
 import { ROUTES } from '@/shared/routes/routes';
 import { Button, cn, Skeleton } from '@/shared/ui';
 import { atlasKeys } from '../hooks/atlas-query-keys';
@@ -30,11 +30,9 @@ function useResolvedFocus(
   if (!focus || !itinerary) return undefined;
   for (const day of itinerary.days) {
     if (focus.activityId) {
-      const activity = [
-        ...day.banners,
-        ...day.untimedItems,
-        ...day.timedItems.map((item) => item.activity),
-      ].find((item) => item.id === focus.activityId);
+      const activity = dayActivities(day, ['banners', 'untimed', 'timed']).find(
+        (item) => item.id === focus.activityId,
+      );
       if (activity) {
         return { focus: { activityId: activity.id }, label: `Atividade: ${activity.title}` };
       }

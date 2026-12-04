@@ -1,4 +1,5 @@
 import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
+import { dayActivities } from './day-activities';
 import { formatActivityTimeRange, formatItineraryDayHeading } from './itinerary-formatters';
 
 export interface SharedActivityMove {
@@ -24,8 +25,7 @@ export function getMeetingPointGroups(days: ItineraryDayDto[], moves: SharedActi
 
   return orderedDays.flatMap((day) => {
     const activities = [
-      ...day.timedItems.map(({ activity }) => activity),
-      ...day.untimedItems,
+      ...dayActivities(day, ['timed', 'untimed']),
       ...day.banners.filter((activity) => activity.startDate === day.date),
     ].filter((activity) => {
       if (seen.has(activity.id)) return false;

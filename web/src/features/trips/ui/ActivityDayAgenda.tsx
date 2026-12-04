@@ -1,4 +1,5 @@
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
+import { dayActivities } from '../model/day-activities';
 import {
   formatItineraryDayHeading,
   getBannerDayRoleLabel,
@@ -14,9 +15,7 @@ interface Props {
 export function ActivityDayAgenda({ tripId, date, activityId }: Props) {
   const query = useTripItineraryQuery(tripId);
   const day = query.data?.days.find((item) => item.date === date);
-  const items = day
-    ? [...day.timedItems.map((item) => item.activity), ...day.banners, ...day.untimedItems]
-    : [];
+  const items = day ? dayActivities(day, ['timed', 'banners', 'untimed']) : [];
   const content = (
     <div className="space-y-3 text-sm">
       {date && (
