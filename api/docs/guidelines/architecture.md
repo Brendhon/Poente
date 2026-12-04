@@ -38,8 +38,9 @@ outward only through ports it declares.
 
 1. `domain` never depends on `application`, `infrastructure`, Spring, or `jakarta.persistence`.
 2. `application` never depends on `infrastructure`.
-3. A context integrates with another **only** through that context's `..domain..` (published model
-   and ports), never its `application` or `infrastructure`.
+3. A context integrates with another through that context's `..domain..` (published model and
+   ports), never its `infrastructure`; a foreign `application` class only through the allowlist
+   described in "Crossing a context boundary".
 4. `@RestController` resides only in `..infrastructure.web..`.
 5. `@Entity` and Spring Data repositories reside only in `..infrastructure.persistence..`.
 
