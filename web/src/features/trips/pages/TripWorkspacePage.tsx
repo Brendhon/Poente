@@ -11,15 +11,14 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { ROUTES } from '@/shared/routes/routes';
 import { localStorageKeys } from '@/shared/storage/keys';
 import { appLocalStorage } from '@/shared/storage/storage';
 import { BackLink, Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
-import type { ActivityDto } from '../api/activities-api';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
 import type { SharedActivityMove } from '../model/activity-move-summary';
-import { resolveConflictingTitles } from '../model/itinerary-formatters';
 import {
   formatLocalIsoDate,
   formatTripDateRange,
@@ -31,6 +30,13 @@ import {
   getTripsLoadErrorMessage,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
+import {
+  type ItineraryView,
+  itineraryHasCosts,
+  resolveItineraryView,
+  rosterSummary,
+  selectedActivityContext,
+} from '../model/trip-workspace';
 import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
 import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
@@ -58,86 +64,27 @@ export function TripWorkspacePage() {
 
   const rosterQuery = useTripTravelersQuery(tripId, Boolean(tripQuery.data));
   const roster = rosterQuery.data;
-  const travelerCount = roster ? roster.items.length + (roster.manualTravelerCount ?? 0) : 0;
-  const travelerNames = roster?.items
-    .slice(0, 3)
-    .map((traveler) => traveler.name)
-    .join(', ');
+  const { travelerCount, travelerNames } = rosterSummary(roster);
 
   const itinerary = itineraryQuery.data;
-  const hasCosts = Boolean(
-    itinerary?.expenses?.length ||
-    itinerary?.days.some((entry) =>
-      [
-        ...entry.banners,
-        ...entry.untimedItems,
-        ...entry.timedItems.map(({ activity }) => activity),
-      ].some((activity) => activity.costAmount != null),
-    ),
+  const hasCosts = itineraryHasCosts(itinerary);
+  const selectedContext = useMemo(
+    () => selectedActivityContext(itinerary, selectedActivityId),
+    [itinerary, selectedActivityId],
   );
 
-  const selectedContext = useMemo(() => {
-    if (!selectedActivityId || !itinerary) {
-      return { activity: undefined, conflictWarning: null as string | null };
-    }
-
-    let foundActivity: ActivityDto | undefined;
-    const conflictMessages: string[] = [];
-
-    for (const day of itinerary.days) {
-      if (!foundActivity) {
-        foundActivity =
-          day.banners.find((item) => item.id === selectedActivityId) ??
-          day.untimedItems.find((item) => item.id === selectedActivityId);
-      }
-
-      const scheduled = day.timedItems.find((item) => item.activity.id === selectedActivityId);
-      if (scheduled) {
-        foundActivity = scheduled.activity;
-        if (scheduled.hasTimeConflict) {
-          const conflictingTitles = resolveConflictingTitles(
-            scheduled.conflictingActivityIds,
-            day.timedItems,
-          );
-          if (conflictingTitles.length > 0) {
-            conflictMessages.push(
-              `Dia ${day.dayNumber}: conflito de horário com ${conflictingTitles.join(', ')}.`,
-            );
-          } else {
-            conflictMessages.push(`Dia ${day.dayNumber}: conflito de horário detectado.`);
-          }
-        }
-      }
-    }
-
-    return {
-      activity: foundActivity,
-      conflictWarning: conflictMessages.length > 0 ? conflictMessages.join(' ') : null,
-    };
-  }, [itinerary, selectedActivityId]);
-
-  const [desktopQuery] = useState(() => window.matchMedia?.('(min-width: 1024px)'));
-  const [isDesktop, setIsDesktop] = useState(desktopQuery?.matches ?? false);
-  useEffect(() => {
-    function resize(event: MediaQueryListEvent) {
-      setIsDesktop(event.matches);
-    }
-    desktopQuery?.addEventListener('change', resize);
-    return () => desktopQuery?.removeEventListener('change', resize);
-  }, [desktopQuery]);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const localDate = formatLocalIsoDate();
   const today = itinerary?.days.find((day) => day.date === localDate);
   const day =
     itinerary?.days.find((item) => item.date === searchParams.get('day')) ??
     today ??
     itinerary?.days[0];
-  const requestedView = searchParams.get('view');
-  const savedView = appLocalStorage.getItem(localStorageKeys.itineraryView);
-  const preferredView = savedView === 'overview' || savedView === 'agenda' ? savedView : null;
-  const view =
-    requestedView === 'overview' || requestedView === 'agenda'
-      ? requestedView
-      : (preferredView ?? (today || !isDesktop ? 'agenda' : 'overview'));
+  const view = resolveItineraryView(
+    searchParams.get('view'),
+    appLocalStorage.getItem(localStorageKeys.itineraryView),
+    { hasToday: Boolean(today), isDesktop },
+  );
   // Opening a day from the overview lands on it; switching days inside the agenda keeps the scroll.
   const focusDayHeading = useRef(false);
   useEffect(() => {
@@ -159,7 +106,7 @@ export function TripWorkspacePage() {
     return () => cancelAnimationFrame(frame);
   }, [day?.date, moveFeedback]);
 
-  function showView(nextView: 'overview' | 'agenda', date = day?.date, persist = false) {
+  function showView(nextView: ItineraryView, date = day?.date, persist = false) {
     if (persist) {
       appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
     }
