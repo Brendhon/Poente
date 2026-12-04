@@ -245,7 +245,15 @@ public class AtlasChat {
                     "Atlas reply failed turn={} error={}",
                     turn.id(),
                     failure.getClass().getSimpleName());
-            store.finish(turn.id(), null);
+            try {
+                store.finish(turn.id(), null);
+            } catch (RuntimeException finishFailure) {
+                if (finishFailure != failure) failure.addSuppressed(finishFailure);
+                log.warn(
+                        "Atlas failed turn not marked turn={} error={}",
+                        turn.id(),
+                        finishFailure.getClass().getSimpleName());
+            }
             throw failure;
         } finally {
             recordUsage(id, turn.id());
