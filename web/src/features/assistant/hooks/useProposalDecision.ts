@@ -34,7 +34,11 @@ function replaceCard(data: HistoryData | undefined, card: ProposalBlock): Histor
  * Decides items of one proposal card. The same `decisionId` is resent while the same decision is
  * retried, so a lost response can never apply a write twice.
  */
-export function useProposalDecision(conversationId: string, card: ProposalBlock) {
+export function useProposalDecision(
+  conversationId: string,
+  card: ProposalBlock,
+  onProposalClosed?: (decisionId: string) => void,
+) {
   const queryClient = useQueryClient();
   const pendingDecision = useRef<{ key: string; id: string } | null>(null);
 
@@ -54,11 +58,21 @@ export function useProposalDecision(conversationId: string, card: ProposalBlock)
       return decideProposal(card.id, body, input.dedicatedTripDeletion);
     },
     onSuccess: async (result, input) => {
+      const decisionId = pendingDecision.current?.id;
       pendingDecision.current = null;
       if (result.kind === 'card') {
         queryClient.setQueryData<HistoryData>(atlasKeys.history(conversationId), (data) =>
           replaceCard(data, result.card),
         );
+        const items = result.card.items;
+        if (
+          decisionId &&
+          !result.stale &&
+          items.some((item) => item.status === 'confirmed') &&
+          !items.some((item) => item.status === 'pending' || item.tripId)
+        ) {
+          onProposalClosed?.(decisionId);
+        }
       }
       if (result.kind === 'tripDeleted') {
         // The trip is gone: refresh lists only, so its open workspace does not refetch a 404.

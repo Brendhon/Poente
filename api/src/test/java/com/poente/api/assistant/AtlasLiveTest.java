@@ -7,6 +7,8 @@ import com.poente.api.assistant.AtlasLiveChecks.Observation;
 import com.poente.api.assistant.AtlasLiveChecks.Seed;
 import com.poente.api.assistant.AtlasLiveScenarios.Scenario;
 import com.poente.api.assistant.application.*;
+import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.*;
@@ -23,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Live evaluation of Atlas against the real Gemini models; runs only with
@@ -51,6 +54,8 @@ class AtlasLiveTest {
     @Autowired UpdateActivityUseCase updateActivity;
     @Autowired ProposalRepository proposals;
     @Autowired AtlasDecisions decisions;
+    @Autowired AtlasActions actions;
+    @Autowired ObjectMapper json;
     @Autowired TripTravelersUseCase travelers;
     @Autowired SavedTravelersUseCase savedTravelers;
 
@@ -66,6 +71,50 @@ class AtlasLiveTest {
                     "recife.passeio9",
                     "recife.passeio15",
                     "olinda.cafe");
+
+    @Test
+    void continuingAfterProposal() {
+        var principal = fixture().principal();
+        var day = LocalDate.of(2027, 4, 23);
+        int failures = 0;
+        for (boolean alreadyDiscussed : List.of(true, false)) {
+            var trip = trips.execute(principal, new TripDetails("Grécia", "Atenas e depois Creta. A ida ao aeroporto ainda está aberta.",
+                    new TripCountry("GR", "Grécia"), List.of("Atenas", "Heraklion"), day, day.plusDays(6), null, null));
+            var conversation = store.create(principal.userId(), trip.id()).id();
+            var discussion = store.reserve(principal.userId(), conversation, UUID.randomUUID(), "E agora pensando nos restaurantes de Atenas?");
+            store.finish(discussion.turn().id(), "Cafe Avissinia, Maiandros Restaurant e Bairaktaris Central são opções em Atenas."
+                    + (alreadyDiscussed ? " Depois podemos ver restaurantes tradicionais em Heraklion, Creta." : ""));
+            var proposalTurn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), "Escolhi o Cafe Avissinia em Atenas.");
+            var activity = actions.preview(principal, trip.id(), new Command(Capability.createActivity,
+                    json.createObjectNode().put("title", "Cafe Avissinia").put("type", "FOOD")
+                            .put("startDate", day.toString()).put("endDate", day.toString())));
+            var block = proposals.complete(principal, conversation, proposalTurn.turn().id(),
+                    "Revise as alterações antes de confirmar.", List.of(), List.of(activity)).getFirst();
+            var card = json.treeToValue(block, ProposalRepository.Card.class);
+            var decision = new ProposalRepository.Decision(UUID.randomUUID(), card.revision(), "confirm",
+                    List.of(card.items().getFirst().id()), false);
+            assertThat(decisions.decide(principal, card.id(), decision, false).stale()).isFalse();
+            var receipt = chat.continuationReceipt(principal.userId(), conversation, decision.decisionId());
+            var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "");
+            var steps = new ArrayList<AtlasProgress.Step>();
+            var queries = new ArrayList<String>();
+            var reply = chat.reply(principal, conversation, continuation.turn(), null, null,
+                    ignored -> {}, (step, detail) -> {
+                        steps.add(step);
+                        if (step == AtlasProgress.Step.PLACES) queries.add(Objects.toString(detail, ""));
+                    }, receipt);
+            var types = reply.blocks().stream().map(b -> b.path("type").asString()).toList();
+            boolean passed = reply.text().startsWith("Salvei a alteração.") && (alreadyDiscussed
+                    ? queries.stream().anyMatch(query -> query.toLowerCase(Locale.ROOT).contains("heraklion"))
+                            && types.contains("options")
+                    : !steps.contains(AtlasProgress.Step.PLACES) && !steps.contains(AtlasProgress.Step.WEB)
+                            && types.equals(List.of("question")));
+            System.out.printf("Atlas continuation discussed=%s passed=%s blocks=%s progress=%s%n", alreadyDiscussed, passed, types, steps);
+            if (!passed) failures++;
+        }
+        System.out.println("Atlas live scenarios=2 failures=" + failures);
+        assertThat(failures).isZero();
+    }
 
     @Test
     void planningScenarios() {

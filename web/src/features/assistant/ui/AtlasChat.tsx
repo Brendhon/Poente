@@ -57,6 +57,9 @@ export function AtlasChat({
   const [atBottom, setAtBottom] = useState(true);
   const [notice, setNotice] = useState('');
   const [archived, setArchived] = useState<Archived | null>(null);
+  const [continuations, setContinuations] = useState<
+    { conversationId: string; decisionId: string }[]
+  >([]);
   const menuRef = useRef<HTMLButtonElement>(null);
   const replyStatus = useRef<HTMLParagraphElement>(null);
 
@@ -66,6 +69,13 @@ export function AtlasChat({
   const asksQuestion =
     lastInteractive !== null && last?.blocks.some((block) => block.type === 'question');
   const lastCompacted = [...turns].reverse().find((turn) => turn.id <= compactedUntil)?.id;
+
+  useEffect(() => {
+    const next = continuations[0];
+    if (!next || busy || archived) return;
+    setContinuations((current) => current.slice(1));
+    if (next.conversationId === conversation?.id) void send({ afterDecisionId: next.decisionId });
+  }, [archived, busy, continuations, conversation?.id, send]);
 
   // Follow the reply as it streams, unless the traveler scrolled up to read; a hidden chat has no
   // height, so it catches up when the archive closes.
@@ -212,6 +222,12 @@ export function AtlasChat({
                         onAnswer={handleSend}
                         onTripCreated={onTripCreated}
                         onTripDeleted={onTripDeleted}
+                        onProposalClosed={(decisionId) => {
+                          setContinuations((current) => [
+                            ...current,
+                            { conversationId: conversation.id, decisionId },
+                          ]);
+                        }}
                       />
                     )}
                     {turn.id === lastCompacted ? <CompactionDivider /> : null}
@@ -222,7 +238,10 @@ export function AtlasChat({
                 <div className="space-y-3">
                   <TravelerMessage question={live.question} />
                   {live.status === 'failed' ? (
-                    <FailedReply message={live.error ?? ''} onRetry={() => void retry()} />
+                    <FailedReply
+                      message={live.error ?? ''}
+                      onRetry={live.terminal ? undefined : () => void retry()}
+                    />
                   ) : (
                     <AtlasReply
                       turnId={0}
@@ -230,6 +249,9 @@ export function AtlasChat({
                       blocks={[]}
                       streaming
                       progress={live.progress}
+                      showProgress={
+                        Boolean(live.draft.afterDecisionId) && !live.answer.trim().includes('\n\n')
+                      }
                       interactive={false}
                       conversationId={conversation?.id ?? ''}
                       tripId={tripId}

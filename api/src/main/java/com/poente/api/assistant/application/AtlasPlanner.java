@@ -67,6 +67,7 @@ public class AtlasPlanner {
         final String generalPolicy;
         final MoveAmbiguity ambiguity;
         final AtlasProgress progress;
+        final boolean afterDecision;
         final Map<String, PlaceSearchResult> places = new HashMap<>();
         final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
@@ -77,7 +78,7 @@ public class AtlasPlanner {
         final List<AiProvider.Search> searches = new ArrayList<>();
         Intent intent;
         boolean extraQuestion;
-        boolean itineraryRead, webSearched, repeatedMoveRead;
+        boolean itineraryRead, webSearched, repeatedMoveRead, placeSearchAttempted;
         /**
          * The last rejection added a day the planner had not seen, so its retry is not counted as
          * an error, once per turn.
@@ -89,19 +90,24 @@ public class AtlasPlanner {
                 AuthPrincipal principal,
                 UUID trip,
                 List<AssistantMessage> messages,
-                AtlasProgress progress) {
+                AtlasProgress progress,
+                boolean afterDecision) {
             this.principal = principal;
             this.progress = progress;
             this.trip = trip;
             this.messages = messages;
             this.initialMessages = List.copyOf(messages);
+            this.afterDecision = afterDecision;
             this.capabilities =
-                    Arrays.stream(Capability.values()).filter(cap -> cap.available(trip)).toList();
-            var policy = new StringBuilder(PLANNER_POLICY);
+                    Arrays.stream(Capability.values())
+                            .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly()))
+                            .toList();
+            var policy = new StringBuilder(afterDecision ? AtlasPrompts.AFTER_DECISION : PLANNER_POLICY);
             for (var cap : capabilities)
                 policy.append(cap.name()).append(": ").append(cap.description).append('\n');
             this.generalPolicy = policy.toString();
             this.ambiguity = new MoveAmbiguity(initialMessages);
+            if (afterDecision) this.intent = Intent.GENERAL;
         }
     }
 
@@ -114,7 +120,12 @@ public class AtlasPlanner {
 
     public Result plan(
             AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress) {
-        var turn = new PlanningTurn(p, trip, messages, progress);
+        return plan(p, trip, messages, progress, false);
+    }
+
+    Result plan(AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress,
+            boolean afterDecision) {
+        var turn = new PlanningTurn(p, trip, messages, progress, afterDecision);
         while (true) {
             var attempt = new Attempt();
             try {
@@ -147,6 +158,8 @@ public class AtlasPlanner {
                 if (free) turn.freeRetryUsed = true;
                 else if (++turn.errors > 1) {
                     meter.flagInvalidPlan();
+                    if (afterDecision)
+                        throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
                     return withSources(turn, CLARIFY);
                 }
                 messages.add(
@@ -199,10 +212,11 @@ public class AtlasPlanner {
         if (Set.of("read", "text", "question", "options", "proposal").contains(type))
             attempt.stepKind = type;
         if (!allowed(stage, type)) throw new IllegalArgumentException();
+        if (turn.afterDecision && type.equals("proposal")) throw new IllegalArgumentException();
         if (turn.intent == Intent.ITINERARY_ADVICE && type.equals("proposal"))
             throw new Rejected(Rejection.ADVICE_PROPOSAL);
         return switch (type) {
-            case "text" -> new Result(List.of(), List.of(), null);
+            case "text" -> textResult(turn);
             case "read" -> onRead(turn, attempt, stage, step);
             case "question" -> onQuestion(turn, stage, n);
             case "options" -> onOptions(turn, n);
@@ -261,10 +275,19 @@ public class AtlasPlanner {
     private static final int MAX_GENERAL_READS = 5;
     private static final int MAX_STAGE_READS = 3;
 
+    private static Result textResult(PlanningTurn turn) {
+        if (!turn.afterDecision || turn.webSearched) return new Result(List.of(), List.of(), null);
+        return new Result(List.of(), List.of(), turn.placeSearchAttempted
+                ? "Não consegui trazer opções de lugares para essa busca."
+                : "");
+    }
+
     private Result onRead(
             PlanningTurn turn, Attempt attempt, PlanningStage stage, AiProvider.Step step) {
         var capability = Capability.valueOf(Objects.toString(step.action(), ""));
         attempt.capability = capability;
+        if (turn.afterDecision && !turn.capabilities.contains(capability))
+            throw new IllegalArgumentException();
         if (stage == PlanningStage.WEB_LOOKUP
                 ? capability != Capability.webSearch
                 : stage != PlanningStage.GENERAL && capability != Capability.itinerary)
@@ -282,13 +305,15 @@ public class AtlasPlanner {
         }
         // A repeated read adds no data; answer with what was already read.
         if (stage == PlanningStage.GENERAL && !turn.generalReads.add(capability + " " + cmd.args()))
-            return new Result(List.of(), List.of(), null);
+            return textResult(turn);
         int limit = stage == PlanningStage.GENERAL ? MAX_GENERAL_READS : MAX_STAGE_READS;
         if (++turn.reads > limit)
-            return stage == PlanningStage.GENERAL ? new Result(List.of(), List.of(), null) : CLARIFY;
+            return stage == PlanningStage.GENERAL ? textResult(turn) : CLARIFY;
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
+        if (capability == Capability.placesText || capability == Capability.placesNearby)
+            turn.placeSearchAttempted = true;
         if (capability == Capability.travelerSources && data instanceof Page<?> page) {
             page.items().stream().map(Source.class::cast).forEach(turn.travelerSources::add);
         }
@@ -347,6 +372,10 @@ public class AtlasPlanner {
 
     private Result onQuestion(PlanningTurn turn, PlanningStage stage, JsonNode n) {
         int offered = n.path("choices").size();
+        if (turn.afterDecision) {
+            var choices = array(n, "choices", 1, 1);
+            return question(label(n.required("text")), "single", List.of(label(choices.iterator().next())));
+        }
         if (confirmationOnly(n.path("choices"))
                 && (stage != PlanningStage.GENERAL
                         || CONFIRMATION_TEXT.matcher(n.path("text").asString("")).find()))

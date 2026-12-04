@@ -65,6 +65,8 @@ public interface ProposalRepository {
 
     void recordDecision(UUID owner, UUID decisionId, UUID proposal, String request, Object response);
 
+    Optional<Card> decisionCard(UUID owner, UUID conversation, UUID decisionId);
+
     /** A deleteTrip preview with the trip's conversation and message counts; others unchanged. */
     Preview deletionImpact(UUID owner, UUID trip, Preview preview);
 

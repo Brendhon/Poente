@@ -23,6 +23,7 @@ export interface ProposalCardProps {
   onTripDeleted?: () => void;
   /** An archived conversation: shows each item's final state without any decision. */
   readOnly?: boolean;
+  onProposalClosed?: (decisionId: string) => void;
 }
 
 export function ProposalCard({
@@ -32,8 +33,9 @@ export function ProposalCard({
   onTripCreated,
   onTripDeleted,
   readOnly = false,
+  onProposalClosed,
 }: ProposalCardProps) {
-  const decision = useProposalDecision(conversationId, card);
+  const decision = useProposalDecision(conversationId, card, onProposalClosed);
   const [acceptOverlaps, setAcceptOverlaps] = useState(false);
   const [stale, setStale] = useState(false);
   const [deleting, setDeleting] = useState<ProposalItem | null>(null);

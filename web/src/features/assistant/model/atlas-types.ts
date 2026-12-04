@@ -122,13 +122,15 @@ export interface AtlasFocus {
 /** fast answers sooner; deep uses slower models that reason more. */
 export type AtlasMode = 'fast' | 'deep';
 
-export interface AtlasSendBody {
-  clientMessageId: string;
-  text?: string;
-  choice?: { turnId: number; ids: string[] };
-  focus?: AtlasFocus;
-  mode?: AtlasMode;
-}
+export type AtlasSendBody = { mode?: AtlasMode } & (
+  | {
+      clientMessageId: string;
+      text?: string;
+      choice?: { turnId: number; ids: string[] };
+      focus?: AtlasFocus;
+    }
+  | { afterDecisionId: string }
+);
 
 export interface ProposalDecisionBody {
   decisionId: string;
