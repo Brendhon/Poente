@@ -50,6 +50,14 @@ remove that call in the same commit that adds the first matching class.
 
 ## Crossing a context boundary
 
-Every cross-context domain dependency is **explicitly whitelisted** in `ArchitectureRulesTest` so
-coupling is always a deliberate, reviewed decision. Prefer inverting dependencies via a port in
-`shared` before adding a new cross-context whitelist entry.
+Rule 3 is `contextsIntegrateOnlyThroughDomain` in `ArchitectureRulesTest`:
+
+- **`domain`:** allowed across contexts. Its model and ports are the published surface.
+- **`application`:** allowed only for a class listed in `ALLOWED_APPLICATION_DEPENDENCIES`, keyed by
+  source context, with the reason in the constant's comment. Nested classes match through their
+  top-level class.
+- **`infrastructure`:** never.
+
+Before adding an `application` entry, depend on a published domain port instead, as `trips` uses
+`places.domain.port.PlacesGateway`. Add an entry only when the caller must reuse the use case's own
+validation or ownership checks, and state that reason in the comment.

@@ -20,9 +20,10 @@ modular monolith of hexagonal bounded contexts backed by PostgreSQL.
 
 ## Invariants
 
-- **`domain` is pure:** dependency direction is `infrastructure -> application -> domain`, and
-  every cross-context domain dependency is explicitly whitelisted in `ArchitectureRulesTest` ->
-  `architecture.md`.
+- **`domain` is pure:** dependency direction is `infrastructure -> application -> domain`.
+  Contexts integrate through each other's `domain`; a foreign `application` class needs an entry in
+  `ALLOWED_APPLICATION_DEPENDENCIES` (`ArchitectureRulesTest`) with its reason, and a foreign
+  `infrastructure` class is never allowed -> `architecture.md`.
 - **User-owned resources are isolated by authenticated user:** every trip, itinerary, waypoint, or
   personal setting checks ownership against the authenticated principal and ships an isolation
   test -> `CONVENTIONS.md`.
