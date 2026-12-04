@@ -8,6 +8,7 @@ import com.poente.api.assistant.application.AtlasPlanner;
 import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
+import com.poente.api.auth.domain.UserProfileValidationException;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.ActivityNotFoundException;
 import com.poente.api.trips.domain.InvalidActivityException;
@@ -243,7 +244,8 @@ public class ProposalStore implements ProposalRepository {
                     TravelerNotFoundException.class,
                     SavedTravelerNotFoundException.class,
                     TripNotFoundException.class,
-                    InvalidTripException.class);
+                    InvalidTripException.class,
+                    UserProfileValidationException.class);
 
     private static boolean unavailable(RuntimeException failure) {
         return UNAVAILABLE.stream().anyMatch(type -> type.isInstance(failure));

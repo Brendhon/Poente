@@ -795,6 +795,27 @@ class AtlasProposalTest extends AtlasTestSupport {
     }
 
     @Test
+    void aProfileEditFailingValidationAtConfirmationBecomesUnavailable() {
+        var c = store.create(owner.id(), null).id();
+        var turn = turn(c, "Atualize meu perfil");
+        String note = "x".repeat(UserProfile.MAX_NOTE_LENGTH + 1);
+        var args = json.createObjectNode().put("mobilityAccessibilityNote", note);
+        // Stored as if previewed: the confirmation's recheck is what rejects it.
+        var stored = new AtlasActions.Preview(
+                new AtlasActions.Command(AtlasActions.Capability.updateProfile, args),
+                json.createObjectNode(),
+                args);
+        var blocks = proposals.complete(principal(), c, turn.id(), "Revise.", List.of(), List.of(stored));
+        var card = json.treeToValue(blocks.getLast(), Card.class);
+
+        var outcome = proposals.decide(principal(), card.id(), decision(card, "confirm", card.items().getFirst()), false);
+
+        assertThat(outcome.stale()).isTrue();
+        assertThat(((Card) outcome.result()).items().getFirst().status()).isEqualTo(Item.UNAVAILABLE);
+        assertThat(getProfile.execute(principal()).mobilityAccessibilityNote()).isNotEqualTo(note);
+    }
+
+    @Test
     void textClaimingMutationLeavesDatabaseAndProposalsUnchanged() {
         var c = store.create(owner.id(), null).id();
         UUID trip = proposeTrip(c);

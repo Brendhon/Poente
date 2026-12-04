@@ -4,6 +4,7 @@ import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.application.*;
 import com.poente.api.auth.domain.UserProfile;
+import com.poente.api.auth.domain.UserProfileValidationException;
 import com.poente.api.places.application.GetPlaceDetailsUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
@@ -548,10 +549,12 @@ public class AtlasActions {
         return result;
     }
 
+    // noRollbackFor matches ProposalStore.UNAVAILABLE, so confirming can mark an item unavailable.
     @Transactional(
             readOnly = true,
             isolation = Isolation.REPEATABLE_READ,
             noRollbackFor = {
+                UserProfileValidationException.class,
                 ActivityNotFoundException.class,
                 InvalidActivityException.class,
                 TripExpenseNotFoundException.class,
