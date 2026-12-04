@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ATLAS_PARAMS } from '@/shared/routes/routes';
 import type { AtlasFocus } from '../model/atlas-types';
-import { useMediaQuery } from './useMediaQuery';
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 
 /** Wide enough for the itinerary and a docked Atlas column side by side. */
 export const DOCKED_QUERY = '(min-width: 1280px)';
