@@ -12,6 +12,7 @@ import com.poente.api.shared.security.AuthPrincipal;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.ObjectNode;
@@ -164,6 +165,7 @@ public class ProposalStore implements ProposalRepository {
         return List.of(json.readValue(data, JsonNode[].class));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public Optional<JsonNode> lockDecision(UUID owner, UUID decisionId, String request) {
         db.sql("select pg_advisory_xact_lock(hashtextextended(?,0))")
                 .param(owner.toString())
@@ -181,6 +183,7 @@ public class ProposalStore implements ProposalRepository {
                 .optional();
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public Locked lockProposal(UUID owner, UUID proposal) {
         return db.sql(
                         "select c.id,m.id,p.revision,p.items::text from assistant_proposals"
@@ -199,6 +202,7 @@ public class ProposalStore implements ProposalRepository {
                 .orElseThrow(() -> new ConversationFailure(NOT_FOUND));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void lockTrip(UUID owner, UUID trip) {
         db.sql("select id from trips where id=? and owner_user_id=? for update")
                 .params(trip, owner)
@@ -207,6 +211,7 @@ public class ProposalStore implements ProposalRepository {
                 .orElseThrow(() -> new ConversationFailure(NOT_FOUND));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void lockUser(UUID owner) {
         db.sql("select id from users where id=? for update").param(owner).query(UUID.class).single();
         db.sql("select user_id from user_profiles where user_id=? for update")
