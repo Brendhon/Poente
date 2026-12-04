@@ -10,9 +10,9 @@ description: >-
 # Orca Ship (wrapper for `ship-task`)
 
 Follow the project's `ship-task` skill strictly and in order, adding this Orca
-operational layer around it. Keep `ship-task` and `poente-review` unchanged and
-never hardcode a specific agent brand — any Orca worker uses the current session's
-default agent.
+operational layer around it. Keep `ship-task` unchanged. Implementation workers
+use the current session's default agent; the only fixed agent is the Claude
+reviewer that `poente-review` dispatches when the session has no native review.
 
 If this session is not running inside Orca (`ORCA_CLI_COMMAND` unset), skip the
 Orca steps below and execute `ship-task` normally.
@@ -53,8 +53,8 @@ propose one execution mode:
 
 ## Step 6 & Step 7 — Unchanged
 
-- **Step 6 (`poente-review`):** run the standard independent review flow of the
-  current agent (no cross-agent dependency).
+- **Step 6 (`poente-review`):** run it as written; it already decides between the
+  native review and a read-only Claude worker in this worktree.
 - **Step 7 (`browser-check` -> `gate`):** run sequentially per `ship-task`; if
   the local app errors during `browser-check`, inspect logs directly from the
   Orca backend/frontend terminal.
