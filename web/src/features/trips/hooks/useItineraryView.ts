@@ -86,7 +86,7 @@ export function useItineraryView({ tripId, itinerary }: UseItineraryViewOptions)
   }
 
   function recordMove(date: string, activities: SharedActivityMove[]) {
-    setLastMove({ tripId: itinerary?.tripId ?? tripId, date, activities });
+    setLastMove({ tripId, date, activities });
     showView('agenda', date);
   }
 
