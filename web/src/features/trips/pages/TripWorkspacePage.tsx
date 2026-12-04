@@ -1,18 +1,8 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import {
-  Calendar,
-  CalendarPlus,
-  Ellipsis,
-  MapPin,
-  Plus,
-  Settings,
-  Share2,
-  UsersRound,
-} from 'lucide-react';
+import { Calendar, MapPin, UsersRound } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { BackLink, Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
+import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useItineraryView } from '../hooks/useItineraryView';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
@@ -29,9 +19,8 @@ import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
 import { TripExpensesDialog } from '../ui/TripExpensesDialog';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
-
-const tripMenuItemClass =
-  'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:text-accent-text';
+import { TripWorkspaceActions } from '../ui/TripWorkspaceActions';
+import { TripWorkspaceHeader } from '../ui/TripWorkspaceHeader';
 
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
@@ -125,38 +114,14 @@ export function TripWorkspacePage() {
   return (
     <section className="@container flex min-w-0 flex-1 flex-col gap-5 pb-20">
       <title>{`${trip.name} · Poente`}</title>
-      <div className="sticky top-[var(--itinerary-sticky-top,calc(4rem+1px))] z-[5] flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-subtle bg-bg-canvas py-1.5">
-        <BackLink to={ROUTES.home} label="Voltar às minhas viagens" className="-ml-2" />
-        <h1
-          title={trip.name}
-          className="line-clamp-2 min-w-0 flex-1 wrap-anywhere font-display text-lg leading-tight font-semibold sm:text-2xl"
-        >
-          {trip.name}
-        </h1>
-        {itinerary && (
-          <div role="group" aria-label="Visualização do roteiro" className="flex shrink-0 gap-0.5">
-            {(['overview', 'agenda'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => showView(mode, day?.date, true)}
-                className="min-h-11 rounded-lg px-2 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text sm:px-3"
-              >
-                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
-              </button>
-            ))}
-          </div>
-        )}
-        {view === 'agenda' && itinerary && day && (
-          <DayJumpNav
-            presentation="menu"
-            days={itinerary.days}
-            selected={day.date}
-            onSelect={(date) => showView('agenda', date)}
-          />
-        )}
-      </div>
+      <TripWorkspaceHeader
+        tripName={trip.name}
+        view={view}
+        days={itinerary?.days}
+        dayDate={day?.date}
+        onViewChange={(mode) => showView(mode, day?.date, true)}
+        onDaySelect={(date) => showView('agenda', date)}
+      />
       <div className="flex min-w-0 flex-col gap-3 @5xl:flex-row @5xl:items-end @5xl:justify-between">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -238,62 +203,12 @@ export function TripWorkspacePage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 @5xl:justify-end">
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <Button
-                variant="secondary"
-                className="px-3"
-                aria-label="Mais ações da viagem"
-                leftIcon={<Ellipsis className="h-4 w-4 shrink-0" aria-hidden="true" />}
-              >
-                Mais
-              </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                sideOffset={8}
-                collisionPadding={12}
-                className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
-              >
-                <DropdownMenu.Item asChild className={tripMenuItemClass}>
-                  <Link to={{ pathname: ROUTES.tripCalendar(trip.id), search: itinerarySearch }}>
-                    <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Adicionar à agenda
-                  </Link>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item asChild className={tripMenuItemClass}>
-                  <Link to={{ pathname: ROUTES.tripEdit(trip.id), search: itinerarySearch }}>
-                    <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Configurações
-                  </Link>
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-          <Link
-            to={{ pathname: ROUTES.tripSharing(trip.id), search: itinerarySearch }}
-            className={buttonVariants({
-              variant: 'secondary',
-              className: 'min-h-11 px-3',
-            })}
-          >
-            <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Compartilhar
-          </Link>
-          <Link
-            to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
-            state={{ view, day: day?.date }}
-            className={buttonVariants({
-              variant: 'primary',
-              className: 'w-full px-3 sm:w-auto',
-            })}
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Nova atividade</span>
-          </Link>
-        </div>
+        <TripWorkspaceActions
+          tripId={trip.id}
+          itinerarySearch={itinerarySearch}
+          view={view}
+          dayDate={day?.date}
+        />
       </div>
 
       {!itinerary ? (
