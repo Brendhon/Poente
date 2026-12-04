@@ -12,23 +12,19 @@ import {
   SectionNav,
   Textarea,
 } from '@/shared/ui';
-import type { TravelerAgeGroup, TravelerDetails } from '../api/saved-travelers-api';
+import type { TravelerDetails } from '../api/saved-travelers-api';
 import { travelerInterestOption } from '../model/traveler-preferences';
-import { MOBILITY_ACCESSIBILITY_OPTIONS, TRAVEL_PACE_OPTIONS } from '../model/profile-options';
+import {
+  MOBILITY_ACCESSIBILITY_OPTIONS,
+  TRAVEL_PACE_OPTIONS,
+  TRAVELER_AGE_OPTIONS,
+} from '../model/profile-options';
 import {
   MobilityChoices,
   PreferenceRadioCards,
   TravelInterestChoices,
   TravelPaceChoices,
 } from './ProfilePreferencesFields';
-
-const AGE_OPTIONS = [
-  { value: 'none', label: 'Não informada' },
-  { value: 'child', label: '0 a 12 anos' },
-  { value: 'teen', label: '13 a 17 anos' },
-  { value: 'adult', label: '18 a 59 anos' },
-  { value: 'older_adult', label: '60 anos ou mais' },
-] as const satisfies readonly { value: TravelerAgeGroup | 'none'; label: string }[];
 
 const AGE_ICONS = {
   none: CircleHelp,
@@ -48,7 +44,7 @@ export type TravelerPreferenceSection = (typeof TRAVELER_SECTIONS)[number]['valu
 
 export function travelerPreferencesText(details: TravelerDetails) {
   return [
-    AGE_OPTIONS.find(({ value }) => value === details.ageGroup)?.label,
+    TRAVELER_AGE_OPTIONS.find(({ value }) => value === details.ageGroup)?.label,
     TRAVEL_PACE_OPTIONS.find(({ value }) => value === details.preferredPace)?.label,
     MOBILITY_ACCESSIBILITY_OPTIONS.find(({ value }) => value === details.mobilityAccessibility)
       ?.label,
@@ -114,7 +110,7 @@ export function TravelerPreferenceFields({
           <legend className="text-sm font-medium text-text-primary">Faixa etária (opcional)</legend>
           <PreferenceRadioCards
             label="Faixa etária"
-            options={AGE_OPTIONS}
+            options={TRAVELER_AGE_OPTIONS}
             icons={AGE_ICONS}
             value={value.ageGroup ?? 'none'}
             disabled={disabled}

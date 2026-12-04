@@ -33,6 +33,46 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('labels each value as the form of its field does', () => {
+    const profile = item({
+      command: { action: 'updateProfile' },
+      before: { mobilityAccessibility: 'none', preferredPace: null },
+      after: { mobilityAccessibility: 'OTHER', preferredPace: 'relaxed' },
+    });
+    expect(describeChanges(profile)).toEqual([
+      { label: 'Mobilidade', before: 'Sem restrições', after: 'Outra necessidade' },
+      { label: 'Ritmo', before: '—', after: 'Tranquilo' },
+    ]);
+
+    const activity = item({
+      before: { type: 'leisure', subType: 'museum', status: 'idea' },
+      after: { type: 'OTHER', subType: 'pharmacy', status: 'booked' },
+    });
+    expect(describeChanges(activity)).toEqual([
+      { label: 'Categoria', before: 'Lazer', after: 'Outro' },
+      { label: 'Tipo', before: 'Museu', after: 'Farmácia' },
+      { label: 'Status', before: 'Ideia', after: 'Reservada' },
+    ]);
+
+    const loose = item({
+      before: { subType: 'museum' },
+      after: { subType: 'Rooftop_Bar' },
+    });
+    expect(describeChanges(loose)).toEqual([
+      { label: 'Tipo', before: 'Museu', after: 'Rooftop_Bar' },
+    ]);
+
+    const trip = item({
+      command: { action: 'updateTrip' },
+      before: { profile: { groupComposition: 'couple' } },
+      after: { profile: { groupComposition: 'solo', tripInterests: ['nature', 'Forró'] } },
+    });
+    expect(describeChanges(trip)).toEqual([
+      { label: 'Grupo', before: 'Casal', after: 'Sozinho' },
+      { label: 'Interesses do grupo', before: '—', after: 'Natureza, Forró' },
+    ]);
+  });
+
   it('shows the proposed cost and currency without losing decimal precision', () => {
     const edit = item({
       before: { cost: { amount: '90.00', currency: 'BRL' } },
@@ -116,7 +156,7 @@ describe('describeChanges', () => {
         name: 'Carlos',
         ageGroup: '18 a 59 anos',
         preferredPace: 'Tranquilo',
-        mobilityAccessibility: 'Caminhada limitada',
+        mobilityAccessibility: 'Caminhadas curtas',
         travelInterests: 'História',
         notes: '50+',
         reused: false,

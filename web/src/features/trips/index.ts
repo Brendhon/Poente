@@ -4,6 +4,14 @@ export { useTripQuery } from './hooks/useTripsQueries';
 export { useTripItineraryQuery } from './hooks/useActivitiesQueries';
 export { usePlaceDetailsQuery } from './hooks/usePlaceQueries';
 export { dayActivities } from './model/day-activities';
+export { ACTIVITY_CATEGORIES } from './model/activity-categories';
+export { ACTIVITY_STATUS_LABELS } from './model/activity-status';
+export {
+  BUDGET_TIER_OPTIONS,
+  GROUP_COMPOSITION_OPTIONS,
+  TRIP_INTEREST_OPTIONS,
+  TRIP_PACE_OPTIONS,
+} from './model/trip-profile-options';
 export { formatPlacePriceLevel, toSafeExternalHref } from './model/itinerary-formatters';
 export { PlacePhotoCarousel } from './ui/PlacePhotoCarousel';
 export { TripCard } from './ui/TripCard';

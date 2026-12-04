@@ -355,7 +355,13 @@ describe('ProposalCard', () => {
                   reused: false,
                   saveForFuture: true,
                 },
-                { name: 'Helena', ageGroup: 'adult', notes: '50+', reused: false },
+                {
+                  name: 'Helena',
+                  ageGroup: 'adult',
+                  mobilityAccessibility: 'LIMITED_WALKING',
+                  notes: '50+',
+                  reused: false,
+                },
               ],
             },
           },
@@ -381,6 +387,7 @@ describe('ProposalCard', () => {
     expect(screen.getByText('Carlos')).toBeInTheDocument();
     expect(screen.getByText('Salvar na conta')).toBeInTheDocument();
     expect(screen.getByText('Helena')).toBeInTheDocument();
+    expect(screen.getByText(/Caminhadas curtas/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     await waitFor(() =>
