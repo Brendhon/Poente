@@ -213,15 +213,18 @@ export function useAtlasSend(
       }
       streamingIn.current = null;
       const code = (error as { atlasCode?: string }).atlasCode;
+      const terminal = Boolean(draft.afterDecisionId && code === 'ATLAS_GENERATION_FAILED');
       setLive((current) =>
         current
           ? {
               ...current,
               status: 'failed',
-              terminal: Boolean(draft.afterDecisionId && code === 'ATLAS_GENERATION_FAILED'),
-              error: code
-                ? 'O Atlas não conseguiu responder agora. Tente novamente.'
-                : getAtlasErrorMessage(error),
+              terminal,
+              error: terminal
+                ? 'A alteração foi salva. O Atlas não conseguiu continuar a conversa agora.'
+                : code
+                  ? 'O Atlas não conseguiu responder agora. Tente novamente.'
+                  : getAtlasErrorMessage(error),
             }
           : current,
       );

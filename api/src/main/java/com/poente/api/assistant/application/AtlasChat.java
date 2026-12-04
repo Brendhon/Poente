@@ -282,43 +282,49 @@ public class AtlasChat {
                 }
             }
             messages.add(message(AssistantMessage.Role.USER, question.toString()));
-            var plan = planner.plan(principal, conversation.tripId(), messages, progress, receipt != null);
-            String answer = plan.answer();
-            var cards = optionsBlock(plan.blocks());
-            String instruction =
-                    AtlasPrompts.REPLY
-                            + " "
-                            + (conversation.tripId() == null
-                                    ? AtlasPrompts.REPLY_DASHBOARD
-                                    : AtlasPrompts.REPLY_TRIP)
-                            + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS)
-                            + (receipt == null ? "" : " " + AtlasPrompts.AFTER_DECISION);
-            if (answer == null || !answer.isBlank()) {
-                if (receipt != null) publish.accept("\n\n");
-                if (plan.followUp()) answer = followUp(instruction, messages, answer, publish, progress);
-                else if (answer != null) publish.accept(answer);
-                else if (cards != null)
-                    answer = optionsReply(instruction, messages, cards, publish, progress);
-                else {
-                    progress.report(AtlasProgress.Step.WRITING, null);
-                    answer = ai.streamReply(AiProvider.Operation.REPLY, instruction, messages, 4096, publish);
+            AtlasPlanner.Result plan;
+            String answer;
+            try {
+                plan = planner.plan(principal, conversation.tripId(), messages, progress, receipt != null);
+                answer = plan.answer();
+                var cards = optionsBlock(plan.blocks());
+                String instruction =
+                        AtlasPrompts.REPLY
+                                + " "
+                                + (conversation.tripId() == null
+                                        ? AtlasPrompts.REPLY_DASHBOARD
+                                        : AtlasPrompts.REPLY_TRIP)
+                                + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS)
+                                + (receipt == null ? "" : " " + AtlasPrompts.AFTER_DECISION);
+                if (answer == null || !answer.isBlank()) {
+                    if (receipt != null) publish.accept("\n\n");
+                    if (plan.followUp()) answer = followUp(instruction, messages, answer, publish, progress);
+                    else if (answer != null) publish.accept(answer);
+                    else if (cards != null)
+                        answer = optionsReply(instruction, messages, cards, publish, progress);
+                    else {
+                        progress.report(AtlasProgress.Step.WRITING, null);
+                        answer = ai.streamReply(AiProvider.Operation.REPLY, instruction, messages, 4096, publish);
+                    }
                 }
-            }
-            if (receipt != null) {
-                answer = answer.isBlank() ? acknowledgement : acknowledgement + "\n\n" + answer;
+                if (receipt != null) {
+                    if (answer == null)
+                        throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                    answer = answer.isBlank() ? acknowledgement : acknowledgement + "\n\n" + answer;
+                }
+            } catch (RuntimeException failure) {
+                if (receipt == null) throw failure;
+                log.warn("Atlas continuation generation failed turn={} error={}", turn.id(), failure.getClass().getSimpleName());
+                String fallback = "Não consegui concluir a próxima consulta agora. Você pode seguir com outra pergunta.";
+                delta.accept(streamed.toString().endsWith("\n\n") ? fallback : "\n\n" + fallback);
+                answer = streamed.toString().stripTrailing() + "\n\n" + fallback;
+                plan = new AtlasPlanner.Result(List.of(), List.of(), answer);
             }
             return new Reply(
                     answer,
                     proposals.complete(
                             principal, id, turn.id(), answer, plan.blocks(), plan.proposals()));
         } catch (RuntimeException failure) {
-            if (receipt != null && failure instanceof ConversationFailure unavailable
-                    && unavailable.reason() == ConversationFailure.Reason.PROVIDER_UNAVAILABLE) {
-                String fallback = "Não consegui concluir a próxima consulta agora. Você pode seguir com outra pergunta.";
-                delta.accept(streamed.toString().endsWith("\n\n") ? fallback : "\n\n" + fallback);
-                String answer = streamed.toString().stripTrailing() + "\n\n" + fallback;
-                return new Reply(answer, proposals.complete(principal, id, turn.id(), answer, List.of(), List.of()));
-            }
             log.warn(
                     "Atlas reply failed turn={} error={}",
                     turn.id(),

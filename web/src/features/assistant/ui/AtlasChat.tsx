@@ -72,10 +72,10 @@ export function AtlasChat({
 
   useEffect(() => {
     const next = continuations[0];
-    if (!next || busy || archived) return;
+    if (!next || live || busy || archived || compact.isPending) return;
     setContinuations((current) => current.slice(1));
     if (next.conversationId === conversation?.id) void send({ afterDecisionId: next.decisionId });
-  }, [archived, busy, continuations, conversation?.id, send]);
+  }, [archived, busy, compact.isPending, continuations, conversation?.id, live, send]);
 
   // Follow the reply as it streams, unless the traveler scrolled up to read; a hidden chat has no
   // height, so it catches up when the archive closes.
@@ -91,6 +91,7 @@ export function AtlasChat({
 
   function handleSend(draft: AtlasDraft) {
     setNotice('');
+    setContinuations((current) => (current.length ? [] : current));
     if (draft.choice) replyStatus.current?.focus({ preventScroll: true });
     void send({ ...draft, ...(focus ? { focus } : {}) });
   }

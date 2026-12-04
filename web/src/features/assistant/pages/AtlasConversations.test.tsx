@@ -132,7 +132,13 @@ describe('Atlas conversations', () => {
       throw new Error(`Unexpected request ${call.url}`);
     });
     const stream = controlledSse();
-    const fetchMock = vi.fn().mockResolvedValue(stream.response);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(sseResponse([['error', { code: 'ATLAS_GENERATION_FAILED' }]]))
+      .mockResolvedValueOnce(
+        sseResponse([['done', { id: 2, text: 'Resposta do Atlas', blocks: [] }]]),
+      )
+      .mockResolvedValueOnce(stream.response);
     vi.stubGlobal('fetch', fetchMock);
     renderRoutes(
       [
@@ -147,12 +153,18 @@ describe('Atlas conversations', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Confirmar' }))[0]);
     await screen.findByText('Confirmado');
     expect(fetchMock).not.toHaveBeenCalled();
+    await user.type(input(), 'Minha outra pergunta{Enter}');
+    const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await screen.findByText('Recusado');
+    expect(retry).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(retry);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const closing = calls.filter((call) => call.method === 'POST').at(-1)?.data as {
       decisionId: string;
     };
-    expect(bodyOf(fetchMock, 0)).toEqual({ afterDecisionId: closing.decisionId, mode: 'fast' });
+    expect(bodyOf(fetchMock, 2)).toEqual({ afterDecisionId: closing.decisionId, mode: 'fast' });
 
     await act(async () => {
       stream.emit('status', { step: 'places', detail: 'restaurantes em Heraklion' });
@@ -161,7 +173,7 @@ describe('Atlas conversations', () => {
     expect(await screen.findByText('Salvei a alteração.')).toBeVisible();
     await act(async () => {
       stream.emit('done', {
-        id: 2,
+        id: 3,
         text: 'Salvei a alteração. Quer ver restaurantes em Heraklion?',
         blocks: [],
       });
@@ -169,7 +181,7 @@ describe('Atlas conversations', () => {
     });
     expect(await screen.findByText(/Quer ver restaurantes em Heraklion/)).toBeVisible();
     expect(screen.queryByText(closing.decisionId)).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('plans a family trip from a starter to a confirmed draft, correcting it on the way', async () => {

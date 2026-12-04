@@ -277,7 +277,7 @@ public class AtlasPlanner {
 
     private static Result textResult(PlanningTurn turn) {
         if (!turn.afterDecision || turn.webSearched) return new Result(List.of(), List.of(), null);
-        return new Result(List.of(), List.of(), turn.placeSearchAttempted
+        return new Result(List.of(), List.of(), turn.placeSearchAttempted && turn.places.isEmpty()
                 ? "Não consegui trazer opções de lugares para essa busca."
                 : "");
     }
