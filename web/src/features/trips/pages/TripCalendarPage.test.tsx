@@ -304,6 +304,9 @@ describe('TripCalendarPage', () => {
     const webcalLink = await screen.findByRole('link', { name: 'Assinar no app de agenda' });
     expect(webcalLink).toHaveAttribute('href', 'webcal://api.poente.example.com/calendar/abc.ics');
     expect(document.title).toBe('Agenda · Expedição Peru · Poente');
+    expect(screen.getByRole('textbox', { name: 'Endereço da agenda' })).toHaveAccessibleDescription(
+      'Qualquer pessoa com este link pode ver títulos, horários, locais e notas das atividades.',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Compartilhar link' }));
     expect(shareMock).toHaveBeenCalledWith({

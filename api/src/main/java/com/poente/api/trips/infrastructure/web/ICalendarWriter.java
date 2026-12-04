@@ -2,6 +2,8 @@ package com.poente.api.trips.infrastructure.web;
 
 import com.poente.api.trips.application.TripCalendarSubscriptionUseCase.Feed;
 import com.poente.api.trips.domain.Activity;
+import com.poente.api.trips.domain.ActivityPlace;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -67,7 +69,30 @@ final class ICalendarWriter {
                     .append("DTEND:").append(UTC.format(end)).append("\r\n");
         }
         appendText(calendar, "SUMMARY:", activity.title());
+        ActivityPlace place = activity.place();
+        if (place != null) {
+            String address = place.formattedAddress();
+            appendText(calendar, "LOCATION:", address == null ? place.displayName()
+                    // Address-type places repeat their name as the start of the formatted address.
+                    : address.startsWith(place.displayName()) ? address : place.displayName() + ", " + address);
+            if (place.latitude() != null) {
+                // GEO is a pair of floats whose ';' separator must stay unescaped.
+                calendar.append("GEO:").append(coordinate(place.latitude()))
+                        .append(';').append(coordinate(place.longitude())).append("\r\n");
+            }
+        }
+        String mapsUri = place == null ? null : place.googleMapsUri();
+        String description = activity.notes() == null ? mapsUri
+                : mapsUri == null ? activity.notes() : activity.notes() + "\n\n" + mapsUri;
+        if (description != null) {
+            appendText(calendar, "DESCRIPTION:", description);
+        }
         calendar.append("END:VEVENT\r\n");
+    }
+
+    private static String coordinate(double value) {
+        // Double.toString switches to scientific notation, which GEO floats do not allow.
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private static void appendText(StringBuilder calendar, String prefix, String value) {

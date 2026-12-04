@@ -128,7 +128,8 @@ roster to anyone with the link. An active link can be shared with trip title and
 share sheet, copied as a raw URL, or copied as a ready-to-paste invitation message; guests opening
 `/itinerary#<token>` can also forward or copy the link and see a read-only live-updated indicator.
 Calendar subscriptions offer one-tap `webcal://` subscription and native sharing alongside manual
-URL copying.
+URL copying. Each feed event carries the activity title, times, place (`LOCATION`, `GEO`), and notes
+plus the Google Maps link (`DESCRIPTION`); the page warns that anyone with the link sees them.
 
 After a day move succeeds in the itinerary or Atlas, **Compartilhar alteração** previews the
 activities actually moved, their original and new dates, and any scheduled times. The traveler

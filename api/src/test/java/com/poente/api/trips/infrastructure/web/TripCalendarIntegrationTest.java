@@ -104,15 +104,20 @@ class TripCalendarIntegrationTest {
         String owner = bearer();
         String trip = createTrip(owner);
         String feedPath = feedPath(configure(trip + "/calendar", owner, ZONE));
-        var activity = new HashMap<String, String>(Map.of("type", "leisure", "title", "Café",
-                "startDate", DAY, "endDate", DAY, "startTime", "09:00", "notes", "private-note"));
+        var place = Map.of("placeId", "ChIJcalendar", "displayName", "Museu Nacional do Prado",
+                "formattedAddress", "C. de Ruiz de Alarcón, 23, Madrid", "latitude", 40.4137818,
+                "longitude", -3.6921271, "googleMapsUri", "https://maps.google.com/?cid=12345");
+        var activity = new HashMap<String, Object>(Map.of("type", "leisure", "title", "Café",
+                "startDate", DAY, "endDate", DAY, "startTime", "09:00", "notes", "shared-note", "place", place));
         String activityId = body(mvc.perform(post(trip + "/activities").header(HttpHeaders.AUTHORIZATION, owner)
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(activity)))
                 .andExpect(status().isCreated()).andReturn()).path("id").asString();
         String uid = "UID:" + activityId + "@poente";
 
-        assertThat(readFeed(feedPath)).contains(uid, "SUMMARY:Café\r\n", "DTSTART:20300601T080000Z")
-                .doesNotContain("private-note");
+        assertThat(readFeed(feedPath).replace("\r\n ", "")).contains(uid, "SUMMARY:Café\r\n", "DTSTART:20300601T080000Z",
+                "LOCATION:Museu Nacional do Prado\\, C. de Ruiz de Alarcón\\, 23\\, Madrid\r\n",
+                "GEO:40.4137818;-3.6921271\r\n",
+                "DESCRIPTION:shared-note\\n\\nhttps://maps.google.com/?cid=12345\r\n");
 
         activity.put("title", "Café no centro");
         activity.put("status", "booked");
