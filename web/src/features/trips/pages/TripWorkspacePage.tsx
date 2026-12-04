@@ -1,64 +1,30 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import {
-  Calendar,
-  CalendarPlus,
-  Ellipsis,
-  MapPin,
-  Plus,
-  Settings,
-  Share2,
-  UsersRound,
-} from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { Calendar, MapPin, UsersRound } from 'lucide-react';
+import { type ReactNode, useMemo } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { localStorageKeys } from '@/shared/storage/keys';
-import { appLocalStorage } from '@/shared/storage/storage';
-import { BackLink, Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
+import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
+import { useItineraryView } from '../hooks/useItineraryView';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
-import type { SharedActivityMove } from '../model/activity-move-summary';
-import {
-  formatLocalIsoDate,
-  formatTripDateRange,
-  formatTripDuration,
-  getTripDurationDays,
-} from '../model/trip-dates';
+import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
 import {
   getItineraryLoadErrorMessage,
   getTripsLoadErrorMessage,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
-import {
-  type ItineraryView,
-  itineraryHasCosts,
-  resolveItineraryView,
-  rosterSummary,
-  selectedActivityContext,
-} from '../model/trip-workspace';
+import { itineraryHasCosts, rosterSummary, selectedActivityContext } from '../model/trip-workspace';
 import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
 import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
 import { ItineraryDaySection } from '../ui/ItineraryDaySection';
 import { TripExpensesDialog } from '../ui/TripExpensesDialog';
 import { TripStatusBadge } from '../ui/TripStatusBadge';
-
-const tripMenuItemClass =
-  'flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text-primary outline-none data-highlighted:bg-bg-elevated data-highlighted:text-accent-text';
+import { TripWorkspaceActions } from '../ui/TripWorkspaceActions';
+import { TripWorkspaceHeader } from '../ui/TripWorkspaceHeader';
 
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
   const atlasButton = useOutletContext<ReactNode>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [lastMove, setLastMove] = useState<{
-    tripId: string;
-    date: string;
-    activities: SharedActivityMove[];
-  } | null>(null);
-  const moveFeedback = lastMove?.tripId === tripId ? lastMove : null;
-  const selectedActivityId = searchParams.get('activity');
-
   const tripQuery = useTripQuery(tripId);
   const itineraryQuery = useTripItineraryQuery(tripId, Boolean(tripQuery.data));
 
@@ -67,72 +33,21 @@ export function TripWorkspacePage() {
   const { travelerCount, travelerNames } = rosterSummary(roster);
 
   const itinerary = itineraryQuery.data;
+  const {
+    view,
+    day,
+    selectedActivityId,
+    moveFeedback,
+    showView,
+    selectActivity,
+    closeActivity,
+    recordMove,
+  } = useItineraryView({ tripId, itinerary });
   const hasCosts = itineraryHasCosts(itinerary);
   const selectedContext = useMemo(
     () => selectedActivityContext(itinerary, selectedActivityId),
     [itinerary, selectedActivityId],
   );
-
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const localDate = formatLocalIsoDate();
-  const today = itinerary?.days.find((day) => day.date === localDate);
-  const day =
-    itinerary?.days.find((item) => item.date === searchParams.get('day')) ??
-    today ??
-    itinerary?.days[0];
-  const view = resolveItineraryView(
-    searchParams.get('view'),
-    appLocalStorage.getItem(localStorageKeys.itineraryView),
-    { hasToday: Boolean(today), isDesktop },
-  );
-  // Opening a day from the overview lands on it; switching days inside the agenda keeps the scroll.
-  const focusDayHeading = useRef(false);
-  useEffect(() => {
-    if (focusDayHeading.current && day) {
-      const heading = document.getElementById(`day-heading-${day.date}`);
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: 'start' });
-      focusDayHeading.current = false;
-    }
-  }, [day, view]);
-
-  useEffect(() => {
-    if (!moveFeedback || day?.date !== moveFeedback.date) return;
-    const frame = requestAnimationFrame(() => {
-      const heading = document.getElementById(`day-heading-${moveFeedback.date}`);
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: 'nearest' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [day?.date, moveFeedback]);
-
-  function showView(nextView: ItineraryView, date = day?.date, persist = false) {
-    if (persist) {
-      appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
-    }
-    const next = new URLSearchParams(searchParams);
-    focusDayHeading.current = nextView === 'agenda' && view === 'overview';
-    next.set('view', nextView);
-    if (date) next.set('day', date);
-    setSearchParams(next);
-  }
-
-  function handleSelectActivity(activityId: string) {
-    const next = new URLSearchParams(searchParams);
-    next.set('activity', activityId);
-    next.set('view', view);
-    if (day) next.set('day', day.date);
-    setSearchParams(next, { replace: false });
-  }
-
-  function handleCloseActivity() {
-    if (!searchParams.has('activity')) {
-      return;
-    }
-    const next = new URLSearchParams(searchParams);
-    next.delete('activity');
-    setSearchParams(next, { replace: true });
-  }
 
   if (tripQuery.isLoading || (tripQuery.data && itineraryQuery.isLoading)) {
     return (
@@ -199,38 +114,14 @@ export function TripWorkspacePage() {
   return (
     <section className="@container flex min-w-0 flex-1 flex-col gap-5 pb-20">
       <title>{`${trip.name} · Poente`}</title>
-      <div className="sticky top-[var(--itinerary-sticky-top,calc(4rem+1px))] z-[5] flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-subtle bg-bg-canvas py-1.5">
-        <BackLink to={ROUTES.home} label="Voltar às minhas viagens" className="-ml-2" />
-        <h1
-          title={trip.name}
-          className="line-clamp-2 min-w-0 flex-1 wrap-anywhere font-display text-lg leading-tight font-semibold sm:text-2xl"
-        >
-          {trip.name}
-        </h1>
-        {itinerary && (
-          <div role="group" aria-label="Visualização do roteiro" className="flex shrink-0 gap-0.5">
-            {(['overview', 'agenda'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={view === mode}
-                onClick={() => showView(mode, day?.date, true)}
-                className="min-h-11 rounded-lg px-2 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text sm:px-3"
-              >
-                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
-              </button>
-            ))}
-          </div>
-        )}
-        {view === 'agenda' && itinerary && day && (
-          <DayJumpNav
-            presentation="menu"
-            days={itinerary.days}
-            selected={day.date}
-            onSelect={(date) => showView('agenda', date)}
-          />
-        )}
-      </div>
+      <TripWorkspaceHeader
+        tripName={trip.name}
+        view={view}
+        days={itinerary?.days}
+        dayDate={day?.date}
+        onViewChange={(mode) => showView(mode, day?.date, true)}
+        onDaySelect={(date) => showView('agenda', date)}
+      />
       <div className="flex min-w-0 flex-col gap-3 @5xl:flex-row @5xl:items-end @5xl:justify-between">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -312,62 +203,12 @@ export function TripWorkspacePage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 @5xl:justify-end">
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <Button
-                variant="secondary"
-                className="px-3"
-                aria-label="Mais ações da viagem"
-                leftIcon={<Ellipsis className="h-4 w-4 shrink-0" aria-hidden="true" />}
-              >
-                Mais
-              </Button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                sideOffset={8}
-                collisionPadding={12}
-                className="z-20 min-w-44 rounded-xl border border-border-strong bg-bg-surface p-1 shadow-xl"
-              >
-                <DropdownMenu.Item asChild className={tripMenuItemClass}>
-                  <Link to={{ pathname: ROUTES.tripCalendar(trip.id), search: itinerarySearch }}>
-                    <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Adicionar à agenda
-                  </Link>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item asChild className={tripMenuItemClass}>
-                  <Link to={{ pathname: ROUTES.tripEdit(trip.id), search: itinerarySearch }}>
-                    <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Configurações
-                  </Link>
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-          <Link
-            to={{ pathname: ROUTES.tripSharing(trip.id), search: itinerarySearch }}
-            className={buttonVariants({
-              variant: 'secondary',
-              className: 'min-h-11 px-3',
-            })}
-          >
-            <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Compartilhar
-          </Link>
-          <Link
-            to={ROUTES.activityNew(trip.id, { date: view === 'agenda' ? day?.date : undefined })}
-            state={{ view, day: day?.date }}
-            className={buttonVariants({
-              variant: 'primary',
-              className: 'w-full px-3 sm:w-auto',
-            })}
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Nova atividade</span>
-          </Link>
-        </div>
+        <TripWorkspaceActions
+          tripId={trip.id}
+          itinerarySearch={itinerarySearch}
+          view={view}
+          dayDate={day?.date}
+        />
       </div>
 
       {!itinerary ? (
@@ -404,11 +245,8 @@ export function TripWorkspacePage() {
               movedActivities={
                 moveFeedback?.date === day.date ? moveFeedback.activities : undefined
               }
-              onMoved={(date, activities) => {
-                setLastMove({ tripId: trip.id, date, activities });
-                showView('agenda', date);
-              }}
-              onSelectActivity={handleSelectActivity}
+              onMoved={recordMove}
+              onSelectActivity={selectActivity}
             />
           </div>
         )
@@ -422,7 +260,7 @@ export function TripWorkspacePage() {
         initialActivity={selectedContext.activity}
         currency={itinerary?.budget.currency}
         conflictWarning={selectedContext.conflictWarning}
-        onClose={handleCloseActivity}
+        onClose={closeActivity}
       />
     </section>
   );
