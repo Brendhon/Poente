@@ -51,6 +51,7 @@ class AtlasLiveTest {
     @Autowired GetActivityUseCase getActivity;
     @Autowired UpdateActivityUseCase updateActivity;
     @Autowired ProposalRepository proposals;
+    @Autowired AtlasDecisions decisions;
     @Autowired TripTravelersUseCase travelers;
     @Autowired SavedTravelersUseCase savedTravelers;
 
@@ -295,7 +296,7 @@ class AtlasLiveTest {
                         .map(item -> UUID.fromString(item.path("id").asString()))
                         .toList();
         var outcome =
-                proposals.decide(
+                decisions.decide(
                         principal,
                         UUID.fromString(card.get().path("id").asString()),
                         new ProposalRepository.Decision(

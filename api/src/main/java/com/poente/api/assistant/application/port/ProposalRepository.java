@@ -43,7 +43,33 @@ public interface ProposalRepository {
             List<JsonNode> blocks,
             List<Preview> proposals);
 
-    Outcome decide(AuthPrincipal principal, UUID proposal, Decision decision, boolean dedicated);
+    /** A proposal card read under its row lock, with the message and conversation it belongs to. */
+    record Locked(UUID conversation, long message, int revision, List<Item> items) {}
+
+    /**
+     * Serializes the owner's decisions, then returns the response stored for {@code decisionId};
+     * the same id with a different {@code request} fails with CONFLICT.
+     */
+    Optional<JsonNode> lockDecision(UUID owner, UUID decisionId, String request);
+
+    /** Locks the proposal and its conversation; fails with NOT_FOUND unless the owner holds it. */
+    Locked lockProposal(UUID owner, UUID proposal);
+
+    /** Fails with NOT_FOUND unless the owner holds the trip. */
+    void lockTrip(UUID owner, UUID trip);
+
+    /** Locks the owner's user row and, when present, the profile row. */
+    void lockUser(UUID owner);
+
+    void saveCard(Card card, long message);
+
+    /** Appends the itinerary offer to {@code message} only when it is its conversation's latest. */
+    void offerItinerary(long message);
+
+    void recordDecision(UUID owner, UUID decisionId, UUID proposal, String request, Object response);
+
+    /** A deleteTrip preview with the trip's conversation and message counts; others unchanged. */
+    Preview deletionImpact(UUID owner, UUID trip, Preview preview);
 
     List<JsonNode> blocks(UUID owner, UUID conversation, long turn);
 }

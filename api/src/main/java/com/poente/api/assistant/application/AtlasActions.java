@@ -240,7 +240,7 @@ public class AtlasActions {
             throw new IllegalArgumentException();
     }
 
-    // noRollbackFor matches ProposalStore.UNAVAILABLE, so confirming can mark an item unavailable.
+    // noRollbackFor matches AtlasDecisions.UNAVAILABLE, so confirming can mark an item unavailable.
     @Transactional(
             readOnly = true,
             isolation = Isolation.REPEATABLE_READ,
