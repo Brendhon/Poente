@@ -9,34 +9,20 @@ import {
   Share2,
   UsersRound,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { type ReactNode, useMemo } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
-import { localStorageKeys } from '@/shared/storage/keys';
-import { appLocalStorage } from '@/shared/storage/storage';
 import { BackLink, Badge, Button, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
+import { useItineraryView } from '../hooks/useItineraryView';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
-import type { SharedActivityMove } from '../model/activity-move-summary';
-import {
-  formatLocalIsoDate,
-  formatTripDateRange,
-  formatTripDuration,
-  getTripDurationDays,
-} from '../model/trip-dates';
+import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
 import {
   getItineraryLoadErrorMessage,
   getTripsLoadErrorMessage,
   isTripMissingOrInvalidIdError,
 } from '../model/trip-errors';
-import {
-  type ItineraryView,
-  itineraryHasCosts,
-  resolveItineraryView,
-  rosterSummary,
-  selectedActivityContext,
-} from '../model/trip-workspace';
+import { itineraryHasCosts, rosterSummary, selectedActivityContext } from '../model/trip-workspace';
 import { ActivityDetailSheet } from '../ui/ActivityDetailSheet';
 import { ItineraryOverview } from '../ui/ItineraryOverview';
 import { DayJumpNav } from '../ui/DayJumpNav';
@@ -50,15 +36,6 @@ const tripMenuItemClass =
 export function TripWorkspacePage() {
   const { tripId = '' } = useParams();
   const atlasButton = useOutletContext<ReactNode>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [lastMove, setLastMove] = useState<{
-    tripId: string;
-    date: string;
-    activities: SharedActivityMove[];
-  } | null>(null);
-  const moveFeedback = lastMove?.tripId === tripId ? lastMove : null;
-  const selectedActivityId = searchParams.get('activity');
-
   const tripQuery = useTripQuery(tripId);
   const itineraryQuery = useTripItineraryQuery(tripId, Boolean(tripQuery.data));
 
@@ -67,72 +44,21 @@ export function TripWorkspacePage() {
   const { travelerCount, travelerNames } = rosterSummary(roster);
 
   const itinerary = itineraryQuery.data;
+  const {
+    view,
+    day,
+    selectedActivityId,
+    moveFeedback,
+    showView,
+    selectActivity,
+    closeActivity,
+    recordMove,
+  } = useItineraryView({ tripId, itinerary });
   const hasCosts = itineraryHasCosts(itinerary);
   const selectedContext = useMemo(
     () => selectedActivityContext(itinerary, selectedActivityId),
     [itinerary, selectedActivityId],
   );
-
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
-  const localDate = formatLocalIsoDate();
-  const today = itinerary?.days.find((day) => day.date === localDate);
-  const day =
-    itinerary?.days.find((item) => item.date === searchParams.get('day')) ??
-    today ??
-    itinerary?.days[0];
-  const view = resolveItineraryView(
-    searchParams.get('view'),
-    appLocalStorage.getItem(localStorageKeys.itineraryView),
-    { hasToday: Boolean(today), isDesktop },
-  );
-  // Opening a day from the overview lands on it; switching days inside the agenda keeps the scroll.
-  const focusDayHeading = useRef(false);
-  useEffect(() => {
-    if (focusDayHeading.current && day) {
-      const heading = document.getElementById(`day-heading-${day.date}`);
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: 'start' });
-      focusDayHeading.current = false;
-    }
-  }, [day, view]);
-
-  useEffect(() => {
-    if (!moveFeedback || day?.date !== moveFeedback.date) return;
-    const frame = requestAnimationFrame(() => {
-      const heading = document.getElementById(`day-heading-${moveFeedback.date}`);
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: 'nearest' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [day?.date, moveFeedback]);
-
-  function showView(nextView: ItineraryView, date = day?.date, persist = false) {
-    if (persist) {
-      appLocalStorage.setItem(localStorageKeys.itineraryView, nextView);
-    }
-    const next = new URLSearchParams(searchParams);
-    focusDayHeading.current = nextView === 'agenda' && view === 'overview';
-    next.set('view', nextView);
-    if (date) next.set('day', date);
-    setSearchParams(next);
-  }
-
-  function handleSelectActivity(activityId: string) {
-    const next = new URLSearchParams(searchParams);
-    next.set('activity', activityId);
-    next.set('view', view);
-    if (day) next.set('day', day.date);
-    setSearchParams(next, { replace: false });
-  }
-
-  function handleCloseActivity() {
-    if (!searchParams.has('activity')) {
-      return;
-    }
-    const next = new URLSearchParams(searchParams);
-    next.delete('activity');
-    setSearchParams(next, { replace: true });
-  }
 
   if (tripQuery.isLoading || (tripQuery.data && itineraryQuery.isLoading)) {
     return (
@@ -404,11 +330,8 @@ export function TripWorkspacePage() {
               movedActivities={
                 moveFeedback?.date === day.date ? moveFeedback.activities : undefined
               }
-              onMoved={(date, activities) => {
-                setLastMove({ tripId: trip.id, date, activities });
-                showView('agenda', date);
-              }}
-              onSelectActivity={handleSelectActivity}
+              onMoved={recordMove}
+              onSelectActivity={selectActivity}
             />
           </div>
         )
@@ -422,7 +345,7 @@ export function TripWorkspacePage() {
         initialActivity={selectedContext.activity}
         currency={itinerary?.budget.currency}
         conflictWarning={selectedContext.conflictWarning}
-        onClose={handleCloseActivity}
+        onClose={closeActivity}
       />
     </section>
   );
