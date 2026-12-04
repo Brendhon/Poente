@@ -19,6 +19,7 @@ import java.util.Properties;
 public final class AtlasPrompts {
     public static final String PLANNER_POLICY = block("planner-policy");
     public static final String ITINERARY_LOOKUP = block("itinerary-lookup");
+    public static final String PLAN_CREATED_TRIP_ACTIVITIES = block("plan-created-trip-activities");
     public static final String WEB_LOOKUP = block("web-lookup");
     public static final String MOVE_DECISION = block("move-decision");
     public static final String MOVE_DECISION_READ_HINT = line("move-decision-read-hint");

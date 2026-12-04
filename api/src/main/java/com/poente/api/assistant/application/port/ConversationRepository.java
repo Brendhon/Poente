@@ -55,6 +55,9 @@ public interface ConversationRepository {
 
     void linkCreatedTrip(UUID owner, UUID id, UUID trip);
 
+    /** Requires the conversation lock held by the decision that just linked the created trip. */
+    void appendItineraryOffer(UUID id, JsonNode offer);
+
     Conversation owned(UUID owner, UUID id, boolean lock);
 
     History history(UUID owner, UUID id, int page, int size);

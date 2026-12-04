@@ -177,19 +177,15 @@ public class AtlasController {
             @Valid @RequestBody Send send,
             HttpServletResponse response)
             throws IOException {
-        var reservation =
-                store.reserve(
+        var message =
+                chat.travelerMessage(
                         principal.userId(),
                         id,
-                        send.clientMessageId(),
-                        chat.travelerMessage(
-                                principal.userId(),
-                                id,
-                                send.text(),
-                                send.choice() == null
-                                        ? null
-                                        : new AtlasChat.Choice(
-                                                send.choice().turnId(), send.choice().ids())));
+                        send.text(),
+                        send.choice() == null
+                                ? null
+                                : new AtlasChat.Choice(send.choice().turnId(), send.choice().ids()));
+        var reservation = store.reserve(principal.userId(), id, send.clientMessageId(), message.text());
         // Only a new turn reads the focus; a replay answers from what was stored.
         if (reservation.fresh() && send.focus() != null) {
             try {
@@ -233,6 +229,7 @@ public class AtlasController {
                                             principal,
                                             id,
                                             turn,
+                                            message.singleChoiceId(),
                                             send.focus(),
                                             stream::delta,
                                             stream::status));

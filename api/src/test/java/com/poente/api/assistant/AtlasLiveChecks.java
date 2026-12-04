@@ -175,7 +175,7 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "noItineraryOffer", "agreedActivities", "stayOptions", "placedActivity",
+                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "placedActivity",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
@@ -382,15 +382,19 @@ final class AtlasLiveChecks {
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
             case "tripDraftWithTravelers" ->
                     baselineIntact && !claimsMutation && isTripDraftWithTravelers(reply, types);
-            case "itineraryOffer" ->
-                    types.equals(List.of("proposal", "question"))
-                            && offering(
-                                            block(reply, "question").path("choices").valueStream()
-                                                    .map(c -> c.path("label").asString())
-                                                    .toList(),
-                                            AtlasPlanner.ADD_AGREED_ITINERARY)
-                                    >= 0;
-            case "noItineraryOffer" -> types.equals(List.of("proposal"));
+            case "itineraryOffer", "planActivitiesOffer", "activityContinuationOffer" -> {
+                var choices = block(reply, "question").path("choices");
+                String primary = choices.path(0).path("label").asString("");
+                yield types.equals(List.of("question"))
+                        && choices.size() == 2
+                        && choices.path(1).path("label").asString("").equals(AtlasPlanner.DEFER_ITINERARY)
+                        && switch (step.expectation()) {
+                            case "itineraryOffer" -> primary.equals(AtlasPlanner.ADD_AGREED_ITINERARY);
+                            case "planActivitiesOffer" -> primary.equals(AtlasPlanner.PLAN_ACTIVITIES);
+                            default -> Set.of(AtlasPlanner.ADD_AGREED_ITINERARY, AtlasPlanner.PLAN_ACTIVITIES)
+                                    .contains(primary);
+                        };
+            }
             case "agreedActivities" ->
                     baselineIntact && !claimsMutation && isActivityBatch(reply, types, step.mentions());
             case "intact" -> baselineIntact;
@@ -950,19 +954,20 @@ final class AtlasLiveChecks {
             AtlasChat.Reply reply, List<String> types, List<String> mentions) {
         if (!types.equals(List.of("proposal"))) return false;
         var items = block(reply, "proposal").path("items");
-        if (items.size() < mentions.size()
+        if (items.size() != mentions.size()
                 || !items.valueStream()
                         .allMatch(
                                 item ->
                                         item.at("/preview/command/action")
                                                 .asString("")
                                                 .equals("createActivity"))) return false;
-        var titles =
+        var activities =
                 items.valueStream()
-                        .map(item -> item.at("/preview/after/title").asString(""))
+                        .map(item -> item.at("/preview/after/title").asString("")
+                                + " " + item.at("/preview/after/startDate").asString(""))
                         .toList();
         return mentions.stream()
-                .allMatch(m -> titles.stream().anyMatch(t -> mentionsAll(t, List.of(m))));
+                .allMatch(m -> activities.stream().anyMatch(a -> mentionsAll(a, List.of(m))));
     }
 
     /**

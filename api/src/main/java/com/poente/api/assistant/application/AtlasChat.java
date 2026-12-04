@@ -137,16 +137,19 @@ public class AtlasChat {
     /** Choice IDs the traveler picked from one block of turn {@code turnId}. */
     public record Choice(long turnId, List<String> ids) {}
 
+    public record TravelerMessage(String text, String singleChoiceId) {}
+
     /** Resolves stored labels from a single block because the choice payload has no block ID. */
-    public String travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
+    public TravelerMessage travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
         if (choice == null) {
             if (text == null || text.isBlank()) throw new IllegalArgumentException();
-            return text;
+            return new TravelerMessage(text, null);
         }
         var picked = new HashSet<>(choice.ids());
         if (picked.isEmpty() || picked.size() != choice.ids().size())
             throw new IllegalArgumentException();
         Map<String, String> selectedLabels = Map.of();
+        String singleChoiceId = null;
         for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
             boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
             var blockLabels = new HashMap<String, String>();
@@ -162,10 +165,13 @@ public class AtlasChat {
             if (block.path("mode").asString("").equals("single") && picked.size() != 1)
                 throw new IllegalArgumentException();
             selectedLabels = blockLabels;
+            if (question && picked.size() == 1) singleChoiceId = choice.ids().getFirst();
         }
         if (selectedLabels.isEmpty()) throw new IllegalArgumentException();
         var labels = choice.ids().stream().map(selectedLabels::get).toList();
-        return choiceMessage(choice.turnId(), choice.ids(), labels, text);
+        return new TravelerMessage(
+                choiceMessage(choice.turnId(), choice.ids(), labels, text),
+                singleChoiceId);
     }
 
     /**
@@ -196,9 +202,26 @@ public class AtlasChat {
             AtlasSnapshot.Focus focus,
             Consumer<String> delta,
             AtlasProgress progress) {
+        return reply(principal, id, turn, null, focus, delta, progress);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            String singleChoiceId,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta,
+            AtlasProgress progress) {
         UUID owner = principal.userId();
         meter.start();
         try {
+            if (AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId)) {
+                String answer = "Tudo bem. Podemos planejar as atividades quando você quiser.";
+                var blocks = proposals.complete(principal, id, turn.id(), answer, List.of(), List.of());
+                delta.accept(answer);
+                return new Reply(answer, blocks);
+            }
             var conversation = store.owned(owner, id, false);
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
@@ -211,6 +234,8 @@ public class AtlasChat {
             question.append('\n');
             if (!memory.compactedSummary().isEmpty())
                 question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
+            if (AtlasPlanner.PLAN_ACTIVITIES_ID.equals(singleChoiceId))
+                question.append(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES);
             question.append(AtlasPlanner.TRAVELER_MESSAGE);
             messages.add(
                     message(

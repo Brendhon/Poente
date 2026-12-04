@@ -220,15 +220,6 @@ public class ProposalStore implements ProposalRepository {
                 .list();
     }
 
-    public void offerItinerary(long message) {
-        db.sql(
-                        "update assistant_messages m set blocks=m.blocks||?::jsonb where"
-                            + " m.id=? and m.id=(select max(id) from assistant_messages where"
-                            + " conversation_id=m.conversation_id)")
-                .params(json.writeValueAsString(List.of(AtlasPlanner.itineraryOffer())), message)
-                .update();
-    }
-
     public void recordDecision(
             UUID owner, UUID decisionId, UUID proposal, String request, Object response) {
         db.sql(

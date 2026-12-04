@@ -640,93 +640,146 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(itinerary.execute(principal(), t).days().getFirst().untimedItems()).hasSize(1);
     }
 
+    private static final String AGREED_TRIP = """
+            [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
+            """;
+
     @Test
-    void aConfirmedTripWithAnAgreedItineraryOffersItOnceInItsTurn() throws Exception {
+    void aConfirmedTripOffersTheAgreedItineraryOnceAndTheChoiceProposesActivities() throws Exception {
         var c = store.create(owner.id(), null).id();
-        var card =
-                offer(
-                        c,
-                        """
-                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
-                        """);
-        long turn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
-        assertThat(proposals.blocks(owner.id(), c, turn)).hasSize(1);
-        var d = decision(card, "confirm", card.items().getFirst());
-        assertThat(decisions.decide(principal(), card.id(), d, false).stale()).isFalse();
-        // A retried decision replays its receipt; a new one from the old card only sees it changed.
-        assertThat(decisions.decide(principal(), card.id(), d, false).stale()).isFalse();
+        var card = offer(c, AGREED_TRIP);
+        long draftTurn = store.history(owner.id(), c, 0, 1).items().getFirst().id();
+        var decision = decision(card, "confirm", card.items().getFirst());
+        assertThat(decisions.decide(principal(), card.id(), decision, false).stale()).isFalse();
+        assertThat(decisions.decide(principal(), card.id(), decision, false).stale()).isFalse();
         var again = decision(card, "confirm", card.items().getFirst());
         assertThat(decisions.decide(principal(), card.id(), again, false).stale()).isTrue();
-        assertThat(store.owned(owner.id(), c, false).tripId()).isNotNull();
+        var trip = store.owned(owner.id(), c, false).tripId();
 
-        var blocks = proposals.blocks(owner.id(), c, turn);
-        assertThat(blocks).extracting(b -> b.path("type").asString())
-                .containsExactly("proposal", "question");
-        assertThat(blocks.get(1).path("choices").findValuesAsString("label"))
-                .containsExactly(AtlasPlanner.ADD_AGREED_ITINERARY, "Agora não");
+        var history = store.history(owner.id(), c, 0, 10);
+        assertThat(history.total()).isEqualTo(2);
+        assertThat(history.items().getLast().id()).isEqualTo(draftTurn);
+        assertThat(history.items().getLast().blocks()).extracting(b -> b.path("type").asString())
+                .containsExactly("proposal");
+        var offer = itineraryOffer(c, AtlasPlanner.ADD_AGREED_ITINERARY);
+        assertThat(store.latest(c, 0, 10)).extracting(Turn::id).containsExactly(draftTurn);
+        assertThat(store.recent(c, 0, 10)).extracting(Turn::id).containsExactly(draftTurn);
 
-        planAnyStage().thenReturn(textStep());
-        replyWith().thenReturn("Vou preparar as atividades.");
-        var pick =
-                request("/" + c + "/messages")
-                        .POST(
-                                HttpRequest.BodyPublishers.ofString(
-                                        json.writeValueAsString(
-                                                Map.of(
-                                                        "clientMessageId",
-                                                        UUID.randomUUID(),
-                                                        "choice",
-                                                        Map.of("turnId", turn, "ids", List.of("1"))))))
-                        .build();
+        planAnyStage().thenReturn(step("""
+                {"type":"proposal","items":[
+                {"action":"createActivity","args":{"title":"Boa Viagem","type":"LEISURE","startDate":"2027-03-10","endDate":"2027-03-10"}},
+                {"action":"createActivity","args":{"title":"Marco Zero","type":"LEISURE","startDate":"2027-03-12","endDate":"2027-03-12"}}]}
+                """));
+        var pick = itineraryChoice(c, offer, 0).build();
         assertThat(client.send(pick, HttpResponse.BodyHandlers.ofString()).statusCode())
                 .isEqualTo(200);
-        assertThat(store.history(owner.id(), c, 0, 1).items().getFirst().question())
-                .isEqualTo(
-                        "Escolha do turno "
-                                + turn
-                                + " [1]: "
-                                + AtlasPlanner.ADD_AGREED_ITINERARY);
+        var picked = store.history(owner.id(), c, 0, 1).items().getFirst();
+        var activityCard = json.treeToValue(picked.blocks().getFirst(), Card.class);
+        assertThat(activityCard.items()).hasSize(2).allSatisfy(item -> {
+            assertThat(item.preview().command().action()).isEqualTo(AtlasActions.Capability.createActivity);
+            assertThat(item.status()).isEqualTo(Item.PENDING);
+        });
+        assertThat(itinerary.execute(principal(), trip).days())
+                .allSatisfy(day -> assertThat(day.untimedItems()).isEmpty());
     }
 
     @Test
-    void aTripWithoutAnAgreedItineraryOrARejectedDraftOffersNothing() {
-        var plain = store.create(owner.id(), null).id();
-        proposeTrip(plain);
-        long turn = store.history(owner.id(), plain, 0, 1).items().getFirst().id();
-        assertThat(proposals.blocks(owner.id(), plain, turn))
-                .extracting(b -> b.path("type").asString())
-                .containsExactly("proposal");
+    void aTripWithoutAnAgreedItineraryOffersPlanningAndDecliningWritesNoActivities() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        UUID trip = proposeTrip(c);
+        var offer = itineraryOffer(c, AtlasPlanner.PLAN_ACTIVITIES);
+        var pick = itineraryChoice(c, offer, 1).build();
+        var foreignPick = itineraryChoice(c, offer, 1)
+                .setHeader("Authorization", "Bearer " + tokens.issue(user()).accessToken())
+                .build();
 
-        var rejecting = store.create(owner.id(), null).id();
-        var card =
-                offer(
-                        rejecting,
-                        """
-                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
-                        """);
-        decisions.decide(principal(), card.id(), decision(card, "reject", card.items().getFirst()), false);
-        long rejected = store.history(owner.id(), rejecting, 0, 1).items().getFirst().id();
-        assertThat(proposals.blocks(owner.id(), rejecting, rejected))
-                .extracting(b -> b.path("type").asString())
-                .containsExactly("proposal");
-        assertThat(store.owned(owner.id(), rejecting, false).tripId()).isNull();
+        clearInvocations(provider);
+        var forbidden = client.send(foreignPick, HttpResponse.BodyHandlers.ofString());
+        assertThat(forbidden.statusCode()).isEqualTo(404);
+        assertThat(forbidden.body()).contains("ATLAS_NOT_FOUND");
+        var response = client.send(pick, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("event: done", "Tudo bem.");
+        assertThat(client.send(pick, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(200);
+        verifyNoInteractions(provider);
+        var history = store.history(owner.id(), c, 0, 10);
+        assertThat(history.total()).isEqualTo(3);
+        assertThat(history.items().getFirst().blocks()).isEmpty();
+        assertThat(itinerary.execute(principal(), trip).days())
+                .allSatisfy(day -> assertThat(day.untimedItems()).isEmpty());
+    }
 
-        // A card confirmed after later turns gets no offer: its question could not be answered.
-        var later = store.create(owner.id(), null).id();
-        var draft =
-                offer(
-                        later,
-                        """
-                        [{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12","itineraryAgreed":true}}]
-                        """);
-        long draftTurn = store.history(owner.id(), later, 0, 1).items().getFirst().id();
-        var followUp = turn(later, "E o clima?");
-        proposals.complete(principal(), later, followUp.id(), "Quente.", List.of(), List.of());
+    @Test
+    void planningFromTheGenericOfferReadsTheAgreedActivitiesFromConversation() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        var agreement = turn(c, "Vamos visitar o Marco Zero no primeiro dia.");
+        proposals.complete(principal(), c, agreement.id(), "Combinado.", List.of(), List.of());
+        proposeTrip(c);
+        var offer = itineraryOffer(c, AtlasPlanner.PLAN_ACTIVITIES);
+
+        clearInvocations(provider);
+        planAnyStage().thenReturn(step("""
+                {"type":"proposal","items":[
+                {"action":"createActivity","args":{"title":"Marco Zero","type":"LEISURE","startDate":"2027-03-10","endDate":"2027-03-10"}}]}
+                """));
+        var response = client.send(itineraryChoice(c, offer, 0).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("event: done", "createActivity", "Marco Zero");
+        verify(provider, atLeastOnce()).plan(
+                anyString(),
+                argThat(messages ->
+                        messages.stream().anyMatch(m -> m.content().contains("Marco Zero no primeiro dia"))
+                                && messages.getLast().content().contains(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES)),
+                anyList(),
+                anyBoolean(),
+                any(PlanningStage.class));
+    }
+
+    @Test
+    void rejectingADraftLeavesTheConversationWithoutATripOrAnOffer() {
+        var c = store.create(owner.id(), null).id();
+        var draft = offer(c, AGREED_TRIP);
+        decisions.decide(principal(), draft.id(), decision(draft, "reject", draft.items().getFirst()), false);
+
+        var history = store.history(owner.id(), c, 0, 10);
+        assertThat(history.total()).isEqualTo(1);
+        assertThat(history.items().getFirst().blocks()).extracting(b -> b.path("type").asString())
+                .containsExactly("proposal");
+        assertThat(store.owned(owner.id(), c, false).tripId()).isNull();
+    }
+
+    @Test
+    void confirmingAnOlderDraftAddsTheOfferAfterTheLaterTurns() {
+        var c = store.create(owner.id(), null).id();
+        var draft = offer(c, AGREED_TRIP);
+        var followUp = turn(c, "E o clima?");
+        proposals.complete(principal(), c, followUp.id(), "Quente.", List.of(), List.of());
+        var pending = turn(c, "E chove?");
         decisions.decide(principal(), draft.id(), decision(draft, "confirm", draft.items().getFirst()), false);
-        assertThat(store.owned(owner.id(), later, false).tripId()).isNotNull();
-        assertThat(proposals.blocks(owner.id(), later, draftTurn))
-                .extracting(b -> b.path("type").asString())
-                .containsExactly("proposal");
+
+        var offer = itineraryOffer(c, AtlasPlanner.ADD_AGREED_ITINERARY);
+        assertThat(offer.id()).isGreaterThan(pending.id());
+        proposals.complete(principal(), c, pending.id(), "Pode chover.", List.of(), List.of());
+        assertThat(itineraryOffer(c, AtlasPlanner.ADD_AGREED_ITINERARY).id()).isEqualTo(offer.id());
+    }
+
+    private ConversationRepository.HistoryTurn itineraryOffer(UUID c, String primaryLabel) {
+        var turn = store.history(owner.id(), c, 0, 1).items().getFirst();
+        assertThat(turn.question()).isEmpty();
+        assertThat(turn.status()).isEqualTo("completed");
+        assertThat(turn.blocks()).extracting(b -> b.path("type").asString()).containsExactly("question");
+        assertThat(turn.blocks().getFirst().path("choices").findValuesAsString("label"))
+                .containsExactly(primaryLabel, AtlasPlanner.DEFER_ITINERARY);
+        return turn;
+    }
+
+    private HttpRequest.Builder itineraryChoice(UUID c, ConversationRepository.HistoryTurn offer, int index) {
+        String id = offer.blocks().getFirst().at("/choices/" + index + "/id").asString();
+        return request("/" + c + "/messages")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of(
+                        "clientMessageId", UUID.randomUUID(),
+                        "choice", Map.of("turnId", offer.id(), "ids", List.of(id))))));
     }
 
     @Test

@@ -63,9 +63,6 @@ public interface ProposalRepository {
 
     void saveCard(Card card, long message);
 
-    /** Appends the itinerary offer to {@code message} only when it is its conversation's latest. */
-    void offerItinerary(long message);
-
     void recordDecision(UUID owner, UUID decisionId, UUID proposal, String request, Object response);
 
     /** A deleteTrip preview with the trip's conversation and message counts; others unchanged. */

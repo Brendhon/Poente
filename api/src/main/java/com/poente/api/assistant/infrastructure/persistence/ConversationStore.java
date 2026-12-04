@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -130,6 +131,17 @@ public class ConversationStore implements ConversationRepository {
                 .param(trip)
                 .param(id)
                 .update();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void appendItineraryOffer(UUID id, JsonNode offer) {
+        db.sql(
+                        "insert into assistant_messages"
+                                + " (conversation_id,client_message_id,question,answer,status,expires_at,blocks)"
+                                + " values(?,?,'','','completed',now(),?::jsonb)")
+                .params(id, UUID.randomUUID(), json.writeValueAsString(List.of(offer)))
+                .update();
+        db.sql("update assistant_conversations set updated_at=now() where id=?").param(id).update();
     }
 
     public Conversation owned(UUID owner, UUID id, boolean lock) {
@@ -262,7 +274,7 @@ public class ConversationStore implements ConversationRepository {
                         "select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' order by id limit ?")
+                                + " status='completed' and question<>'' order by id limit ?")
                 .param(id)
                 .param(cursor)
                 .param(limit)
@@ -275,7 +287,7 @@ public class ConversationStore implements ConversationRepository {
                         "select * from (select "
                                 + TURN_FIELDS
                                 + " from assistant_messages where conversation_id=? and id>? and"
-                                + " status='completed' order by id desc limit ?) t order by id")
+                                + " status='completed' and question<>'' order by id desc limit ?) t order by id")
                 .param(id)
                 .param(cursor)
                 .param(limit)

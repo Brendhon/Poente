@@ -61,8 +61,8 @@ export function AtlasChat({
   const replyStatus = useRef<HTMLParagraphElement>(null);
 
   const last = turns.at(-1);
-  const busy = live?.status === 'streaming' || last?.status === 'pending';
-  const lastInteractive = !live && last?.status === 'completed' ? last.id : null;
+  const busy = live?.status === 'streaming' || turns.some((turn) => turn.status === 'pending');
+  const lastInteractive = !live && !busy && last?.status === 'completed' ? last.id : null;
   const asksQuestion =
     lastInteractive !== null && last?.blocks.some((block) => block.type === 'question');
   const lastCompacted = [...turns].reverse().find((turn) => turn.id <= compactedUntil)?.id;

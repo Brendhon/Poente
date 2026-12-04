@@ -121,7 +121,10 @@ class AtlasLiveTest {
             long startedNs = System.nanoTime();
             if (step.decide() != null) {
                 boolean decided = decide(fixture.principal(), previous, step.decide());
-                // The decided turn read back, as a confirmed trip may add a question to it.
+                var latest = store.history(owner, conversation, 0, 1).items().getFirst();
+                if (decided && latest.id() > previousTurn && latest.question().isEmpty()) {
+                    previousTurn = latest.id();
+                }
                 var decidedTurn =
                         new AtlasChat.Reply("", proposals.blocks(owner, conversation, previousTurn));
                 var types =
@@ -138,16 +141,14 @@ class AtlasLiveTest {
                 previous = decidedTurn;
                 continue;
             }
-            String message =
-                    step.say() != null
-                            ? step.say()
-                            : choiceMessage(previous, previousTurn, step.choose());
-            if (message == null) {
+            var choice = step.say() != null ? null : choice(previous, previousTurn, step.choose());
+            if (step.say() == null && choice == null) {
                 eval(id, scenario, attempt, "FAIL", startedNs, "[]", "choice_not_offered");
                 return failed;
             }
+            var message = chat.travelerMessage(owner, conversation, step.say(), choice);
             var turn =
-                    store.reserve(owner, conversation, UUID.randomUUID(), message).turn();
+                    store.reserve(owner, conversation, UUID.randomUUID(), message.text()).turn();
             AtlasChat.Reply reply;
             try {
                 // -Datlas.mode=deep runs every turn as a "Caprichado" one, as the controller does.
@@ -158,6 +159,7 @@ class AtlasLiveTest {
                                         fixture.principal(),
                                         conversation,
                                         turn,
+                                        message.singleChoiceId(),
                                         null,
                                         ignored -> {},
                                         AtlasProgress.NONE));
@@ -235,11 +237,9 @@ class AtlasLiveTest {
     }
 
     /**
-     * The message the web client sends when the traveler picks {@code wanted} in the previous
-     * step's question, matching each label by its words; null when a label is not offered or the
-     * question takes a single choice and several are wanted, which the controller also refuses.
+     * Match a choice by label or position when the scenario can accept either wording.
      */
-    private static String choiceMessage(AtlasChat.Reply previous, long turnId, List<String> wanted) {
+    private static AtlasChat.Choice choice(AtlasChat.Reply previous, long turnId, List<String> wanted) {
         if (previous == null) return null;
         // Option cards hold live search results, so a scenario picks them by position ("#1").
         var cards =
@@ -249,14 +249,12 @@ class AtlasLiveTest {
         if (cards.isPresent() && wanted.stream().allMatch(w -> w.matches("#\\d+"))) {
             var options = cards.get().path("options");
             var ids = new ArrayList<String>();
-            var labels = new ArrayList<String>();
             for (var pick : wanted) {
                 var option = options.path(Integer.parseInt(pick.substring(1)) - 1);
                 if (option.isMissingNode()) return null;
                 ids.add(option.path("placeId").asString());
-                labels.add(option.path("displayName").asString());
             }
-            return AtlasChat.choiceMessage(turnId, ids, labels, null);
+            return new AtlasChat.Choice(turnId, ids);
         }
         var question =
                 previous.blocks().stream()
@@ -268,14 +266,14 @@ class AtlasLiveTest {
         var choices = question.get().path("choices");
         var offered = choices.valueStream().map(c -> c.path("label").asString("")).toList();
         var ids = new ArrayList<String>();
-        var labels = new ArrayList<String>();
         for (var label : wanted) {
-            int i = AtlasLiveChecks.offering(offered, label);
-            if (i < 0) return null;
+            int i = label.matches("#\\d+")
+                    ? Integer.parseInt(label.substring(1)) - 1
+                    : AtlasLiveChecks.offering(offered, label);
+            if (i < 0 || i >= choices.size()) return null;
             ids.add(choices.get(i).path("id").asString());
-            labels.add(offered.get(i));
         }
-        return AtlasChat.choiceMessage(turnId, ids, labels, null);
+        return new AtlasChat.Choice(turnId, ids);
     }
 
     /** Confirms or rejects every item of the previous step's proposal card. */

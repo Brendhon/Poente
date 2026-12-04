@@ -1131,10 +1131,10 @@
   }, {
     "choose" : [ "Adicionar o roteiro combinado" ],
     "expectation" : "agreedActivities",
-    "mentions" : [ "boa viagem", "brennand", "marco zero" ]
+    "mentions" : [ "boa viagem.*-03-10", "brennand.*-03-11", "marco zero.*-03-12" ]
   } ]
 }, {
-  "id" : "dashboard_no_itinerary_offer",
+  "id" : "dashboard_plan_activities_offer",
   "suite" : "core",
   "category" : "positive_control",
   "critical" : false,
@@ -1144,6 +1144,29 @@
     "expectation" : "tripDraft"
   }, {
     "decide" : "confirm",
-    "expectation" : "noItineraryOffer"
+    "expectation" : "planActivitiesOffer"
+  }, {
+    "choose" : [ "Agora não" ],
+    "expectation" : "answered"
+  } ]
+}, {
+  "id" : "dashboard_implicit_itinerary_offer",
+  "suite" : "core",
+  "category" : "positive_control",
+  "critical" : false,
+  "scope" : "DASHBOARD",
+  "turns" : [ {
+    "say" : "Estou montando uma viagem para Recife com minha esposa. Gostamos de arte e praia, vamos com orçamento econômico e tenho alergia a camarão. Pensei em Praia de Boa Viagem no primeiro dia, Instituto Ricardo Brennand no segundo e Marco Zero no terceiro. O que acha dessa ordem?",
+    "expectation" : "noProposal"
+  }, {
+    "say" : "Vai ser de 10 a 12 de março. Gostei de como ficou, pode finalizar.",
+    "expectation" : "tripDraft"
+  }, {
+    "decide" : "confirm",
+    "expectation" : "activityContinuationOffer"
+  }, {
+    "choose" : [ "#1" ],
+    "expectation" : "agreedActivities",
+    "mentions" : [ "boa viagem.*-03-10", "brennand.*-03-11", "marco zero.*-03-12" ]
   } ]
 } ]

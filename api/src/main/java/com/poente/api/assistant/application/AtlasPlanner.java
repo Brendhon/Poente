@@ -690,18 +690,27 @@ public class AtlasPlanner {
                 "allowFreeText", true);
     }
 
-    /** The choice that asks for the agreed itinerary; its label is the traveler's request. */
     public static final String ADD_AGREED_ITINERARY = "Adicionar o roteiro combinado";
+    public static final String PLAN_ACTIVITIES = "Planejar as atividades agora";
+    public static final String DEFER_ITINERARY = "Agora não";
 
-    /**
-     * The question a confirmed trip draft adds to its own turn when the conversation agreed
-     * activities by day, so the traveler need not know to ask for them.
-     */
-    public static Map<String, Object> itineraryOffer() {
-        return questionBlock(
-                "Quer que eu adicione ao roteiro as atividades que combinamos?",
-                "single",
-                List.of(ADD_AGREED_ITINERARY, "Agora não"));
+    static final String ADD_AGREED_ITINERARY_ID = "add-agreed-itinerary";
+    static final String PLAN_ACTIVITIES_ID = "plan-activities";
+    static final String DEFER_ITINERARY_ID = "defer-itinerary";
+
+    public static Map<String, Object> itineraryOffer(boolean agreed) {
+        return Map.of(
+                "type", ReplyBlock.QUESTION.type,
+                "text", agreed
+                        ? "Quer que eu adicione ao roteiro as atividades que combinamos?"
+                        : "Quer planejar as atividades da viagem agora?",
+                "mode", "single",
+                "choices", List.of(
+                        Map.of(
+                                "id", agreed ? ADD_AGREED_ITINERARY_ID : PLAN_ACTIVITIES_ID,
+                                "label", agreed ? ADD_AGREED_ITINERARY : PLAN_ACTIVITIES),
+                        Map.of("id", DEFER_ITINERARY_ID, "label", DEFER_ITINERARY)),
+                "allowFreeText", true);
     }
 
     /**

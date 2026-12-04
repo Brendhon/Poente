@@ -161,7 +161,6 @@ public class AtlasDecisions {
             if (reused.size() > capacity) throw new IllegalArgumentException("Select only the available traveler slots");
             actions.applyTravelerReuse(p, c.tripId(), reused);
         }
-        boolean offerItinerary = false;
         if (!stale)
             for (var i : selection) {
                 UUID created = null;
@@ -169,7 +168,11 @@ public class AtlasDecisions {
                     created = actions.apply(p, c.tripId(), i.preview());
                     if (created != null) {
                         conversations.linkCreatedTrip(p.userId(), c.id(), created);
-                        offerItinerary = i.preview().command().agreesItinerary();
+                        conversations.appendItineraryOffer(
+                                c.id(),
+                                json.valueToTree(
+                                        AtlasPlanner.itineraryOffer(
+                                                i.preview().command().agreesItinerary())));
                     }
                 }
                 items.set(
@@ -200,9 +203,6 @@ public class AtlasDecisions {
         if (!deleting || !confirm || stale) {
             proposals.saveCard(card, s.message());
         }
-        // A trip is created once per conversation, so the offer is added once. Only the latest
-        // turn's question takes an answer in web/, so an older card's turn gets none.
-        if (offerItinerary) proposals.offerItinerary(s.message());
         if (stale) return new Outcome(true, card);
         Object result = deleting && confirm ? Map.of("id", id, "status", Item.CONFIRMED) : card;
         proposals.recordDecision(p.userId(), d.decisionId(), id, request, result);
