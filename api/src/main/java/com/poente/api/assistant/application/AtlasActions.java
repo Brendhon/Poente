@@ -158,7 +158,7 @@ public class AtlasActions {
         }
 
         public boolean readOnly() {
-            return readOnly;
+            return readOnly || acceptsEmptyRead;
         }
 
         boolean acceptsEmptyRead() {
@@ -226,7 +226,7 @@ public class AtlasActions {
         };
     }
 
-    String target(Command command) {
+    public String target(Command command) {
         return handler(command.action()).target(command);
     }
 

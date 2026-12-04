@@ -98,6 +98,10 @@ class AtlasRecords {
         return result;
     }
 
+    /**
+     * Trip fields spelled for the planner. A holder class because Capability constants cannot read
+     * AtlasActions statics during enum initialization.
+     */
     static final class TripFields {
         static final String DETAILS =
                 "description (10 a 1000 caracteres),profile:{travelerCount (vagas sem nome, 1-99 ou null),groupComposition ("

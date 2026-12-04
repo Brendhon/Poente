@@ -58,6 +58,7 @@ class ActivityCapabilities implements CapabilityHandler {
 
     @Override
     public Preview preview(AuthPrincipal p, UUID t, Command c, ObjectNode patch) {
+        if (c.action().readOnly()) throw new IllegalArgumentException();
         ObjectNode before = json.createObjectNode();
         JsonNode after = json.createObjectNode();
         boolean allowDuplicate = patch.path("allowDuplicate").asBoolean(false);
@@ -171,7 +172,11 @@ class ActivityCapabilities implements CapabilityHandler {
         };
     }
 
-    // Reuse an earlier trip's place snapshot when previousPlaces can return it.
+    /**
+     * The snapshot for a new activity's place: an earlier trip's own snapshot when the
+     * previousPlaces read can return it, otherwise current Google details for a searched or chosen
+     * place. An ID Google does not resolve goes back to the planner as a correction.
+     */
     private ActivityPlace activityPlace(AuthPrincipal p, UUID t, String placeId) {
         var previous =
                 previousPlaces.execute(p, t).stream()
