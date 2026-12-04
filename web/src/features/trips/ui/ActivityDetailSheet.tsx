@@ -70,7 +70,11 @@ export function ActivityDetailSheet({
 
   const activity = activityQuery.data ?? initialActivity;
 
-  const { isEnrichingPlace } = useActivityPlaceEnrichment(tripId, activityId, activity, isOpen);
+  const { isEnrichingPlace, enrichFailed, retryEnrichment } = useActivityPlaceEnrichment(
+    tripId,
+    activity,
+    isOpen,
+  );
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && !deleteMutation.isPending) {
@@ -238,6 +242,24 @@ export function ActivityDetailSheet({
                         aria-hidden="true"
                       />
                       <span>Buscando informações do local no Google Places…</span>
+                    </div>
+                  ) : null}
+
+                  {!place && enrichFailed ? (
+                    <div
+                      role="status"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border-subtle bg-bg-elevated/40 px-4 py-3 text-xs text-text-secondary"
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <AlertTriangle
+                          className="h-4 w-4 shrink-0 text-warning"
+                          aria-hidden="true"
+                        />
+                        <span>Não foi possível buscar o local no Google Places.</span>
+                      </span>
+                      <Button type="button" variant="secondary" size="sm" onClick={retryEnrichment}>
+                        Tentar de novo
+                      </Button>
                     </div>
                   ) : null}
 

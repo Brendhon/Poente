@@ -30,6 +30,17 @@ export function isActivityMissingOrInvalidIdError(error: unknown): boolean {
   );
 }
 
+/** A place lookup failure that a later retry can fix: no connection, throttling, or a server error. */
+export function isTransientError(error: unknown): boolean {
+  const parsed = readApiError(error);
+  return (
+    parsed.kind === 'network' ||
+    (parsed.kind === 'api' &&
+      parsed.status !== undefined &&
+      (parsed.status === 429 || parsed.status >= 500))
+  );
+}
+
 export function isTripDatesConflictError(error: unknown): boolean {
   const parsed = readApiError(error);
   return parsed.kind === 'api' && parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES';

@@ -2,7 +2,8 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
@@ -10,6 +11,7 @@ import type { ActivityDto, ActivityPlaceDto } from '../api/activities-api';
 import { ActivityDetailSheet } from './ActivityDetailSheet';
 
 const originalAdapter = apiClient.defaults.adapter;
+const FAILURE = 'Não foi possível buscar o local no Google Places.';
 
 const PLACE: ActivityPlaceDto = {
   placeId: 'place-prado',
@@ -109,29 +111,66 @@ describe('ActivityDetailSheet', () => {
     expect(calls.enrich).toBe(1);
   });
 
-  it('fails enrichment silently without retrying', async () => {
+  it('reports a failed lookup and retries it only when asked', async () => {
     const pending = activity({ canEnrichPlace: true });
-    let release: () => void = () => undefined;
-    const calls = serve(
-      pending,
-      () =>
-        new Promise((_resolve, reject) => {
-          release = () => reject(new Error('lookup failed'));
-        }),
-    );
+    const answers = [
+      () => Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK')),
+      () => Promise.resolve(activity({ place: PLACE, canEnrichPlace: false })),
+    ];
+    const calls = serve(pending, () => answers[calls.enrich - 1]());
+    const { client } = renderSheet(pending);
+
+    expect(await screen.findByText(FAILURE)).toBeInTheDocument();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(calls.enrich).toBe(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('heading', { name: 'Museo del Prado' })).toBeInTheDocument();
+    expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
+    expect(calls.enrich).toBe(2);
+  });
+
+  it('reports a lookup answered without a place while one can still be found', async () => {
+    const pending = activity({ canEnrichPlace: true });
+    const calls = serve(pending, async () => activity({ canEnrichPlace: true }));
     renderSheet(pending);
 
-    expect(
-      await screen.findByText('Buscando informações do local no Google Places…'),
-    ).toBeInTheDocument();
-    release();
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Buscando informações do local no Google Places…'),
-      ).not.toBeInTheDocument(),
-    );
+    expect(await screen.findByText(FAILURE)).toBeInTheDocument();
     expect(calls.enrich).toBe(1);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stays quiet when the activity is gone, since a retry cannot fix it', async () => {
+    const pending = activity({ canEnrichPlace: true });
+    const calls = serve(pending, () =>
+      Promise.reject(
+        new AxiosError('not found', 'ERR_BAD_REQUEST', undefined, undefined, {
+          data: { code: 'ACTIVITY_NOT_FOUND' },
+          status: 404,
+          statusText: 'Not Found',
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        }),
+      ),
+    );
+    const { client } = renderSheet(pending);
+
+    await waitFor(() => expect(calls.enrich).toBe(1));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
+  });
+
+  it('stays quiet when the lookup finds no matching place', async () => {
+    const pending = activity({ canEnrichPlace: true });
+    const calls = serve(pending, async () => activity({ canEnrichPlace: false }));
+    const { client } = renderSheet(pending);
+
+    await waitFor(() => expect(calls.enrich).toBe(1));
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Buscando informações do local no Google Places…'),
+    ).not.toBeInTheDocument();
   });
 
   it.each([
