@@ -25,6 +25,7 @@
   <a href="#-tecnologias">Tecnologias</a> •
   <a href="#-arquitetura">Arquitetura</a> •
   <a href="#-como-executar">Como executar</a> •
+  <a href="#-desenvolvido-com-agentes-de-ia">Agentes de IA</a> •
   <a href="#-autor">Autor</a>
 </p>
 
@@ -32,7 +33,7 @@
 
 ## 🌅 Sobre o Projeto
 
-O **Poente** centraliza tudo o que envolve planejar uma viagem: roteiro dia a dia, busca de lugares reais, viajantes, custos convertidos de moeda, comparação de orçamentos e um assistente conversacional de IA que planeja junto com você, em português, como um agente de viagens de verdade.
+O **Poente** centraliza tudo o que envolve planejar uma viagem: roteiro dia a dia, busca de lugares reais, viajantes, orçamento estimado, compartilhamento do roteiro e um assistente conversacional de IA que planeja junto com você, em português, como um agente de viagens de verdade.
 
 O projeto é um **monorepo** com um front-end em **React + TypeScript** e uma API em **Java + Spring Boot**, publicado no **Google Cloud Run** com banco **PostgreSQL serverless (Neon)**.
 
@@ -42,12 +43,11 @@ O projeto é um **monorepo** com um front-end em **React + TypeScript** e uma AP
 
 - 🔐 **Login com Google** e onboarding de perfil no primeiro acesso (ritmo, interesses, mobilidade).
 - 🧳 **Painel de viagens** com criação, edição e configurações de cada viagem.
-- 🗓️ **Roteiro agrupado por dia**, com criação de atividades em etapas e movimentação de atividades entre dias.
-- 📍 **Busca de lugares reais** via Google Places API, sempre pelo servidor.
+- 🗓️ **Roteiro agrupado por dia**, com criação de atividades em etapas, status de cada atividade (da ideia à reserva) e movimentação de atividades entre dias.
+- 📍 **Busca de lugares reais** via Google Places API, sempre pelo servidor, com reaproveitamento de locais de viagens anteriores.
 - 👨‍👩‍👧 **Viajantes**: cadastro de viajantes salvos, lista por viagem e participação por atividade.
-- 💸 **Custos** totais e por pessoa, convertidos automaticamente para a moeda da viagem.
-- ⚖️ **Comparação de opções** (agência x direto) com condições de bagagem, cancelamento e remarcação.
-- 📋 **Resumo compartilhável** da viagem, pronto para copiar e enviar.
+- 💸 **Orçamento estimado** na moeda da viagem: custos por atividade e gastos gerais, com total e média por viajante.
+- 🔗 **Compartilhamento**: link público somente leitura do roteiro, mensagem pronta para enviar alterações e agenda da viagem por link `.ics` (Google, Apple, Outlook).
 - 📱 **PWA instalável**, com layout mobile-first e tema escuro.
 
 ---
@@ -130,7 +130,7 @@ Poente/
 ├── api/          # API Java + Spring Boot (monolito modular hexagonal)
 ├── docs/         # Especificação de produto, deploy, guidelines e design notes
 ├── scripts/      # Orquestração do ambiente local integrado
-├── .agents/      # Skills e hooks para agentes de IA (Claude Code e outros)
+├── .agents/      # Skills compartilhadas pelos agentes de IA (Claude Code, Codex, Antigravity)
 ├── .lefthook/    # Scripts dos Git hooks locais
 └── lefthook.yml  # pre-commit, commit-msg e pre-push
 ```
@@ -199,6 +199,26 @@ git checkout -- .claude/skills
 No Windows, criar symlinks também exige o Modo de Desenvolvedor ou um terminal como administrador.
 
 </details>
+
+---
+
+## 🧠 Desenvolvido com Agentes de IA
+
+O Poente também é um laboratório de desenvolvimento assistido por IA. Todo o projeto foi construído na **[Orca IDE](https://github.com/stablyai/orca)** com **três agentes diferentes** trabalhando no mesmo repositório, para comparar na prática as diferenças e as vantagens de cada um:
+
+- **[Claude Code](https://www.anthropic.com/claude-code)** (Anthropic)
+- **[Codex](https://openai.com/codex/)** (OpenAI)
+- **[Antigravity](https://antigravity.google/)** (Google)
+
+A Orca atua como **orquestradora**: cada tarefa roda em sua própria worktree e terminal, e um agente pode delegar uma etapa a outro para aproveitar o ponto forte de cada um. Um exemplo é a revisão de código: a skill [`poente-review`](./.agents/skills/poente-review/SKILL.md) usa o code review nativo do Claude Code quando ele está disponível e, quando o agente atual não tem um, delega a análise a um worker Claude dentro da Orca, que revisa as mudanças com um olhar independente.
+
+Para que os três agentes sigam as mesmas regras, o repositório concentra o conhecimento em arquivos compartilhados:
+
+- **[`AGENTS.md`](./AGENTS.md)** em cada módulo, como ponto de entrada comum com as regras de arquitetura, idioma, commits e validação.
+- **Skills em [`.agents/skills/`](./.agents/skills)** com os fluxos de trabalho do projeto: entrega de tarefa de ponta a ponta, contrato entre `api/` e `web/`, revisão, checagem no navegador e gates de validação.
+- **Backlog no Notion**, lido e atualizado pelos agentes via MCP, com critérios de aceite por tarefa.
+
+A ideia é seguir aprendendo, na prática, formas melhores de ganhar produtividade com IA sem abrir mão de revisão, testes e qualidade.
 
 ---
 
