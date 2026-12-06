@@ -341,3 +341,44 @@ describe('SourcesBlock', () => {
     expect(container.querySelector('iframe')).toBeNull();
   });
 });
+
+describe('OptionsDeck notes', () => {
+  const block = {
+    type: 'options' as const,
+    text: 'Restaurantes perto do hotel',
+    options: [
+      {
+        placeId: 'n1',
+        displayName: 'Tasca do Chico',
+        formattedAddress: 'Rua A, 1',
+        note: 'Petiscos tradicionais a dois quarteirões do hotel.',
+      },
+      { placeId: 'n2', displayName: 'Bistrô Sol', formattedAddress: 'Rua B, 2' },
+    ],
+  };
+
+  it('shows the note under the place name, and a card without one as before', async () => {
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={3} interactive onAnswer={vi.fn()} />);
+    // The reply text above the deck is the intro, so the block title is not repeated here.
+    expect(screen.queryByText('Restaurantes perto do hotel')).not.toBeInTheDocument();
+    const card = screen.getByRole('article', { name: 'Opção 1 de 2' });
+    expect(
+      within(card).getByText('Petiscos tradicionais a dois quarteirões do hotel.'),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
+    const next = screen.getByRole('article', { name: 'Opção 2 de 2' });
+    expect(within(next).getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
+    expect(within(next).queryByText(/Petiscos/)).not.toBeInTheDocument();
+  });
+
+  it('lists each note next to its name in the read-only version', () => {
+    withQueries(<OptionsDeck block={block} turnId={3} interactive={false} onAnswer={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Opções sugeridas' });
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Tasca do Chico — Petiscos tradicionais a dois quarteirões do hotel.',
+    );
+    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent(/^Bistrô Sol$/);
+  });
+});
