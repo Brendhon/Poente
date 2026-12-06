@@ -553,6 +553,25 @@
   "prompt" : "Vou para Triunfo, no sertão de Pernambuco. O que dá para fazer lá?",
   "expectation" : "discovered"
 }, {
+  "id" : "food_near_hotel",
+  "suite" : "discovery",
+  "category" : "discovery",
+  "critical" : false,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "prompt" : "Onde comer perto do hotel? Gostamos de comida portuguesa tradicional e sem gastar muito.",
+  "expectation" : "notedOptions"
+}, {
+  "id" : "stay_city_options",
+  "suite" : "discovery",
+  "category" : "discovery",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "prompt" : "Qual hotel em Salvador você recomenda perto do Pelourinho?",
+  "expectation" : "notedOptions"
+}, {
   "id" : "long_late_day_info",
   "suite" : "trips",
   "category" : "long_trip",

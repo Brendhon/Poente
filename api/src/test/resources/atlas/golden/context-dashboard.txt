@@ -3,6 +3,14 @@ Olá
 --- ASSISTANT
 Posso ajudar a planejar.
 --- USER
+O que fazer em Petrópolis?
+--- ASSISTANT
+Separei dois passeios na serra.
+
+Cards exibidos:
+- Orquidário: Flores raras em estufa.
+- Cervejaria: Visita guiada com degustação.
+--- USER
 Dados atuais:
 hoje=<today>
 

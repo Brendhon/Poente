@@ -117,6 +117,21 @@ public class GeminiAdapter implements AiProvider {
         return JsonMapper.shared().readValue(raw, Step.class);
     }
 
+    @Override
+    public OptionsReply optionsReply(
+            String instruction, List<AssistantMessage> messages, int cards) {
+        String raw =
+                generate(
+                        Operation.REPLY,
+                        instruction,
+                        messages,
+                        4096,
+                        ignored -> {},
+                        PlanningSchema.optionsReply(cards));
+        return JsonMapper.shared().readValue(raw, OptionsReply.class);
+    }
+
+    @Override
     public String streamReply(
             Operation operation,
             String instruction,

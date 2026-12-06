@@ -162,6 +162,8 @@ public class AtlasController {
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
                     and done contains id, persisted text and typed blocks (question, options, proposal, sources).
+                    Each options item has placeId, displayName, an optional formattedAddress, and an optional
+                    note (at most 300 characters) saying why the place fits; the text is then a short intro.
                     status reports work while a reply is being prepared: step (memory, understanding, thinking, trip, places, web, writing)
                     and an optional detail with the search it runs; clients ignore unknown steps.
                     An optional mode (fast or deep) picks the models for the turn; see GET /modes.

@@ -1,0 +1,1 @@
+{"type":"object","properties":{"intro":{"type":"string"},"notes":{"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3}},"required":["intro","notes"],"additionalProperties":false}
