@@ -147,6 +147,60 @@ public class GeminiAdapter implements AiProvider {
                                                 .parts(Part.fromText(m.content()))
                                                 .build())
                         .toList();
+        var attempt = stream(operation, route, instruction, contents, outputTokens, onToken, schema);
+        if (schema == null
+                && attempt.finishReason() == FinishReason.Known.MALFORMED_FUNCTION_CALL
+                && attempt.answer().isBlank()) {
+            // The model reached for a tool this call does not offer; nothing was streamed yet, so
+            // one text-only retry is safe and avoids failing the same turn on every resend.
+            log.warn(
+                    "Atlas response retried text-only operation={} model={}",
+                    operation,
+                    route.model());
+            attempt =
+                    stream(
+                            operation,
+                            route,
+                            instruction + " " + AtlasPrompts.TEXT_ONLY,
+                            contents,
+                            outputTokens,
+                            onToken,
+                            null);
+        }
+        String answer = attempt.answer();
+        if (attempt.failure() == Failure.TRUNCATED
+                && operation == Operation.COMPACT
+                && !answer.isBlank()) {
+            // A cut summary still advances memory; rejecting it retries the same block forever.
+            log.warn("Atlas response truncated operation={} model={}", operation, route.model());
+            String complete = answer.substring(0, Math.max(answer.lastIndexOf("\n"), 0)).strip();
+            int last = complete.lastIndexOf('\n');
+            if (complete.endsWith(":") && last > 0) complete = complete.substring(0, last).strip();
+            return complete.isEmpty() ? answer.strip() : complete;
+        }
+        if (attempt.failure() != null) {
+            log.warn(
+                    "Atlas response rejected operation={} model={} finishReason={} blank={}",
+                    operation,
+                    route.model(),
+                    attempt.finishReason(),
+                    answer.isBlank());
+            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        }
+        return answer;
+    }
+
+    /** One streamed call: the text it produced, how it finished, and why it failed, if it did. */
+    private record Attempt(String answer, FinishReason.Known finishReason, Failure failure) {}
+
+    private Attempt stream(
+            Operation operation,
+            Route route,
+            String instruction,
+            List<Content> contents,
+            int outputTokens,
+            Consumer<String> onToken,
+            Map<String, ?> schema) {
         var config =
                 GenerateContentConfig.builder()
                         .systemInstruction(Content.fromParts(Part.fromText(instruction)))
@@ -187,26 +241,7 @@ public class GeminiAdapter implements AiProvider {
             logUsage(operation, route, start, usage, finishReason, "");
             record(operation, route, start, usage, 0, failure);
         }
-        if (failure == Failure.TRUNCATED
-                && operation == Operation.COMPACT
-                && !answer.toString().isBlank()) {
-            // A cut summary still advances memory; rejecting it retries the same block forever.
-            log.warn("Atlas response truncated operation={} model={}", operation, route.model());
-            String complete = answer.substring(0, Math.max(answer.lastIndexOf("\n"), 0)).strip();
-            int last = complete.lastIndexOf('\n');
-            if (complete.endsWith(":") && last > 0) complete = complete.substring(0, last).strip();
-            return complete.isEmpty() ? answer.toString().strip() : complete;
-        }
-        if (failure != null) {
-            log.warn(
-                    "Atlas response rejected operation={} model={} finishReason={} blank={}",
-                    operation,
-                    route.model(),
-                    finishReason,
-                    answer.toString().isBlank());
-            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
-        }
-        return answer.toString();
+        return new Attempt(answer.toString(), finishReason, failure);
     }
 
     @Override
