@@ -278,6 +278,42 @@ describe('OptionsDeck', () => {
     });
   });
 
+  it('never answers with a swipe still exiting', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    const onAnswer = vi.fn();
+    const single = { ...block, mode: 'single' as const };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const deck = (interactive: boolean) => (
+      <QueryClientProvider client={client}>
+        <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(deck(true));
+
+    // The deck turns read-only before the exit animation ends: the pick is dropped.
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    rerender(deck(false));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('holds the send button while a kept card is still exiting', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Quero' }));
+
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    expect(screen.getByRole('button', { name: 'Enviar escolhas (1)' })).toBeDisabled();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByRole('button', { name: 'Enviar escolhas (2)' })).toBeEnabled();
+  });
+
   it('ignores vertical scroll drags and drags started on interactive controls or photo carousel', async () => {
     servePlaces({
       '/places/p1/photos': {

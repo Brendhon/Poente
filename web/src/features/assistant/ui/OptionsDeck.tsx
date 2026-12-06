@@ -136,13 +136,15 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
   const dragRef = useRef<ActiveDrag | null>(null);
   const exitTimerRef = useRef<number | null>(null);
 
+  // A deck that turns read-only (or unmounts) mid-exit must not answer with a stale pick.
   useEffect(() => {
     return () => {
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
       }
     };
-  }, []);
+  }, [interactive]);
 
   if (!interactive) {
     return (
@@ -302,6 +304,7 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
       <Button
         size="sm"
         leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+        disabled={exiting !== null}
         onClick={() => send(selected)}
       >
         Enviar escolhas ({selected.length})
@@ -336,6 +339,11 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
               onPointerMove={handlePointerMove}
               onPointerUp={(event) => finishDrag(event, false)}
               onPointerCancel={(event) => finishDrag(event, true)}
+              onLostPointerCapture={(event) => finishDrag(event, true)}
+              onPointerLeave={(event) => {
+                // Without capture, a release outside the card never reaches it.
+                if (dragRef.current && !dragRef.current.captured) finishDrag(event, true);
+              }}
               style={cardStyle}
               className={cn(
                 'touch-pan-y space-y-3 rounded-xl border border-border-strong bg-bg-elevated p-4',
