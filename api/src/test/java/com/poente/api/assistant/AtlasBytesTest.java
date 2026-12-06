@@ -92,6 +92,32 @@ class AtlasBytesTest extends AtlasTestSupport {
         var dashboard = store.create(owner.id(), null).id();
         replyWith().thenReturn("Posso ajudar a planejar.");
         reply(dashboard, turn(dashboard, "Olá"), ignored -> {});
+        // A cards turn: its reply text is only the intro, so the history shows the cards after it.
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("orq-1", "Orquidário", "Petrópolis, RJ"),
+                                new PlaceSearchResult("cerv-1", "Cervejaria", null)));
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"read","action":"placesText","args":{"textQuery":"Passeios em Petrópolis"}}
+                                """),
+                        step(
+                                """
+                                {"type":"options","text":"Escolha os passeios.","mode":"multi","ids":["orq-1","cerv-1"]}
+                                """),
+                        textStep());
+        optionsReplyWith()
+                .thenReturn(
+                        new AiProvider.OptionsReply(
+                                "Separei dois passeios na serra.",
+                                List.of("Flores raras em estufa.", "Visita guiada com degustação.")));
+        reply(dashboard, turn(dashboard, "O que fazer em Petrópolis?"), ignored -> {});
+        var optionsPolicy = ArgumentCaptor.forClass(String.class);
+        verify(provider).optionsReply(optionsPolicy.capture(), anyList(), eq(2));
+        Golden.assertMatches("reply-policy-options.txt", optionsPolicy.getValue());
         clearInvocations(provider);
         reply(dashboard, turn(dashboard, "Quero viajar em março"), ignored -> {});
         Golden.assertMatches("context-dashboard.txt", firstPlanContext());

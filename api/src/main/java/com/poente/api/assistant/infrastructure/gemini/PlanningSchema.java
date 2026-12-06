@@ -6,7 +6,8 @@ import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import java.util.*;
 
 /**
- * JSON schemas that constrain Gemini's structured output for classification and planning.
+ * JSON schemas that constrain Gemini's structured output for classification, planning, and
+ * the cards reply.
  *
  * <p>Every map keeps its written order. Constrained decoding writes properties in schema order,
  * and {@code Map.of} reshuffles keys per JVM, which flipped the chosen {@code anyOf} variant from
@@ -26,6 +27,18 @@ final class PlanningSchema {
                         stringEnum(Arrays.stream(Intent.values()).map(Enum::name).toList()),
                         "extraQuestion",
                         ordered("type", "boolean")));
+    }
+
+    /** A cards reply: its intro, then exactly one note per card. */
+    static Map<String, ?> optionsReply(int cards) {
+        return objectSchema(
+                ordered(
+                        "intro",
+                        STRING,
+                        "notes",
+                        ordered(
+                                "type", "array", "items", STRING, "minItems", cards, "maxItems",
+                                cards)));
     }
 
     /** The step variants a stage accepts; lookup stages only read. */

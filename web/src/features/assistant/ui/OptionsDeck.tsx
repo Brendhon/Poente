@@ -150,7 +150,10 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
         {block.options.map((option) => (
           <li key={option.placeId} className="flex items-start gap-2 text-sm text-text-secondary">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{option.displayName}</span>
+            <span className="min-w-0 break-words">
+              {option.displayName}
+              {option.note ? ` — ${option.note}` : null}
+            </span>
           </li>
         ))}
       </ul>
@@ -319,7 +322,7 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
       onKeyDown={handleKey}
       className="space-y-3"
     >
-      {block.text ? <p className="text-sm font-medium text-text-primary">{block.text}</p> : null}
+      {/* The reply above already introduces the cards; the block title would repeat it. */}
       <div className="overflow-hidden rounded-xl">
         {option ? (
           // Entrance slide lives on the wrapper so its fill-mode never overrides drag transforms on <article>.
@@ -372,6 +375,9 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
                 <h3 className="break-words text-base font-medium text-text-primary">
                   {option.displayName}
                 </h3>
+                {option.note ? (
+                  <p className="break-words text-sm text-text-primary">{option.note}</p>
+                ) : null}
                 {option.formattedAddress ? (
                   <p className="flex items-start gap-1.5 text-xs text-text-secondary">
                     <MapPin

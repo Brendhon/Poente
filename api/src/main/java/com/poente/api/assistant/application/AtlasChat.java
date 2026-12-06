@@ -10,11 +10,14 @@ import java.time.Instant;
 import java.time.format.TextStyle;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class AtlasChat {
@@ -65,8 +68,18 @@ public class AtlasChat {
                 + ")\n";
     }
 
-    private static int length(Turn t) {
-        return t.question().length() + t.answer().length();
+    /**
+     * What the model reads as the Atlas reply of each turn: a cards turn's text is only an intro,
+     * so the cards it showed follow it.
+     */
+    private Map<Long, String> modelAnswers(UUID owner, UUID id, List<Turn> turns) {
+        var shown = proposals.optionsBlocks(owner, id, turns.stream().map(Turn::id).toList());
+        var answers = new HashMap<Long, String>();
+        for (var t : turns) {
+            var cards = shown.get(t.id());
+            answers.put(t.id(), cards == null ? t.answer() : t.answer() + "\n\n" + shownCards(cards));
+        }
+        return answers;
     }
 
     /** Compacts on the traveler's request, recording the call as usage without a turn. */
@@ -99,17 +112,19 @@ public class AtlasChat {
             UUID owner, UUID id, boolean manual, AtlasProgress progress) {
         var memory = store.memory(owner, id);
         var turns = store.recent(id, memory.compactedUntilMessageId(), maxTurns + 1);
-        int chars = turns.stream().mapToInt(AtlasChat::length).sum();
+        var answers = modelAnswers(owner, id, turns);
+        ToIntFunction<Turn> length = t -> t.question().length() + answers.get(t.id()).length();
+        int chars = turns.stream().mapToInt(length).sum();
         if (!manual && turns.size() < maxTurns && chars <= historyTokens * 3) return memory;
         int cut = 0;
         while (cut < turns.size() && (turns.size() - cut > 3 || chars > historyTokens * 3)) {
-            chars -= length(turns.get(cut++));
+            chars -= length.applyAsInt(turns.get(cut++));
         }
         if (cut == 0) return memory;
         var data = new StringBuilder(memory.compactedSummary());
         for (var t : turns.subList(0, cut)) {
             if (!t.question().isEmpty()) data.append("\nViajante: ").append(t.question());
-            data.append("\nAtlas: ").append(t.answer());
+            data.append("\nAtlas: ").append(answers.get(t.id()));
         }
         long until = turns.get(cut - 1).id();
         UUID lease = UUID.randomUUID();
@@ -262,9 +277,11 @@ public class AtlasChat {
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
-            for (var t : store.latest(id, memory.compactedUntilMessageId(), maxTurns)) {
+            var history = store.latest(id, memory.compactedUntilMessageId(), maxTurns);
+            var answers = modelAnswers(owner, id, history);
+            for (var t : history) {
                 if (!t.question().isEmpty()) messages.add(message(AssistantMessage.Role.USER, t.question()));
-                messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));
+                messages.add(message(AssistantMessage.Role.ASSISTANT, answers.get(t.id())));
             }
             var question = new StringBuilder("Dados atuais:\n").append(today()).append(context);
             question.append('\n');
@@ -351,10 +368,14 @@ public class AtlasChat {
         return null;
     }
 
+    /** The longest card note kept; a longer one is cut at a word. */
+    public static final int NOTE_MAX_LENGTH = 300;
+
     /**
-     * Says why each card fits. The cards are already valid, so a failed reply keeps what was
-     * streamed, or the block's own title, instead of failing the turn. Place names come from
-     * Google, so they reach the model as a message and never as instruction text.
+     * Writes the intro and one note per card, stored on each option in card order. The cards are
+     * already valid, so failed notes leave them without one and a failed reply falls back to the
+     * block's own title, instead of failing the turn. Place names come from Google, so they reach
+     * the model as a message and never as instruction text.
      */
     private String optionsReply(
             String instruction,
@@ -362,20 +383,62 @@ public class AtlasChat {
             JsonNode cards,
             Consumer<String> delta,
             AtlasProgress progress) {
-        var names = new StringJoiner("; ", "Cards exibidos: ", ".");
-        for (var option : cards.path("options")) names.add(option.path("displayName").asString(""));
-        messages.add(message(AssistantMessage.Role.USER, names.toString()));
+        messages.add(message(AssistantMessage.Role.USER, shownCards(cards)));
         progress.report(AtlasProgress.Step.WRITING, null);
-        var streamed = new StringBuilder();
+        var options = cards.path("options");
+        String intro = "";
         try {
-            return streamCapturing(instruction, messages, delta, streamed);
-        } catch (ConversationFailure failure) {
-            log.warn("Atlas options reply skipped error={}", failure.reason());
-            if (!streamed.isEmpty()) return streamed.toString();
-            String title = cards.path("text").asString("");
-            delta.accept(title);
-            return title;
+            var reply = ai.optionsReply(instruction, messages, options.size());
+            if (reply == null) throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+            intro = reply.intro() == null ? "" : reply.intro().strip();
+            var notes = reply.notes() == null ? List.<String>of() : reply.notes();
+            if (notes.size() == options.size()) {
+                for (int i = 0; i < notes.size(); i++) {
+                    String note = bounded(notes.get(i));
+                    if (!note.isEmpty() && options.get(i) instanceof ObjectNode option)
+                        option.put("note", note);
+                }
+            } else
+                log.warn(
+                        "Atlas options notes skipped cards={} notes={}", options.size(), notes.size());
+        } catch (ConversationFailure | JacksonException failure) {
+            log.warn("Atlas options reply skipped error={}", failure.getClass().getSimpleName());
         }
+        if (intro.isEmpty()) intro = cards.path("text").asString("");
+        delta.accept(intro);
+        return intro;
+    }
+
+    /**
+     * The cards a reply showed, as the model reads them: names in one line, or one line per card
+     * with its note once the cards have notes.
+     */
+    private static String shownCards(JsonNode block) {
+        var options = block.path("options");
+        if (options.valueStream().allMatch(option -> option.path("note").asString("").isEmpty())) {
+            var names = new StringJoiner("; ", "Cards exibidos: ", ".");
+            for (var option : options) names.add(option.path("displayName").asString(""));
+            return names.toString();
+        }
+        var cards = new StringBuilder("Cards exibidos:");
+        for (var option : options) {
+            cards.append("\n- ").append(option.path("displayName").asString(""));
+            String note = option.path("note").asString("");
+            if (!note.isEmpty()) cards.append(": ").append(note);
+        }
+        return cards.toString();
+    }
+
+    /** The note stripped and cut to {@link #NOTE_MAX_LENGTH}, ending in an ellipsis when cut. */
+    public static String bounded(String note) {
+        String text = note == null ? "" : note.strip();
+        if (text.length() <= NOTE_MAX_LENGTH) return text;
+        int end = NOTE_MAX_LENGTH - 1;
+        // Never split an emoji or another character outside the basic plane.
+        if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        String cut = text.substring(0, end);
+        int space = cut.lastIndexOf(' ');
+        return (space > 0 ? cut.substring(0, space) : cut).stripTrailing() + "…";
     }
 
     static final String DEFERRED_QUESTION =

@@ -6,7 +6,9 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.*;
 import com.poente.api.assistant.application.port.AiProvider;
+import com.poente.api.assistant.domain.AssistantMessage;
 import com.poente.api.assistant.domain.ConversationFailure;
+import com.poente.api.assistant.domain.Turn;
 import com.poente.api.auth.domain.*;
 import com.poente.api.places.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -16,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -58,34 +61,106 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                         step(
                                 """
                                 {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
-                                """));
-        replyWith().thenReturn("O Café Anterior combina com o seu pedido.");
-        var reply = reply(c, turn(c, "Quero voltar naquele café"), ignored -> {});
+                                """),
+                        step("{\"type\":\"read\",\"action\":\"previousPlaces\",\"args\":{}}"),
+                        step(
+                                """
+                                {"type":"options","text":"Escolha um local.","mode":"multi","ids":["cafe-anterior"]}
+                                """),
+                        textStep());
+        optionsReplyWith()
+                .thenReturn(
+                        new AiProvider.OptionsReply(
+                                "Achei um lugar que você já conhece.",
+                                List.of("  Você já foi e gostou do café da manhã.  ")));
+        var streamed = new StringBuilder();
+        var reply = reply(c, turn(c, "Quero voltar naquele café"), streamed::append);
         var blocks = reply.blocks();
         assertThat(blocks).hasSize(1);
         assertThat(blocks.getFirst().path("type").asString()).isEqualTo("options");
         assertThat(blocks.getFirst().at("/options/0/placeId").asString()).isEqualTo("cafe-anterior");
-        // The cards come with the model's note on why each one fits, not just the block title.
-        assertThat(reply.text()).isEqualTo("O Café Anterior combina com o seu pedido.");
+        // The reply text is only the intro; why the place fits goes on its card.
+        assertThat(reply.text()).isEqualTo("Achei um lugar que você já conhece.");
+        assertThat(streamed).hasToString("Achei um lugar que você já conhece.");
+        assertThat(blocks.getFirst().at("/options/0/note").asString())
+                .isEqualTo("Você já foi e gostou do café da manhã.");
         // Google's place names reach the model as a message, never as instruction text.
         verify(provider)
-                .streamReply(
-                        eq(AiProvider.Operation.REPLY),
+                .optionsReply(
                         endsWith(AtlasPrompts.REPLY_OPTIONS),
                         argThat(
                                 messages ->
                                         messages.getLast()
                                                 .content()
                                                 .equals("Cards exibidos: Café Anterior.")),
-                        anyInt(),
-                        any());
+                        eq(1));
+        // History keeps the note, and the next turn's model context shows the cards after the intro.
+        assertThat(proposals.optionsBlocks(stranger.id(), c, turnIds(c))).isEmpty();
+        assertThat(proposals.optionsBlocks(owner.id(), c, turnIds(c)).values())
+                .singleElement()
+                .extracting(block -> block.at("/options/0/note").asString())
+                .isEqualTo("Você já foi e gostou do café da manhã.");
 
-        // A failed reply keeps the cards and falls back to the block's title.
-        replyWith().thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
-        var fallback = reply(c, turn(c, "E outro café?"), ignored -> {});
+        // Notes that do not match the cards are dropped; the intro and the cards stay.
+        optionsReplyWith()
+                .thenReturn(new AiProvider.OptionsReply("Outra seleção.", List.of("Um.", "Dois.")));
+        var mismatch = reply(c, turn(c, "E outro café?"), ignored -> {});
+        assertThat(mismatch.text()).isEqualTo("Outra seleção.");
+        assertThat(mismatch.blocks().getFirst().at("/options/0/note").isMissingNode()).isTrue();
+        var context = ArgumentCaptor.<List<AssistantMessage>>captor();
+        verify(provider, times(2)).optionsReply(anyString(), context.capture(), anyInt());
+        assertThat(context.getAllValues().getLast())
+                .anySatisfy(
+                        m -> {
+                            assertThat(m.role()).isEqualTo(AssistantMessage.Role.ASSISTANT);
+                            assertThat(m.content())
+                                    .isEqualTo(
+                                            "Achei um lugar que você já conhece.\n\nCards exibidos:\n"
+                                                    + "- Café Anterior: Você já foi e gostou do café da manhã.");
+                        });
+
+        // A failed reply keeps the cards without notes and falls back to the block's title.
+        optionsReplyWith().thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
+        var fallback = reply(c, turn(c, "E mais um café?"), ignored -> {});
         assertThat(fallback.text()).isEqualTo("Escolha um local.");
         assertThat(fallback.blocks().getFirst().at("/options/0/placeId").asString())
                 .isEqualTo("cafe-anterior");
+        assertThat(fallback.blocks().getFirst().at("/options/0/note").isMissingNode()).isTrue();
+
+        // Compaction summarizes a cards turn with its cards, not only the intro.
+        replyWith().thenReturn("Combinado.");
+        reply(c, turn(c, "Obrigado"), ignored -> {});
+        when(provider.streamReply(eq(AiProvider.Operation.COMPACT), anyString(), anyList(), anyInt(), any()))
+                .thenReturn("Resumo.");
+        chat.compact(owner.id(), c);
+        verify(provider)
+                .streamReply(
+                        eq(AiProvider.Operation.COMPACT),
+                        anyString(),
+                        argThat(
+                                messages ->
+                                        messages.getFirst()
+                                                .content()
+                                                .contains(
+                                                        "Atlas: Achei um lugar que você já conhece.\n\nCards exibidos:\n"
+                                                                + "- Café Anterior: Você já foi e gostou do café da manhã.")),
+                        anyInt(),
+                        any());
+    }
+
+    private List<Long> turnIds(UUID conversation) {
+        return store.latest(conversation, 0, 32).stream().map(Turn::id).toList();
+    }
+
+    @Test
+    void aLongNoteIsCutAtAWord() {
+        String note = "palavra ".repeat(60);
+        String bounded = AtlasChat.bounded(note);
+        assertThat(bounded).hasSizeLessThanOrEqualTo(AtlasChat.NOTE_MAX_LENGTH).endsWith("palavra…");
+        assertThat(AtlasChat.bounded("  curta  ")).isEqualTo("curta");
+        // A cut never splits an emoji into half a character.
+        String emoji = "a".repeat(AtlasChat.NOTE_MAX_LENGTH - 2) + "😀" + "b".repeat(10);
+        assertThat(AtlasChat.bounded(emoji)).isEqualTo("a".repeat(AtlasChat.NOTE_MAX_LENGTH - 2) + "…");
     }
 
     @Test

@@ -40,6 +40,13 @@ class PlanningSchemaGoldenTest {
                 "schema-intent.txt", JsonMapper.shared().writeValueAsString(PlanningSchema.intent()));
     }
 
+    @Test
+    void optionsReplySchema() {
+        Golden.assertMatches(
+                "schema-options-reply.txt",
+                JsonMapper.shared().writeValueAsString(PlanningSchema.optionsReply(3)));
+    }
+
     private static void pin(
             String scope, List<Capability> capabilities, PlanningStage... stages) {
         for (var stage : stages) {

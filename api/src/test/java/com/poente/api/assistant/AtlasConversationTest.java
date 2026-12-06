@@ -41,7 +41,8 @@ import tools.jackson.databind.*;
 /** Chat streaming, replay, compaction, conversation isolation and account cascade. */
 class AtlasConversationTest extends AtlasTestSupport {
     @ParameterizedTest
-    @CsvSource({"options,Peskesi", "text,Salvei a alteração", "failure,Não consegui concluir", "null,Não consegui concluir"})
+    // A cards reply that fails or comes back empty keeps the cards under the block's title.
+    @CsvSource({"options,Peskesi", "text,Salvei a alteração", "failure,Não consegui concluir", "null,Em Heraklion"})
     void closingDecisionStreamsOneReadOnlyReplyAndReplaysIt(String outcome, String expected) throws Exception {
         UUID conversation = store.create(owner.id(), null).id();
         proposeTrip(conversation);
@@ -64,6 +65,12 @@ class AtlasConversationTest extends AtlasTestSupport {
                         {"type":"options","mode":"multi","text":"Em Heraklion, veja esta opção.","ids":["heraklion-1"]}
                         """));
         when(provider.streamReply(any(), anyString(), anyList(), anyInt(), any()))
+                .thenAnswer(call -> switch (outcome) {
+                    case "failure" -> throw new IllegalStateException("Unexpected generation failure");
+                    case "null" -> null;
+                    default -> throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+                });
+        when(provider.optionsReply(anyString(), anyList(), anyInt()))
                 .thenAnswer(call -> switch (outcome) {
                     case "failure" -> throw new IllegalStateException("Unexpected generation failure");
                     case "null" -> null;

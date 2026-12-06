@@ -63,6 +63,12 @@ public interface AiProvider {
     /** The most distinct cited pages a search, and a turn's sources block, carry. */
     int SEARCH_SOURCES = 5;
 
+    /**
+     * The reply that shows place cards: a short intro, and one note per card in card order saying
+     * why that place fits.
+     */
+    record OptionsReply(String intro, List<String> notes) {}
+
     /** Whether {@code mode} has its own models; an unsupported mode runs as FAST. */
     default boolean supports(AiMode mode) {
         return mode == AiMode.FAST;
@@ -78,6 +84,9 @@ public interface AiProvider {
             List<Capability> capabilities,
             boolean hasPlaceOptions,
             PlanningStage stage);
+
+    /** Writes the intro and the {@code cards} notes of a reply that shows place cards. */
+    OptionsReply optionsReply(String instruction, List<AssistantMessage> messages, int cards);
 
     String streamReply(
             Operation operation,

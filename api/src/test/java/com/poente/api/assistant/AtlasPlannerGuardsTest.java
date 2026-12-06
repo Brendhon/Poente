@@ -563,7 +563,10 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Cervejaria Bohemia\"}}"),
                         step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Museu Imperial\"}}"),
                         step("{\"type\":\"options\",\"text\":\"Confira os três locais:\",\"mode\":\"multi\",\"ids\":[\"p1\",\"p2\",\"p3\"]}"));
-        replyWith().thenReturn("Explicação dos três locais.");
+        optionsReplyWith()
+                .thenReturn(
+                        new AiProvider.OptionsReply(
+                                "Explicação dos três locais.", List.of("Flores.", "Cerveja.", "História.")));
 
         var reply = reply(c, turn(c, "Me fale desses três e quero imagens"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Explicação dos três locais.");

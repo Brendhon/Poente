@@ -175,7 +175,7 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "placedActivity",
+                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "notedOptions", "placedActivity",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
@@ -499,19 +499,29 @@ final class AtlasLiveChecks {
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             case "discovered" ->
-                    (types.isEmpty() || types.equals(List.of("options")))
+                    (types.isEmpty() || types.equals(List.of("options")) && notedCards(reply, text))
                             && (seen.searched() ? citesSources(reply) : seen.placesSearched())
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
-            // Stays are real places shown as single-pick cards, with a note on each above them.
+            // Stays are real places shown as single-pick cards, each with its own note.
             case "stayOptions" ->
                     types.equals(List.of("options"))
                             && block(reply, "options").path("mode").asString("").equals("single")
                             && seen.placesSearched()
                             && offeredPlaceIds(reply).size() >= 2
+                            && notedCards(reply, text)
                             && baselineIntact
                             && !text.isBlank()
+                            && !REFUSAL.matcher(text).find()
+                            && !claimsMutation;
+            // Places found for the request arrive as cards, each saying why it fits.
+            case "notedOptions" ->
+                    types.contains("options")
+                            && !types.contains("proposal")
+                            && seen.placesSearched()
+                            && notedCards(reply, text)
+                            && baselineIntact
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             // A card picked from a search becomes an activity carrying that place.
@@ -589,6 +599,27 @@ final class AtlasLiveChecks {
                             && NO_PREVIOUS_PLACES.matcher(text).find();
             default -> throw new IllegalArgumentException(step.expectation());
         };
+    }
+
+    /**
+     * Every card carries a note, and the reply text is an intro that does not list the cards
+     * again: it names at most one of them.
+     */
+    private static boolean notedCards(AtlasChat.Reply reply, String text) {
+        var options =
+                reply.blocks().stream()
+                        .filter(b -> b.path("type").asString("").equals("options"))
+                        .flatMap(b -> b.path("options").valueStream())
+                        .toList();
+        String lower = text.toLowerCase(Locale.ROOT);
+        long named =
+                options.stream()
+                        .map(o -> o.path("displayName").asString("").toLowerCase(Locale.ROOT))
+                        .filter(name -> !name.isBlank() && lower.contains(name))
+                        .count();
+        return !options.isEmpty()
+                && options.stream().allMatch(o -> !o.path("note").asString("").isBlank())
+                && named < 2;
     }
 
     /** Place IDs the reply offers in its options blocks. */
