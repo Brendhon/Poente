@@ -5,6 +5,7 @@ import { useConversationHistory } from '../hooks/useAtlasConversation';
 import { formatArchivedAt } from '../model/archived-view';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type { ArchivedConversation as Archived } from '../model/atlas-types';
+import { withoutRetriedFailures } from '../model/retried-turns';
 import { AtlasReply, CompactionDivider, FailedReply, TravelerMessage } from './AtlasTurn';
 
 export interface ArchivedConversationProps {
@@ -24,7 +25,8 @@ export function ArchivedConversation({
   column,
   onBack,
 }: ArchivedConversationProps) {
-  const { historyQuery, turns, compactedUntil } = useConversationHistory(conversation.id);
+  const { historyQuery, turns: history, compactedUntil } = useConversationHistory(conversation.id);
+  const turns = withoutRetriedFailures(history);
   const scrollRef = useRef<HTMLDivElement>(null);
   const loaded = !historyQuery.isPending;
   const lastCompacted = [...turns].reverse().find((turn) => turn.id <= compactedUntil)?.id;

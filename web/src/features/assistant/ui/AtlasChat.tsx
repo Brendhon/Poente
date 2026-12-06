@@ -6,6 +6,7 @@ import { useAtlasMode } from '../hooks/useAtlasMode';
 import { useAtlasSend, type AtlasDraft } from '../hooks/useAtlasSend';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type { ArchivedConversation as Archived, AtlasFocus } from '../model/atlas-types';
+import { withoutRetriedFailures } from '../model/retried-turns';
 import { ArchivedConversation } from './ArchivedConversation';
 import { AtlasComposer } from './AtlasComposer';
 import { AtlasEmptyState } from './AtlasEmptyState';
@@ -48,10 +49,16 @@ export function AtlasChat({
   layout,
   className,
 }: AtlasChatProps) {
-  const { activeQuery, historyQuery, conversation, turns, compactedUntil } =
-    useAtlasConversation(tripId);
+  const {
+    activeQuery,
+    historyQuery,
+    conversation,
+    turns: history,
+    compactedUntil,
+  } = useAtlasConversation(tripId);
   const atlasMode = useAtlasMode();
   const { live, send, retry, dismiss } = useAtlasSend(tripId, conversation, atlasMode.mode);
+  const turns = withoutRetriedFailures(history, live?.question);
   const { compact, restart } = useConversationControls(tripId, conversation?.id ?? null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
