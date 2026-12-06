@@ -78,7 +78,13 @@ by `web/`:
    fits without repeating addresses or links. Stay, restaurant, and tour recommendations are
    concrete places, so they arrive as cards even after a `webSearch`. Each card on screen loads its
    Place Details and up to three [photos](./google-places.md) live; the stored block keeps only
-   IDs, names, and addresses.
+   IDs, names, addresses, and the Phase 6 notes below.
+   **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** each card carries an
+   optional `note` from the reply model saying why that place fits, shown on the card; the reply
+   text keeps only a short intro and any "not found" warning. Cards are kept (♥, swipe right) or
+   discarded (✕, swipe left). Sent picks always lead to one `createActivity` proposal for the
+   picked places, or to one `question` when the day or time is missing. A deck with every card
+   discarded offers **"Ver outras opções"**, which searches again without the places already shown.
 3. **`proposal`:** persists one or more pending write actions with their target, change, and impact
    for explicit confirmation. A confirmed `createTrip` item carries the created `tripId`, live and in
    history, so `web/` can open that trip's workspace. Confirmation records one Atlas-only

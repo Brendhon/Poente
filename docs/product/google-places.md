@@ -37,6 +37,11 @@ explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
      details cache, never in `PlaceDetailsResponse`, an activity snapshot, or Atlas history.
    - Every photo is shown with its first `authorAttributions` entry (linked when it has a URI) and
      a "Google Maps" credit.
+   - **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** the endpoint also
+     serves one thumbnail-size photo for itinerary cards and trip covers. Resolved photo URIs stay
+     in a short-TTL in-memory cache that is never persisted, and a monthly photo budget guard
+     answers with no photos once its configured cap is reached, so `web/` falls back to icons.
+     Trip covers use the trip's stored destination place ID.
 
 ## Place subtype taxonomy by activity category
 

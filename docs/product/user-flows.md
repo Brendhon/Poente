@@ -105,7 +105,8 @@ overhead).
   2. **Animated options deck (`options`):** presents suggested tours, restaurants, or stays
      (enriched with Google Places metadata) **one option at a time with simple transitions**,
      allowing the user to select or skip each option before feeding selections back into the
-     conversation.
+     conversation. Phase 6 turns it into a keep/discard deck with the reason on each card (see
+     [Visual discovery](#9-visual-discovery--phase-6)).
   3. **Write confirmation card (`proposal`):** shows the proposed changes and supports per-item
      approval, **"Confirmar todas"**, or **"Recusar"** for eligible batches. Confirmed changes refresh
      the affected data, and resolved states persist across reloads. See
@@ -143,3 +144,19 @@ notes excluded. This message can be shared even while the itinerary is private.
   and opaque `web/public/apple-touch-icon.png` (`180×180`), with dark-first responsive mobile layout
   verified at `390x844` with zero horizontal overflow.
 - Offline Service Worker caching is explicitly deferred beyond the initial phases.
+
+## 9. Visual Discovery — Phase 6
+
+Rationale and cost limits: [visual discovery study](../studies/visual-discovery/study.md).
+
+- **Atlas deck:** each card shows the place's photos, its details, and Atlas's short reason it fits,
+  so the traveler reads and decides on the same card. **♥ Quero** or a swipe right keeps it,
+  **✕ Descartar** or a swipe left discards it; arrow keys and buttons keep working, and reduced
+  motion drops the swipe animation. Kept places become one proposal to confirm, following the
+  [structured response protocol](./ai-assistant.md#structured-response-protocol). When every card
+  is discarded, **Ver outras opções** asks for new places.
+- **Trip cover:** the dashboard trip card and the workspace header show a photo of the trip's
+  destination with its credits; with no photo they keep the plain layout.
+- **Itinerary thumbnails:** an activity with a linked place shows a small photo with its credits on
+  its itinerary card, loaded only while on screen. Once the monthly photo budget is used up, cards
+  show the category icon instead.
