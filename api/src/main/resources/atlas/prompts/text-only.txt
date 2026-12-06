@@ -1,0 +1,1 @@
+Nesta etapa não há ferramentas nem buscas disponíveis: responda apenas em texto com os dados já fornecidos e, se faltar algum valor, diga o que não foi encontrado.

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
 import com.poente.api.assistant.application.AtlasActions.Capability;
+import com.poente.api.assistant.application.AtlasPrompts;
 import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
@@ -448,6 +449,44 @@ class GeminiAdapterTest {
         assertThat(stream(Operation.REPLY, 200, 0, cut).answer()).isNull();
     }
 
+    @Test
+    void retriesAToolCallTheReplyDoesNotOfferOnceAsTextOnly() throws Exception {
+        var requests = new ArrayList<JsonNode>();
+        var streamed =
+                stream(
+                        Operation.REPLY,
+                        200,
+                        0,
+                        requests,
+                        MALFORMED,
+                        """
+                        data: {"candidates":[{"content":{"parts":[{"text":"Ingressos custam R$ 100."}]},"finishReason":"STOP"}]}
+
+                        """);
+        assertThat(streamed.answer()).isEqualTo("Ingressos custam R$ 100.");
+        assertThat(streamed.calls())
+                .extracting(UsageMeter.Usage::failure)
+                .containsExactly(UsageMeter.Failure.PROVIDER, null);
+        assertThat(requests)
+                .extracting(r -> r.at("/systemInstruction/parts/0/text").asString())
+                .containsExactly("Pt-BR", "Pt-BR " + AtlasPrompts.TEXT_ONLY);
+    }
+
+    @Test
+    void failsWhenTheTextOnlyRetryReachesForAToolAgain() throws Exception {
+        var streamed = stream(Operation.REPLY, 200, 0, new ArrayList<>(), MALFORMED, MALFORMED);
+        assertThat(streamed.answer()).isNull();
+        assertThat(streamed.calls())
+                .extracting(UsageMeter.Usage::failure)
+                .containsExactly(UsageMeter.Failure.PROVIDER, UsageMeter.Failure.PROVIDER);
+    }
+
+    private static final String MALFORMED =
+            """
+            data: {"candidates":[{"content":{"parts":[]},"finishReason":"MALFORMED_FUNCTION_CALL"}],"usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":38}}
+
+            """;
+
     private static List<UsageMeter.Usage> callWith(int status, long delayMs, String body)
             throws Exception {
         return stream(Operation.REPLY, status, delayMs, body).calls();
@@ -456,12 +495,24 @@ class GeminiAdapterTest {
     /** The recorded calls and the returned text, null when the call was rejected. */
     private record Streamed(List<UsageMeter.Usage> calls, String answer) {}
 
-    /**
-     * Streams one {@code operation} against a server answering {@code status} with {@code body}
-     * after {@code delayMs}, through a client that times out after 500 ms.
-     */
     private static Streamed stream(Operation operation, int status, long delayMs, String body)
             throws Exception {
+        return stream(operation, status, delayMs, new ArrayList<>(), body);
+    }
+
+    /**
+     * Streams one {@code operation} against a server answering {@code status} with the next of
+     * {@code bodies} (the last one repeats) after {@code delayMs}, through a client that times out
+     * after 500 ms. Each request body lands in {@code requests}.
+     */
+    private static Streamed stream(
+            Operation operation,
+            int status,
+            long delayMs,
+            List<JsonNode> requests,
+            String... bodies)
+            throws Exception {
+        var json = JsonMapper.shared();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
                 "/",
@@ -470,6 +521,11 @@ class GeminiAdapterTest {
                         Thread.sleep(delayMs);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                    }
+                    String body;
+                    synchronized (requests) {
+                        requests.add(json.readTree(exchange.getRequestBody()));
+                        body = bodies[Math.min(requests.size(), bodies.length) - 1];
                     }
                     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders()

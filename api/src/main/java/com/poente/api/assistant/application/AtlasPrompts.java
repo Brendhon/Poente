@@ -32,6 +32,7 @@ public final class AtlasPrompts {
     public static final String REPLY_OPTIONS = line("reply-options");
     public static final String AFTER_DECISION = block("after-decision");
     public static final String COMPACT = line("compact");
+    public static final String TEXT_ONLY = line("text-only");
 
     private static final Properties CORRECTIONS = corrections();
 
