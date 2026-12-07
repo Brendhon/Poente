@@ -1,6 +1,7 @@
 import { Trash2, UsersRound } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Button,
@@ -48,6 +49,7 @@ const SETTINGS_SECTIONS = [
 type SettingsSection = TripFormSection | 'delete';
 
 export function TripSettingsPage() {
+  const locale = useActiveLocale();
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const { hash, search } = useLocation();
@@ -178,7 +180,7 @@ export function TripSettingsPage() {
       <title>{`Configurações · ${trip.name} · Poente`}</title>
       <PageHeader
         title={trip.name}
-        description={`${trip.country.name} · ${formatTripDateRange(trip.startDate, trip.endDate)}`}
+        description={`${trip.country.name} · ${formatTripDateRange(trip.startDate, trip.endDate, locale)}`}
         back={{ to: backTo, label: adjustingCount ? 'Voltar aos viajantes' : 'Voltar ao roteiro' }}
         actions={
           <>

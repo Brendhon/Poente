@@ -1,5 +1,7 @@
 import { format, isValid, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { getDateFnsLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import {
   MOBILITY_ACCESSIBILITY_OPTIONS,
   TRAVEL_PACE_OPTIONS,
@@ -119,35 +121,41 @@ function isEmpty(value: unknown): boolean {
   );
 }
 
-export function formatDay(value: string): string {
-  return format(parseISO(value), "d 'de' MMM yyyy", { locale: ptBR });
+export function formatDay(value: string, locale: AppLocale = getActiveLocale()): string {
+  const pattern = locale === 'en' ? 'MMM d, yyyy' : "d 'de' MMM yyyy";
+  return format(parseISO(value), pattern, { locale: getDateFnsLocale(locale) });
 }
 
 /** Writes each ISO day inside free text, such as a choice label, the way travelers read it. */
-export function readableDates(text: string): string {
+export function readableDates(text: string, locale: AppLocale = getActiveLocale()): string {
   return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) =>
-    isValid(parseISO(day)) ? formatDay(day) : day,
+    isValid(parseISO(day)) ? formatDay(day, locale) : day,
   );
 }
 
-function formatValue(value: unknown, field?: string, record: JsonRecord = {}): string {
+function formatValue(
+  value: unknown,
+  field?: string,
+  record: JsonRecord = {},
+  locale: AppLocale = getActiveLocale(),
+): string {
   if (isEmpty(value)) return '—';
   if (Array.isArray(value))
-    return value.map((entry) => formatValue(entry, field, record)).join(', ');
+    return value.map((entry) => formatValue(entry, field, record, locale)).join(', ');
   if (typeof value === 'object') {
-    const record = value as JsonRecord;
+    const nested = value as JsonRecord;
     if (
-      typeof record.currency === 'string' &&
-      /^[A-Z]{3}$/.test(record.currency) &&
-      typeof record.amount === 'string' &&
-      /^[0-9]+(?:\.[0-9]{1,4})?$/.test(record.amount)
+      typeof nested.currency === 'string' &&
+      /^[A-Z]{3}$/.test(nested.currency) &&
+      typeof nested.amount === 'string' &&
+      /^[0-9]+(?:\.[0-9]{1,4})?$/.test(nested.amount)
     ) {
-      return `${formatBudgetAmount(record.amount, record.currency)} (${record.currency})`;
+      return `${formatBudgetAmount(nested.amount, nested.currency, locale)} (${nested.currency})`;
     }
-    return String(record.displayName ?? record.name ?? '—');
+    return String(nested.displayName ?? nested.name ?? '—');
   }
   if (typeof value === 'string') {
-    if (DATE.test(value)) return formatDay(value);
+    if (DATE.test(value)) return formatDay(value, locale);
     const time = TIME.exec(value);
     if (time) return time[1];
     // Previews carry enum names as the API serializes them (e.g. `FOOD`).
@@ -171,7 +179,10 @@ export interface ProposalChange {
 }
 
 /** What the item changes, in reading order, with only the fields a traveler recognizes. */
-export function describeChanges(item: ProposalItem): ProposalChange[] {
+export function describeChanges(
+  item: ProposalItem,
+  locale: AppLocale = getActiveLocale(),
+): ProposalChange[] {
   const { action } = item.preview.command;
   const before = fields(item.preview.before);
   const after = fields(item.preview.after);
@@ -179,12 +190,15 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     const changes: ProposalChange[] = [
       {
         label: 'Data',
-        before: formatValue(before.startDate),
-        after: formatValue(after.destinationDate),
+        before: formatValue(before.startDate, undefined, {}, locale),
+        after: formatValue(after.destinationDate, undefined, {}, locale),
       },
     ];
     if (!isEmpty(before.startTime)) {
-      changes.push({ label: 'Horário', after: formatValue(before.startTime) });
+      changes.push({
+        label: 'Horário',
+        after: formatValue(before.startTime, undefined, {}, locale),
+      });
     }
     return changes;
   }
@@ -218,7 +232,7 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
       }
       return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
         ? []
-        : [{ label, after: formatValue(source[key], key, source) }];
+        : [{ label, after: formatValue(source[key], key, source, locale) }];
     }
     if (
       !(key in after) ||
@@ -229,8 +243,8 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
     return [
       {
         label,
-        before: formatValue(before[key], key, before),
-        after: formatValue(after[key], key, after),
+        before: formatValue(before[key], key, before, locale),
+        after: formatValue(after[key], key, after, locale),
       },
     ];
   });
@@ -240,8 +254,8 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
       before:
         before.travelerCount === after.travelerCount
           ? undefined
-          : formatValue(before.travelerCount),
-      after: formatValue(after.travelerCount),
+          : formatValue(before.travelerCount, undefined, {}, locale),
+      after: formatValue(after.travelerCount, undefined, {}, locale),
     });
   }
   if (
@@ -250,8 +264,10 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
   ) {
     changes.push({
       label: 'Total de viajantes',
-      ...(isCreate ? {} : { before: formatValue(before.effectiveTravelerCount) }),
-      after: formatValue(after.effectiveTravelerCount),
+      ...(isCreate
+        ? {}
+        : { before: formatValue(before.effectiveTravelerCount, undefined, {}, locale) }),
+      after: formatValue(after.effectiveTravelerCount, undefined, {}, locale),
     });
   }
   if (
@@ -281,12 +297,15 @@ export interface ProposedTraveler {
   saveForFuture: boolean;
 }
 
-function optionalValue(record: JsonRecord, field: string): string | undefined {
-  return isEmpty(record[field]) ? undefined : formatValue(record[field], field, record);
+function optionalValue(record: JsonRecord, field: string, locale: AppLocale): string | undefined {
+  return isEmpty(record[field]) ? undefined : formatValue(record[field], field, record, locale);
 }
 
 /** Named travelers included in a trip creation proposal, formatted for review. */
-export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
+export function proposedTravelers(
+  item: ProposalItem,
+  locale: AppLocale = getActiveLocale(),
+): ProposedTraveler[] {
   if (item.preview.command.action !== 'createTrip') return [];
   const raw = item.preview.after?.travelers;
   if (!Array.isArray(raw)) return [];
@@ -298,10 +317,10 @@ export function proposedTravelers(item: ProposalItem): ProposedTraveler[] {
     return [
       {
         name,
-        ageGroup: optionalValue(record, 'ageGroup'),
-        preferredPace: optionalValue(record, 'preferredPace'),
-        mobilityAccessibility: optionalValue(record, 'mobilityAccessibility'),
-        travelInterests: optionalValue(record, 'travelInterests'),
+        ageGroup: optionalValue(record, 'ageGroup', locale),
+        preferredPace: optionalValue(record, 'preferredPace', locale),
+        mobilityAccessibility: optionalValue(record, 'mobilityAccessibility', locale),
+        travelInterests: optionalValue(record, 'travelInterests', locale),
         notes: isEmpty(record.notes) ? undefined : String(record.notes),
         reused: record.reused === true,
         saveForFuture: record.saveForFuture === true,
@@ -377,11 +396,14 @@ export interface TripDeletionImpact {
   messageCount: number;
 }
 
-export function tripDeletionImpact(item: ProposalItem): TripDeletionImpact {
+export function tripDeletionImpact(
+  item: ProposalItem,
+  locale: AppLocale = getActiveLocale(),
+): TripDeletionImpact {
   const before = item.preview.before ?? {};
   const activities = Array.isArray(before.activities) ? before.activities.length : 0;
-  const start = typeof before.startDate === 'string' ? formatDay(before.startDate) : '';
-  const end = typeof before.endDate === 'string' ? formatDay(before.endDate) : '';
+  const start = typeof before.startDate === 'string' ? formatDay(before.startDate, locale) : '';
+  const end = typeof before.endDate === 'string' ? formatDay(before.endDate, locale) : '';
   return {
     name: typeof before.name === 'string' ? before.name : 'Viagem',
     period: start && end ? `${start} a ${end}` : '',

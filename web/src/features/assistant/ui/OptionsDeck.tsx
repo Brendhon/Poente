@@ -25,6 +25,7 @@ import {
   toSafeExternalHref,
   usePlaceDetailsQuery,
 } from '@/features/trips';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import {
@@ -71,6 +72,7 @@ function ExternalTextLink({ href, label }: { href: string; label: string }) {
 
 /** Photos, rating, price, and links of the option on screen, loaded only when it is shown. */
 function OptionDetails({ option }: { option: PlaceOption }) {
+  const locale = useActiveLocale();
   const details = usePlaceDetailsQuery(option.placeId).data;
   const priceLabel = details ? formatPlacePriceLevel(details.priceLevel, details.priceRange) : null;
   const websiteHref = toSafeExternalHref(details?.websiteUri);
@@ -89,7 +91,9 @@ function OptionDetails({ option }: { option: PlaceOption }) {
               />
               <span className="text-text-primary">{details.rating.toFixed(1)}</span>
               {details.userRatingCount != null ? (
-                <span>({details.userRatingCount.toLocaleString('pt-BR')} avaliações)</span>
+                <span>
+                  ({details.userRatingCount.toLocaleString(getIntlLocale(locale))} avaliações)
+                </span>
               ) : null}
             </span>
           ) : null}

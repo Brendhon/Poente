@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { dayActivities } from '../model/day-activities';
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
+  const locale = useActiveLocale();
   return (
     <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
       {days.map((day) => {
@@ -32,7 +34,7 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
               >
                 Dia {day.dayNumber}{' '}
                 <span className="block font-sans text-sm capitalize text-text-secondary">
-                  {formatItineraryDayHeading(day.date).fullLabel}
+                  {formatItineraryDayHeading(day.date, locale).fullLabel}
                 </span>
               </button>
             </h2>
@@ -58,7 +60,7 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                     </span>
                     {item.costAmount !== null ? (
                       <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
-                        ≈ {formatBudgetAmount(item.costAmount, currency)}
+                        ≈ {formatBudgetAmount(item.costAmount, currency, locale)}
                       </span>
                     ) : null}
                     <ActivityStatusBadge status={item.status} />

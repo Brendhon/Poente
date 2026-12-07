@@ -1,6 +1,7 @@
 import { Calendar, ChevronRight, MapPin } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
@@ -23,6 +24,7 @@ import { TripWorkspaceActions } from '../ui/TripWorkspaceActions';
 import { TripWorkspaceHeader } from '../ui/TripWorkspaceHeader';
 
 export function TripWorkspacePage() {
+  const locale = useActiveLocale();
   const { tripId = '' } = useParams();
   const atlasButton = useOutletContext<ReactNode>();
   const tripQuery = useTripQuery(tripId);
@@ -152,7 +154,7 @@ export function TripWorkspacePage() {
             <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {formatTripDateRange(trip.startDate, trip.endDate)} (
+                {formatTripDateRange(trip.startDate, trip.endDate, locale)} (
                 {formatTripDuration(durationDays)})
               </span>
             </span>

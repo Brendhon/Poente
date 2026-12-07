@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
 import { dayActivities, useTripItineraryQuery, useTripQuery } from '@/features/trips';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Button, cn, Skeleton } from '@/shared/ui';
 import { atlasKeys } from '../hooks/atlas-query-keys';
@@ -26,6 +27,7 @@ function useResolvedFocus(
   tripId: string,
   focus: AtlasFocus | undefined,
 ): { focus: AtlasFocus; label: string } | undefined {
+  const locale = useActiveLocale();
   const itinerary = useTripItineraryQuery(tripId, Boolean(focus)).data;
   if (!focus || !itinerary) return undefined;
   for (const day of itinerary.days) {
@@ -37,7 +39,10 @@ function useResolvedFocus(
         return { focus: { activityId: activity.id }, label: `Atividade: ${activity.title}` };
       }
     } else if (day.date === focus.date) {
-      return { focus: { date: day.date }, label: `Dia ${day.dayNumber} · ${formatDay(day.date)}` };
+      return {
+        focus: { date: day.date },
+        label: `Dia ${day.dayNumber} · ${formatDay(day.date, locale)}`,
+      };
     }
   }
   return undefined;

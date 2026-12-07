@@ -1,14 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { ProposalBlock, ProposalItem } from './atlas-types';
 import {
   canDecideAll,
   describeChanges,
+  formatDay,
   itemTitle,
   moveConflicts,
   proposedTravelers,
   readableDates,
   tripDeletionImpact,
 } from './proposal-view';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 function item(
   overrides: Partial<ProposalItem['preview']>,
@@ -305,5 +311,31 @@ describe('readableDates', () => {
       { label: 'Categoria', after: 'Outro' },
       { label: 'Valor', after: expect.stringMatching(/R\$\s*95,00 \(BRL\)/) },
     ]);
+  });
+
+  it('formats dates and currency in both pt-BR and en', () => {
+    expect(formatDay('2027-07-17', 'pt-BR')).toBe('17 de jul 2027');
+    expect(formatDay('2027-07-17', 'en')).toBe('Jul 17, 2027');
+
+    expect(readableDates('2027-06-15', 'en')).toBe('Jun 15, 2027');
+
+    const edit = item({
+      command: { action: 'updateTrip' },
+      before: { startDate: '2027-07-17', cost: { amount: '90.00', currency: 'BRL' } },
+      after: { startDate: '2027-07-12', cost: { amount: '185.50', currency: 'BRL' } },
+    });
+    expect(describeChanges(edit, 'en')).toEqual([
+      { label: 'Início', before: 'Jul 17, 2027', after: 'Jul 12, 2027' },
+      { label: 'Custo da atividade', before: 'R$90.00 (BRL)', after: 'R$185.50 (BRL)' },
+    ]);
+
+    const deletion = item({
+      command: { action: 'deleteTrip' },
+      before: { name: 'Recife', startDate: '2027-03-10', endDate: '2027-03-12', activities: [] },
+    });
+    expect(tripDeletionImpact(deletion, 'en').period).toBe('Mar 10, 2027 a Mar 12, 2027');
+
+    applyLocale('en');
+    expect(formatDay('2027-07-17')).toBe('Jul 17, 2027');
   });
 });

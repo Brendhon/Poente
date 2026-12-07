@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import {
   filterTimeZoneOptions,
   formatTimeZoneConversionExample,
@@ -9,22 +10,35 @@ import {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  applyLocale(DEFAULT_LOCALE);
 });
 
 describe('time-zones model', () => {
-  it('builds pt-BR options with UTC offsets including UTC and America/Sao_Paulo', () => {
-    const options = getTimeZoneOptions('2026-06-15');
-    const utc = options.find((option) => option.id === 'UTC');
-    const saoPaulo = options.find((option) => option.id === 'America/Sao_Paulo');
+  it('builds localized options with UTC offsets for pt-BR and en without sharing stale cache', () => {
+    const ptOptions = getTimeZoneOptions('2026-06-15', 'pt-BR');
+    const ptUtc = ptOptions.find((option) => option.id === 'UTC');
+    const ptSaoPaulo = ptOptions.find((option) => option.id === 'America/Sao_Paulo');
 
-    expect(utc).toBeDefined();
-    expect(utc?.offsetLabel).toBe('UTC+0');
-    expect(utc?.displayLabel).toContain('Tempo Universal Coordenado');
+    expect(ptUtc).toBeDefined();
+    expect(ptUtc?.offsetLabel).toBe('UTC+0');
+    expect(ptUtc?.displayLabel).toContain('Tempo Universal Coordenado');
 
-    expect(saoPaulo).toBeDefined();
-    expect(saoPaulo?.city).toBe('Sao Paulo');
-    expect(saoPaulo?.offsetLabel).toBe('UTC-3');
-    expect(saoPaulo?.regionName).toMatch(/Brasília/i);
+    expect(ptSaoPaulo).toBeDefined();
+    expect(ptSaoPaulo?.city).toBe('Sao Paulo');
+    expect(ptSaoPaulo?.offsetLabel).toBe('UTC-3');
+    expect(ptSaoPaulo?.regionName).toMatch(/Brasília/i);
+
+    const enOptions = getTimeZoneOptions('2026-06-15', 'en');
+    const enUtc = enOptions.find((option) => option.id === 'UTC');
+    const enSaoPaulo = enOptions.find((option) => option.id === 'America/Sao_Paulo');
+
+    expect(enUtc?.displayLabel).toContain('Coordinated Universal Time');
+    expect(enSaoPaulo?.regionName).toMatch(/Brasilia/i);
+
+    applyLocale('en');
+    expect(getTimeZoneOptions('2026-06-15').find((o) => o.id === 'UTC')?.regionName).toBe(
+      'Coordinated Universal Time',
+    );
   });
 
   it('filters accent-insensitively by city, pt-BR name, offset, or IANA id and puts country zones first', () => {
@@ -52,6 +66,10 @@ describe('time-zones model', () => {
     expect(allWithBrazilFirst.slice(0, 2).map((option) => option.id)).toEqual(
       expect.arrayContaining(['America/Manaus', 'America/Sao_Paulo']),
     );
+
+    const enOptions = getTimeZoneOptions('2026-06-15', 'en');
+    const enUtcByRegion = filterTimeZoneOptions(enOptions, 'coordinated');
+    expect(enUtcByRegion[0]?.id).toBe('UTC');
   });
 
   it('resolves country time zones for single-zone and multi-zone countries', () => {

@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Copy, Share2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Field, Select, Skeleton } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import {
@@ -35,6 +36,7 @@ export function ShareActivityMoveDialog(props: ShareActivityMoveDialogProps) {
 }
 
 function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProps) {
+  const locale = useActiveLocale();
   const itinerary = useTripItineraryQuery(tripId);
   const [meetingPointId, setMeetingPointId] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -47,6 +49,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
   const text = formatActivityMoveSummary(
     moves,
     group && activity ? { ...activity, date: group.date } : undefined,
+    locale,
   );
   const canShare =
     typeof navigator.share === 'function' && (navigator.canShare?.({ text }) ?? true);
@@ -140,7 +143,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
             >
               <option value="">Sem ponto de encontro</option>
               {groups.map(({ date, activities }) => (
-                <optgroup key={date} label={formatItineraryDayHeading(date).fullLabel}>
+                <optgroup key={date} label={formatItineraryDayHeading(date, locale).fullLabel}>
                   {activities.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.startTime ? `${item.startTime} · ` : ''}

@@ -1,5 +1,6 @@
 import { ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Card, CardContent, CardFooter, CardHeader } from '@/shared/ui';
 import type { TripDto } from '../api/trips-api';
@@ -13,8 +14,9 @@ export interface TripCardProps {
 const MAX_VISIBLE_DESTINATIONS = 3;
 
 export function TripCard({ trip }: TripCardProps) {
+  const locale = useActiveLocale();
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
-  const dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate);
+  const dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate, locale);
   const visibleDestinations = trip.destinations.slice(0, MAX_VISIBLE_DESTINATIONS);
   const remainingCount = trip.destinations.length - visibleDestinations.length;
 

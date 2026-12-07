@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { readApiError } from '@/shared/api/error-reader';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Field, FormActions, Select } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { tripKeys } from '../hooks/trip-query-keys';
@@ -57,6 +58,7 @@ export function MoveActivitiesDialog(props: MoveActivitiesProps) {
 }
 
 function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesProps) {
+  const locale = useActiveLocale();
   const [destination, setDestination] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [acceptedToken, setAcceptedToken] = useState<string | null>(null);
@@ -177,7 +179,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
                 .filter(({ date }) => date !== day.date)
                 .map(({ date, dayNumber }) => (
                   <option key={date} value={date}>
-                    Dia {dayNumber} · {formatItineraryDayHeading(date).fullLabel}
+                    Dia {dayNumber} · {formatItineraryDayHeading(date, locale).fullLabel}
                   </option>
                 ))}
             </Select>
@@ -186,7 +188,8 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <fieldset disabled={move.isPending} className="min-w-0">
               <legend className="mb-2 text-sm font-semibold">
-                Origem · Dia {day.dayNumber} · {formatItineraryDayHeading(day.date).shortLabel}
+                Origem · Dia {day.dayNumber} ·{' '}
+                {formatItineraryDayHeading(day.date, locale).shortLabel}
               </legend>
               {candidates.length ? (
                 <ul className="space-y-2">
@@ -248,7 +251,7 @@ function MoveActivitiesContent({ tripId, day, days, onMoved }: MoveActivitiesPro
             >
               <h3 className="mb-2 text-sm font-semibold">
                 {destinationDay
-                  ? `Destino · Dia ${destinationDay.dayNumber} · ${formatItineraryDayHeading(destinationDay.date).shortLabel}`
+                  ? `Destino · Dia ${destinationDay.dayNumber} · ${formatItineraryDayHeading(destinationDay.date, locale).shortLabel}`
                   : 'Agenda do destino'}
               </h3>
               {preview.isFetching ? (

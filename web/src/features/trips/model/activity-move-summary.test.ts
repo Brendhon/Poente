@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { formatActivityMoveSummary } from './activity-move-summary';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('formatActivityMoveSummary', () => {
   it('shows each direction of a swap and distinguishes scheduled and untimed activities', () => {
@@ -61,5 +66,35 @@ describe('formatActivityMoveSummary', () => {
       'Ponto de encontro: Hotel · segunda-feira, 12 de abril · A partir das 15:00',
     );
     expect(text).not.toContain('11:00');
+  });
+
+  it('formats day headings and sorts titles using the active locale (en vs pt-BR)', () => {
+    const moves = [
+      {
+        title: 'Zoo',
+        sourceDate: '2027-04-12',
+        destinationDate: '2027-04-13',
+        startTime: '09:00',
+        endTime: '11:00',
+      },
+      {
+        title: 'Aquarium',
+        sourceDate: '2027-04-12',
+        destinationDate: '2027-04-13',
+        startTime: '09:00',
+        endTime: '11:00',
+      },
+    ];
+
+    const enSummary = formatActivityMoveSummary(moves, undefined, 'en');
+    expect(enSummary.split('\n')).toEqual([
+      'Mudança no roteiro',
+      '• Aquarium: de Monday, April 12 para Tuesday, April 13 · 09:00 – 11:00',
+      '• Zoo: de Monday, April 12 para Tuesday, April 13 · 09:00 – 11:00',
+    ]);
+
+    applyLocale('pt-BR');
+    const ptSummary = formatActivityMoveSummary(moves);
+    expect(ptSummary).toContain('segunda-feira, 12 de abril para terça-feira, 13 de abril');
   });
 });

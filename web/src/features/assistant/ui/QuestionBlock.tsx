@@ -1,5 +1,6 @@
 import { Check, Send } from 'lucide-react';
 import { useState } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { QuestionBlock as QuestionBlockData } from '../model/atlas-types';
@@ -16,6 +17,7 @@ const chipClass =
   'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas sm:min-h-9';
 
 export function QuestionBlock({ block, turnId, interactive, onAnswer }: QuestionBlockProps) {
+  const locale = useActiveLocale();
   const [picked, setPicked] = useState<string[]>([]);
   const multi = block.mode === 'multi';
 
@@ -61,7 +63,7 @@ export function QuestionBlock({ block, turnId, interactive, onAnswer }: Question
                 )}
               >
                 {isPicked ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-                {readableDates(choice.label)}
+                {readableDates(choice.label, locale)}
               </button>
             );
           })}

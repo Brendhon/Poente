@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Badge,
@@ -56,6 +57,7 @@ export function ActivityDetailSheet({
   conflictWarning,
   onClose,
 }: ActivityDetailSheetProps) {
+  const locale = useActiveLocale();
   const [params] = useSearchParams();
   const isOpen = Boolean(activityId);
   const deleteMutation = useDeleteActivityMutation(tripId);
@@ -106,7 +108,7 @@ export function ActivityDetailSheet({
   const isMissing = activityQuery.isError && isActivityMissingOrInvalidIdError(activityQuery.error);
   const cost =
     activity && activity.costAmount !== null && currency
-      ? formatBudgetAmount(activity.costAmount, currency)
+      ? formatBudgetAmount(activity.costAmount, currency, locale)
       : null;
 
   return (
@@ -153,7 +155,7 @@ export function ActivityDetailSheet({
 
                 <Dialog.Description className="text-xs text-text-secondary">
                   {activity
-                    ? `${formatTripDateRange(activity.startDate, activity.endDate)} · ${formatActivityTimeRange(activity.startTime, activity.endTime)}`
+                    ? `${formatTripDateRange(activity.startDate, activity.endDate, locale)} · ${formatActivityTimeRange(activity.startTime, activity.endTime)}`
                     : 'Consulte as informações completas da atividade e do local vinculado.'}
                 </Dialog.Description>
               </div>
@@ -216,7 +218,7 @@ export function ActivityDetailSheet({
                     )}
                   >
                     <DetailTile icon={Calendar} label="Datas">
-                      {formatTripDateRange(activity.startDate, activity.endDate)}
+                      {formatTripDateRange(activity.startDate, activity.endDate, locale)}
                     </DetailTile>
                     <DetailTile icon={Clock} label="Horário">
                       {formatActivityTimeRange(activity.startTime, activity.endTime)}

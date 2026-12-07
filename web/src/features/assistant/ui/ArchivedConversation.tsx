@@ -1,5 +1,6 @@
 import { Archive, ArrowLeft } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, cn, Skeleton, StateFeedback } from '@/shared/ui';
 import { useConversationHistory } from '../hooks/useAtlasConversation';
 import { formatArchivedAt } from '../model/archived-view';
@@ -25,6 +26,7 @@ export function ArchivedConversation({
   column,
   onBack,
 }: ArchivedConversationProps) {
+  const locale = useActiveLocale();
   const { historyQuery, turns: history, compactedUntil } = useConversationHistory(conversation.id);
   const turns = withoutRetriedFailures(history);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -46,7 +48,7 @@ export function ArchivedConversation({
             <span className="font-medium text-text-primary">Conversa arquivada</span>
             <span className="text-text-secondary">
               {' '}
-              · {formatArchivedAt(conversation.updatedAt)}
+              · {formatArchivedAt(conversation.updatedAt, locale)}
             </span>
             <span className="block text-xs text-text-secondary">
               Só leitura. Para continuar o assunto, use a conversa atual.

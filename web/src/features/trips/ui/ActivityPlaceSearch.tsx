@@ -1,5 +1,6 @@
 import { CheckCircle2, Loader2, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Badge, Button, Input, cn } from '@/shared/ui';
 import type { ActivityPlaceDto, ActivityType } from '../api/activities-api';
 import { autocompletePlaces, getPlaceDetails, type PlacePredictionDto } from '../api/places-api';
@@ -35,6 +36,7 @@ export function ActivityPlaceSearch({
   onDetailsPendingChange,
   disabled,
 }: ActivityPlaceSearchProps) {
+  const locale = useActiveLocale();
   const searchInputId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -44,7 +46,7 @@ export function ActivityPlaceSearch({
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearchExpanded, setIsSearchExpanded] = useState(!selectedPlace);
-  const historicalHoursNote = formatHistoricalHoursNote(selectedPlace?.openingHoursAsOf);
+  const historicalHoursNote = formatHistoricalHoursNote(selectedPlace?.openingHoursAsOf, locale);
 
   useEffect(() => {
     if (isSearchExpanded) searchInputRef.current?.focus();

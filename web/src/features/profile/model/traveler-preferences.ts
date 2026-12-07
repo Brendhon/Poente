@@ -1,9 +1,13 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import { TRAVEL_INTEREST_OPTIONS } from './profile-options';
 
-export function travelerInterestOption(interest: string) {
+export function travelerInterestOption(interest: string, locale: AppLocale = getActiveLocale()) {
+  const intlLocale = getIntlLocale(locale);
   return TRAVEL_INTEREST_OPTIONS.find(
     ({ id, label }) =>
-      interest === id || interest.localeCompare(label, 'pt-BR', { sensitivity: 'base' }) === 0,
+      interest === id || interest.localeCompare(label, intlLocale, { sensitivity: 'base' }) === 0,
   );
 }
 

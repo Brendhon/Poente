@@ -1,3 +1,4 @@
+import { useActiveLocale } from '@/shared/i18n';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { dayActivities } from '../model/day-activities';
 import {
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function ActivityDayAgenda({ tripId, date, activityId }: Props) {
+  const locale = useActiveLocale();
   const query = useTripItineraryQuery(tripId);
   const day = query.data?.days.find((item) => item.date === date);
   const items = day ? dayActivities(day, ['timed', 'banners', 'untimed']) : [];
@@ -20,7 +22,7 @@ export function ActivityDayAgenda({ tripId, date, activityId }: Props) {
     <div className="space-y-3 text-sm">
       {date && (
         <p className="capitalize text-text-secondary">
-          {formatItineraryDayHeading(date).fullLabel}
+          {formatItineraryDayHeading(date, locale).fullLabel}
         </p>
       )}
       {query.isError ? (

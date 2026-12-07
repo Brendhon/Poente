@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { DraftTraveler, TripDto } from '../api/trips-api';
 import {
   isTravelerReviewRecoverable,
@@ -11,6 +12,10 @@ import {
   toTripMutationPayload,
   tripFormSchema,
 } from './trip-form-schema';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('trip-form-schema', () => {
   const validValues = {
@@ -80,9 +85,12 @@ describe('trip-form-schema', () => {
     }
   });
 
-  it('parses, deduplicates, and enforces max 20 destinations', () => {
+  it('parses, deduplicates, and enforces max 20 destinations in pt-BR and en', () => {
     expect(parseDestinationInput(' Lisboa, , Porto , ')).toEqual(['Lisboa', 'Porto']);
     expect(mergeDestinations(['Lisboa'], ['lisboa', 'Porto'])).toEqual(['Lisboa', 'Porto']);
+
+    applyLocale('en');
+    expect(mergeDestinations(['Évora'], ['évora', 'Lisbon'])).toEqual(['Évora', 'Lisbon']);
 
     const tooMany = Array.from({ length: 21 }, (_, idx) => `Cidade ${idx + 1}`);
     const result = tripFormSchema.safeParse({

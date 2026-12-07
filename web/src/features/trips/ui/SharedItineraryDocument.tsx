@@ -2,25 +2,25 @@ import loraFontUrl from '@fontsource/lora/files/lora-latin-600-normal.woff2?url'
 import jakartaFontUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
 import jakartaSemiboldUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
 import { CalendarDays, MapPin, Printer } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { Button, ChoiceMenu, Skeleton } from '@/shared/ui';
 import type { SharedItinerary, SharedItineraryItem } from '../api/trip-sharing-api';
 import { getCategoryMeta } from '../model/activity-categories';
 import { formatTripDateRange, parseIsoDate } from '../model/trip-dates';
 import printStyles from './shared-itinerary-print.css?inline';
 
-const dayFormat = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
-const printDayFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
-const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
-
-function formatDay(date: string) {
-  const parsed = parseIsoDate(date);
-  return parsed ? dayFormat.format(parsed) : date;
+function createDayFormatters(intlLocale: string) {
+  return {
+    dayFormat: new Intl.DateTimeFormat(intlLocale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+    printDayFormat: new Intl.DateTimeFormat(intlLocale, { day: '2-digit', month: 'short' }),
+    weekdayFormat: new Intl.DateTimeFormat(intlLocale, { weekday: 'long' }),
+  };
 }
 
 function SharedItem({
@@ -101,6 +101,15 @@ export function SharedItineraryDocument({
   embedded?: boolean;
   compact?: boolean;
 }) {
+  const locale = useActiveLocale();
+  const { dayFormat, printDayFormat, weekdayFormat } = useMemo(
+    () => createDayFormatters(getIntlLocale(locale)),
+    [locale],
+  );
+  const formatDay = (date: string) => {
+    const parsed = parseIsoDate(date);
+    return parsed ? dayFormat.format(parsed) : date;
+  };
   const content = useRef<HTMLElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
   const [printError, setPrintError] = useState(false);
@@ -146,7 +155,7 @@ export function SharedItineraryDocument({
       @page { @top-left { content: "${itinerary.title.replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&')}"; } }
       @page :first { @top-left { content: none; } }
     `;
-    target.documentElement.lang = 'pt-BR';
+    target.documentElement.lang = locale;
     target.title = 'Roteiro Poente';
     target.head.append(style);
     const printable = target.importNode(article, true);

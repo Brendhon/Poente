@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Skeleton } from '@/shared/ui';
 import { loadGoogleIdentityScript } from '../model/google-identity';
 
@@ -17,6 +18,7 @@ export function GoogleSignInButton({
   nonce,
   onCredential,
 }: GoogleSignInButtonProps) {
+  const locale = useActiveLocale();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onCredentialRef = useRef(onCredential);
@@ -61,7 +63,7 @@ export function GoogleSignInButton({
           text: 'signin_with',
           shape: 'pill',
           logo_alignment: 'left',
-          locale: 'pt-BR',
+          locale,
           width,
         });
 
@@ -76,7 +78,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [clientId, nonce, attempt]);
+  }, [clientId, nonce, attempt, locale]);
 
   if (scriptStatus === 'error') {
     return (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ShareActivityMoveDialog, type SharedActivityMove } from '@/features/trips';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import { useProposalDecision, type DecisionInput } from '../hooks/useProposalDecision';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
@@ -35,6 +36,7 @@ export function ProposalCard({
   readOnly = false,
   onProposalClosed,
 }: ProposalCardProps) {
+  const locale = useActiveLocale();
   const decision = useProposalDecision(conversationId, card, onProposalClosed);
   const [acceptOverlaps, setAcceptOverlaps] = useState(false);
   const [stale, setStale] = useState(false);
@@ -90,7 +92,7 @@ export function ProposalCard({
           <p className="text-sm font-medium text-text-primary">{source.name}</p>
           {source.startDate && source.endDate && (
             <p>
-              {formatDay(source.startDate)} a {formatDay(source.endDate)}
+              {formatDay(source.startDate, locale)} a {formatDay(source.endDate, locale)}
             </p>
           )}
           {Boolean(source.alreadyOnTrip?.length) && (

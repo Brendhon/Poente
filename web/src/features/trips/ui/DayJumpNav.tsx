@@ -1,3 +1,4 @@
+import { useActiveLocale } from '@/shared/i18n';
 import { buttonVariants, ChoiceMenu } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { formatItineraryDayHeading } from '../model/itinerary-formatters';
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
+  const locale = useActiveLocale();
   if (presentation === 'sidebar') {
     return (
       <nav
@@ -30,7 +32,7 @@ export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
           >
             Dia {day.dayNumber}
             <span className="ml-auto text-xs text-text-secondary">
-              {formatItineraryDayHeading(day.date).shortLabel}
+              {formatItineraryDayHeading(day.date, locale).shortLabel}
             </span>
             {day.hasTimeConflicts && <span className="sr-only">Conflito de horário</span>}
           </button>
@@ -47,7 +49,7 @@ export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
         onChange={onSelect}
         options={days.map((day) => ({
           value: day.date,
-          label: `Dia ${day.dayNumber} · ${formatItineraryDayHeading(day.date).fullLabel}${day.hasTimeConflicts ? ' · Conflito' : ''}`,
+          label: `Dia ${day.dayNumber} · ${formatItineraryDayHeading(day.date, locale).fullLabel}${day.hasTimeConflicts ? ' · Conflito' : ''}`,
         }))}
       />
     </nav>

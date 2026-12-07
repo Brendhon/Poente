@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { useActiveLocale } from '@/shared/i18n';
 import {
   Button,
   FormActions,
@@ -61,6 +62,7 @@ export function ActivityForm({
   onSubmit,
   onCancel,
 }: ActivityFormProps) {
+  const locale = useActiveLocale();
   const idPrefix = useId();
   const [cost] = useState({
     currency: trip.defaultCurrency ?? DEFAULT_TRIP_CURRENCY,
@@ -260,7 +262,7 @@ export function ActivityForm({
               label={showEndDate ? 'Data de início' : 'Data da atividade'}
               htmlFor={`${idPrefix}-startDate`}
               required
-              hint={`Período da viagem: ${formatTripDateRange(trip.startDate, trip.endDate)}`}
+              hint={`Período da viagem: ${formatTripDateRange(trip.startDate, trip.endDate, locale)}`}
               error={errors.startDate?.message}
             >
               <Input

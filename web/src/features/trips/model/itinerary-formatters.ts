@@ -1,5 +1,7 @@
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { getDateFnsLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { ActivityDto, PlacePriceRangeDto, ScheduledActivityDto } from '../api/activities-api';
 import { parseIsoDate } from './trip-dates';
 
@@ -28,7 +30,10 @@ export function formatDurationMinutes(minutes: number): string {
   return `${hours}h ${remainder}min`;
 }
 
-export function formatItineraryDayHeading(dateIso: string): {
+export function formatItineraryDayHeading(
+  dateIso: string,
+  locale: AppLocale = getActiveLocale(),
+): {
   shortLabel: string;
   fullLabel: string;
 } {
@@ -36,9 +41,12 @@ export function formatItineraryDayHeading(dateIso: string): {
   if (!parsed) {
     return { shortLabel: dateIso, fullLabel: dateIso };
   }
+  const dateLocale = getDateFnsLocale(locale);
+  const shortPattern = locale === 'en' ? 'MMM d' : 'd MMM';
+  const fullPattern = locale === 'en' ? 'EEEE, MMMM d' : "EEEE, d 'de' MMMM";
   return {
-    shortLabel: format(parsed, 'd MMM', { locale: ptBR }),
-    fullLabel: format(parsed, "EEEE, d 'de' MMMM", { locale: ptBR }),
+    shortLabel: format(parsed, shortPattern, { locale: dateLocale }),
+    fullLabel: format(parsed, fullPattern, { locale: dateLocale }),
   };
 }
 
@@ -93,12 +101,15 @@ export function resolveConflictingTitles(
 }
 
 /** Warns that opening hours copied from an earlier trip may be outdated; null when they are current. */
-export function formatHistoricalHoursNote(asOf: string | null | undefined): string | null {
+export function formatHistoricalHoursNote(
+  asOf: string | null | undefined,
+  locale: AppLocale = getActiveLocale(),
+): string | null {
   const date = asOf ? parseIsoDate(asOf) : null;
   if (!date) {
     return null;
   }
-  return `Horário consultado em ${format(date, 'dd/MM/yyyy')}, pode ter mudado.`;
+  return `Horário consultado em ${format(date, 'P', { locale: getDateFnsLocale(locale) })}, pode ter mudado.`;
 }
 
 export function formatPlacePriceLevel(

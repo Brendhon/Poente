@@ -1,4 +1,5 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { ReplyBlock } from '../model/atlas-types';
@@ -12,6 +13,7 @@ import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
 export function TravelerMessage({ question }: { question: string }) {
+  const locale = useActiveLocale();
   if (!question) return null;
   const choice = readChoiceMessage(question);
   return (
@@ -20,7 +22,9 @@ export function TravelerMessage({ question }: { question: string }) {
         {choice ? (
           <>
             <span className="text-xs text-text-secondary">Escolhi: </span>
-            <span className="whitespace-pre-line break-words">{readableDates(choice.labels)}</span>
+            <span className="whitespace-pre-line break-words">
+              {readableDates(choice.labels, locale)}
+            </span>
           </>
         ) : (
           <span className="whitespace-pre-line break-words">{question}</span>

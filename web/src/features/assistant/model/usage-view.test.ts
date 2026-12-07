@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { OperationUsage, TurnUsage } from './atlas-types';
 import {
   formatCostUsd,
@@ -7,6 +8,10 @@ import {
   modelsByRole,
   summarizeTurns,
 } from './usage-view';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 function op(operation: OperationUsage['operation'], model: string): OperationUsage {
   return {
@@ -78,12 +83,24 @@ describe('usage-view', () => {
     });
   });
 
-  it('formats tokens, latency and the estimated cost', () => {
-    expect(formatTokens(12345)).toBe('12.345');
-    expect(formatLatency(850)).toBe('850 ms');
-    expect(formatLatency(3240)).toBe('3,2 s');
-    expect(formatCostUsd(0.0123)).toBe('US$\u00a00,0123');
-    expect(formatCostUsd(1.5)).toBe('US$\u00a01,50');
-    expect(formatCostUsd(0.00001)).toBe('menos de US$\u00a00,0001');
+  it('formats tokens, latency and the estimated cost in pt-BR and en', () => {
+    expect(formatTokens(12345, 'pt-BR')).toBe('12.345');
+    expect(formatTokens(12345, 'en')).toBe('12,345');
+
+    expect(formatLatency(850, 'pt-BR')).toBe('850 ms');
+    expect(formatLatency(3240, 'pt-BR')).toBe('3,2 s');
+    expect(formatLatency(3240, 'en')).toBe('3.2 s');
+
+    expect(formatCostUsd(0.0123, 'pt-BR')).toBe('US$\u00a00,0123');
+    expect(formatCostUsd(1.5, 'pt-BR')).toBe('US$\u00a01,50');
+    expect(formatCostUsd(0.00001, 'pt-BR')).toBe('menos de US$\u00a00,0001');
+
+    expect(formatCostUsd(0.0123, 'en')).toBe('$0.0123');
+    expect(formatCostUsd(1.5, 'en')).toBe('$1.50');
+    expect(formatCostUsd(0.00001, 'en')).toBe('menos de $0.0001');
+
+    applyLocale('en');
+    expect(formatTokens(12345)).toBe('12,345');
+    expect(formatCostUsd(1.5)).toBe('$1.50');
   });
 });

@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronRight, X } from 'lucide-react';
 import type { RefObject } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Skeleton, StateFeedback } from '@/shared/ui';
 import { useArchivedConversations } from '../hooks/useAtlasConversation';
 import { archivedMeta } from '../model/archived-view';
@@ -24,6 +25,7 @@ export function ArchivedConversationsDialog({
   onSelect,
   returnFocusTo,
 }: ArchivedConversationsDialogProps) {
+  const locale = useActiveLocale();
   const query = useArchivedConversations(tripId, open);
   // An archive made between page fetches shifts the offsets, so a later page can repeat one.
   const seen = new Set<string>();
@@ -99,7 +101,7 @@ export function ArchivedConversationsDialog({
                           {conversation.preview}
                         </span>
                         <span className="mt-1 block text-xs text-text-secondary">
-                          {archivedMeta(conversation)}
+                          {archivedMeta(conversation, locale)}
                         </span>
                       </span>
                       <ChevronRight

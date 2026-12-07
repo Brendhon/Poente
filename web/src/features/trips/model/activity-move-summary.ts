@@ -1,3 +1,6 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
 import { dayActivities } from './day-activities';
 import { formatActivityTimeRange, formatItineraryDayHeading } from './itinerary-formatters';
@@ -43,7 +46,9 @@ function formatHours(start: string | null, end: string | null) {
 export function formatActivityMoveSummary(
   moves: SharedActivityMove[],
   meetingPoint?: MeetingActivity & { date: string },
+  locale: AppLocale = getActiveLocale(),
 ) {
+  const intlLocale = getIntlLocale(locale);
   const lines = moves
     .slice()
     .sort(
@@ -51,11 +56,11 @@ export function formatActivityMoveSummary(
         a.sourceDate.localeCompare(b.sourceDate) ||
         a.destinationDate.localeCompare(b.destinationDate) ||
         (a.startTime ?? '24:00').localeCompare(b.startTime ?? '24:00') ||
-        a.title.localeCompare(b.title, 'pt-BR'),
+        a.title.localeCompare(b.title, intlLocale),
     )
     .map(({ title, sourceDate, destinationDate, startTime, endTime }) => {
-      const from = formatItineraryDayHeading(sourceDate).fullLabel;
-      const to = formatItineraryDayHeading(destinationDate).fullLabel;
+      const from = formatItineraryDayHeading(sourceDate, locale).fullLabel;
+      const to = formatItineraryDayHeading(destinationDate, locale).fullLabel;
       return `• ${title}: de ${from} para ${to} · ${formatHours(startTime, endTime)}`;
     });
 
@@ -64,7 +69,7 @@ export function formatActivityMoveSummary(
     const endTimeOnMeetingDay = startDate === endDate ? endTime : null;
     const details = [
       title,
-      formatItineraryDayHeading(date).fullLabel,
+      formatItineraryDayHeading(date, locale).fullLabel,
       startTime || endTimeOnMeetingDay ? formatHours(startTime, endTimeOnMeetingDay) : null,
       place?.formattedAddress,
     ].filter(Boolean);

@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { readApiError } from '@/shared/api/error-reader';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Button,
@@ -109,7 +110,11 @@ function CalendarSettings({
   const zoneField = useRef<HTMLInputElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
 
-  const options = useMemo(() => getTimeZoneOptions(trip?.startDate), [trip?.startDate]);
+  const locale = useActiveLocale();
+  const options = useMemo(
+    () => getTimeZoneOptions(trip?.startDate, locale),
+    [trip?.startDate, locale],
+  );
   const supportedIds = useMemo(() => new Set(options.map((option) => option.id)), [options]);
   const countryZoneIds = useMemo(
     () => getCountryTimeZoneIds(trip?.country.code, supportedIds),

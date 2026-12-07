@@ -1,3 +1,6 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { TurnUsage, UsageOperation, UsageTotals } from './atlas-types';
 
 export type ModelRole = 'planning' | 'reply' | 'compaction';
@@ -63,24 +66,34 @@ export function totalTokens(totals: UsageTotals): number {
   return totals.inputTokens + totals.outputTokens + totals.reasoningTokens;
 }
 
-export function formatTokens(count: number): string {
-  return count.toLocaleString('pt-BR');
+export function formatTokens(count: number, locale: AppLocale = getActiveLocale()): string {
+  return count.toLocaleString(getIntlLocale(locale));
 }
 
-export function formatLatency(ms: number): string {
+export function formatLatency(ms: number, locale: AppLocale = getActiveLocale()): string {
   if (ms < 1000) return `${ms} ms`;
-  return `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+  return `${(ms / 1000).toLocaleString(getIntlLocale(locale), { maximumFractionDigits: 1 })} s`;
 }
 
-const usd = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-});
+const usdFormatters = new Map<AppLocale, Intl.NumberFormat>();
+
+function getUsdFormatter(locale: AppLocale): Intl.NumberFormat {
+  let formatter = usdFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(getIntlLocale(locale), {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
+    usdFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
 
 /** Formats an estimated USD cost; callers omit cost UI when the estimate is null. */
-export function formatCostUsd(value: number): string {
+export function formatCostUsd(value: number, locale: AppLocale = getActiveLocale()): string {
+  const usd = getUsdFormatter(locale);
   if (value > 0 && value < 0.0001) return `menos de ${usd.format(0.0001)}`;
   return usd.format(value);
 }

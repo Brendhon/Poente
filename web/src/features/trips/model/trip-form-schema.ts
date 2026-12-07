@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { readApiError } from '@/shared/api/error-reader';
+import { getIntlLocale } from '@/shared/i18n/formatting';
 import type {
   CreateTripPayload,
   DraftTraveler,
@@ -34,7 +35,8 @@ export function mergeDestinations(
   current: readonly string[],
   incoming: readonly string[],
 ): string[] {
-  const seen = new Set(current.map((item) => item.trim().toLocaleLowerCase('pt-BR')));
+  const intlLocale = getIntlLocale();
+  const seen = new Set(current.map((item) => item.trim().toLocaleLowerCase(intlLocale)));
   const next = [...current];
 
   for (const rawItem of incoming) {
@@ -42,7 +44,7 @@ export function mergeDestinations(
     if (!cleaned) {
       continue;
     }
-    const key = cleaned.toLocaleLowerCase('pt-BR');
+    const key = cleaned.toLocaleLowerCase(intlLocale);
     if (seen.has(key)) {
       continue;
     }

@@ -1,5 +1,6 @@
 import { AlertTriangle, Clock, Plus, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Card, CardContent, CardHeader, cn } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
@@ -35,7 +36,8 @@ export function ItineraryDaySection({
   onMoved,
   onSelectActivity,
 }: ItineraryDaySectionProps) {
-  const { fullLabel } = formatItineraryDayHeading(day.date);
+  const locale = useActiveLocale();
+  const { fullLabel } = formatItineraryDayHeading(day.date, locale);
   const isEmptyDay =
     day.banners.length === 0 && day.untimedItems.length === 0 && day.timedItems.length === 0;
 
@@ -156,7 +158,7 @@ export function ItineraryDaySection({
                     activity={banner}
                     currency={currency}
                     onSelect={onSelectActivity}
-                    meta={formatTripDateRange(banner.startDate, banner.endDate)}
+                    meta={formatTripDateRange(banner.startDate, banner.endDate, locale)}
                     badges={
                       <Badge variant="accent" size="sm">
                         {getBannerDayRoleLabel(banner, day.date)}

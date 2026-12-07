@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import {
   Badge,
   Button,
@@ -49,6 +50,7 @@ interface TripExpensesDialogProps {
 }
 
 export function TripExpensesDialog(props: TripExpensesDialogProps) {
+  const locale = useActiveLocale();
   const [open, setOpen] = useState(false);
   const { currency, total } = props;
 
@@ -60,7 +62,7 @@ export function TripExpensesDialog(props: TripExpensesDialogProps) {
           <span className="shrink-0">Orçamento</span>
           {total !== undefined && (
             <span className="min-w-0 truncate font-normal tabular-nums text-text-secondary">
-              · {formatBudgetAmount(total, currency)}
+              · {formatBudgetAmount(total, currency, locale)}
             </span>
           )}
         </button>
@@ -80,6 +82,7 @@ function TripExpensesDialogContent({
   fractionDigits = 2,
   expenses,
 }: TripExpensesDialogProps) {
+  const locale = useActiveLocale();
   const idPrefix = useId();
   const [formTarget, setFormTarget] = useState<TripExpenseDto | 'new' | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -176,14 +179,14 @@ function TripExpensesDialogContent({
                 <div>
                   <dt className="text-text-secondary">Total estimado</dt>
                   <dd className="font-semibold tabular-nums">
-                    {formatBudgetAmount(total, currency)}
+                    {formatBudgetAmount(total, currency, locale)}
                   </dd>
                 </div>
                 {average !== undefined && (
                   <div>
                     <dt className="text-text-secondary">Média estimada por pessoa</dt>
                     <dd className="font-semibold tabular-nums">
-                      {formatBudgetAmount(average, currency)}
+                      {formatBudgetAmount(average, currency, locale)}
                     </dd>
                   </div>
                 )}
@@ -256,7 +259,7 @@ function TripExpensesDialogContent({
                             {categoryMeta.label}
                           </Badge>
                           <span className="text-sm font-semibold tabular-nums text-text-primary">
-                            {formatBudgetAmount(expense.costAmount, currency)}
+                            {formatBudgetAmount(expense.costAmount, currency, locale)}
                           </span>
                         </div>
                         <p className="text-sm font-medium text-text-primary wrap-anywhere">

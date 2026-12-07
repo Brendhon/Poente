@@ -1,4 +1,5 @@
 import { ExternalLink, MapPin, Phone, Star } from 'lucide-react';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { Badge, buttonVariants } from '@/shared/ui';
 import type { ActivityPlaceDto } from '../api/activities-api';
 import {
@@ -33,9 +34,10 @@ function ExternalLinkButton({
 
 /** The "Local vinculado" block: photos, rating, contact, opening hours, and external links. */
 export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
+  const locale = useActiveLocale();
   const mapsHref = toSafeExternalHref(place.googleMapsUri);
   const websiteHref = toSafeExternalHref(place.websiteUri);
-  const historicalHoursNote = formatHistoricalHoursNote(place.openingHoursAsOf);
+  const historicalHoursNote = formatHistoricalHoursNote(place.openingHoursAsOf, locale);
   const priceLabel = formatPlacePriceLevel(place.priceLevel, place.priceRange);
 
   return (
@@ -61,7 +63,7 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
             <span>
               {place.rating.toFixed(1)}
               {place.userRatingCount !== null
-                ? ` (${place.userRatingCount.toLocaleString('pt-BR')})`
+                ? ` (${place.userRatingCount.toLocaleString(getIntlLocale(locale))})`
                 : ''}
             </span>
           </Badge>

@@ -30,6 +30,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import type { CreateTripPayload, TripDto } from '../api/trips-api';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { useCreateTripRoster } from '../hooks/useCreateTripRoster';
 import { getCountryOptions } from '../model/countries';
 import {
@@ -78,7 +79,6 @@ export const TRIP_FORM_SECTIONS = [
 
 export type TripFormSection = (typeof TRIP_FORM_SECTIONS)[number]['value'];
 
-const currencyNames = new Intl.DisplayNames('pt-BR', { type: 'currency' });
 const currencies = Intl.supportedValuesOf('currency');
 
 const DETAILS_FIELDS = ['destinations', 'description'] as const;
@@ -216,9 +216,14 @@ export function TripForm({
     externalBypassRef,
   });
 
+  const locale = useActiveLocale();
+  const currencyNames = useMemo(
+    () => new Intl.DisplayNames(getIntlLocale(locale), { type: 'currency' }),
+    [locale],
+  );
   const countryOptions = useMemo(
-    () => getCountryOptions(initialTrip?.country),
-    [initialTrip?.country],
+    () => getCountryOptions(initialTrip?.country, locale),
+    [initialTrip?.country, locale],
   );
 
   const canShiftActivities =

@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Button, cn } from '@/shared/ui';
 import type { ProposalAction, ProposalItem } from '../model/atlas-types';
@@ -80,14 +81,15 @@ export function ProposalItemRow({
   onConfirm,
   onReject,
 }: ProposalItemRowProps) {
+  const locale = useActiveLocale();
   const { action, args } = item.preview.command;
   const actionLabel =
     action === 'addTraveler' && args?.alreadyCounted === true
       ? 'Identificar viajante'
       : ACTION_LABELS[action];
   const Icon = ACTION_ICONS[action];
-  const changes = describeChanges(item);
-  const travelers = proposedTravelers(item);
+  const changes = describeChanges(item, locale);
+  const travelers = proposedTravelers(item, locale);
   const decidable = item.status === 'pending' && !readOnly;
   const status = decidable ? null : STATUS_BADGES[item.status];
   const activityId = activityIdOf(item);

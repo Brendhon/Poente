@@ -1,3 +1,4 @@
+import { useActiveLocale } from '@/shared/i18n';
 import { ConfirmDialog } from '@/shared/ui';
 import type { ProposalItem } from '../model/atlas-types';
 import { tripDeletionImpact } from '../model/proposal-view';
@@ -24,7 +25,8 @@ export function TripDeletionDialog({
   error,
   onConfirm,
 }: TripDeletionDialogProps) {
-  const impact = tripDeletionImpact(item);
+  const locale = useActiveLocale();
+  const impact = tripDeletionImpact(item, locale);
   return (
     <ConfirmDialog
       open={open}

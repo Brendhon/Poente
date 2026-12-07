@@ -1,3 +1,7 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
+
 export interface TimeZoneOption {
   id: string;
   city: string;
@@ -92,10 +96,12 @@ function formatCityFromId(id: string): string {
   return rawCity.replaceAll('_', ' ');
 }
 
-function getRegionName(id: string, refDate: Date): string {
-  if (id === 'UTC') return 'Tempo Universal Coordenado';
+function getRegionName(id: string, refDate: Date, locale: AppLocale): string {
+  if (id === 'UTC') {
+    return locale === 'en' ? 'Coordinated Universal Time' : 'Tempo Universal Coordenado';
+  }
   try {
-    const part = new Intl.DateTimeFormat('pt-BR', {
+    const part = new Intl.DateTimeFormat(getIntlLocale(locale), {
       timeZone: id,
       timeZoneName: 'longGeneric',
     })
@@ -111,13 +117,17 @@ function getRegionName(id: string, refDate: Date): string {
 }
 
 /**
- * Builds and caches sorted pt-BR time zone options for the given reference date (`YYYY-MM-DD`).
+ * Builds and caches sorted localized time zone options for the given reference date (`YYYY-MM-DD`).
  */
-export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] {
-  const cacheKey = referenceIsoDate?.trim() || 'today';
+export function getTimeZoneOptions(
+  referenceIsoDate?: string,
+  locale: AppLocale = getActiveLocale(),
+): TimeZoneOption[] {
+  const cacheKey = `${locale}:${referenceIsoDate?.trim() || 'today'}`;
   const cached = optionsCache.get(cacheKey);
   if (cached) return cached;
 
+  const intlLocale = getIntlLocale(locale);
   const refDate = parseReferenceDate(referenceIsoDate);
   const supported =
     typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -129,11 +139,9 @@ export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] 
       const offsetMinutes = getOffsetMinutes(id, refDate);
       const offsetLabel = formatOffsetLabel(offsetMinutes);
       const city = formatCityFromId(id);
-      const regionName = getRegionName(id, refDate);
+      const regionName = getRegionName(id, refDate, locale);
       const displayLabel =
-        id === 'UTC'
-          ? 'UTC · Tempo Universal Coordenado (UTC+0)'
-          : `${city} — ${regionName} (${offsetLabel})`;
+        id === 'UTC' ? `UTC · ${regionName} (UTC+0)` : `${city} — ${regionName} (${offsetLabel})`;
       const searchText = normalizeSearch(
         `${city} ${regionName} ${offsetLabel} ${offsetLabel.replace('UTC', '')} ${id} ${id.replaceAll('_', ' ')}`,
       );
@@ -155,7 +163,7 @@ export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] 
     if (a.offsetMinutes !== b.offsetMinutes) {
       return a.offsetMinutes - b.offsetMinutes;
     }
-    return a.city.localeCompare(b.city, 'pt-BR');
+    return a.city.localeCompare(b.city, intlLocale);
   });
 
   optionsCache.set(cacheKey, options);

@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Clock, Coins, Globe, MessageSquareText, Sparkles, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
+import { useActiveLocale, type AppLocale } from '@/shared/i18n';
 import { Button, Skeleton, StateFeedback } from '@/shared/ui';
 import { useConversationUsage } from '../hooks/useAtlasConversation';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
@@ -45,12 +46,20 @@ function StatCard({
   );
 }
 
-function TokenColumn({ label, count }: { label: string; count: number }) {
+function TokenColumn({
+  label,
+  count,
+  locale,
+}: {
+  label: string;
+  count: number;
+  locale: AppLocale;
+}) {
   return (
     <div>
       <dt className="text-xs text-text-secondary">{label}</dt>
       <dd className="mt-0.5 text-sm font-medium tabular-nums text-text-primary">
-        {formatTokens(count)}
+        {formatTokens(count, locale)}
       </dd>
     </div>
   );
@@ -76,6 +85,7 @@ function ModelRow({ role, models }: { role: string; models: string[] }) {
 }
 
 function UsageDetails({ usage }: { usage: ConversationUsage }) {
+  const locale = useActiveLocale();
   const { totals, turns } = usage;
   const models = modelsByRole(turns);
   const summary = summarizeTurns(turns);
@@ -85,7 +95,7 @@ function UsageDetails({ usage }: { usage: ConversationUsage }) {
     summary.compactionCount === 1
       ? '+ 1 compactação'
       : summary.compactionCount > 1
-        ? `+ ${formatTokens(summary.compactionCount)} compactações`
+        ? `+ ${formatTokens(summary.compactionCount, locale)} compactações`
         : undefined;
 
   return (
@@ -94,28 +104,28 @@ function UsageDetails({ usage }: { usage: ConversationUsage }) {
         <StatCard
           icon={<MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
           label="Respostas"
-          value={formatTokens(summary.replyCount)}
+          value={formatTokens(summary.replyCount, locale)}
           note={compactionNote}
         />
         {summary.averageLatencyMs !== null ? (
           <StatCard
             icon={<Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             label="Tempo médio"
-            value={formatLatency(summary.averageLatencyMs)}
+            value={formatLatency(summary.averageLatencyMs, locale)}
           />
         ) : null}
         {totals.searches > 0 ? (
           <StatCard
             icon={<Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             label="Pesquisas na web"
-            value={formatTokens(totals.searches)}
+            value={formatTokens(totals.searches, locale)}
           />
         ) : null}
         {totals.estimatedCostUsd !== null ? (
           <StatCard
             icon={<Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             label="Custo estimado"
-            value={formatCostUsd(totals.estimatedCostUsd)}
+            value={formatCostUsd(totals.estimatedCostUsd, locale)}
           />
         ) : null}
       </div>
@@ -127,7 +137,7 @@ function UsageDetails({ usage }: { usage: ConversationUsage }) {
             Tokens
           </span>
           <span className="text-base font-semibold tabular-nums text-text-primary">
-            {formatTokens(totalTokens(totals))}
+            {formatTokens(totalTokens(totals), locale)}
           </span>
         </div>
         <dl
@@ -135,10 +145,10 @@ function UsageDetails({ usage }: { usage: ConversationUsage }) {
             totals.reasoningTokens > 0 ? 'grid-cols-3' : 'grid-cols-2'
           }`}
         >
-          <TokenColumn label="Entrada" count={totals.inputTokens} />
-          <TokenColumn label="Saída" count={totals.outputTokens} />
+          <TokenColumn label="Entrada" count={totals.inputTokens} locale={locale} />
+          <TokenColumn label="Saída" count={totals.outputTokens} locale={locale} />
           {totals.reasoningTokens > 0 ? (
-            <TokenColumn label="Raciocínio" count={totals.reasoningTokens} />
+            <TokenColumn label="Raciocínio" count={totals.reasoningTokens} locale={locale} />
           ) : null}
         </dl>
       </section>
