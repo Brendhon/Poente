@@ -56,17 +56,19 @@ export interface PlacePhotoDto {
   authors: PlacePhotoAuthorDto[];
 }
 
-interface PlacePhotosResponseDto {
+/** `budgetExhausted`: the monthly photo budget stopped the list short; photos return next month. */
+export interface PlacePhotosResponseDto {
   photos: PlacePhotoDto[];
+  budgetExhausted: boolean;
 }
 
 export async function getPlacePhotos(
   placeId: string,
   signal?: AbortSignal,
-): Promise<PlacePhotoDto[]> {
+): Promise<PlacePhotosResponseDto> {
   const { data } = await apiClient.get<PlacePhotosResponseDto>(
     `/places/${encodeURIComponent(placeId)}/photos`,
     { signal },
   );
-  return data.photos;
+  return { photos: data.photos, budgetExhausted: data.budgetExhausted === true };
 }
