@@ -22,3 +22,5 @@ app:
         - {effectiveFrom: 2020-01-01, perThousand: 10}
   places:
     api-key: test-places-api-key
+    # The usage counter persists in the shared test database; budget tests use their own months.
+    photo-monthly-budget: 2000000000

@@ -6,10 +6,12 @@ import com.poente.api.places.application.GetPlacePhotosUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceDetailsQuery;
+import com.poente.api.places.domain.PlacePhotosQuery;
 import com.poente.api.places.domain.PlacePrediction;
 import com.poente.api.shared.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -90,12 +92,25 @@ public class PlacesController {
     @GetMapping("/{placeId}/photos")
     @Operation(
             summary = "Fetch up to three place photos as short-lived image URLs",
-            description = "Each photo carries the author credit the provider requires next to it.")
+            description = "Each photo carries the author credit the provider requires next to it. "
+                    + "Once the monthly photo budget is used up, the list stops short and "
+                    + "budgetExhausted is true.")
     public PlacePhotosResponse getPlacePhotos(
             @AuthenticationPrincipal AuthPrincipal principal,
             @Parameter(description = "Google Place ID", example = "ChIJIQBpAG2ahYAR_6128GcTUEo")
                     @PathVariable
-                    String placeId) {
-        return PlacePhotosResponse.from(getPlacePhotosUseCase.execute(principal, placeId));
+                    String placeId,
+            @Parameter(
+                            description = "Image size: thumbnail (about 400 px wide) or gallery (800 px)",
+                            schema = @Schema(allowableValues = {"thumbnail", "gallery"}, defaultValue = "gallery"))
+                    @RequestParam(required = false)
+                    String size,
+            @Parameter(
+                            description = "Most photos to return",
+                            schema = @Schema(minimum = "1", maximum = "3", defaultValue = "3"))
+                    @RequestParam(required = false)
+                    Integer limit) {
+        return PlacePhotosResponse.from(
+                getPlacePhotosUseCase.execute(principal, PlacePhotosQuery.of(placeId, size, limit)));
     }
 }

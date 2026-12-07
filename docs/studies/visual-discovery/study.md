@@ -97,11 +97,15 @@
 - **Decision (`D04`):**
   - `GET /places/{placeId}/photos` gains an optional size (thumbnail or gallery) and an optional
     limit (one photo for thumbnails and covers).
-  - The adapter caches resolved URIs in memory with a TTL shorter than the URI lifetime and never
-    persists them.
+  - The API caches the resolved photo list (URIs and credits) in memory, keyed by place, width, and
+    limit, with a TTL below the URI lifetime, and never persists it.
   - A budget guard counts billed photo events per calendar month and, once the configured cap is
-    reached, answers with no photos so `web/` falls back to icons. The cap is set in config, below
+    reached, answers with no photos so `web/` shows a short notice. The cap is set in config, below
     the free tier.
+  - **Resolved:** the photo image response advertises a one-day `Cache-Control: max-age`, so the
+    default `app.places.photo-cache-ttl` stays well inside the URI lifetime. The terms bar caching photo names
+    and list only place IDs and coordinates as cacheable; keeping resolved URLs for a short,
+    never-persisted TTL is an accepted trade-off, longer than the 15-minute details cache.
 - **Reopening trigger:** billed photo events approach the cap in a normal month.
 
 ### Trip cover source (`D05`)
@@ -134,12 +138,10 @@
 
 ## 4. Risks, `UNVERIFIED` & evidence
 
-- **`UNVERIFIED`:** how long a returned `photoUri` stays valid and whether the terms allow caching
-  it for that time. Settle against the current Places API policies before choosing the cache TTL in
-  `D04`.
-- **`UNVERIFIED`:** whether the `photos` field in the Place Details field mask moves the details
-  request itself to a higher-priced SKU. Settle against the Places SKU details page; if it does,
-  fetch details for photos only when a photo is about to be shown.
+- **Resolved (`D04`):** a returned `photoUri` image advertises a one-day `Cache-Control: max-age`;
+  the URI cache TTL stays below it (see `D04`).
+- **Resolved:** `photos` in the Place Details field mask is an IDs-only field and does not move
+  the details request to a higher-priced SKU; each media request is a Place Photos event.
 - **`UNVERIFIED`:** structured output on the options reply step with the current provider and its
   latency. Settle with a spike before `D01` is coded.
 - **Risk:** the swipe gesture competing with vertical scroll inside the Atlas overlay on mobile.

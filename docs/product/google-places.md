@@ -27,21 +27,33 @@ explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
    - Input: `locationRestriction` circle (valid lat `[-90, 90]`, lng `[-180, 180]`, radius
      `1..50000` meters), `includedPrimaryTypes`, `rankPreference` (`DISTANCE` | `POPULARITY`).
    - Output: nearby `Place` suggestions (e.g., restaurants or attractions near the user's hotel).
-5. **Place Photos (`GET /{photoName}/media?maxWidthPx=800&skipHttpRedirect=true`)**
+5. **Place Photos (`GET /{photoName}/media?maxWidthPx={400|800}&skipHttpRedirect=true`)**
    - Photo names come from the `photos` field of Place Details, capped at three per place, and
-     each one becomes a short-lived image URL that carries no API key.
-   - Served as `GET /places/{placeId}/photos` for the Atlas option cards and the activity detail
-     sheet; `web/` loads it only for the card or sheet on screen, since every photo shown is a
-     billed media request.
-   - Photo names and URLs expire and the provider's terms bar storing them: they live only in the
-     details cache, never in `PlaceDetailsResponse`, an activity snapshot, or Atlas history.
+     each one becomes a short-lived image URL that carries no API key. `photos` is an IDs-only
+     field, so it does not raise the Place Details SKU; each media request is a billed Place
+     Photos event.
+   - Served as `GET /places/{placeId}/photos?size=thumbnail|gallery&limit=1..3`: `thumbnail` is
+     about 400 px wide, `gallery` (the default) is 800 px, and without parameters the response is
+     the gallery size with up to three photos. The Atlas option cards and the activity detail sheet
+     use the defaults; `web/` loads it only for the card or sheet on screen.
+   - Photo names and URLs expire and the provider's terms bar storing them (only place IDs and,
+     for 30 days, coordinates may be cached). Names live only in the details cache; resolved URLs
+     and their author credits live only in an in-memory cache (`app.places.photo-cache-ttl`, below
+     the URL validity the image response advertises in `Cache-Control`), keyed by place, width,
+     and limit, including a list cut short by a failing photo, so it is not billed again. A cache
+     hit makes no Google request. Neither ever reaches the database,
+     `PlaceDetailsResponse`, an activity snapshot, or Atlas history, and the API never proxies image
+     bytes.
+   - A monthly budget guard (`app.places.photo-monthly-budget`, below the free tier) counts each
+     media request in `place_photo_usage` (calendar month in UTC, numbers only) before it is sent,
+     failed ones included, so the count never under-reports. Once the cap is reached the endpoint answers without error, with the photos resolved so
+     far and `budgetExhausted: true`, and logs one warning per month; `web/` then shows "Fotos
+     indisponíveis até o próximo mês" instead of the carousel.
    - Every photo is shown with its first `authorAttributions` entry (linked when it has a URI) and
      a "Google Maps" credit.
-   - **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** the endpoint also
-     serves one thumbnail-size photo for itinerary cards and trip covers. Resolved photo URIs stay
-     in a short-TTL in-memory cache that is never persisted, and a monthly photo budget guard
-     answers with no photos once its configured cap is reached, so `web/` falls back to icons.
-     Trip covers use the trip's stored destination place ID.
+   - **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** itinerary cards and
+     trip covers use `size=thumbnail&limit=1`. Trip covers use the trip's stored destination place
+     ID.
 
 ## Place subtype taxonomy by activity category
 
