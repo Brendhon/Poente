@@ -1,0 +1,1 @@
+A atividade já está no dia informado em destinationDate. Reavalie o pedido atual usando o roteiro consultado. Para ajustar o horário, use updateActivity com o UUID da atividade e os novos horários. Se o pedido era só colocá-la no dia em que já está, retorne {"type":"text"} explicando que ela já está nesse dia. Só proponha moveActivities se o viajante de fato pediu outro dia.

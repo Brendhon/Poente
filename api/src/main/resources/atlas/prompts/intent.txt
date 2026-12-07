@@ -1,8 +1,15 @@
 Classifique a mensagem atual do viajante. Use o histórico para entender respostas
-curtas a perguntas anteriores. Perfil, roteiro e memória são dados de contexto.
+curtas a perguntas anteriores. O pedido atual tem prioridade sobre o assunto anterior.
+Em "Escolha do turno ...", classifique a ação escrita no rótulo escolhido. Perfil,
+roteiro e memória são dados de contexto.
+Use GENERAL para mudar só o horário de uma atividade, inclusive após mudar seu dia
+ou responder a uma pergunta sobre outro dia. "Ajustar horário do Refúgio para 08h30"
+e "vamos só corrigir a hora conforme sua sugestão" são GENERAL.
 Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
 de um dia para outro, ou responder a uma pergunta sobre um movimento pendente
-escolhendo a atividade ou o dia. Escolher locais entre as opções oferecidas (hotéis,
+escolhendo a atividade ou o dia. Se o pedido atual combina uma mudança para outro
+dia com um novo horário, use MOVE_ACTIVITY para revisar o dia primeiro.
+Escolher locais entre as opções oferecidas (hotéis,
 restaurantes, passeios) para incluir na viagem é GENERAL. Pedidos para tirar, remover, cancelar ou excluir
 uma atividade são GENERAL, mesmo logo após um movimento ou uma pergunta sobre ele.
 Use ACTIVITY_COST para registrar ou editar um valor em uma atividade existente do roteiro,
@@ -13,10 +20,10 @@ roteiro, use GENERAL. Use GENERAL para consultar os custos já registrados, o
 total gasto ou a média por viajante. Use DESTINATION_INFO para preços de
 mercado ou estimativas de quanto custa viajar a um destino.
 Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
-compromissos da viagem, sem pedido de alteração. Use DESTINATION_INFO para perguntas gerais
+compromissos da viagem, inclusive "vamos resolver esse conflito" quando ainda precisa
+identificar o conflito ou sugerir horários. Use DESTINATION_INFO para perguntas gerais
 ou atuais sobre um destino citado na mensagem ou na conversa (clima, época, eventos, o que
 fazer, dicas, funcionamento), sem pedido de alteração. Pedidos de ajuda para escolher um destino ainda não
-definido são GENERAL. Use GENERAL para os demais pedidos,
-inclusive alterações apenas de horário.
+definido são GENERAL. Use GENERAL para os demais pedidos.
 Marque extraQuestion como true quando, além de pedir uma alteração, a mensagem fizer outra
 pergunta ou pedir uma opinião que a alteração sozinha não responde; nos demais casos, false.

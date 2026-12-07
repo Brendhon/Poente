@@ -382,6 +382,12 @@ public class AtlasChat {
                 for (var item : saved) {
                     var preview = item.preview();
                     var details = preview.after() == null ? preview.before() : preview.after();
+                    if (preview.command().action() == AtlasActions.Capability.moveActivities) {
+                        var moved = ((ObjectNode) preview.before()).deepCopy();
+                        moved.set("destinationDate", details.required("destinationDate"));
+                        moved.set("conflicts", details.path("conflicts"));
+                        details = moved;
+                    }
                     question.append(preview.command().action()).append(' ').append(details).append('\n');
                 }
             }

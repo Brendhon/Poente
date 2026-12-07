@@ -38,6 +38,67 @@ import tools.jackson.databind.*;
 /** Move planning stages: itinerary lookup, retries, repeated reads and ambiguous targets. */
 class AtlasMovePlanningTest extends AtlasTestSupport {
     @Test
+    void aClickedTimeAdjustmentRecoversFromASameDayMoveAndRequiresItsOwnDecision() {
+        var conversation = store.create(owner.id(), null).id();
+        var trip = proposeTrip(conversation);
+        var original = java.time.LocalDate.of(2027, 3, 10);
+        var destination = original.plusDays(1);
+        var afternoon = java.time.LocalTime.of(14, 30);
+        var refuge = activity(trip, "Refúgio Biológico", original, afternoon, java.time.LocalTime.of(17, 0));
+        var morning = java.time.LocalTime.of(8, 30);
+        var end = java.time.LocalTime.of(11, 0);
+        stubMove(refuge, original, false);
+
+        var moveReply = reply(conversation, turn(conversation, "Mude para amanhã às 08h30"), ignored -> {});
+        var move = json.treeToValue(moveReply.blocks().getFirst(), Card.class);
+        var moveDecision = decision(move, "confirm", move.items().getFirst());
+        var oldSchedule = getActivity.execute(principal(), trip, refuge.id());
+        assertThat(oldSchedule.startDate()).isEqualTo(original);
+        assertThat(oldSchedule.startTime()).isEqualTo(afternoon);
+        assertThat(decisions.decide(principal(), move.id(), moveDecision, false).stale()).isFalse();
+
+        String label = "Ajustar horário do Refúgio Biológico para 08h30";
+        planAt(PlanningStage.GENERAL).thenAnswer(call -> {
+            assertThat(lastMessage(call)).contains("Refúgio Biológico", "14:30", destination.toString());
+            assertThat(lastMessage(call)).doesNotContain("\"token\"");
+            return questionStep("single", "Quer revisar o novo horário?", label);
+        });
+        var receipt = chat.continuationReceipt(owner.id(), conversation, moveDecision.decisionId());
+        var continuation = store.reserve(owner.id(), conversation, moveDecision.decisionId(), "").turn();
+        var offer = chat.reply(principal(), conversation, continuation, null, null,
+                ignored -> {}, AtlasProgress.NONE, receipt);
+        var choiceId = offer.blocks().getFirst().at("/choices/0/id").asString();
+        var selected = chat.travelerMessage(owner.id(), conversation, null,
+                new AtlasChat.Choice(continuation.id(), List.of(choiceId)));
+        assertThat(selected.text()).contains(label);
+
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(destination.toString()));
+        planAt(PlanningStage.MOVE_DECISION).thenReturn(movesStep(new Object[] {destination, destination, refuge.id()}));
+        doAnswer(call -> {
+            Golden.assertMatches("correction-same-day-move.txt", lastMessage(call));
+            List<AssistantMessage> context = call.getArgument(1);
+            assertThat(context).anyMatch(m -> m.content().contains("Resultado de itinerary")
+                    && m.content().contains(refuge.id().toString()));
+            return proposalStep(new AtlasActions.Command(AtlasActions.Capability.updateActivity,
+                    json.createObjectNode().put("activityId", refuge.id().toString())
+                            .put("startTime", morning.toString()).put("endTime", end.toString())));
+        }).when(provider).plan(anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL));
+        var editReply = reply(conversation, turn(conversation, selected.text()), ignored -> {});
+        var edit = json.treeToValue(editReply.blocks().getFirst(), Card.class);
+        assertThat(edit.items().getFirst().preview().after().path("startDate").asString()).isEqualTo(destination.toString());
+        var moved = getActivity.execute(principal(), trip, refuge.id());
+        assertThat(moved.startDate()).isEqualTo(destination);
+        assertThat(moved.startTime()).isEqualTo(afternoon);
+
+        var editDecision = decision(edit, "confirm", edit.items().getFirst());
+        assertThat(decisions.decide(principal(), edit.id(), editDecision, false).stale()).isFalse();
+        var edited = getActivity.execute(principal(), trip, refuge.id());
+        assertThat(edited.startDate()).isEqualTo(destination);
+        assertThat(edited.startTime()).isEqualTo(morning);
+        assertThat(edited.endTime()).isEqualTo(end);
+    }
+
+    @Test
     void retriesInvalidMoveWithTargetedFeedbackAndAcceptsArgumentlessItinerary() {
         var conversation = store.create(owner.id(), null).id();
         var trip = proposeTrip(conversation);
@@ -508,7 +569,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                         streamed::append);
 
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
-        assertThat(reply.text()).startsWith("O dia 11 fica tranquilo.\n\nRevise as alterações");
+        assertThat(reply.text()).startsWith("O dia 11 fica tranquilo.\n\nRevise a mudança de dia");
         verify(provider, times(1))
                 .streamReply(
                         eq(AiProvider.Operation.REPLY),
@@ -529,7 +590,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var reply = reply(c, turn(c, "Mova a Praia para amanhã"), ignored -> {});
 
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
-        assertThat(reply.text()).startsWith("Revise as alterações");
+        assertThat(reply.text()).startsWith("Revise a mudança de dia");
         verify(provider, never())
                 .streamReply(
                         eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
@@ -556,7 +617,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("proposal");
         assertThat(reply.text())
                 .startsWith("Em março\n\nNão consegui responder sua outra pergunta agora")
-                .contains("Revise as alterações")
+                .contains("Revise a mudança de dia")
                 .isEqualTo(streamed.toString());
     }
 
