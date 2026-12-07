@@ -1,7 +1,8 @@
 # Atlas — AI Assistant Product & Architecture Specification
 
 **Atlas** is the embedded conversational travel assistant inside **Poente** that helps plan a trip
-in natural language (`pt-BR`) like a real travel agent.
+in natural language like a real travel agent, replying in the traveler's language
+([language rules](./localization.md#atlas)).
 
 ## Capabilities by phase
 
@@ -39,9 +40,9 @@ in natural language (`pt-BR`) like a real travel agent.
   date, times, and conflicts. Apply the [day move](./domain-model.md#moving-activities-between-days-phase-2)
   to the explicitly confirmed selection. Swapping two days is one card with a move each way; the
   card keeps times, so time changes are a later request the reply invites after confirmation.
-- Emit concise pt-BR text plus **standardized structured response blocks** (`question`, `options`,
-  `proposal`) so `web/` renders interactive choices, animated one-by-one option cards, and persisted
-  confirmation cards.
+- Emit concise text in the reply language plus **standardized structured response blocks**
+  (`question`, `options`, `proposal`) so `web/` renders interactive choices, animated one-by-one
+  option cards, and persisted confirmation cards.
 - Cover signed-in planning actions available in the product through tools backed by the owning
   use cases. Phase 2 covers trip and activity management, travel profiles, and place search.
   Authentication, session management, and conversation controls belong to the interface.
@@ -63,8 +64,8 @@ in natural language (`pt-BR`) like a real travel agent.
 
 ## Structured response protocol
 
-Alongside concise streaming pt-BR text, assistant turns may attach typed structured blocks consumed
-by `web/`:
+Alongside concise streaming text in the reply language, assistant turns may attach typed structured
+blocks consumed by `web/`:
 
 1. **`question`:** asks one focused clarifying question with clickable options (`single` or `multi`
    select) plus a free-text fallback so the user answers quickly without verbose typing.
@@ -134,8 +135,8 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
    Persist proposal outcomes so retries and reloads cannot repeat a write. Trip creation links the
    conversation's `trip_id`. Trip deletion requires dedicated confirmation with the trip, period,
    and affected data visible, outside any batch.
-2. **Streaming in pt-BR:** chat responses stream incrementally to `web/` (SSE) in Brazilian
-   Portuguese.
+2. **Streaming in the traveler's language:** chat responses stream incrementally to `web/` (SSE)
+   in the reply language defined in [localization.md](./localization.md#atlas).
 3. **Server-side only:** model calls live strictly in `api/` — API keys never reach `web/`.
 4. **Provider-agnostic port:** `assistant/application/port/AiProvider` isolates the model behind
    an outbound interface; the initial adapter in `assistant/infrastructure/` targets the configured

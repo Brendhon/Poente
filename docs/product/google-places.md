@@ -7,6 +7,8 @@ never reaches the browser and both `web/` and `assistant/` tools share one typed
 
 Base URL: `https://places.googleapis.com/v1` (authenticated via `X-Goog-Api-Key` header and
 explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
+Every operation sends the account language as `languageCode`
+([language rules](./localization.md#google-places)).
 
 ### Phase 1 (MVP)
 1. **Autocomplete (`POST /places:autocomplete`)**
