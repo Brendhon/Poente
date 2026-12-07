@@ -86,7 +86,8 @@ class AtlasLiveTest {
                 leisure("Refúgio Biológico", tuesday, oldStart, LocalTime.of(17, 0))).id();
         activities.execute(principal, trip, leisure("Museu de Cera", friday, LocalTime.of(15, 30), LocalTime.of(17, 0)));
         activities.execute(principal, trip, leisure("Retirada do carro", monday, LocalTime.of(10, 0), LocalTime.of(11, 0)));
-        activities.execute(principal, trip, leisure("Bagagem no hotel", monday, LocalTime.of(10, 30), LocalTime.of(11, 30)));
+        var luggage = activities.execute(principal, trip,
+                leisure("Bagagem no hotel", monday, LocalTime.of(10, 30), LocalTime.of(11, 30))).id();
         var conversation = store.create(principal.userId(), trip).id();
         var discussion = store.reserve(principal.userId(), conversation, UUID.randomUUID(),
                 "Qual das opções se encaixa melhor na logística?");
@@ -142,6 +143,22 @@ class AtlasLiveTest {
         assertThat(fridayCheck.text()).containsPattern("(?i)sexta|16/0?7|16 de julho")
                 .containsPattern("(?i)08[:h]30|8[:h]30|11[:h]00|11h")
                 .containsPattern("(?i)sem conflito|livre de conflito|não (há|tem|existe|estão|bate|entram|vejo|se sobrepõem|conflitam)");
+        var advice = store.reserve(principal.userId(), conversation, UUID.randomUUID(),
+                "Como resolvo o conflito de segunda?");
+        store.finish(advice.turn().id(), """
+                Na segunda (12/07), Retirada do carro (10:00 – 11:00) e Bagagem no hotel (10:30 – 11:30) se sobrepõem.
+                1. Passar a Bagagem no hotel para 11:00 – 12:00, logo depois da retirada.
+                2. Antecipar a Retirada do carro para 09:30 – 10:30.
+                Qual dessas opções funciona melhor?""");
+        var pick = liveTurn(principal, conversation, "Faça a opção 1", focus);
+        assertThat(pick.blocks()).singleElement().satisfies(block -> {
+            assertThat(block.at("/items/0/preview/command/action").asString()).isEqualTo("updateActivity");
+            assertThat(block.at("/items/0/preview/command/args/activityId").asString()).isEqualTo(luggage.toString());
+            assertThat(block.at("/items/0/preview/after/startDate").asString()).isEqualTo(monday.toString());
+            assertThat(LocalTime.parse(block.at("/items/0/preview/after/startTime").asString())).isEqualTo(LocalTime.of(11, 0));
+            assertThat(LocalTime.parse(block.at("/items/0/preview/after/endTime").asString())).isEqualTo(LocalTime.NOON);
+        });
+        assertThat(getActivity.execute(principal, trip, luggage).startTime()).isEqualTo(LocalTime.of(10, 30));
         System.out.println("Atlas live scenarios=1 failures=0");
     }
 
