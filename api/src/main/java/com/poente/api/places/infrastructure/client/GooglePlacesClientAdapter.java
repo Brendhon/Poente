@@ -62,7 +62,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
 
     private final RestClient restClient;
     private final String apiKey;
-    private final BoundedPlaceDetailsCache detailsCache;
+    private final BoundedTtlCache<String, Place> detailsCache;
 
     @Autowired
     public GooglePlacesClientAdapter(
@@ -75,11 +75,11 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         this(
                 buildRestClient(baseUrl, timeout),
                 apiKey,
-                new BoundedPlaceDetailsCache(cacheMaxSize, cacheTtl, clock));
+                new BoundedTtlCache<>(cacheMaxSize, cacheTtl, clock));
     }
 
     GooglePlacesClientAdapter(
-            RestClient restClient, String apiKey, BoundedPlaceDetailsCache detailsCache) {
+            RestClient restClient, String apiKey, BoundedTtlCache<String, Place> detailsCache) {
         this.restClient = Objects.requireNonNull(restClient, "restClient is required");
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.detailsCache = Objects.requireNonNull(detailsCache, "detailsCache is required");

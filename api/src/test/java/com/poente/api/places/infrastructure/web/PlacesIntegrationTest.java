@@ -445,6 +445,7 @@ class PlacesIntegrationTest {
                 .andExpect(jsonPath("$.photos[0].authors[0].uri").value("https://maps.google.com/contrib/1"))
                 .andExpect(jsonPath("$.photos[1].uri").value("https://lh3.googleusercontent.com/p/b"))
                 .andExpect(jsonPath("$.photos[1].authors").isEmpty())
+                .andExpect(jsonPath("$.budgetExhausted").value(false))
                 .andReturn();
         String body = result.getResponse().getContentAsString();
         assertThat(body).doesNotContain("places/" + placeId).doesNotContain("test-places-api-key");
@@ -453,6 +454,50 @@ class PlacesIntegrationTest {
         assertThat(UPSTREAM_CALLS).hasSize(3);
         assertThat(UPSTREAM_CALLS.get(1).uri())
                 .isEqualTo("/v1/places/" + placeId + "/photos/a/media?maxWidthPx=800&skipHttpRedirect=true");
+    }
+
+    @Test
+    void placePhotosThumbnailResolvesOnePhotoOnceAndServesRepeatsFromTheCache() throws Exception {
+        String auth = bearerForNewUser();
+        String placeId = "ChIJ-thumb-" + UUID.randomUUID();
+        HANDLER.set(exchange -> {
+            if (exchange.getRequestURI().getPath().endsWith("/media")) {
+                sendJson(exchange, 200, "{\"photoUri\":\"https://lh3.googleusercontent.com/p/thumb\"}");
+                return;
+            }
+            sendJson(
+                    exchange,
+                    200,
+                    ("{\"id\":\"%1$s\",\"displayName\":{\"text\":\"Hotel\"},\"photos\":["
+                                    + "{\"name\":\"places/%1$s/photos/a\"},"
+                                    + "{\"name\":\"places/%1$s/photos/b\"}]}")
+                            .formatted(placeId));
+        });
+
+        for (int view = 0; view < 2; view++) {
+            mockMvc.perform(get("/places/" + placeId + "/photos")
+                            .param("size", "thumbnail")
+                            .param("limit", "1")
+                            .header(HttpHeaders.AUTHORIZATION, auth))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.photos.length()").value(1))
+                    .andExpect(jsonPath("$.photos[0].uri").value("https://lh3.googleusercontent.com/p/thumb"))
+                    .andExpect(jsonPath("$.budgetExhausted").value(false));
+        }
+
+        // The second view is a cache hit: no details and no media request.
+        assertThat(UPSTREAM_CALLS).hasSize(2);
+        assertThat(UPSTREAM_CALLS.get(1).uri())
+                .isEqualTo("/v1/places/" + placeId + "/photos/a/media?maxWidthPx=400&skipHttpRedirect=true");
+
+        for (String bad : List.of("size=original", "limit=0", "limit=4")) {
+            mockMvc.perform(get("/places/" + placeId + "/photos?" + bad).header(HttpHeaders.AUTHORIZATION, auth))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        mockMvc.perform(get("/places/" + placeId + "/photos?limit=two").header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     @Test
