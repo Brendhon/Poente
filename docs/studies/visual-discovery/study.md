@@ -90,13 +90,15 @@
 
 | Option | Pros | Cons |
 |---|---|---|
-| ✅ Thumbnail size (`maxWidthPx` around 400) for itinerary and covers, plus a short-TTL in-memory cache of resolved `photoUri` per photo name and width in `places/infrastructure/`, plus a monthly photo budget guard | Repeat views within the TTL cost nothing; smaller images load faster; the guard keeps the free tier safe and the UI falls back to icons | URI cache TTL must stay inside how long the URI is valid; a guard needs a counter |
+| ✅ Thumbnail size (`maxWidthPx` around 400) for covers, plus a short-TTL in-memory cache of resolved `photoUri` per photo name and width in `places/infrastructure/`, plus a monthly photo budget guard | Repeat views within the TTL cost nothing; smaller images load faster; the guard keeps the free tier safe and the UI falls back to icons | URI cache TTL must stay inside how long the URI is valid; a guard needs a counter |
 | Load only the photo on screen, no server cache | Simplest | Each itinerary scroll or dashboard visit re-bills every visible photo |
 | Proxy and store image bytes | Cheapest repeat views | Storing photo content is outside what the terms allow |
 
 - **Decision (`D04`):**
   - `GET /places/{placeId}/photos` gains an optional size (thumbnail or gallery) and an optional
-    limit (one photo for thumbnails and covers).
+    limit (one photo for covers).
+  - Itinerary card thumbnails are intentionally out of scope: per-activity loads burn the monthly
+    photo budget against the Atlas deck and crowd mobile cards with required attributions.
   - The API caches the resolved photo list (URIs and credits) in memory, keyed by place, width, and
     limit, with a TTL below the URI lifetime, and never persists it.
   - A budget guard counts billed photo events per calendar month and, once the configured cap is
@@ -132,8 +134,8 @@
     `updateTrip` proposal through the same use case).
 - **`web/`:**
   - `OptionsDeck` shows `note`, ✕/♥ buttons and swipe; summary step with "Ver outras opções".
-  - `PlacePhotoCarousel` (or a thumbnail sibling) for the itinerary card, the trip card and the
-    workspace header, loaded only on screen, with credits.
+  - `PlacePhotoCarousel` (or a thumbnail sibling) for the trip card and the workspace header,
+    loaded only on screen, with credits.
 - **`deploy/`:** a config value for the monthly photo budget; no new secret.
 
 ## 4. Risks, `UNVERIFIED` & evidence

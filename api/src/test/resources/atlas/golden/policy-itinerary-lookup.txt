@@ -1,4 +1,5 @@
 Consulte o roteiro para obter atividades e horários do pedido atual do viajante.
 Retorne {"type":"read","action":"itinerary","args":{}} para ler a partir do início da viagem.
-Se o pedido indicar um dia para consultar ou a origem de um movimento, use args com
-date em AAAA-MM-DD para começar por ele.
+Use args com date em AAAA-MM-DD para começar pelo dia indicado no pedido atual ou
+pela origem de um movimento. Em uma consulta vaga sobre um conflito ou encaixe,
+comece pelo dia em "foco: dia" dos dados atuais antes de usar datas do histórico.

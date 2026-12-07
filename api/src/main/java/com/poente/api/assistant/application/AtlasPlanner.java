@@ -201,6 +201,10 @@ public class AtlasPlanner {
                         throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
                     return withSources(turn, CLARIFY);
                 }
+                if (invalid instanceof Rejected rejected
+                        && rejected.reason == Rejection.SAME_DAY_MOVE) {
+                    turn.intent = Intent.GENERAL;
+                }
                 messages.add(
                         new AssistantMessage(
                                 AssistantMessage.Role.USER,
@@ -577,6 +581,11 @@ public class AtlasPlanner {
                 if (ask != null) return question(ask.text(), "multi", ask.choices());
                 if (!onSourceDay(turn, source, sourceDay, cmd))
                     throw new IllegalArgumentException("Move targets are not on their source day");
+                if (n.path("items").size() == 1
+                        && cmd.args().path("activityIds").size() == 1
+                        && source.path("date").equals(cmd.args().path("destinationDate"))) {
+                    throw new Rejected(Rejection.SAME_DAY_MOVE);
+                }
                 moves.add(cmd);
                 continue;
             }
@@ -618,13 +627,9 @@ public class AtlasPlanner {
         return new Result(List.of(), items, "Revise as alterações antes de confirmar.");
     }
 
-    /**
-     * A move keeps the activities' times; the traveler asks for new times in a later request,
-     * once the move is confirmed.
-     */
     private static final String MOVE_REVIEW =
-            "Revise as alterações antes de confirmar. Os horários foram mantidos; se quiser"
-                    + " ajustá-los, peça depois de confirmar.";
+            "Revise a mudança de dia antes de confirmar. Os horários foram mantidos. Qualquer"
+                    + " ajuste de horário é revisado depois de confirmar a mudança de dia.";
 
     /**
      * Whether every activity the move names is on its source day. When one is not, the planner
@@ -730,6 +735,7 @@ public class AtlasPlanner {
     private enum Rejection {
         /** A change proposed for a request that only asked for advice. */
         ADVICE_PROPOSAL("AdviceProposalException", "advice"),
+        SAME_DAY_MOVE("SameDayMoveException", "same_day_move"),
         /** A yes/no confirmation asked instead of returning the proposal. */
         CONFIRMATION_QUESTION("ConfirmationQuestionException", "confirmation"),
         /** Trip choices offered before reading the itinerary they should come from. */

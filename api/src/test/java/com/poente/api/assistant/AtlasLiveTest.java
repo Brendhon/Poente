@@ -73,6 +73,84 @@ class AtlasLiveTest {
                     "olinda.cafe");
 
     @Test
+    void reschedulingTimeAfterMovingAndResolvingTheFocusedDay() {
+        var principal = fixture().principal();
+        var monday = LocalDate.of(2027, 7, 12);
+        var tuesday = monday.plusDays(1);
+        var friday = monday.plusDays(4);
+        var oldStart = LocalTime.of(14, 30);
+        var newStart = LocalTime.of(8, 30);
+        var trip = trips.execute(principal, new TripDetails("Foz do Iguaçu", null,
+                new TripCountry("BR", "Brasil"), List.of("Foz do Iguaçu"), monday, friday, null, null)).id();
+        var refuge = activities.execute(principal, trip,
+                leisure("Refúgio Biológico", tuesday, oldStart, LocalTime.of(17, 0))).id();
+        activities.execute(principal, trip, leisure("Museu de Cera", friday, LocalTime.of(15, 30), LocalTime.of(17, 0)));
+        activities.execute(principal, trip, leisure("Retirada do carro", monday, LocalTime.of(10, 0), LocalTime.of(11, 0)));
+        activities.execute(principal, trip, leisure("Bagagem no hotel", monday, LocalTime.of(10, 30), LocalTime.of(11, 30)));
+        var conversation = store.create(principal.userId(), trip).id();
+        var discussion = store.reserve(principal.userId(), conversation, UUID.randomUUID(),
+                "Qual das opções se encaixa melhor na logística?");
+        store.finish(discussion.turn().id(), "Sugiro mover o Refúgio Biológico para sexta, 16/07, de 08h30 a 11h00. Quer que eu ajuste a agenda?");
+
+        var move = liveTurn(principal, conversation, "Pode sim", null);
+        var moveCard = json.treeToValue(move.blocks().getFirst(), ProposalRepository.Card.class);
+        assertThat(moveCard.items()).singleElement().satisfies(item -> {
+            assertThat(item.preview().command().action()).isEqualTo(Capability.moveActivities);
+            assertThat(item.preview().after().path("destinationDate").asString()).isEqualTo(friday.toString());
+        });
+        assertThat(getActivity.execute(principal, trip, refuge).startDate()).isEqualTo(tuesday);
+        var decision = new ProposalRepository.Decision(UUID.randomUUID(), moveCard.revision(), "confirm",
+                List.of(moveCard.items().getFirst().id()), true);
+        assertThat(decisions.decide(principal, moveCard.id(), decision, false).stale()).isFalse();
+        assertThat(getActivity.execute(principal, trip, refuge).startTime()).isEqualTo(oldStart);
+        var receipt = chat.continuationReceipt(principal.userId(), conversation, decision.decisionId());
+        var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "").turn();
+        var offer = chat.reply(principal, conversation, continuation, null, null, ignored -> {}, AtlasProgress.NONE, receipt);
+        var offered = offer.blocks().getFirst().path("choices");
+        assertThat(offered).hasSize(1);
+        assertThat(offered.get(0).path("label").asString()).containsIgnoringCase("Refúgio Biológico")
+                .containsPattern("0?8[:h]30");
+        var choice = new AtlasChat.Choice(continuation.id(), List.of(offered.get(0).path("id").asString()));
+        var message = chat.travelerMessage(principal.userId(), conversation, null, choice);
+        var choiceTurn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), message.text()).turn();
+        var clickedEdit = chat.reply(principal, conversation, choiceTurn, message.singleChoiceId(), null,
+                ignored -> {}, AtlasProgress.NONE, null, message.optionsChoice());
+        var typedEdit = liveTurn(principal, conversation, "Vamos só corrigir a hora conforme sua sugestão", null);
+        for (var edit : List.of(clickedEdit, typedEdit)) {
+            assertThat(edit.blocks()).singleElement().satisfies(block -> {
+                assertThat(block.at("/items/0/preview/command/action").asString()).isEqualTo("updateActivity");
+                assertThat(block.at("/items/0/preview/after/startDate").asString()).isEqualTo(friday.toString());
+                assertThat(LocalTime.parse(block.at("/items/0/preview/after/startTime").asString())).isEqualTo(newStart);
+                assertThat(LocalTime.parse(block.at("/items/0/preview/after/endTime").asString())).isEqualTo(LocalTime.of(11, 0));
+            });
+        }
+        assertThat(getActivity.execute(principal, trip, refuge).startTime()).isEqualTo(oldStart);
+        assertThat(decide(principal, typedEdit, "confirm")).isTrue();
+        var updated = getActivity.execute(principal, trip, refuge);
+        assertThat(updated.startDate()).isEqualTo(friday);
+        assertThat(updated.startTime()).isEqualTo(newStart);
+        assertThat(updated.endTime()).isEqualTo(LocalTime.of(11, 0));
+
+        var focus = new AtlasSnapshot.Focus(monday, null);
+        var conflict = liveTurn(principal, conversation, "Vamos resolver esse conflito", focus);
+        assertThat(conflict.blocks()).isEmpty();
+        assertThat(conflict.text()).containsIgnoringCase("Retirada do carro").containsIgnoringCase("Bagagem no hotel");
+        assertThat(conflict.text().lines().filter(line -> !line.isBlank()).findFirst().orElseThrow())
+                .containsPattern("(?i)segunda|12/0?7|12 de julho");
+        var fridayCheck = liveTurn(principal, conversation, "E na sexta, ainda tem conflito com o Museu de Cera?", focus);
+        assertThat(fridayCheck.blocks()).isEmpty();
+        assertThat(fridayCheck.text()).containsPattern("(?i)sexta|16/0?7|16 de julho")
+                .containsPattern("(?i)08[:h]30|8[:h]30|11[:h]00|11h")
+                .containsPattern("(?i)sem conflito|livre de conflito|não (há|tem|existe|estão|bate|entram|vejo|se sobrepõem|conflitam)");
+        System.out.println("Atlas live scenarios=1 failures=0");
+    }
+
+    private AtlasChat.Reply liveTurn(AuthPrincipal principal, UUID conversation, String text, AtlasSnapshot.Focus focus) {
+        var turn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), text).turn();
+        return chat.reply(principal, conversation, turn, null, focus, ignored -> {}, AtlasProgress.NONE);
+    }
+
+    @Test
     void continuingAfterProposal() {
         var principal = fixture().principal();
         var day = LocalDate.of(2027, 4, 23);
