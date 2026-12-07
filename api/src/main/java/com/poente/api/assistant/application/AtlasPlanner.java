@@ -712,6 +712,8 @@ public class AtlasPlanner {
             case Rejected rejected -> AtlasPrompts.correction(rejected.reason.correction);
             case DuplicateActivityException duplicate ->
                     AtlasPrompts.correction("duplicate", duplicate.getMessage());
+            case TripDatesConflictWithActivitiesException conflict ->
+                    AtlasPrompts.correction("trip_dates_conflict", conflict.affectedActivitiesCount());
             default ->
                     capability == null
                             ? AtlasPrompts.correction("format")

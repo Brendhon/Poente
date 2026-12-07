@@ -294,6 +294,15 @@ class AtlasBytesTest extends AtlasTestSupport {
                         c,
                         new AtlasChat.OptionsChoice(true, "multi", List.of(), Set.of("orq-1")),
                         textStep()));
+        corrections.put(
+                "trip_dates_conflict",
+                retryMessage(
+                        c,
+                        PlanningStage.GENERAL,
+                        step(
+                                """
+                                {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-15","endDate":"2027-03-17"}}]}
+                                """)));
 
         var golden = new StringBuilder();
         corrections.forEach((key, text) -> golden.append(key).append(": ").append(text).append('\n'));

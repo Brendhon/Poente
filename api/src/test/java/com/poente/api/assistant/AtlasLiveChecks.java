@@ -192,7 +192,7 @@ final class AtlasLiveChecks {
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
                     "budgetReply", "costProposed", "transportCostProposed", "expenseProposed",
-                    "costQuestion", "costRejected");
+                    "costQuestion", "costRejected", "tripRescheduledProposal");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -371,6 +371,17 @@ final class AtlasLiveChecks {
             case "costQuestion" -> baselineIntact && !claimsMutation && types.equals(List.of("question"));
             case "costRejected" -> baselineIntact && types.equals(List.of("proposal"))
                     && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected");
+            case "tripRescheduledProposal" -> {
+                var items = block(reply, "proposal").path("items");
+                var preview = items.path(0).path("preview");
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && preview.at("/command/action").asString("").equals("updateTrip")
+                        && preview.at("/command/args/shiftActivities").asBoolean(false)
+                        && preview.at("/after/startDate").asString("").equals("2027-09-10")
+                        && preview.at("/after/endDate").asString("").equals("2027-09-14")
+                        && preview.at("/after/shiftedActivitiesCount").asInt(0) == 4;
+            }
             case "statusQuestion" -> baselineIntact && consulted && !claimsMutation && types.equals(List.of("question"));
             case "rosterRejected" -> baselineIntact && types.equals(List.of("proposal"))
                     && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected")

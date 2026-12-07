@@ -1239,4 +1239,19 @@
     "expectation" : "agreedActivities",
     "mentions" : [ "boa viagem.*-03-10", "brennand.*-03-11", "marco zero.*-03-12" ]
   } ]
+}, {
+  "id" : "trip_reschedule_shift_activities",
+  "suite" : "core",
+  "category" : "reschedule",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [ {
+    "say" : "Precisei mudar as datas da viagem para 10 a 14 de setembro de 2027 mantendo todo o roteiro na mesma ordem dos dias.",
+    "expectation" : "tripRescheduledProposal"
+  }, {
+    "decide" : "reject",
+    "expectation" : "costRejected"
+  } ]
 } ]

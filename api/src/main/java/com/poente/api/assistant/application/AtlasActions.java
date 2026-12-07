@@ -83,7 +83,8 @@ public class AtlasActions {
                 Scope.DASHBOARD, Family.TRIP, false, false, false),
         updateTrip(
                 "campos alterados: name,country,destinations,startDate,endDate,"
-                        + TripFields.DETAILS,
+                        + TripFields.DETAILS
+                        + ",shiftActivities (true para deslocar todas as atividades pelo mesmo número de dias ao remarcar a viagem)",
                 Scope.TRIP, Family.TRIP, false, false, true),
         deleteTrip("exclusão dedicada", Scope.TRIP, Family.TRIP, false, false, false),
         addTraveler(
@@ -266,7 +267,8 @@ public class AtlasActions {
                                         k.equals("activityId")
                                                 || k.equals("expenseId")
                                                 || k.equals("travelerId")
-                                                || k.equals("allowDuplicate")))
+                                                || k.equals("allowDuplicate")
+                                                || k.equals("shiftActivities")))
             throw new IllegalArgumentException("Empty edit");
         return handler(c.action()).preview(p, t, c, patch);
     }

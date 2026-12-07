@@ -853,6 +853,36 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         assertThat(round3Reply.text()).contains("Não encontrei");
     }
 
+    @Test
+    void plannerRecoversFromTripDatesConflictWithDedicatedCorrectionAndShiftActivities() {
+        var c = store.create(owner.id(), null).id();
+        UUID tripId = proposeTrip(c);
+        activity(tripId, "Museu", java.time.LocalDate.of(2027, 3, 10));
+        activity(tripId, "Praia", java.time.LocalDate.of(2027, 3, 12));
+
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-05","endDate":"2027-03-07"}}]}
+                                """))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("2 atividade(s)", "shiftActivities");
+                            return step(
+                                    """
+                                    {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-05","endDate":"2027-03-07","shiftActivities":true}}]}
+                                    """);
+                        });
+
+        var result = reply(c, turn(c, "Muda a viagem para 5 a 7 de março mantendo o roteiro"), ignored -> {});
+        assertThat(result.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("proposal");
+            assertThat(block.at("/items/0/preview/after/startDate").asString()).isEqualTo("2027-03-05");
+            assertThat(block.at("/items/0/preview/after/shiftedActivitiesCount").asInt()).isEqualTo(2);
+        });
+    }
+
     private static Place simplePlace(String id, String name) {
         return new Place(
                 id, name, "Lisboa, Portugal", null, null, "restaurant", List.of("restaurant"),
