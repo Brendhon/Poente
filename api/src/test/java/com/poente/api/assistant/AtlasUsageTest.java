@@ -143,7 +143,7 @@ class AtlasUsageTest extends AtlasTestSupport {
                         .filter(o -> o.path("operation").asString().equals("PLAN"))
                         .map(o -> o.path("failure").asString(null))
                         .toList();
-        assertThat(plans).containsExactly(null, "INVALID_PLAN");
+        assertThat(plans).containsExactly(null, null, "INVALID_PLAN");
         verify(provider, never())
                 .streamReply(eq(Operation.REPLY), anyString(), anyList(), anyInt(), any());
     }

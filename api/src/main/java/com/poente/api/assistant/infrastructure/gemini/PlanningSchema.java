@@ -48,14 +48,12 @@ final class PlanningSchema {
         if (stage == PlanningStage.ITINERARY_LOOKUP || stage == PlanningStage.WEB_LOOKUP)
             return read;
         var variants = new ArrayList<Map<String, ?>>();
-        if (stage == PlanningStage.GENERAL) variants.add(read);
-        var proposal = proposal(stage, capabilities);
+        variants.add(read);
+        var proposal = proposal(capabilities);
         if (proposal != null) variants.add(proposal);
         variants.add(question());
-        if (stage == PlanningStage.MOVE_DECISION) variants.add(read);
-        if (stage == PlanningStage.GENERAL && hasPlaceOptions) variants.add(options());
-        if (stage == PlanningStage.GENERAL)
-            variants.add(objectSchema(ordered("type", stringEnum(List.of("text")))));
+        if (hasPlaceOptions) variants.add(options());
+        variants.add(objectSchema(ordered("type", stringEnum(List.of("text")))));
         return ordered("type", "object", "anyOf", variants);
     }
 
@@ -82,14 +80,14 @@ final class PlanningSchema {
     }
 
     /** Writes the stage may propose, or null when it has none. */
-    private static Map<String, ?> proposal(PlanningStage stage, List<Capability> capabilities) {
+    private static Map<String, ?> proposal(List<Capability> capabilities) {
         var writes =
                 capabilities.stream()
                         .filter(cap -> !cap.readOnly() && cap != Capability.moveActivities)
                         .map(Enum::name)
                         .toList();
         var actions = new ArrayList<Map<String, ?>>();
-        if (stage == PlanningStage.GENERAL && !writes.isEmpty())
+        if (!writes.isEmpty())
             actions.add(objectSchema(ordered("action", stringEnum(writes), "args", ARGS)));
         if (capabilities.contains(Capability.moveActivities)) {
             var date = ordered("type", "string", "format", "date");

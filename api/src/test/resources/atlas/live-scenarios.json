@@ -1254,4 +1254,20 @@
     "decide" : "reject",
     "expectation" : "costRejected"
   } ]
+}, {
+  "id" : "split_and_reorganize_same_day",
+  "suite" : "core",
+  "category" : "reorganize",
+  "critical" : true,
+  "smoke" : true,
+  "scope" : "TRIP",
+  "trip" : "foz",
+  "turns" : [ {
+    "say" : "No dia 13/07 tenho Itaipu Panorâmica e Templo Budista juntos de manhã. Não seria melhor separar o Templo Budista para a tarde para deixar a manhã mais tranquila e melhorar a logística? Sugira os horários do dia.",
+    "expectation" : "noProposal"
+  }, {
+    "say" : "Faça esses ajustes",
+    "expectation" : "splitAndReorganizeProposal",
+    "targets" : [ "foz.itaipuTemplo" ]
+  } ]
 } ]

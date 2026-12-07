@@ -75,17 +75,6 @@ class AtlasBytesTest extends AtlasTestSupport {
                                 """));
         reply(c, turn(c, "Como é o clima?"), ignored -> {});
         Golden.assertMatches("policy-web-lookup.txt", policyAt(PlanningStage.WEB_LOOKUP));
-
-        // Reading the same day again moves the turn from decision to resolution.
-        when(provider.classify(anyList()))
-                .thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
-        planAt(PlanningStage.MOVE_DECISION).thenReturn(readStepFrom(DAY.toString()));
-        planAt(PlanningStage.MOVE_RESOLUTION)
-                .thenReturn(questionStep("single", "Para qual dia?", "11 de março", "12 de março"));
-        reply(c, turn(c, "Mova o museu"), ignored -> {});
-        Golden.assertMatches("policy-move-decision.txt", policyAt(PlanningStage.MOVE_DECISION));
-        Golden.assertMatches(
-                "policy-move-resolution.txt", policyAt(PlanningStage.MOVE_RESOLUTION));
     }
 
     @Test
@@ -261,9 +250,10 @@ class AtlasBytesTest extends AtlasTestSupport {
 
         when(provider.classify(anyList()))
                 .thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(DAY.toString()));
         corrections.put(
                 "move",
-                retryMessage(c, PlanningStage.MOVE_DECISION, moveStep("2027-03-10", "2027-03-11", "inexistente")));
+                retryMessage(c, PlanningStage.GENERAL, moveStep("2027-03-10", "2027-03-11", "inexistente")));
         activity(trip(c), "Passeio", DAY, LocalTime.of(9, 0), null);
         activity(trip(c), "Passeio", DAY, LocalTime.of(15, 0), null);
         corrections.put(
@@ -271,7 +261,7 @@ class AtlasBytesTest extends AtlasTestSupport {
                 plannerRetry(
                         c,
                         "Escolha do turno 3 [1, 2]: Passeio às 09:00, Passeio às 15:00",
-                        PlanningStage.MOVE_DECISION,
+                        PlanningStage.GENERAL,
                         questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00")));
 
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
@@ -303,6 +293,49 @@ class AtlasBytesTest extends AtlasTestSupport {
                                 """
                                 {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-15","endDate":"2027-03-17"}}]}
                                 """)));
+        corrections.put(
+                "use_move_activities",
+                retryMessage(
+                        c,
+                        PlanningStage.GENERAL,
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateActivity\",\"args\":{\"activityId\":\""
+                                        + museum
+                                        + "\",\"startDate\":\"2027-03-11\"}}]}")));
+        corrections.put(
+                "duplicate_target",
+                retryMessage(
+                        c,
+                        PlanningStage.GENERAL,
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateActivity\",\"args\":{\"activityId\":\""
+                                        + museum
+                                        + "\",\"title\":\"Museu A\"}},{\"action\":\"updateActivity\",\"args\":{\"activityId\":\""
+                                        + museum
+                                        + "\",\"notes\":\"Nota\"}}]}")));
+        var moveSameArgs = json.createObjectNode().put("sourceDate", DAY.toString()).put("destinationDate", DAY.plusDays(1).toString());
+        moveSameArgs.putArray("activityIds").add(museum.toString());
+        corrections.put(
+                "conflicting_target",
+                retryMessage(
+                        c,
+                        PlanningStage.GENERAL,
+                        proposalStep(
+                                new com.poente.api.assistant.application.AtlasActions.Command(
+                                        com.poente.api.assistant.application.AtlasActions.Capability.moveActivities,
+                                        moveSameArgs),
+                                new com.poente.api.assistant.application.AtlasActions.Command(
+                                        com.poente.api.assistant.application.AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode().put("activityId", museum.toString()).put("notes", "Nota")))));
+        corrections.put(
+                "empty_edit",
+                retryMessage(
+                        c,
+                        PlanningStage.GENERAL,
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"updateActivity\",\"args\":{\"activityId\":\""
+                                        + museum
+                                        + "\"}}]}")));
 
         var golden = new StringBuilder();
         corrections.forEach((key, text) -> golden.append(key).append(": ").append(text).append('\n'));

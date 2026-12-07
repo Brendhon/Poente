@@ -39,7 +39,6 @@ class GeminiAdapterTest {
                         List.of(
                                 "{\"intent\":\"MOVE_ACTIVITY\",\"extraQuestion\":true}",
                                 "{\"type\":\"read\",\"action\":\"itinerary\"}",
-                                "{\"type\":\"read\",\"action\":\"itinerary\"}",
                                 "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual?\",\"choices\":[\"9h\",\"15h\"]}"));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(
@@ -89,20 +88,11 @@ class GeminiAdapterTest {
                     .isEqualTo("itinerary");
             assertThat(
                             adapter.plan(
-                                            "Escolha o passo",
-                                            messages,
-                                            capabilities,
-                                            true,
-                                            PlanningStage.MOVE_DECISION)
-                                    .type())
-                    .isEqualTo("read");
-            assertThat(
-                            adapter.plan(
                                             "Pergunte ou proponha",
                                             messages,
                                             capabilities,
                                             true,
-                                            PlanningStage.MOVE_RESOLUTION)
+                                            PlanningStage.GENERAL)
                                     .type())
                     .isEqualTo("question");
         } finally {
@@ -116,8 +106,7 @@ class GeminiAdapterTest {
         for (var stage :
                 List.of(
                         PlanningStage.ITINERARY_LOOKUP,
-                        PlanningStage.MOVE_DECISION,
-                        PlanningStage.MOVE_RESOLUTION)) {
+                        PlanningStage.GENERAL)) {
             var sent = schemas.peek();
             var variants =
                     sent.has("anyOf") ? sent.path("anyOf").valueStream().toList() : List.of(sent);

@@ -13,3 +13,7 @@ unproposed_pick: O viajante já escolheu os locais no deck. Retorne proposal com
 missing_picked_places: Inclua um item createActivity com o placeId exato de cada local escolhido no deck.
 more_options_search: O viajante descartou as opções anteriores e pediu outras. Faça uma nova busca com placesText ou placesNearby (com termos diferentes ou mais amplos) e retorne options com os novos locais encontrados.
 trip_dates_conflict: Não foi possível mudar as datas porque 6 atividade(s) ficariam fora do novo período. Se o viajante quer remarcar a viagem mantendo o roteiro, proponha updateTrip com "shiftActivities": true para deslocar todas as atividades juntas. Se a viagem está sendo encurtada e atividades ainda ficariam fora, retorne {"type":"text"} explicando quais dias têm atividades fora do novo período.
+use_move_activities: updateActivity não altera startDate nem endDate. Para mudar a atividade de dia, use moveActivities com sourceDate, destinationDate e activityIds (UUIDs do roteiro).
+duplicate_target: Não repita a mesma atividade em dois itens da mesma proposal. Reúna todas as alterações da mesma atividade em um único updateActivity.
+conflicting_target: Não misture moveActivities com updateActivity ou deleteActivity para a mesma atividade no mesmo cartão. Primeiro proponha moveActivities (os horários são ajustados depois da confirmação), ou use apenas updateActivity se a atividade ficar no mesmo dia.
+empty_edit: Envie pelo menos um campo alterado além do ID da atividade, viagem, viajante ou custo.

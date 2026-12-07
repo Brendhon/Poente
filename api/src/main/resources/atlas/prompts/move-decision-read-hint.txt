@@ -1,1 +1,0 @@
-Se precisar de outro trecho do roteiro, consulte apenas uma data ainda não consultada em args.date.

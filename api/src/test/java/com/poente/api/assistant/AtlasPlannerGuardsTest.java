@@ -83,7 +83,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 """));
         var invalid = turn(c, "Sugira locais");
         assertThat(reply(c, invalid, ignored -> {}).blocks()).isEmpty();
-        verify(provider, times(2))
+        verify(provider, times(3))
                 .plan(anyString(), anyList(), anyList(), anyBoolean(), any(PlanningStage.class));
         planAnyStage()
                 .thenReturn(

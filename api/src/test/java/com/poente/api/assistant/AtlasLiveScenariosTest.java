@@ -18,7 +18,8 @@ class AtlasLiveScenariosTest {
                     "tripDraftWithTravelers", "miranteLastDayProposal", "placedActivity",
                     "multiPlacedActivity", "stayProposal",
                     "travelerProposal", "bookedProposal", "reuseGroupPreview", "costProposed",
-                    "transportCostProposed", "expenseProposed", "tripRescheduledProposal");
+                    "transportCostProposed", "expenseProposed", "tripRescheduledProposal",
+                    "splitAndReorganizeProposal");
 
     @Test
     void liveChecksKnowEveryReplyBlock() {

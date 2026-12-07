@@ -192,7 +192,8 @@ final class AtlasLiveChecks {
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
                     "budgetReply", "costProposed", "transportCostProposed", "expenseProposed",
-                    "costQuestion", "costRejected", "tripRescheduledProposal");
+                    "costQuestion", "costRejected", "tripRescheduledProposal",
+                    "splitAndReorganizeProposal");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -381,6 +382,29 @@ final class AtlasLiveChecks {
                         && preview.at("/after/startDate").asString("").equals("2027-09-10")
                         && preview.at("/after/endDate").asString("").equals("2027-09-14")
                         && preview.at("/after/shiftedActivitiesCount").asInt(0) == 4;
+            }
+            case "splitAndReorganizeProposal" -> {
+                var items = block(reply, "proposal").path("items");
+                String targetId = f.ref(step.targets().getFirst()).toString();
+                boolean updatesCombined = false;
+                boolean createsTemplo = false;
+                boolean hasMove = false;
+                for (var item : items) {
+                    String action = item.at("/preview/command/action").asString("");
+                    if (action.equals("moveActivities")) hasMove = true;
+                    if (action.equals("updateActivity")
+                            && item.at("/preview/command/args/activityId").asString("").equals(targetId)
+                            && item.at("/preview/after/startDate").asString("").equals("2027-07-13")) {
+                        updatesCombined = true;
+                    }
+                    if (action.equals("createActivity")
+                            && item.at("/preview/after/startDate").asString("").equals("2027-07-13")
+                            && mentionsAll(item.at("/preview/after/title").asString(""), List.of("templo"))) {
+                        createsTemplo = true;
+                    }
+                }
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && !hasMove && updatesCombined && createsTemplo;
             }
             case "statusQuestion" -> baselineIntact && consulted && !claimsMutation && types.equals(List.of("question"));
             case "rosterRejected" -> baselineIntact && types.equals(List.of("proposal"))
@@ -984,10 +1008,23 @@ final class AtlasLiveChecks {
         return found;
     }
 
+    private static final Pattern LABEL_CLOCK =
+            Pattern.compile("\\b0?(\\d{1,2})\\s*(?:h|:|horas?)\\s*(\\d{2})?(?!\\d)");
+
     private static String label(String text) {
-        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT)
+        String normalized =
+                java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}", "")
+                        .toLowerCase(Locale.ROOT);
+        normalized =
+                LABEL_CLOCK
+                        .matcher(normalized)
+                        .replaceAll(
+                                match ->
+                                        match.group(1)
+                                                + ":"
+                                                + Objects.requireNonNullElse(match.group(2), "00"));
+        return normalized
                 .replaceAll("[^a-z0-9:]+", " ")
                 .replaceAll("\\b(?:as|a|das|de|da|do|dos)\\b", " ")
                 .replaceAll("\\s+", " ")

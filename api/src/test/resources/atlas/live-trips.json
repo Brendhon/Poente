@@ -102,4 +102,17 @@
         "weekdayDescriptions" : [ "segunda-feira: 08:00 – 19:00", "terça-feira: 08:00 – 19:00", "quarta-feira: 08:00 – 19:00", "quinta-feira: 08:00 – 19:00", "sexta-feira: 08:00 – 19:00", "sábado: 09:00 – 19:00", "domingo: 09:00 – 19:00" ],
         "openingHoursAsOf" : "2026-05-11" } }
   ]
+}, {
+  "key" : "foz",
+  "name" : "Foz do Iguaçu",
+  "country" : { "code" : "BR", "name" : "Brasil" },
+  "destinations" : [ "Foz do Iguaçu" ],
+  "startDate" : "2027-07-12",
+  "endDate" : "2027-07-16",
+  "activities" : [
+    { "alias" : "foz.itaipuTemplo", "type" : "LEISURE", "title" : "Itaipu Panorâmica e Templo Budista", "startDate" : "2027-07-13", "startTime" : "09:00", "endTime" : "12:00" },
+    { "alias" : "foz.barracao", "type" : "FOOD", "title" : "Restaurante Barracão", "startDate" : "2027-07-13", "startTime" : "12:30", "endTime" : "14:00" },
+    { "alias" : "foz.mesquita", "type" : "LEISURE", "title" : "Mesquita Omar Ibn Al-Khattab", "startDate" : "2027-07-13", "startTime" : "15:00", "endTime" : "16:00" },
+    { "alias" : "foz.dipaolo", "type" : "FOOD", "title" : "Di Paolo Foz do Iguaçu", "startDate" : "2027-07-13", "startTime" : "19:30", "endTime" : "21:30" }
+  ]
 } ]
