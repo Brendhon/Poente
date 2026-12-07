@@ -328,6 +328,10 @@ describe('OptionsDeck', () => {
       vi.advanceTimersByTime(200);
     });
     expect(onAnswer).not.toHaveBeenCalled();
+
+    // Interactive again: the dropped exit no longer locks the deck.
+    rerender(deck(true));
+    expect(screen.getByRole('button', { name: 'Quero' })).toBeEnabled();
   });
 
   it('holds the send button while a kept card is still exiting', () => {

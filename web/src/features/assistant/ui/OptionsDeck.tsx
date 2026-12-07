@@ -145,6 +145,9 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;
+        // Otherwise a deck that turns interactive again stays locked mid-exit.
+        setExiting(null);
+        setDragOffset(0);
       }
     };
   }, [interactive]);
