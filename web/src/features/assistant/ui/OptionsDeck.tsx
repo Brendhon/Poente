@@ -5,6 +5,7 @@ import {
   Heart,
   MapPin,
   RotateCcw,
+  Search,
   Send,
   Star,
   X,
@@ -27,6 +28,8 @@ import {
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import {
+  MORE_OPTIONS_ID,
+  MORE_OPTIONS_LABEL,
   SWIPE_EXIT_PX,
   classifyDragAxis,
   deckReducer,
@@ -174,6 +177,16 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
         turnId,
         ids: picks.map((item) => item.placeId),
         labels: picks.map((item) => item.displayName),
+      },
+    });
+  }
+
+  function sendMoreOptions() {
+    onAnswer({
+      choice: {
+        turnId,
+        ids: [MORE_OPTIONS_ID],
+        labels: [MORE_OPTIONS_LABEL],
       },
     });
   }
@@ -464,7 +477,7 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
               </>
             ) : (
               <p className="text-sm text-text-secondary">
-                Nenhuma opção escolhida. Reveja as opções ou conte ao Atlas o que procura.
+                Nenhuma opção escolhida. Reveja as opções ou peça outras ao Atlas.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -476,6 +489,15 @@ export function OptionsDeck({ block, turnId, interactive, onAnswer }: OptionsDec
               >
                 Rever
               </Button>
+              {selected.length === 0 ? (
+                <Button
+                  size="sm"
+                  leftIcon={<Search className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={sendMoreOptions}
+                >
+                  {MORE_OPTIONS_LABEL}
+                </Button>
+              ) : null}
               {sendButton}
             </div>
           </div>

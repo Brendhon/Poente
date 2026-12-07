@@ -172,6 +172,8 @@ public class AtlasController {
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
                     Retry a failed traveler turn explicitly with a new clientMessageId. An optional focus {date, activityId}
                     names the trip day or activity the traveler asked from; it is live context for that turn only.
+                    Sending choice with ids=["more-options"] for an options turn requests a new place search
+                    excluding the places already shown in that deck chain.
                     Instead of clientMessageId, text, choice, and focus, send afterDecisionId for a
                     successful closing decision of an owned proposal. Its id is the replay key for
                     a read-only Atlas reply with no traveler message.
@@ -249,7 +251,8 @@ public class AtlasController {
                                             send.focus(),
                                             stream::delta,
                                             stream::status,
-                                            receipt));
+                                            receipt,
+                                            message.optionsChoice()));
         } catch (RuntimeException failure) {
             // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));

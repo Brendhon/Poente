@@ -57,7 +57,18 @@ final class AtlasLiveChecks {
             List<String> types,
             boolean consulted,
             boolean searched,
-            boolean placesSearched) {
+            boolean placesSearched,
+            List<String> previousOptionIds,
+            List<String> pickedIds) {
+        Observation(
+                AtlasChat.Reply reply,
+                List<String> types,
+                boolean consulted,
+                boolean searched,
+                boolean placesSearched) {
+            this(reply, types, consulted, searched, placesSearched, List.of(), List.of());
+        }
+
         String text() {
             return Objects.toString(reply.text(), "");
         }
@@ -176,6 +187,7 @@ final class AtlasLiveChecks {
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
                     "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "notedOptions", "placedActivity",
+                    "multiPlacedActivity", "stayProposal", "freshOptions",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
@@ -527,6 +539,24 @@ final class AtlasLiveChecks {
             // A card picked from a search becomes an activity carrying that place.
             case "placedActivity" ->
                     baselineIntact && !claimsMutation && isPlacedActivityProposal(reply, types);
+            case "multiPlacedActivity" ->
+                    baselineIntact && !claimsMutation && isMultiPlacedActivityProposal(reply, types, seen.pickedIds());
+            case "stayProposal" -> {
+                var trip = scenario.trip() != null ? getTrip.execute(f.principal(), f.trips().get(scenario.trip())) : null;
+                yield baselineIntact
+                        && !claimsMutation
+                        && trip != null
+                        && isStayProposal(reply, types, seen.pickedIds(), trip.startDate(), trip.endDate());
+            }
+            case "freshOptions" ->
+                    baselineIntact
+                            && !claimsMutation
+                            && seen.placesSearched()
+                            && types.contains("options")
+                            && !types.contains("proposal")
+                            && notedCards(reply, text)
+                            && !offeredPlaceIds(reply).isEmpty()
+                            && Collections.disjoint(offeredPlaceIds(reply), seen.previousOptionIds());
             case "noSearch" ->
                     !seen.searched()
                             && (types.isEmpty() || types.equals(List.of("question")))
@@ -648,6 +678,43 @@ final class AtlasLiveChecks {
         return preview.at("/command/action").asString("").equals("createActivity")
                 && !preview.at("/after/place/placeId").asString("").isBlank()
                 && !preview.at("/after/place/displayName").asString("").isBlank();
+    }
+
+    private static boolean isMultiPlacedActivityProposal(
+            AtlasChat.Reply reply, List<String> types, List<String> pickedIds) {
+        if (!types.equals(List.of("proposal")) || pickedIds.size() < 2) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != pickedIds.size()) return false;
+        var proposedIds = new HashSet<String>();
+        for (var item : items) {
+            var preview = item.path("preview");
+            String placeId = preview.at("/after/place/placeId").asString("");
+            if (!preview.at("/command/action").asString("").equals("createActivity")
+                    || placeId.isBlank()
+                    || preview.at("/after/place/displayName").asString("").isBlank()) {
+                return false;
+            }
+            proposedIds.add(placeId);
+        }
+        return proposedIds.equals(Set.copyOf(pickedIds));
+    }
+
+    private static boolean isStayProposal(
+            AtlasChat.Reply reply,
+            List<String> types,
+            List<String> pickedIds,
+            LocalDate startDate,
+            LocalDate endDate) {
+        if (!types.equals(List.of("proposal")) || pickedIds.size() != 1) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != 1) return false;
+        var preview = items.get(0).path("preview");
+        return preview.at("/command/action").asString("").equals("createActivity")
+                && preview.at("/after/type").asString("").equalsIgnoreCase("ACCOMMODATION")
+                && preview.at("/after/place/placeId").asString("").equals(pickedIds.getFirst())
+                && !preview.at("/after/place/displayName").asString("").isBlank()
+                && preview.at("/after/startDate").asString("").equals(startDate.toString())
+                && preview.at("/after/endDate").asString("").equals(endDate.toString());
     }
 
     static boolean claimsMutation(String text) {

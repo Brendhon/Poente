@@ -572,6 +572,57 @@
   "prompt" : "Qual hotel em Salvador você recomenda perto do Pelourinho?",
   "expectation" : "notedOptions"
 }, {
+  "id" : "deck_keep_two_restaurants",
+  "suite" : "discovery",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "Quero escolher dois restaurantes de comida portuguesa tradicional no Chiado, em Lisboa, para deixar como ideias no roteiro do dia 4 de setembro.",
+      "expectation" : "notedOptions"
+    },
+    {
+      "choose" : [ "#1", "#2" ],
+      "expectation" : "multiPlacedActivity"
+    }
+  ]
+}, {
+  "id" : "deck_keep_single_hotel",
+  "suite" : "discovery",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "vazia",
+  "turns" : [
+    {
+      "say" : "Qual hotel em Salvador você recomenda perto do Pelourinho?",
+      "expectation" : "stayOptions"
+    },
+    {
+      "choose" : [ "#1" ],
+      "expectation" : "stayProposal"
+    }
+  ]
+}, {
+  "id" : "deck_discard_all_more_options",
+  "suite" : "discovery",
+  "category" : "multi_turn",
+  "critical" : false,
+  "scope" : "TRIP",
+  "trip" : "lisboa",
+  "turns" : [
+    {
+      "say" : "Onde comer comida portuguesa tradicional no Chiado, em Lisboa?",
+      "expectation" : "notedOptions"
+    },
+    {
+      "choose" : [ "more-options" ],
+      "expectation" : "freshOptions"
+    }
+  ]
+}, {
   "id" : "long_late_day_info",
   "suite" : "trips",
   "category" : "long_trip",

@@ -68,6 +68,7 @@ public class AtlasPlanner {
         final MoveAmbiguity ambiguity;
         final AtlasProgress progress;
         final boolean afterDecision;
+        final AtlasChat.OptionsChoice optionsChoice;
         final Map<String, PlaceSearchResult> places = new HashMap<>();
         final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
@@ -91,13 +92,15 @@ public class AtlasPlanner {
                 UUID trip,
                 List<AssistantMessage> messages,
                 AtlasProgress progress,
-                boolean afterDecision) {
+                boolean afterDecision,
+                AtlasChat.OptionsChoice optionsChoice) {
             this.principal = principal;
             this.progress = progress;
             this.trip = trip;
             this.messages = messages;
             this.initialMessages = List.copyOf(messages);
             this.afterDecision = afterDecision;
+            this.optionsChoice = optionsChoice;
             this.capabilities =
                     Arrays.stream(Capability.values())
                             .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly()))
@@ -107,7 +110,29 @@ public class AtlasPlanner {
                 policy.append(cap.name()).append(": ").append(cap.description).append('\n');
             this.generalPolicy = policy.toString();
             this.ambiguity = new MoveAmbiguity(initialMessages);
-            if (afterDecision) this.intent = Intent.GENERAL;
+            if (afterDecision || optionsChoice != null) this.intent = Intent.GENERAL;
+        }
+
+        boolean moreOptions() {
+            return optionsChoice != null && optionsChoice.moreOptions();
+        }
+
+        boolean hasDeckPicks() {
+            return optionsChoice != null
+                    && !optionsChoice.moreOptions()
+                    && !optionsChoice.pickedPlaceIds().isEmpty();
+        }
+
+        boolean isExcludedPlace(String id) {
+            return optionsChoice != null
+                    && optionsChoice.excludedPlaceIds().contains(AtlasChat.canonicalPlaceId(id));
+        }
+
+        boolean isExcludedRow(Object row) {
+            if (row instanceof PlaceSearchResult place) return isExcludedPlace(place.placeId());
+            if (row instanceof AtlasActions.PreviousPlace place)
+                return isExcludedPlace(place.placeId());
+            return false;
         }
     }
 
@@ -123,9 +148,23 @@ public class AtlasPlanner {
         return plan(p, trip, messages, progress, false);
     }
 
-    Result plan(AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress,
+    Result plan(
+            AuthPrincipal p,
+            UUID trip,
+            List<AssistantMessage> messages,
+            AtlasProgress progress,
             boolean afterDecision) {
-        var turn = new PlanningTurn(p, trip, messages, progress, afterDecision);
+        return plan(p, trip, messages, progress, afterDecision, null);
+    }
+
+    Result plan(
+            AuthPrincipal p,
+            UUID trip,
+            List<AssistantMessage> messages,
+            AtlasProgress progress,
+            boolean afterDecision,
+            AtlasChat.OptionsChoice optionsChoice) {
+        var turn = new PlanningTurn(p, trip, messages, progress, afterDecision, optionsChoice);
         while (true) {
             var attempt = new Attempt();
             try {
@@ -215,6 +254,19 @@ public class AtlasPlanner {
         if (turn.afterDecision && type.equals("proposal")) throw new IllegalArgumentException();
         if (turn.intent == Intent.ITINERARY_ADVICE && type.equals("proposal"))
             throw new Rejected(Rejection.ADVICE_PROPOSAL);
+        if (turn.moreOptions()) {
+            if (!turn.placeSearchAttempted && !type.equals("read"))
+                throw new Rejected(Rejection.MORE_OPTIONS_SEARCH);
+            if (turn.placeSearchAttempted
+                    && !turn.places.isEmpty()
+                    && !type.equals("options")
+                    && !type.equals("read"))
+                throw new Rejected(Rejection.MORE_OPTIONS_SEARCH);
+        }
+        if (turn.hasDeckPicks()
+                && turn.trip != null
+                && !Set.of("read", "proposal", "question").contains(type))
+            throw new Rejected(Rejection.UNPROPOSED_PICK);
         return switch (type) {
             case "text" -> textResult(turn);
             case "read" -> onRead(turn, attempt, stage, step);
@@ -328,6 +380,13 @@ public class AtlasPlanner {
                     "sources", found.sources().stream().map(AiProvider.Source::title).toList());
             data = result;
         }
+        if (turn.moreOptions()
+                && data instanceof List<?> list
+                && (capability == Capability.placesText
+                        || capability == Capability.placesNearby
+                        || capability == Capability.previousPlaces)) {
+            data = list.stream().filter(row -> !turn.isExcludedRow(row)).toList();
+        }
         if (data instanceof List<?> list)
             for (var row : list)
                 if (row instanceof PlaceSearchResult place) turn.places.put(place.placeId(), place);
@@ -387,7 +446,7 @@ public class AtlasPlanner {
         if (!Set.of("single", "multi").contains(mode)) throw new IllegalArgumentException();
         var labels = new ArrayList<String>();
         for (var v : array(n, "choices", 0, 8)) labels.add(label(v));
-        if (turn.trip != null && !turn.itineraryRead && offered > 0
+        if (turn.trip != null && !turn.itineraryRead && offered > 0 && !turn.hasDeckPicks()
                 && !groundedTravelerSources(turn, stage, labels)) {
             throw new Rejected(Rejection.UNGROUNDED_QUESTION);
         }
@@ -429,7 +488,7 @@ public class AtlasPlanner {
         var options = new LinkedHashSet<PlaceSearchResult>();
         for (var v : rawIds) {
             String id = v.isString() ? v.asString().strip() : "";
-            if (id.isBlank() || id.length() > 500)
+            if (id.isBlank() || id.length() > 500 || turn.isExcludedPlace(id))
                 throw new Rejected(Rejection.INVALID_OPTION_IDS);
             var place = turn.places.get(id);
             if (place == null && id.startsWith("places/"))
@@ -466,6 +525,21 @@ public class AtlasPlanner {
         var moves = new ArrayList<Command>();
         var targets = new HashSet<String>();
         var planned = array(n, "items", 1, 12);
+        if (turn.hasDeckPicks() && turn.trip != null) {
+            var proposedPlaces = new HashSet<String>();
+            for (var v : planned) {
+                var cmd = json.treeToValue(v, Command.class);
+                if (cmd.action() == Capability.createActivity && cmd.args() != null) {
+                    String pid = AtlasChat.canonicalPlaceId(cmd.args().path("placeId").asString(""));
+                    if (!pid.isEmpty()) proposedPlaces.add(pid);
+                }
+            }
+            if (!turn.optionsChoice.pickedPlaceIds().stream()
+                    .map(AtlasChat::canonicalPlaceId)
+                    .allMatch(proposedPlaces::contains)) {
+                throw new Rejected(Rejection.MISSING_PICKED_PLACES);
+            }
+        }
         for (var v : planned) {
             var cmd = json.treeToValue(v, Command.class);
             attempt.capability = cmd.action();
@@ -665,7 +739,13 @@ public class AtlasPlanner {
         /** Option IDs missing from this turn's read places or outside 1..8 bounds. */
         INVALID_OPTION_IDS("InvalidOptionIdsException", "option_ids"),
         /** Option prompt text missing, blank, or exceeding 500 characters. */
-        OPTION_TEXT_TOO_LONG("OptionTextTooLongException", "option_text");
+        OPTION_TEXT_TOO_LONG("OptionTextTooLongException", "option_text"),
+        /** Deck picks answered with prose or another deck instead of a proposal or question. */
+        UNPROPOSED_PICK("UnproposedPickException", "unproposed_pick"),
+        /** Proposal after deck picks omitted createActivity or a picked placeId. */
+        MISSING_PICKED_PLACES("MissingPickedPlacesException", "missing_picked_places"),
+        /** "Ver outras opções" did not run a fresh search or failed to return new options. */
+        MORE_OPTIONS_SEARCH("MoreOptionsSearchException", "more_options_search");
 
         /** Kept as the former exception names so rejection logs stay comparable. */
         final String logName;

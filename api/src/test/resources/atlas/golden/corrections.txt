@@ -9,3 +9,6 @@ capability: Revise a ação placesNearby e seus argumentos: activityId de local 
 advice: O viajante pediu só uma sugestão, sem alterar o roteiro. Retorne {"type":"text"}.
 move: Consulte itinerary para obter IDs reais. Use activityIds como lista de UUIDs e sourceDate e destinationDate como AAAA-MM-DD. Se houver mais de um alvo possível, use question. Para trocar dias, use um item moveActivities por sentido, sem repetir o mesmo par de datas.
 repeated: O viajante já escolheu as atividades na última mensagem. Retorne proposal com os activityIds das atividades escolhidas.
+unproposed_pick: O viajante já escolheu os locais no deck. Retorne proposal com createActivity e o placeId exato de cada local escolhido, ou uma única question se faltar dia ou horário.
+missing_picked_places: Inclua um item createActivity com o placeId exato de cada local escolhido no deck.
+more_options_search: O viajante descartou as opções anteriores e pediu outras. Faça uma nova busca com placesText ou placesNearby (com termos diferentes ou mais amplos) e retorne options com os novos locais encontrados.
