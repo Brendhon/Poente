@@ -170,11 +170,19 @@ describe('Atlas conversations', () => {
       stream.emit('status', { step: 'places', detail: 'restaurantes em Heraklion' });
       stream.emit('delta', { text: 'Salvei a alteração.' });
     });
-    expect(await screen.findByText('Salvei a alteração.')).toBeVisible();
+    const acknowledgement = await screen.findByText('Salvei a alteração.');
+    expect(acknowledgement).toBeVisible();
+    expect(acknowledgement.nextElementSibling).toBeNull();
+    expect(screen.getByText('Buscando: restaurantes em Heraklion…')).toBeVisible();
+    await act(async () => {
+      stream.emit('delta', { text: '\n\nQuer ver restaurantes em Heraklion?' });
+    });
+    expect(await screen.findByText('Quer ver restaurantes em Heraklion?')).toBeVisible();
+    expect(screen.queryByText('Buscando: restaurantes em Heraklion…')).toBeNull();
     await act(async () => {
       stream.emit('done', {
         id: 3,
-        text: 'Salvei a alteração. Quer ver restaurantes em Heraklion?',
+        text: 'Salvei a alteração.\n\nQuer ver restaurantes em Heraklion?',
         blocks: [],
       });
       stream.close();

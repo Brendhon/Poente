@@ -71,12 +71,6 @@ export function AtlasReply({
       {text ? (
         <div className="break-words text-sm leading-relaxed text-text-primary">
           <AtlasMarkdown text={text} />
-          {streaming ? (
-            <span
-              aria-hidden="true"
-              className="mt-1 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-accent-text motion-reduce:animate-none"
-            />
-          ) : null}
         </div>
       ) : null}
       {streaming && (!text || showProgress) ? (
