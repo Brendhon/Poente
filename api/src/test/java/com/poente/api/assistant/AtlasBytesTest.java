@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.AtlasChat;
+import com.poente.api.assistant.application.AtlasProgress;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
@@ -273,6 +274,27 @@ class AtlasBytesTest extends AtlasTestSupport {
                         PlanningStage.MOVE_DECISION,
                         questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00")));
 
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.GENERAL, false));
+        corrections.put(
+                "unproposed_pick",
+                optionsChoiceRetry(
+                        c,
+                        new AtlasChat.OptionsChoice(false, "multi", List.of("orq-1"), Set.of()),
+                        textStep()));
+        corrections.put(
+                "missing_picked_places",
+                optionsChoiceRetry(
+                        c,
+                        new AtlasChat.OptionsChoice(false, "multi", List.of("orq-1"), Set.of()),
+                        step(
+                                "{\"type\":\"proposal\",\"items\":[{\"action\":\"createActivity\",\"args\":{\"title\":\"Orquidário\",\"type\":\"LEISURE\",\"startDate\":\"2027-03-10\"}}]}")));
+        corrections.put(
+                "more_options_search",
+                optionsChoiceRetry(
+                        c,
+                        new AtlasChat.OptionsChoice(true, "multi", List.of(), Set.of("orq-1")),
+                        textStep()));
+
         var golden = new StringBuilder();
         corrections.forEach((key, text) -> golden.append(key).append(": ").append(text).append('\n'));
         Golden.assertMatches("corrections.txt", golden.toString());
@@ -333,6 +355,25 @@ class AtlasBytesTest extends AtlasTestSupport {
         replyWith().thenReturn("Certo.");
         reply(c, turn(c, text), ignored -> {});
         assertThat(captured.get()).as("planner retried after %s", List.of(steps)).isNotNull();
+        return captured.get();
+    }
+
+    private String optionsChoiceRetry(UUID c, AtlasChat.OptionsChoice choice, AiProvider.Step bad) {
+        var captured = new AtomicReference<String>();
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(bad)
+                .thenAnswer(
+                        call -> {
+                            if (captured.get() == null) captured.set(lastMessage(call));
+                            return choice.moreOptions()
+                                    ? step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Orquidário\"}}")
+                                    : questionStep("single", "Para qual dia?", "10 de março", "11 de março");
+                        })
+                .thenReturn(textStep());
+        replyWith().thenReturn("Não encontrei outras opções.");
+        var msg = turn(c, "Escolha do turno 1 [orq-1]: Orquidário");
+        chat.reply(principal(), c, msg, null, null, ignored -> {}, AtlasProgress.NONE, null, choice);
+        assertThat(captured.get()).as("planner retried after %s", bad).isNotNull();
         return captured.get();
     }
 
