@@ -157,6 +157,3 @@ Rationale and cost limits: [visual discovery study](../studies/visual-discovery/
   is discarded, **Ver outras opções** asks for new places.
 - **Trip cover:** the dashboard trip card and the workspace header show a photo of the trip's
   destination with its credits; with no photo they keep the plain layout.
-- **Itinerary thumbnails:** an activity with a linked place shows a small photo with its credits on
-  its itinerary card, loaded only while on screen. Once the monthly photo budget is used up, cards
-  show the category icon instead.

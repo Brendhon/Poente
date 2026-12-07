@@ -51,9 +51,8 @@ explicit minimal `X-Goog-FieldMask` headers to control billing/free-tier usage).
      indisponíveis até o próximo mês" instead of the carousel.
    - Every photo is shown with its first `authorAttributions` entry (linked when it has a URI) and
      a "Google Maps" credit.
-   - **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** itinerary cards and
-     trip covers use `size=thumbnail&limit=1`. Trip covers use the trip's stored destination place
-     ID.
+   - **Phase 6 ([visual discovery](../studies/visual-discovery/study.md)):** trip covers use
+     `size=thumbnail&limit=1` with the trip's stored destination place ID.
 
 ## Place subtype taxonomy by activity category
 
