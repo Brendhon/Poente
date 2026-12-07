@@ -66,6 +66,7 @@ export interface TripFormProps {
   /** Shows one section card at a time instead of the two-column layout with disclosures. */
   section?: TripFormSection;
   onSectionChange?: (section: TripFormSection) => void;
+  onFormEdit?: () => void;
 }
 
 export const TRIP_FORM_SECTIONS = [
@@ -118,6 +119,7 @@ export function TripForm({
   externalBypassRef,
   section,
   onSectionChange,
+  onFormEdit,
 }: TripFormProps) {
   const idPrefix = useId();
   const { search } = useLocation();
@@ -130,6 +132,7 @@ export function TripForm({
     mode === 'edit' && hasTripProfileData(initialTrip?.profile),
   );
   const [travelersOpen, setTravelersOpen] = useState(focusTravelerCount);
+  const [shiftActivities, setShiftActivities] = useState(false);
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
 
@@ -145,12 +148,21 @@ export function TripForm({
     setFocus,
     trigger,
     clearErrors,
+    watch,
     formState,
   } = useForm<TripFormValues>({
     resolver: zodResolver(tripFormSchema),
     defaultValues: toTripFormValues(initialTrip),
     shouldFocusError: false,
   });
+
+  useEffect(() => {
+    if (!onFormEdit) return;
+    const subscription = watch(() => {
+      onFormEdit();
+    });
+    return () => subscription.unsubscribe();
+  }, [onFormEdit, watch]);
 
   useEffect(() => {
     if (focusTravelerCount) setFocus('travelerCount');
@@ -209,6 +221,9 @@ export function TripForm({
     [initialTrip?.country],
   );
 
+  const canShiftActivities =
+    mode === 'edit' && Boolean(initialTrip && startDate && startDate !== initialTrip.startDate);
+
   function reveal(target: TripFormSection) {
     if (target === 'travelers') setTravelersOpen(true);
     if (target === 'details') setDetailsOpen(true);
@@ -219,6 +234,7 @@ export function TripForm({
   function resetWithValues(values: TripFormValues) {
     setDestinationDraft('');
     setCountryQuery(null);
+    setShiftActivities(false);
     endDateIsAutomatic.current &&= values.startDate === values.endDate;
     reset(values);
   }
@@ -247,7 +263,7 @@ export function TripForm({
           return;
         }
         if (!prepareRosterSubmission()) return;
-        const payload = toTripFormPayload({
+        const basePayload = toTripFormPayload({
           values,
           country: initialTrip?.country,
           defaultCurrencyDirty: Boolean(dirtyFields.defaultCurrency),
@@ -255,6 +271,13 @@ export function TripForm({
           countIsDirty,
           roster,
         });
+        const payload =
+          mode === 'edit' &&
+          shiftActivities &&
+          initialTrip &&
+          values.startDate !== initialTrip.startDate
+            ? { ...basePayload, shiftActivities: true }
+            : basePayload;
         try {
           await onSubmit(payload, {
             allowNextNavigation: guard.allowNextNavigation,
@@ -325,6 +348,7 @@ export function TripForm({
                 onQueryChange={(query) => {
                   setCountryQuery(query);
                   if (field.value) field.onChange('');
+                  onFormEdit?.();
                 }}
                 onSelect={(code) => {
                   setCountryQuery(null);
@@ -382,6 +406,27 @@ export function TripForm({
             />
           </Field>
         </div>
+
+        {canShiftActivities ? (
+          <div className="space-y-1 rounded-lg border border-border-subtle bg-bg-elevated/50 px-3.5 py-2.5">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-text-primary sm:min-h-0">
+              <input
+                type="checkbox"
+                checked={shiftActivities}
+                disabled={isSubmitting}
+                onChange={(event) => {
+                  setShiftActivities(event.target.checked);
+                  onFormEdit?.();
+                }}
+                className="size-4 shrink-0 rounded accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
+              />
+              Deslocar as atividades do roteiro junto com a nova data de início
+            </label>
+            <p className="pl-7 text-xs text-text-secondary">
+              Todas as atividades mantêm a ordem dos dias e os horários.
+            </p>
+          </div>
+        ) : null}
 
         <Field
           label="Moeda do orçamento"
@@ -461,7 +506,10 @@ export function TripForm({
           id={`${idPrefix}-destinations`}
           value={destinations}
           draft={destinationDraft}
-          onDraftChange={setDestinationDraft}
+          onDraftChange={(nextDraft) => {
+            setDestinationDraft(nextDraft);
+            onFormEdit?.();
+          }}
           onChange={(nextDestinations) =>
             setValue('destinations', nextDestinations, {
               shouldDirty: true,

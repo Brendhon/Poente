@@ -477,4 +477,271 @@ describe('TripSettingsPage', () => {
       },
     });
   });
+
+  it('shows shiftActivities checkbox when startDate changes and sends shiftActivities=true when checked', async () => {
+    const user = userEvent.setup();
+    let currentTrip: TripDto = EXISTING_TRIP;
+    let updatedPayload: Record<string, unknown> | null = null;
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: currentTrip,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        updatedPayload = JSON.parse(String(config.data)) as Record<string, unknown>;
+        currentTrip = {
+          ...currentTrip,
+          startDate: '2027-03-05',
+          endDate: '2027-03-15',
+        };
+        return {
+          data: currentTrip,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole('checkbox', {
+        name: /Deslocar as atividades do roteiro junto com a nova data de início/i,
+      }),
+    ).not.toBeInTheDocument();
+
+    const startInput = screen.getByLabelText(/Data de início/i);
+    const endInput = screen.getByLabelText(/Data de término/i);
+    await user.clear(startInput);
+    await user.type(startInput, '2027-03-05');
+    await user.clear(endInput);
+    await user.type(endInput, '2027-03-15');
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: /Deslocar as atividades do roteiro junto com a nova data de início/i,
+    });
+    expect(checkbox).not.toBeChecked();
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Alterações salvas com sucesso.');
+    });
+    expect(updatedPayload).toMatchObject({
+      startDate: '2027-03-05',
+      endDate: '2027-03-15',
+      shiftActivities: true,
+    });
+    expect(
+      screen.queryByRole('checkbox', {
+        name: /Deslocar as atividades do roteiro junto com a nova data de início/i,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers one-click shift retry on 409 conflict when startDate changed and hides retry when shortening still conflicts', async () => {
+    const user = userEvent.setup();
+    let currentTrip: TripDto = EXISTING_TRIP;
+    const putPayloads: Record<string, unknown>[] = [];
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: currentTrip,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        const body = JSON.parse(String(config.data)) as Record<string, unknown>;
+        putPayloads.push(body);
+        if (body.endDate === '2027-03-15' && !body.shiftActivities) {
+          throw new AxiosError(
+            'Conflict',
+            'ERR_BAD_REQUEST',
+            config,
+            {},
+            {
+              status: 409,
+              statusText: 'Conflict',
+              headers: new AxiosHeaders(),
+              config,
+              data: {
+                error: 'Conflict',
+                code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+                message: 'conflict',
+                details: { affectedActivitiesCount: 2 },
+              },
+            },
+          );
+        }
+        if (body.endDate === '2027-03-06') {
+          throw new AxiosError(
+            'Conflict',
+            'ERR_BAD_REQUEST',
+            config,
+            {},
+            {
+              status: 409,
+              statusText: 'Conflict',
+              headers: new AxiosHeaders(),
+              config,
+              data: {
+                error: 'Conflict',
+                code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+                message: 'conflict',
+                details: { affectedActivitiesCount: 1 },
+              },
+            },
+          );
+        }
+        currentTrip = {
+          ...currentTrip,
+          startDate: String(body.startDate),
+          endDate: String(body.endDate),
+        };
+        return {
+          data: currentTrip,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    const startInput = screen.getByLabelText(/Data de início/i);
+    const endInput = screen.getByLabelText(/Data de término/i);
+    await user.clear(startInput);
+    await user.type(startInput, '2027-03-05');
+    await user.clear(endInput);
+    await user.type(endInput, '2027-03-15');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Salvar deslocando atividades' }),
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Salvar deslocando atividades' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Alterações salvas com sucesso.');
+    });
+    expect(putPayloads).toHaveLength(2);
+    expect(putPayloads[0].shiftActivities).toBeUndefined();
+    expect(putPayloads[1].shiftActivities).toBe(true);
+
+    // Shortening with shiftActivities=true that still conflicts hides the retry button.
+    await user.clear(startInput);
+    await user.type(startInput, '2027-03-06');
+    await user.clear(endInput);
+    await user.type(endInput, '2027-03-06');
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /Deslocar as atividades do roteiro junto com a nova data de início/i,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '1 atividade ficaria fora do novo período',
+      );
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Salvar deslocando atividades' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('clears stale conflict retry button when the user edits the form after a 409', async () => {
+    const user = userEvent.setup();
+
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      if (config.method === 'get') {
+        return {
+          data: EXISTING_TRIP,
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (config.method === 'put') {
+        throw new AxiosError(
+          'Conflict',
+          'ERR_BAD_REQUEST',
+          config,
+          {},
+          {
+            status: 409,
+            statusText: 'Conflict',
+            headers: new AxiosHeaders(),
+            config,
+            data: {
+              error: 'Conflict',
+              code: 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES',
+              message: 'conflict',
+              details: { affectedActivitiesCount: 2 },
+            },
+          },
+        );
+      }
+      throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+    };
+
+    renderSettings();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Férias em Portugal')).toBeInTheDocument();
+    });
+
+    const startInput = screen.getByLabelText(/Data de início/i);
+    const endInput = screen.getByLabelText(/Data de término/i);
+    await user.clear(startInput);
+    await user.type(startInput, '2027-03-05');
+    await user.clear(endInput);
+    await user.type(endInput, '2027-03-15');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Salvar deslocando atividades' }),
+      ).toBeInTheDocument();
+    });
+
+    const nameInput = screen.getByLabelText(/Nome da viagem/i);
+    await user.type(nameInput, ' Atualizada');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Salvar deslocando atividades' }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

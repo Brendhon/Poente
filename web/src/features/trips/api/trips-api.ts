@@ -85,6 +85,7 @@ export interface TripMutationPayload {
   endDate: string;
   profile: TripProfilePayload;
   defaultCurrency?: string;
+  shiftActivities?: boolean;
 }
 
 export type CreateTripPayload = TripMutationPayload & {

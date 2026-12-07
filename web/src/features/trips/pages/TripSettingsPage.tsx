@@ -1,5 +1,5 @@
 import { Trash2, UsersRound } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
 import {
@@ -71,23 +71,39 @@ export function TripSettingsPage() {
   const deleteBypassRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [hasDateConflictError, setHasDateConflictError] = useState(false);
+  const [conflictRetry, setConflictRetry] = useState<{
+    payload: TripMutationPayload;
+    helpers: TripFormSubmitHelpers;
+  } | null>(null);
   const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  async function handleUpdate(
-    payload: TripMutationPayload,
-    { resetWithValues }: TripFormSubmitHelpers,
-  ) {
+  const handleFormEdit = useCallback(() => {
+    setConflictRetry(null);
+    setHasDateConflictError(false);
+  }, []);
+
+  async function handleUpdate(payload: TripMutationPayload, helpers: TripFormSubmitHelpers) {
     setSubmitError(null);
     setHasDateConflictError(false);
+    setConflictRetry(null);
     setSubmitSuccessMessage(null);
     try {
       const updated = await updateMutation.mutateAsync(payload);
-      resetWithValues(toTripFormValues(updated));
+      helpers.resetWithValues(toTripFormValues(updated));
       setSubmitSuccessMessage('Alterações salvas com sucesso.');
     } catch (error) {
-      setHasDateConflictError(isTripDatesConflictError(error));
+      const isDateConflict = isTripDatesConflictError(error);
+      setHasDateConflictError(isDateConflict);
+      if (
+        isDateConflict &&
+        !payload.shiftActivities &&
+        tripQuery.data &&
+        payload.startDate !== tripQuery.data.startDate
+      ) {
+        setConflictRetry({ payload, helpers });
+      }
       setSubmitError(getTripSaveErrorMessage(error));
     }
   }
@@ -204,13 +220,35 @@ export function TripSettingsPage() {
           <div hidden={section === 'delete'} className="space-y-4">
             {hasDateConflictError ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-xs text-warning">
-                <span>Você pode ajustar ou remover as atividades fora do período no roteiro.</span>
-                <Link
-                  to={ROUTES.tripDetails(trip.id)}
-                  className="rounded font-semibold underline underline-offset-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
-                >
-                  Ir para o roteiro ajustar atividades
-                </Link>
+                <span>
+                  {conflictRetry
+                    ? 'Você pode deslocar todas as atividades para o novo início ou ajustá-las no roteiro.'
+                    : 'Você pode ajustar ou remover as atividades fora do período no roteiro.'}
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  {conflictRetry ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      isLoading={updateMutation.isPending}
+                      onClick={() => {
+                        void handleUpdate(
+                          { ...conflictRetry.payload, shiftActivities: true },
+                          conflictRetry.helpers,
+                        );
+                      }}
+                    >
+                      Salvar deslocando atividades
+                    </Button>
+                  ) : null}
+                  <Link
+                    to={ROUTES.tripDetails(trip.id)}
+                    className="rounded font-semibold underline underline-offset-2 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface"
+                  >
+                    Ir para o roteiro ajustar atividades
+                  </Link>
+                </div>
               </div>
             ) : null}
 
@@ -227,6 +265,7 @@ export function TripSettingsPage() {
               externalBypassRef={deleteBypassRef}
               section={section === 'delete' ? undefined : section}
               onSectionChange={setSection}
+              onFormEdit={handleFormEdit}
             />
           </div>
 

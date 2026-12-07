@@ -254,6 +254,19 @@ export function describeChanges(item: ProposalItem): ProposalChange[] {
       after: formatValue(after.effectiveTravelerCount),
     });
   }
+  if (
+    action === 'updateTrip' &&
+    typeof after.shiftedActivitiesCount === 'number' &&
+    after.shiftedActivitiesCount > 0
+  ) {
+    changes.push({
+      label: 'Roteiro',
+      after:
+        after.shiftedActivitiesCount === 1
+          ? '1 atividade será deslocada junto'
+          : `${after.shiftedActivitiesCount} atividades serão deslocadas juntas`,
+    });
+  }
   return changes;
 }
 
