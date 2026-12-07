@@ -39,12 +39,14 @@
 
 - **Decision (`D02`):**
   - One namespace per feature plus shared copy: `common` (shared UI, layouts, pages), `auth`,
-    `profile`, `trips`, `assistant`. Catalogs live in
-    `web/src/shared/i18n/locales/<locale>/<namespace>.json`.
+    `profile`, `trips`, `assistant`. Catalogs are TypeScript modules exported `as const` in
+    `web/src/shared/i18n/catalogs/<locale>/<namespace>.ts`, not JSON: TypeScript widens JSON
+    strings to `string`, which would lose i18next's `{{placeholder}}` typing.
   - `pt-BR` is the source catalog and the type source: `CustomTypeOptions.resources` points at
-    the `pt-BR` JSON files, so a missing or misspelled key fails `tsc`.
-  - A Vitest parity test fails the gate when `en` lacks a key present in `pt-BR` or carries an
-    extra one.
+    the `pt-BR` modules, so a missing or misspelled key or placeholder fails `tsc`. Each `en`
+    module satisfies the shape of its `pt-BR` twin.
+  - A Vitest parity test fails the gate when `en` and `pt-BR` differ in keys, `{{placeholders}}`,
+    or plural forms, or when either has an empty string.
   - React-free `model/` code never imports React hooks: it either returns translation keys (with
     interpolation values) for the caller to render, or receives a `t` function. Zod schemas carry
     keys as messages and the form layer translates them.
@@ -63,8 +65,10 @@
 - **Decision (`D03`):**
   - New Flyway migration adds nullable `users.preferred_locale` with
     `CHECK (preferred_locale IN ('pt-BR', 'en'))`. `AuthUserResponse` gains nullable
-    `preferredLocale`; a dedicated authenticated endpoint updates it (AF-64). **API contract
-    change.**
+    `preferredLocale` (always serialized, `null` when unset); `PUT /auth/me/locale` with
+    `{ "preferredLocale": "pt-BR" | "en" }` updates it for the principal and returns the updated
+    `AuthUserResponse`, or `400 VALIDATION_ERROR` for a missing or unsupported value (AF-64).
+    **API contract change.**
   - `api/` resolves the request language as: authenticated user's `preferredLocale` →
     `Accept-Language` (`en*` → `en`) → `pt-BR`.
   - `web/` resolves the active language in the order owned by

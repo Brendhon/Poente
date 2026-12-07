@@ -31,6 +31,7 @@ function setupAuthSession() {
     email: 'ana@example.com',
     name: 'Ana Silva',
     pictureUrl: null,
+    preferredLocale: null,
   });
 }
 

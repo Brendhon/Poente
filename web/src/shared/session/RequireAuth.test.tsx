@@ -59,6 +59,7 @@ describe('RequireAuth', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
@@ -67,6 +68,7 @@ describe('RequireAuth', () => {
         email: 'ana@example.com',
         name: 'Ana Silva',
         pictureUrl: null,
+        preferredLocale: null,
       },
       status: 200,
       statusText: 'OK',
@@ -102,6 +104,7 @@ describe('RequireAuth', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     let shouldFail = true;
@@ -115,6 +118,7 @@ describe('RequireAuth', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -158,6 +162,7 @@ describe('RequireAuth', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {

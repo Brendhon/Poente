@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
@@ -31,6 +32,7 @@ import {
 } from '../model/profile-form-schema';
 import { SavedTravelersSection } from '../ui/SavedTravelersSection';
 import { AccountSettings } from '../ui/AccountSettings';
+import { LanguageSettings } from '../ui/LanguageSettings';
 import {
   getProfileValidationIssues,
   ProfilePreferenceSections,
@@ -47,12 +49,22 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-const PROFILE_SECTIONS = [
-  { value: 'mobility', label: 'Dados e mobilidade' },
-  { value: 'preferences', label: 'Interesses e ritmo' },
-  { value: 'saved-travelers', label: 'Viajantes salvos' },
-  { value: 'account', label: 'Conta' },
+const PROFILE_SECTION_VALUES = [
+  'mobility',
+  'preferences',
+  'saved-travelers',
+  'language',
+  'account',
 ] as const;
+
+type ProfileSection = (typeof PROFILE_SECTION_VALUES)[number];
+
+const PROFILE_SECTION_LABELS: Record<Exclude<ProfileSection, 'language'>, string> = {
+  mobility: 'Dados e mobilidade',
+  preferences: 'Interesses e ritmo',
+  'saved-travelers': 'Viajantes salvos',
+  account: 'Conta',
+};
 
 interface ProfileSettingsFormProps {
   initialProfile: UserProfile;
@@ -214,9 +226,14 @@ export function ProfileSettingsPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const { t } = useTranslation();
   const profileQuery = useUserProfileQuery(Boolean(user));
-  const section =
-    PROFILE_SECTIONS.find(({ value }) => hash === `#${value}`)?.value ?? 'preferences';
+  const profileSections = PROFILE_SECTION_VALUES.map((value) => ({
+    value,
+    label: value === 'language' ? t('language.label') : PROFILE_SECTION_LABELS[value],
+  }));
+  const section: ProfileSection =
+    PROFILE_SECTION_VALUES.find((value) => hash === `#${value}`) ?? 'preferences';
   const preferenceSection = section === 'mobility' || section === 'preferences' ? section : null;
 
   function selectSection(value: string) {
@@ -248,7 +265,7 @@ export function ProfileSettingsPage() {
       >
         <ChoiceMenu
           label="Seção do perfil"
-          options={PROFILE_SECTIONS}
+          options={profileSections}
           value={section}
           onChange={selectSection}
         />
@@ -285,7 +302,7 @@ export function ProfileSettingsPage() {
 
           <SectionNav
             label="Seções de configurações"
-            options={PROFILE_SECTIONS}
+            options={profileSections}
             value={section}
             onChange={selectSection}
             className="hidden lg:block"
@@ -316,6 +333,7 @@ export function ProfileSettingsPage() {
             ))
           )}
           {user && section === 'saved-travelers' ? <SavedTravelersSection /> : null}
+          {user && section === 'language' ? <LanguageSettings /> : null}
           {user && section === 'account' ? (
             <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
           ) : null}

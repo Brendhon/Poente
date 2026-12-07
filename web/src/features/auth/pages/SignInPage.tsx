@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { isApiWakeupError } from '@/shared/api/api-readiness';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
+import { LanguageSelect, useChangeLocale } from '@/shared/i18n';
 import { useApiReadiness } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import { sanitizeNextPath, useAuth } from '@/shared/session';
@@ -38,6 +39,7 @@ export function SignInPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const submittingRef = useRef(false);
+  const changeLocale = useChangeLocale();
 
   const nextPath = sanitizeNextPath(searchParams.get('next'));
   const hasDeepNextTarget = nextPath !== ROUTES.home;
@@ -126,7 +128,18 @@ export function SignInPage() {
             Poente
           </span>
         </div>
-        <span className="text-xs font-medium text-text-secondary">Planejador de viagens</span>
+        <div className="flex items-center gap-4">
+          <span className="hidden text-xs font-medium text-text-secondary sm:inline">
+            Planejador de viagens
+          </span>
+          <div className="w-44">
+            <LanguageSelect
+              onChange={(locale) => {
+                void changeLocale(locale);
+              }}
+            />
+          </div>
+        </div>
       </header>
 
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-8 md:px-6 lg:px-8 lg:py-12">
