@@ -241,6 +241,31 @@ public record Activity(
         }
     }
 
+    /** Returns a copy with start and end dates shifted by {@code deltaDays}, preserving times and metadata. */
+    public Activity shiftDays(long deltaDays, Instant now) {
+        if (deltaDays == 0) {
+            return this;
+        }
+        Objects.requireNonNull(now, "now must not be null");
+        return new Activity(
+                id,
+                tripId,
+                type,
+                subType,
+                title,
+                place,
+                startDate.plusDays(deltaDays),
+                endDate.plusDays(deltaDays),
+                startTime,
+                endTime,
+                notes,
+                status,
+                createdAt,
+                now,
+                costAmount,
+                placeLookupAttemptedAt);
+    }
+
     public boolean isMultiDay() {
         return endDate.isAfter(startDate);
     }

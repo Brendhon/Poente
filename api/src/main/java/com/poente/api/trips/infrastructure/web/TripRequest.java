@@ -50,7 +50,11 @@ public record TripRequest(
         @Size(max = TripProfile.TRAVELER_COUNT_MAX)
         List<@NotNull @Valid Request> travelers,
         @Schema(example = "BRL", description = "ISO budget currency. Omit on update to preserve the current currency.")
-        String defaultCurrency) {
+        String defaultCurrency,
+        @Schema(
+                description = "When true and startDate changes on update, shift all trip activities by the same number of days atomically",
+                nullable = true)
+        Boolean shiftActivities) {
 
     List<Selection> toTravelerSelections() {
         if (travelers == null) return List.of();

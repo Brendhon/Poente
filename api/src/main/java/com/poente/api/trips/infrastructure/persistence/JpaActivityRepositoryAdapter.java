@@ -28,6 +28,16 @@ public class JpaActivityRepositoryAdapter implements ActivityRepository {
     }
 
     @Override
+    @Transactional
+    public List<Activity> saveAll(List<Activity> activities) {
+        if (activities.isEmpty()) {
+            return List.of();
+        }
+        List<ActivityEntity> entities = activities.stream().map(ActivityEntity::fromDomain).toList();
+        return jpaRepository.saveAll(entities).stream().map(ActivityEntity::toDomain).toList();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Activity> findByIdAndTripId(UUID activityId, UUID tripId) {
         return jpaRepository.findByIdAndTripId(activityId, tripId).map(ActivityEntity::toDomain);

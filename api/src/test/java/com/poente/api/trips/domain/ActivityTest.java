@@ -266,6 +266,39 @@ class ActivityTest {
         assertThat(unlinked.canEnrichPlace()).isFalse();
     }
 
+    @Test
+    void shiftsDatesWhilePreservingTimesAndMetadata() {
+        Activity original = new Activity(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                ActivityType.LEISURE,
+                "museum",
+                "Museu",
+                null,
+                DAY,
+                DAY.plusDays(2),
+                LocalTime.of(9, 30),
+                LocalTime.of(12, 0),
+                "Levar ingresso",
+                ActivityStatus.BOOKED,
+                NOW,
+                NOW,
+                new BigDecimal("120.50"));
+
+        assertThat(original.shiftDays(0, NOW.plusSeconds(60))).isSameAs(original);
+
+        Instant shiftedAt = NOW.plusSeconds(300);
+        Activity shifted = original.shiftDays(-5, shiftedAt);
+        assertThat(shifted.startDate()).isEqualTo(DAY.minusDays(5));
+        assertThat(shifted.endDate()).isEqualTo(DAY.minusDays(3));
+        assertThat(shifted.startTime()).isEqualTo(LocalTime.of(9, 30));
+        assertThat(shifted.endTime()).isEqualTo(LocalTime.of(12, 0));
+        assertThat(shifted.notes()).isEqualTo("Levar ingresso");
+        assertThat(shifted.status()).isEqualTo(ActivityStatus.BOOKED);
+        assertThat(shifted.costAmount()).isEqualByComparingTo("120.50");
+        assertThat(shifted.updatedAt()).isEqualTo(shiftedAt);
+    }
+
     private static Activity activity(
             ActivityType type,
             String subType,

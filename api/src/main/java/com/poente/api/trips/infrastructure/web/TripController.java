@@ -77,6 +77,9 @@ public class TripController {
     @Operation(summary = "Create a trip")
     public ResponseEntity<TripResponse> createTrip(
             @AuthenticationPrincipal AuthPrincipal principal, @Valid @RequestBody TripRequest request) {
+        if (Boolean.TRUE.equals(request.shiftActivities())) {
+            throw new InvalidTripException("shiftActivities only applies when updating a trip");
+        }
         var created = createTripUseCase.executeWithTravelers(principal, request.toDetails(), request.toTravelerSelections());
         Trip trip = created.trip();
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri()
@@ -151,7 +154,8 @@ public class TripController {
             throw new InvalidTripException("Update the named roster through the travelers resource");
         }
         boolean editManualCount = request.profile() != null && request.profile().manualTravelerCount() != null;
-        Trip trip = updateTripUseCase.execute(principal, tripId, request.toDetails(), editManualCount);
+        boolean shiftActivities = Boolean.TRUE.equals(request.shiftActivities());
+        Trip trip = updateTripUseCase.execute(principal, tripId, request.toDetails(), editManualCount, shiftActivities);
         return TripResponse.from(trip, tripCalendar.resolve(null), namedCount(trip));
     }
 

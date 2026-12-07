@@ -12,6 +12,8 @@ public interface ActivityRepository {
 
     Activity save(Activity activity);
 
+    List<Activity> saveAll(List<Activity> activities);
+
     Optional<Activity> findByIdAndTripId(UUID activityId, UUID tripId);
 
     List<Activity> findAllByTripId(UUID tripId);
