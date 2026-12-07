@@ -489,4 +489,62 @@ describe('ProposalCard', () => {
     expect(screen.getByText(/R\$\s*320,00 \(BRL\)/)).toBeInTheDocument();
     expect(screen.getByText(/R\$\s*450,00 \(BRL\)/)).toBeInTheDocument();
   });
+
+  it('renders and confirms a mixed card with moveActivities, updateActivity, and createActivity', async () => {
+    const mixed: ProposalBlock = {
+      type: 'proposal',
+      id: 'p9',
+      revision: 1,
+      items: [
+        moveItem('m1', 'Mesquita', 'pending'),
+        {
+          id: 'u1',
+          status: 'pending',
+          preview: {
+            command: { action: 'updateActivity', args: { activityId: 'u1' } },
+            before: {
+              title: 'Itaipu Panorâmica e Templo Budista',
+              startDate: '2027-07-13',
+              startTime: '09:00:00',
+              endTime: '12:00:00',
+            },
+            after: {
+              title: 'Itaipu Panorâmica',
+              startDate: '2027-07-13',
+              startTime: '09:00:00',
+              endTime: '11:30:00',
+            },
+          },
+        },
+        activityItem('c1', 'Templo Budista'),
+      ],
+    };
+    const calls = mockApi((call) => [
+      200,
+      call.method === 'POST'
+        ? {
+            ...mixed,
+            revision: 2,
+            items: mixed.items.map((item) => ({ ...item, status: 'confirmed' })),
+          }
+        : { days: [] },
+    ]);
+    renderAtPath(<ProposalCard card={mixed} conversationId="c1" tripId="t1" />);
+
+    expect(screen.getByText('Mudar de dia')).toBeInTheDocument();
+    expect(screen.getByText('Alterar atividade')).toBeInTheDocument();
+    expect(screen.getByText('Nova atividade')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar todas' }));
+    await waitFor(() =>
+      expect(calls[0]).toMatchObject({
+        method: 'POST',
+        url: '/assistant/proposals/p9/decisions',
+        data: { action: 'confirm', itemIds: ['m1', 'u1', 'c1'] },
+      }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Compartilhar alteração' }),
+    ).toBeInTheDocument();
+  });
 });

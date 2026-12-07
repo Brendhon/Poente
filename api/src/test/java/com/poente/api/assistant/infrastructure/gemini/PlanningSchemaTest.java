@@ -57,18 +57,6 @@ class PlanningSchemaTest {
     }
 
     @Test
-    void moveStagesProposeOnlyMovesAndResolutionCannotRead() {
-        var decision = schema(PlanningStage.MOVE_DECISION, true);
-        assertThat(variantTypes(decision)).containsExactly("proposal", "question", "read");
-        assertThat(decision.at("/anyOf/2/properties/action/enum").toString())
-                .isEqualTo("[\"itinerary\"]");
-        assertThat(decision.at("/anyOf/0/properties/items/items/properties/action/enum").toString())
-                .isEqualTo("[\"moveActivities\"]");
-        assertThat(variantTypes(schema(PlanningStage.MOVE_RESOLUTION, true)))
-                .containsExactly("proposal", "question");
-    }
-
-    @Test
     void generalOffersOptionsOnlyAfterAPlaceSearch() {
         assertThat(variantTypes(schema(PlanningStage.GENERAL, false)))
                 .containsExactly("read", "proposal", "question", "text");

@@ -14,6 +14,8 @@ import com.poente.api.assistant.domain.*;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
 import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.Place;
+import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
@@ -22,6 +24,8 @@ import java.io.*;
 import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -73,16 +77,16 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         assertThat(selected.text()).contains(label);
 
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(destination.toString()));
-        planAt(PlanningStage.MOVE_DECISION).thenReturn(movesStep(new Object[] {destination, destination, refuge.id()}));
-        doAnswer(call -> {
-            Golden.assertMatches("correction-same-day-move.txt", lastMessage(call));
-            List<AssistantMessage> context = call.getArgument(1);
-            assertThat(context).anyMatch(m -> m.content().contains("Resultado de itinerary")
-                    && m.content().contains(refuge.id().toString()));
-            return proposalStep(new AtlasActions.Command(AtlasActions.Capability.updateActivity,
-                    json.createObjectNode().put("activityId", refuge.id().toString())
-                            .put("startTime", morning.toString()).put("endTime", end.toString())));
-        }).when(provider).plan(anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL));
+        doReturn(movesStep(new Object[] {destination, destination, refuge.id()}))
+                .doAnswer(call -> {
+                    Golden.assertMatches("correction-same-day-move.txt", lastMessage(call));
+                    List<AssistantMessage> context = call.getArgument(1);
+                    assertThat(context).anyMatch(m -> m.content().contains("Resultado de itinerary")
+                            && m.content().contains(refuge.id().toString()));
+                    return proposalStep(new AtlasActions.Command(AtlasActions.Capability.updateActivity,
+                            json.createObjectNode().put("activityId", refuge.id().toString())
+                                    .put("startTime", morning.toString()).put("endTime", end.toString())));
+                }).when(provider).plan(anyString(), anyList(), anyList(), anyBoolean(), eq(PlanningStage.GENERAL));
         var editReply = reply(conversation, turn(conversation, selected.text()), ignored -> {});
         var edit = json.treeToValue(editReply.blocks().getFirst(), Card.class);
         assertThat(edit.items().getFirst().preview().after().path("startDate").asString()).isEqualTo(destination.toString());
@@ -117,16 +121,15 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         corrected.putArray("activityIds").add(beach.id().toString());
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(invalidMove)
                 .thenAnswer(
                         call -> {
                             assertThat(lastMessage(call))
                                     .contains("itinerary", "activityIds", "UUIDs");
                             return readStepFrom("2027-03-10");
-                        });
-        // The re-read adds no unseen day, so the planner must resolve with the data it has.
-        planAt(PlanningStage.MOVE_RESOLUTION)
+                        })
+                // The re-read adds no unseen day, so the planner resolves with the data it has.
                 .thenAnswer(
                         call -> {
                             List<AssistantMessage> context = call.getArgument(1);
@@ -148,7 +151,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         // One classification per turn: the Dashboard trip-creation turn and the move turn.
         verify(provider, times(2)).classify(anyList());
 
-        planAt(PlanningStage.MOVE_DECISION).thenReturn(textStep());
+        planAt(PlanningStage.GENERAL).thenReturn(step("{}"));
         var retry = turn(conversation, "Passe a Praia para amanhã");
         assertThat(reply(conversation, retry, ignored -> {}).blocks()).isEmpty();
         verify(provider, never())
@@ -160,11 +163,12 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
     void repeatedMoveLookupRequiresAStructuredDecision() {
         var conversation = store.create(owner.id(), null).id();
         proposeTrip(conversation);
+        clearInvocations(provider);
         var read = readStepFrom("2027-03-10");
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(read);
-        planAt(PlanningStage.MOVE_DECISION).thenReturn(read);
-        planAt(PlanningStage.MOVE_RESOLUTION)
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(readStep("itinerary"))
                 .thenReturn(
                         step(
                                 "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
@@ -173,8 +177,8 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var turn = turn(conversation, "Mova a atividade para amanhã");
         var reply = reply(conversation, turn, ignored -> {});
         assertThat(reply.blocks().getFirst().path("type").asString()).isEqualTo("question");
-        verifyPlan(times(1), PlanningStage.MOVE_DECISION);
-        verifyPlan(times(1), PlanningStage.MOVE_RESOLUTION);
+        verifyPlan(times(1), PlanningStage.ITINERARY_LOOKUP);
+        verifyPlan(times(2), PlanningStage.GENERAL);
     }
 
     @Test
@@ -250,11 +254,9 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var beach = activity(trip, "Praia", day);
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
-        planAt(PlanningStage.MOVE_DECISION)
-                .thenReturn(
-                        readStepFrom("2027-03-11"));
         var contexts = new ArrayList<String>();
-        planAt(PlanningStage.MOVE_RESOLUTION)
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(readStepFrom("2027-03-11"))
                 .thenAnswer(
                         call -> {
                             List<AssistantMessage> context = call.getArgument(1);
@@ -298,7 +300,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                 .thenReturn(
                         readStepFrom("2027-03-11"));
         var decision = new java.util.concurrent.atomic.AtomicReference<String>();
-        planAt(PlanningStage.MOVE_DECISION).thenAnswer(call -> step(decision.get()));
+        planAt(PlanningStage.GENERAL).thenAnswer(call -> step(decision.get()));
 
         // Picking one twin, or moving both for a singular request, becomes the server's question.
         for (var pick : List.of(one, both)) {
@@ -320,7 +322,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                     .contains("proposal", ids.getFirst().toString());
         }
 
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(
                         step(
                                 "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual"
@@ -331,9 +333,13 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
                             return step(
                                     "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Forneça"
                                             + " o JSON.\",\"choices\":[]}");
-                        });
+                        })
+                .thenReturn(
+                        step(
+                                "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Ainda"
+                                        + " inválido.\",\"choices\":[]}"));
         var degenerate = turn(c, "Mova a atividade para o dia 11");
-        // Two rejected steps end the turn without a question block or a proposal.
+        // Three rejected steps end the turn without a question block or a proposal.
         assertThat(reply(c, degenerate, ignored -> {}).blocks()).isEmpty();
         assertThat(getActivity.execute(principal(), trip, ids.getFirst()).startDate())
                 .isEqualTo(day);
@@ -349,7 +355,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         // Only the destination day is read, so the planner has no ID for the source day.
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-passeio-0900"))
                 .thenAnswer(
                         call -> {
@@ -374,7 +380,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
 
         // The planner's own question about the twins lets the traveler pick both, even when it
         // read only the destination day; a question about dates stays as asked.
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(
                         questionStep("single", "Qual passeio?", "Passeio das 09:00", "Passeio das 15:00"))
                 .thenReturn(
@@ -398,7 +404,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         var afternoon = activity(trip, "Passeio", day, java.time.LocalTime.of(15, 0), null);
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-10"));
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00"))
                 .thenAnswer(
                         call -> {
@@ -424,10 +430,10 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom("2027-03-11"));
         var twins = questionStep("multi", "Qual passeio?", "Passeio às 09:00", "Passeio às 15:00");
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 // Rejected, and the source day joins the context: no error counted.
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-passeio-0900"))
-                // Rejected as a repeated question with nothing new to show: the one retry left.
+                // Rejected as a repeated question with nothing new to show: first counted error.
                 .thenReturn(twins)
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
         var turn =
@@ -436,11 +442,12 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         assertThat(block.path("type").asString()).isEqualTo("proposal");
         assertThat(block.toString()).contains(morning.id().toString(), afternoon.id().toString());
 
-        // A second unseen day in the same turn counts as an error, so the turn still ends.
-        planAt(PlanningStage.MOVE_DECISION)
+        // Further errors in the same turn exhaust the retry budget (2 retries allowed).
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-a"))
                 .thenReturn(moveStep("2027-03-12", "2027-03-11", "uuid-b"))
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-c"))
+                .thenReturn(moveStep("2027-03-10", "2027-03-11", "uuid-d"))
                 .thenReturn(moveStep("2027-03-10", "2027-03-11", morning.id()));
         var again = turn(c, "Mova o Passeio das 9h para o dia 11");
         assertThat(reply(c, again, ignored -> {}).blocks()).isEmpty();
@@ -477,7 +484,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStep("itinerary"));
         // The same date pair twice is refused with a correction that teaches one move each way.
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(
                         movesStep(
                                 new Object[] {firstDay, lastDay, boat.id()},
@@ -546,7 +553,7 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         when(provider.classify(anyList()))
                 .thenReturn(new Classification(Intent.MOVE_ACTIVITY, extraQuestion));
         planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(day.toString()));
-        planAt(PlanningStage.MOVE_DECISION)
+        planAt(PlanningStage.GENERAL)
                 .thenReturn(
                         proposalStep(
                                 new AtlasActions.Command(
@@ -636,5 +643,282 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         verify(provider, times(1))
                 .streamReply(
                         eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    void reorganizesAndSplitsActivityOnSameDayEvenWhenClassifiedAsMoveActivity() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = LocalDate.of(2027, 3, 10);
+        var combined =
+                activity(
+                        trip,
+                        "Itaipu Panorâmica e Templo Budista",
+                        day,
+                        LocalTime.of(9, 0),
+                        LocalTime.of(12, 0));
+        var lunch =
+                activity(
+                        trip,
+                        "Restaurante Barracão",
+                        day,
+                        LocalTime.of(12, 30),
+                        LocalTime.of(14, 0));
+        var mosque =
+                activity(
+                        trip,
+                        "Mesquita Omar Ibn Al-Khattab",
+                        day,
+                        LocalTime.of(15, 0),
+                        LocalTime.of(16, 0));
+
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(day.toString()));
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode()
+                                                .put("activityId", combined.id().toString())
+                                                .put("title", "Itaipu Panorâmica")
+                                                .put("startTime", "09:00")
+                                                .put("endTime", "11:30")),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode()
+                                                .put("activityId", lunch.id().toString())
+                                                .put("startTime", "12:00")
+                                                .put("endTime", "13:30")),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.createActivity,
+                                        json.createObjectNode()
+                                                .put("title", "Templo Budista")
+                                                .put("type", "LEISURE")
+                                                .put("startDate", day.toString())
+                                                .put("endDate", day.toString())
+                                                .put("startTime", "14:00")
+                                                .put("endTime", "15:00")),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode()
+                                                .put("activityId", mosque.id().toString())
+                                                .put("startTime", "15:30")
+                                                .put("endTime", "16:30"))));
+
+        var reply = reply(c, turn(c, "Faça esses ajustes"), ignored -> {});
+        var card = json.treeToValue(reply.blocks().getFirst(), Card.class);
+        assertThat(card.items()).hasSize(4);
+
+        var decision = decision(card, "confirm", card.items().toArray(Item[]::new));
+        assertThat(decisions.decide(principal(), card.id(), decision, false).stale()).isFalse();
+
+        var updatedCombined = getActivity.execute(principal(), trip, combined.id());
+        assertThat(updatedCombined.title()).isEqualTo("Itaipu Panorâmica");
+        assertThat(updatedCombined.startTime()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(updatedCombined.endTime()).isEqualTo(LocalTime.of(11, 30));
+        assertThat(getActivity.execute(principal(), trip, lunch.id()).startTime())
+                .isEqualTo(LocalTime.of(12, 0));
+        assertThat(getActivity.execute(principal(), trip, mosque.id()).startTime())
+                .isEqualTo(LocalTime.of(15, 30));
+        var dayActivities =
+                itinerary.execute(principal(), trip).days().stream()
+                        .filter(d -> d.date().equals(day))
+                        .findFirst()
+                        .orElseThrow()
+                        .timedItems();
+        assertThat(dayActivities)
+                .extracting(item -> item.activity().title())
+                .containsExactly(
+                        "Itaipu Panorâmica",
+                        "Restaurante Barracão",
+                        "Templo Budista",
+                        "Mesquita Omar Ibn Al-Khattab");
+    }
+
+    @Test
+    void mixedProposalWithMoveAndEditsConfirmsAtomically() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = LocalDate.of(2027, 3, 10);
+        var nextDay = day.plusDays(1);
+        var mosque = activity(trip, "Mesquita", day, LocalTime.of(15, 0), LocalTime.of(16, 0));
+        var lunch = activity(trip, "Barracão", day, LocalTime.of(12, 30), LocalTime.of(14, 0));
+
+        var moveArgs =
+                json.createObjectNode()
+                        .put("sourceDate", day.toString())
+                        .put("destinationDate", nextDay.toString());
+        moveArgs.putArray("activityIds").add(mosque.id().toString());
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.moveActivities, moveArgs),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode()
+                                                .put("activityId", lunch.id().toString())
+                                                .put("startTime", "12:00")
+                                                .put("endTime", "13:30")),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.createActivity,
+                                        json.createObjectNode()
+                                                .put("title", "Templo Budista")
+                                                .put("type", "LEISURE")
+                                                .put("startDate", day.toString())
+                                                .put("endDate", day.toString())
+                                                .put("startTime", "14:00")
+                                                .put("endTime", "15:00"))));
+
+        var reply =
+                reply(
+                        c,
+                        turn(
+                                c,
+                                "Mova a Mesquita para amanhã, ajuste o Barracão para 12h e adicione"
+                                        + " o Templo Budista às 14h"),
+                        ignored -> {});
+        var card = json.treeToValue(reply.blocks().getFirst(), Card.class);
+        assertThat(card.items()).hasSize(3);
+        assertThat(reply.text()).contains("Nas mudanças de dia, os horários foram mantidos");
+
+        var decision = decision(card, "confirm", card.items().toArray(Item[]::new));
+        assertThat(decisions.decide(principal(), card.id(), decision, false).stale()).isFalse();
+
+        assertThat(getActivity.execute(principal(), trip, mosque.id()).startDate()).isEqualTo(nextDay);
+        assertThat(getActivity.execute(principal(), trip, lunch.id()).startTime())
+                .isEqualTo(LocalTime.of(12, 0));
+        var created =
+                itinerary.execute(principal(), trip).days().stream()
+                        .filter(d -> d.date().equals(day))
+                        .findFirst()
+                        .orElseThrow()
+                        .timedItems();
+        assertThat(created)
+                .extracting(item -> item.activity().title())
+                .containsExactly("Barracão", "Templo Budista");
+    }
+
+    @Test
+    void rejectsConflictingMoveAndUpdateOnSameActivityAndRecovers() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = LocalDate.of(2027, 3, 10);
+        var beach = activity(trip, "Praia", day);
+        var move =
+                json.createObjectNode()
+                        .put("sourceDate", day.toString())
+                        .put("destinationDate", day.plusDays(1).toString());
+        move.putArray("activityIds").add(beach.id().toString());
+        var edit =
+                json.createObjectNode()
+                        .put("activityId", beach.id().toString())
+                        .put("notes", "Levar protetor");
+
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.moveActivities, move),
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity, edit)))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call))
+                                    .contains("Não misture moveActivities com updateActivity");
+                            return proposalStep(
+                                    new AtlasActions.Command(
+                                            AtlasActions.Capability.moveActivities, move));
+                        });
+
+        var reply = reply(c, turn(c, "Mova a Praia para amanhã e anote o protetor"), ignored -> {});
+        var card = json.treeToValue(reply.blocks().getFirst(), Card.class);
+        assertThat(card.items()).hasSize(1);
+        assertThat(card.items().getFirst().preview().command().action())
+                .isEqualTo(AtlasActions.Capability.moveActivities);
+    }
+
+    @Test
+    void updateActivityCanChangePlaceId() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = LocalDate.of(2027, 3, 10);
+        var lunch = activity(trip, "Almoço", day, LocalTime.NOON, LocalTime.of(13, 30));
+        doReturn(
+                        new Place(
+                                "rest-new",
+                                "Restaurante Barracão",
+                                "Av. Silvio Américo Sasdelli, 1010",
+                                -25.5,
+                                -54.58,
+                                "restaurant",
+                                List.of("restaurant"),
+                                4.6,
+                                1200,
+                                List.of(),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                List.of()))
+                .when(placeDetails)
+                .execute(eq(principal()), eq(new PlaceDetailsQuery("rest-new", null)));
+
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(
+                        proposalStep(
+                                new AtlasActions.Command(
+                                        AtlasActions.Capability.updateActivity,
+                                        json.createObjectNode()
+                                                .put("activityId", lunch.id().toString())
+                                                .put("title", "Restaurante Barracão")
+                                                .put("placeId", "rest-new"))));
+
+        var reply = reply(c, turn(c, "Troque o almoço para o Restaurante Barracão"), ignored -> {});
+        var card = json.treeToValue(reply.blocks().getFirst(), Card.class);
+        var decision = decision(card, "confirm", card.items().getFirst());
+        assertThat(decisions.decide(principal(), card.id(), decision, false).stale()).isFalse();
+
+        var updated = getActivity.execute(principal(), trip, lunch.id());
+        assertThat(updated.title()).isEqualTo("Restaurante Barracão");
+        assertThat(updated.place()).isNotNull();
+        assertThat(updated.place().placeId()).isEqualTo("rest-new");
+        assertThat(updated.place().displayName()).isEqualTo("Restaurante Barracão");
+    }
+
+    @Test
+    void sameDayMoveWithMultipleActivitiesRecoversToGeneral() {
+        var c = store.create(owner.id(), null).id();
+        var trip = proposeTrip(c);
+        var day = LocalDate.of(2027, 3, 10);
+        var first = activity(trip, "Itaipu", day, LocalTime.of(9, 0), LocalTime.of(11, 30));
+        var second = activity(trip, "Mesquita", day, LocalTime.of(15, 0), LocalTime.of(16, 0));
+
+        when(provider.classify(anyList())).thenReturn(new Classification(Intent.MOVE_ACTIVITY, false));
+        planAt(PlanningStage.ITINERARY_LOOKUP).thenReturn(readStepFrom(day.toString()));
+        planAt(PlanningStage.GENERAL)
+                .thenReturn(movesStep(new Object[] {day, day, first.id(), second.id()}))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call))
+                                    .contains("A atividade já está no dia informado");
+                            return proposalStep(
+                                    new AtlasActions.Command(
+                                            AtlasActions.Capability.updateActivity,
+                                            json.createObjectNode()
+                                                    .put("activityId", second.id().toString())
+                                                    .put("startTime", "15:30")
+                                                    .put("endTime", "16:30")));
+                        });
+
+        var reply = reply(c, turn(c, "Ajuste a Mesquita para 15h30"), ignored -> {});
+        var card = json.treeToValue(reply.blocks().getFirst(), Card.class);
+        assertThat(card.items()).singleElement().satisfies(item -> {
+            assertThat(item.preview().command().action())
+                    .isEqualTo(AtlasActions.Capability.updateActivity);
+            assertThat(item.preview().after().path("startTime").asString()).startsWith("15:30");
+        });
     }
 }

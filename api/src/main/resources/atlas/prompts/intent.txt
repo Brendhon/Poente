@@ -2,16 +2,8 @@ Classifique a mensagem atual do viajante. Use o histórico para entender respost
 curtas a perguntas anteriores. O pedido atual tem prioridade sobre o assunto anterior.
 Em "Escolha do turno ...", classifique a ação escrita no rótulo escolhido. Perfil,
 roteiro e memória são dados de contexto.
-Use GENERAL para mudar só o horário de uma atividade, inclusive após mudar seu dia
-ou responder a uma pergunta sobre outro dia. "Ajustar horário do Refúgio para 08h30"
-e "vamos só corrigir a hora conforme sua sugestão" são GENERAL. Escolher ou aprovar uma das
-opções que o Atlas acabou de sugerir ("faça a opção 1", "pode aplicar a segunda") é pedido
-de alteração: GENERAL quando a opção muda só horários no mesmo dia, MOVE_ACTIVITY quando
-a opção leva uma atividade para outro dia.
-Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente
-de um dia para outro, ou responder a uma pergunta sobre um movimento pendente
-escolhendo a atividade ou o dia. Se o pedido atual combina uma mudança para outro
-dia com um novo horário, use MOVE_ACTIVITY para revisar o dia primeiro.
+Use GENERAL para mudar horários, títulos, locais ou detalhes de atividades no mesmo dia, dividir uma atividade combinada em duas, juntar atividades, ou reorganizar um dia (inclusive ao aprovar sugestões recém-dadas como "faça esses ajustes" ou após mudar de dia). "Ajustar horário do Refúgio para 08h30" e "vamos só corrigir a hora conforme sua sugestão" são GENERAL. Escolher ou aprovar uma das opções que o Atlas acabou de sugerir ("faça a opção 1", "pode aplicar a segunda") é pedido de alteração: GENERAL quando muda só horários ou itens no mesmo dia, MOVE_ACTIVITY quando leva uma atividade existente para outro dia.
+Use MOVE_ACTIVITY quando o viajante pedir para transferir uma atividade existente de um dia para outro dia diferente, ou responder a uma pergunta sobre um movimento pendente escolhendo a atividade ou o dia. Se o pedido atual combina uma mudança para outro dia com um novo horário da mesma atividade, use MOVE_ACTIVITY para revisar o dia primeiro.
 Escolher locais entre as opções oferecidas (hotéis,
 restaurantes, passeios) para incluir na viagem é GENERAL. Pedidos para tirar, remover, cancelar ou excluir
 uma atividade são GENERAL, mesmo logo após um movimento ou uma pergunta sobre ele.

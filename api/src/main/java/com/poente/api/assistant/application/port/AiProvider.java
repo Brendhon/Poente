@@ -35,9 +35,7 @@ public interface AiProvider {
     enum PlanningStage {
         GENERAL,
         ITINERARY_LOOKUP,
-        WEB_LOOKUP,
-        MOVE_DECISION,
-        MOVE_RESOLUTION
+        WEB_LOOKUP
     }
 
     record Step(

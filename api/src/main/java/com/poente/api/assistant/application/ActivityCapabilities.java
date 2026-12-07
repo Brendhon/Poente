@@ -83,8 +83,6 @@ class ActivityCapabilities implements CapabilityHandler {
         if (c.action() != Capability.deleteActivity) {
             if (patch.has("place")) throw new IllegalArgumentException();
             if (patch.has("placeId")) {
-                if (c.action() != Capability.createActivity)
-                    throw new IllegalArgumentException();
                 patch.set(
                         "place",
                         json.valueToTree(
@@ -96,7 +94,7 @@ class ActivityCapabilities implements CapabilityHandler {
                                             .equals(before.get("startDate"))
                             || patch.has("endDate")
                                     && !patch.get("endDate").equals(before.get("endDate"))))
-                throw new IllegalArgumentException("Use moveActivities");
+                throw new UseMoveActivitiesException();
             if (patch.has("status")) {
                 patch.put("status", ActivityStatus.fromWire(patch.path("status").asString("")).name());
             }

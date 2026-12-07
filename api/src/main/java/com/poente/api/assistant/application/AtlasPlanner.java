@@ -70,7 +70,6 @@ public class AtlasPlanner {
         final boolean afterDecision;
         final AtlasChat.OptionsChoice optionsChoice;
         final Map<String, PlaceSearchResult> places = new HashMap<>();
-        final Set<String> consultedMoveDates = new HashSet<>();
         final Set<String> generalReads = new HashSet<>();
         final Set<Source> travelerSources = new LinkedHashSet<>();
         final Set<String> sentDays = new HashSet<>();
@@ -79,7 +78,7 @@ public class AtlasPlanner {
         final List<AiProvider.Search> searches = new ArrayList<>();
         Intent intent;
         boolean extraQuestion;
-        boolean itineraryRead, webSearched, repeatedMoveRead, placeSearchAttempted;
+        boolean itineraryRead, webSearched, placeSearchAttempted;
         /**
          * The last rejection added a day the planner had not seen, so its retry is not counted as
          * an error, once per turn.
@@ -195,7 +194,7 @@ public class AtlasPlanner {
                 boolean free = turn.dayAdded && !turn.freeRetryUsed;
                 turn.dayAdded = false;
                 if (free) turn.freeRetryUsed = true;
-                else if (++turn.errors > 1) {
+                else if (++turn.errors > 2) {
                     meter.flagInvalidPlan();
                     if (afterDecision)
                         throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
@@ -284,13 +283,7 @@ public class AtlasPlanner {
     private static PlanningStage stageFor(PlanningTurn turn) {
         return switch (turn.intent) {
             case GENERAL -> PlanningStage.GENERAL;
-            case MOVE_ACTIVITY ->
-                    !turn.itineraryRead
-                            ? PlanningStage.ITINERARY_LOOKUP
-                            : (turn.repeatedMoveRead || turn.reads >= 3
-                                    ? PlanningStage.MOVE_RESOLUTION
-                                    : PlanningStage.MOVE_DECISION);
-            case ITINERARY_ADVICE, ACTIVITY_COST ->
+            case MOVE_ACTIVITY, ITINERARY_ADVICE, ACTIVITY_COST ->
                     turn.itineraryRead ? PlanningStage.GENERAL : PlanningStage.ITINERARY_LOOKUP;
             case DESTINATION_INFO ->
                     turn.webSearched ? PlanningStage.GENERAL : PlanningStage.WEB_LOOKUP;
@@ -302,8 +295,6 @@ public class AtlasPlanner {
             case GENERAL -> turn.generalPolicy;
             case ITINERARY_LOOKUP -> AtlasPrompts.ITINERARY_LOOKUP;
             case WEB_LOOKUP -> AtlasPrompts.WEB_LOOKUP;
-            case MOVE_DECISION -> AtlasPrompts.MOVE_DECISION + AtlasPrompts.MOVE_DECISION_READ_HINT;
-            case MOVE_RESOLUTION -> AtlasPrompts.MOVE_DECISION;
         };
     }
 
@@ -311,8 +302,6 @@ public class AtlasPlanner {
         return switch (stage) {
             case GENERAL -> true;
             case ITINERARY_LOOKUP, WEB_LOOKUP -> type.equals("read");
-            case MOVE_DECISION -> Set.of("read", "question", "proposal").contains(type);
-            case MOVE_RESOLUTION -> Set.of("question", "proposal").contains(type);
         };
     }
 
@@ -354,11 +343,6 @@ public class AtlasPlanner {
                         step.args() == null && capability.acceptsEmptyRead()
                                 ? json.createObjectNode()
                                 : step.args());
-        String date = cmd.args() == null ? "" : cmd.args().path("date").asString("");
-        if (stage == PlanningStage.MOVE_DECISION && turn.consultedMoveDates.contains(date)) {
-            turn.repeatedMoveRead = true;
-            return null;
-        }
         // A repeated read adds no data; answer with what was already read.
         if (stage == PlanningStage.GENERAL && !turn.generalReads.add(capability + " " + cmd.args()))
             return textResult(turn);
@@ -412,7 +396,6 @@ public class AtlasPlanner {
                             .toList();
             if (fresh.isEmpty()) {
                 turn.itineraryRead = true;
-                if (stage == PlanningStage.MOVE_DECISION) turn.repeatedMoveRead = true;
                 return null;
             }
             data = fresh;
@@ -423,7 +406,6 @@ public class AtlasPlanner {
             result = "Resultado extenso. Peça um intervalo mais específico.";
         else if (capability == Capability.itinerary) {
             turn.itineraryRead = true;
-            if (turn.intent == Intent.MOVE_ACTIVITY) turn.consultedMoveDates.add(date);
         }
         turn.messages.add(
                 new AssistantMessage(
@@ -440,7 +422,7 @@ public class AtlasPlanner {
             return question(label(n.required("text")), "single", List.of(label(choices.iterator().next())));
         }
         if (confirmationOnly(n.path("choices"))
-                && (stage != PlanningStage.GENERAL
+                && (turn.intent == Intent.MOVE_ACTIVITY
                         || CONFIRMATION_TEXT.matcher(n.path("text").asString("")).find()))
             throw new Rejected(Rejection.CONFIRMATION_QUESTION);
         if (offered == 1 || offered == 0 && !n.path("text").asString("").contains("?"))
@@ -455,7 +437,7 @@ public class AtlasPlanner {
             throw new Rejected(Rejection.UNGROUNDED_QUESTION);
         }
         // Choosing among same-titled activities may mean several of them, as the move allows.
-        if (turn.intent == Intent.MOVE_ACTIVITY && labels.size() > 1) {
+        if (turn.itineraryRead && labels.size() > 1) {
             // The planner may have read only the destination day; then the whole trip is checked.
             List<Object> days = turn.readDays;
             if (!MoveAmbiguity.offersTwins(days, labels) && MoveAmbiguity.namesTimes(labels))
@@ -528,6 +510,8 @@ public class AtlasPlanner {
         var items = new ArrayList<Preview>();
         var moves = new ArrayList<Command>();
         var targets = new HashSet<String>();
+        var movedActivityIds = new HashSet<String>();
+        var editedActivityIds = new HashSet<String>();
         var planned = array(n, "items", 1, 12);
         if (turn.hasDeckPicks() && turn.trip != null) {
             var proposedPlaces = new HashSet<String>();
@@ -547,10 +531,7 @@ public class AtlasPlanner {
         for (var v : planned) {
             var cmd = json.treeToValue(v, Command.class);
             attempt.capability = cmd.action();
-            if (cmd.action() == null
-                    || cmd.args() == null
-                    || turn.intent == Intent.MOVE_ACTIVITY
-                            && cmd.action() != Capability.moveActivities)
+            if (cmd.action() == null || cmd.args() == null)
                 throw new IllegalArgumentException();
             if (cmd.action() == Capability.importTravelers) {
                 if (n.path("items").size() != 1) throw new IllegalArgumentException("Review the imported group separately");
@@ -568,7 +549,11 @@ public class AtlasPlanner {
             }
             if (cmd.action() == Capability.moveActivities) cmd = withCanonicalIds(cmd);
             String target = tools.target(cmd);
-            if (!targets.add(target)) throw new IllegalArgumentException();
+            if (!targets.add(target)) {
+                if (cmd.action() == Capability.updateActivity || cmd.action() == Capability.deleteActivity)
+                    throw new Rejected(Rejection.DUPLICATE_TARGET);
+                throw new IllegalArgumentException();
+            }
             if (cmd.action() == Capability.moveActivities) {
                 var source =
                         json.createObjectNode()
@@ -581,16 +566,21 @@ public class AtlasPlanner {
                 if (ask != null) return question(ask.text(), "multi", ask.choices());
                 if (!onSourceDay(turn, source, sourceDay, cmd))
                     throw new IllegalArgumentException("Move targets are not on their source day");
-                if (n.path("items").size() == 1
-                        && cmd.args().path("activityIds").size() == 1
-                        && source.path("date").equals(cmd.args().path("destinationDate"))) {
+                if (source.path("date").equals(cmd.args().path("destinationDate"))) {
                     throw new Rejected(Rejection.SAME_DAY_MOVE);
                 }
+                for (var id : cmd.args().path("activityIds")) movedActivityIds.add(id.asString(""));
                 moves.add(cmd);
                 continue;
             }
+            if (cmd.action() == Capability.updateActivity || cmd.action() == Capability.deleteActivity) {
+                editedActivityIds.add(target);
+            }
             attempt.phase = "preview";
             items.add(tools.preview(turn.principal, turn.trip, cmd));
+        }
+        if (movedActivityIds.stream().anyMatch(editedActivityIds::contains)) {
+            throw new Rejected(Rejection.CONFLICTING_TARGET);
         }
         var additions = items.stream()
                 .filter(i -> i.command().action() == Capability.addTraveler
@@ -609,20 +599,23 @@ public class AtlasPlanner {
             attempt.phase = "preview";
             tools.validateTravelerBatch(turn.principal, turn.trip, additions);
         }
-        // Moves are previewed and confirmed together, so a card never mixes them with other edits.
-        if (!moves.isEmpty() && !items.isEmpty()
-                || items.size() > 1
-                        && items.stream()
-                                .anyMatch(
-                                        i ->
-                                                Set.of(Capability.deleteTrip, Capability.createTrip)
-                                                        .contains(i.command().action())))
+        if (moves.size() + items.size() > 1
+                && items.stream()
+                        .anyMatch(
+                                i ->
+                                        Set.of(Capability.deleteTrip, Capability.createTrip)
+                                                .contains(i.command().action())))
             throw new IllegalArgumentException();
         if (!moves.isEmpty()) {
             attempt.phase = "preview";
             attempt.capability = Capability.moveActivities;
-            return new Result(
-                    List.of(), tools.previewMoves(turn.principal, turn.trip, moves), MOVE_REVIEW);
+            var movePreviews = tools.previewMoves(turn.principal, turn.trip, moves);
+            if (items.isEmpty()) {
+                return new Result(List.of(), movePreviews, MOVE_REVIEW);
+            }
+            var combined = new ArrayList<Preview>(movePreviews);
+            combined.addAll(items);
+            return new Result(List.of(), combined, MIXED_MOVE_REVIEW);
         }
         return new Result(List.of(), items, "Revise as alterações antes de confirmar.");
     }
@@ -630,6 +623,9 @@ public class AtlasPlanner {
     private static final String MOVE_REVIEW =
             "Revise a mudança de dia antes de confirmar. Os horários foram mantidos. Qualquer"
                     + " ajuste de horário é revisado depois de confirmar a mudança de dia.";
+    private static final String MIXED_MOVE_REVIEW =
+            "Revise as alterações antes de confirmar. Nas mudanças de dia, os horários foram"
+                    + " mantidos.";
 
     /**
      * Whether every activity the move names is on its source day. When one is not, the planner
@@ -717,6 +713,9 @@ public class AtlasPlanner {
             case Rejected rejected -> AtlasPrompts.correction(rejected.reason.correction);
             case DuplicateActivityException duplicate ->
                     AtlasPrompts.correction("duplicate", duplicate.getMessage());
+            case UseMoveActivitiesException ignored ->
+                    AtlasPrompts.correction("use_move_activities");
+            case EmptyEditException ignored -> AtlasPrompts.correction("empty_edit");
             case TripDatesConflictWithActivitiesException conflict ->
                     AtlasPrompts.correction("trip_dates_conflict", conflict.affectedActivitiesCount());
             default ->
@@ -736,6 +735,10 @@ public class AtlasPlanner {
         /** A change proposed for a request that only asked for advice. */
         ADVICE_PROPOSAL("AdviceProposalException", "advice"),
         SAME_DAY_MOVE("SameDayMoveException", "same_day_move"),
+        /** Same activity targeted twice by edits/deletes in one proposal. */
+        DUPLICATE_TARGET("DuplicateTargetException", "duplicate_target"),
+        /** Same activity targeted by both moveActivities and updateActivity/deleteActivity. */
+        CONFLICTING_TARGET("ConflictingTargetException", "conflicting_target"),
         /** A yes/no confirmation asked instead of returning the proposal. */
         CONFIRMATION_QUESTION("ConfirmationQuestionException", "confirmation"),
         /** Trip choices offered before reading the itinerary they should come from. */

@@ -178,6 +178,10 @@ class AtlasLiveChecksTest {
         assertThat(AtlasLiveChecks.offering(offered, "Trilha às 10:00")).isNegative();
         assertThat(AtlasLiveChecks.offering(List.of("Passeio das 09:00"), "Passeio às 09:00"))
                 .isZero();
+        assertThat(AtlasLiveChecks.offering(List.of("Passeio às 9h", "Passeio às 15h"), "Passeio às 09:00"))
+                .isZero();
+        assertThat(AtlasLiveChecks.offering(List.of("Passeio às 9h", "Passeio às 15h"), "Passeio às 15:00"))
+                .isEqualTo(1);
         assertThat(AtlasLiveChecks.offering(offered, "Trilha")).as("several match").isNegative();
     }
 

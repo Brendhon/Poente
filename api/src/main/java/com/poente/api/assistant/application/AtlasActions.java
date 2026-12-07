@@ -113,8 +113,9 @@ public class AtlasActions {
                     + "placeId (de previousPlaces, de uma busca de locais ou do local escolhido nas opções)",
                 Scope.TRIP, Family.ACTIVITY, false, false, false),
         updateActivity(
-                "activityId e campos alterados da atividade, incluindo status (idea,quoted,chosen,booked)"
-                        + " ou cost:{amount (string decimal com ponto),currency (moeda da viagem)}",
+                "activityId e campos alterados da atividade: title, type, subType, startTime,"
+                        + " endTime, notes, placeId, status (idea,quoted,chosen,booked) ou"
+                        + " cost:{amount (string decimal com ponto),currency (moeda da viagem)}",
                 Scope.TRIP, Family.ACTIVITY, false, false, true),
         deleteActivity("activityId", Scope.TRIP, Family.ACTIVITY, false, false, false),
         expenses(
@@ -201,6 +202,12 @@ public class AtlasActions {
         }
     }
 
+    /** An updateActivity tried to change dates instead of using moveActivities. */
+    public static final class UseMoveActivitiesException extends IllegalArgumentException {}
+
+    /** An edit action carried only IDs or flags with no fields to change. */
+    public static final class EmptyEditException extends IllegalArgumentException {}
+
     public record Preview(Command command, JsonNode before, JsonNode after) {}
 
     /**
@@ -269,7 +276,7 @@ public class AtlasActions {
                                                 || k.equals("travelerId")
                                                 || k.equals("allowDuplicate")
                                                 || k.equals("shiftActivities")))
-            throw new IllegalArgumentException("Empty edit");
+            throw new EmptyEditException();
         return handler(c.action()).preview(p, t, c, patch);
     }
 

@@ -107,16 +107,18 @@ public class AtlasDecisions {
             proposals.saveCard(card, s.message());
             return new Outcome(true, card);
         }
-        boolean moving =
-                selection.getFirst().preview().command().action() == Capability.moveActivities;
+        var moveSelection = selection.stream()
+                .filter(i -> i.preview().command().action() == Capability.moveActivities)
+                .toList();
         var movePreviews = new LinkedHashMap<String, Preview>();
         boolean stale = false;
         try {
-            if (confirm && moving) movePreviews = movePreviews(p, c.tripId(), selection);
+            if (confirm && !moveSelection.isEmpty()) movePreviews = movePreviews(p, c.tripId(), moveSelection);
             if (confirm)
                 for (var i : selection) {
+                    boolean isMove = i.preview().command().action() == Capability.moveActivities;
                     var refreshed =
-                            moving
+                            isMove
                                     ? moveItem(movePreviews.get(i.preview().command().moveDays()), i.id())
                                     : proposals.deletionImpact(
                                             p.userId(),
@@ -144,7 +146,7 @@ public class AtlasDecisions {
             }
             stale = true;
         }
-        if (!stale && moving && confirm)
+        if (!stale && confirm && !moveSelection.isEmpty())
             actions.applyMoves(
                     p, c.tripId(), List.copyOf(movePreviews.values()), d.acceptOverlaps());
         var additions = selection.stream().map(Item::preview)
@@ -164,7 +166,10 @@ public class AtlasDecisions {
         if (!stale)
             for (var i : selection) {
                 UUID created = null;
-                if (confirm && !moving && i.preview().command().action() != Capability.reuseTraveler) {
+                var action = i.preview().command().action();
+                if (confirm
+                        && action != Capability.moveActivities
+                        && action != Capability.reuseTraveler) {
                     created = actions.apply(p, c.tripId(), i.preview());
                     if (created != null) {
                         conversations.linkCreatedTrip(p.userId(), c.id(), created);

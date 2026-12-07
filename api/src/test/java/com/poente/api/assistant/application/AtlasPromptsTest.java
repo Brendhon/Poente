@@ -12,13 +12,11 @@ class AtlasPromptsTest {
                     AtlasPrompts.PLANNER_POLICY,
                     AtlasPrompts.ITINERARY_LOOKUP,
                     AtlasPrompts.WEB_LOOKUP,
-                    AtlasPrompts.MOVE_DECISION,
                     AtlasPrompts.INTENT
                 })
             assertThat(block).endsWith("\n").doesNotEndWith("\n\n").doesNotContain("\r");
         for (var line :
                 new String[] {
-                    AtlasPrompts.MOVE_DECISION_READ_HINT,
                     AtlasPrompts.SEARCH,
                     AtlasPrompts.REPLY,
                     AtlasPrompts.REPLY_DASHBOARD,
@@ -45,6 +43,11 @@ class AtlasPromptsTest {
                     "repeated",
                     "format",
                     "move",
+                    "same_day_move",
+                    "use_move_activities",
+                    "duplicate_target",
+                    "conflicting_target",
+                    "empty_edit",
                     "option_ids",
                     "option_text"
                 })
