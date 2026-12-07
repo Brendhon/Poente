@@ -201,7 +201,7 @@ public class AtlasController {
                 throw new IllegalArgumentException();
             key = send.afterDecisionId();
             receipt = chat.continuationReceipt(owner, id, key);
-            message = new AtlasChat.TravelerMessage("", null);
+            message = new AtlasChat.TravelerMessage("", null, null);
         }
         var reservation = store.reserve(owner, id, key, message.text());
         // Only a new turn reads the focus; a replay answers from what was stored.

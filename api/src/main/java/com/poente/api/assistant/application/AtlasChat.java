@@ -184,12 +184,7 @@ public class AtlasChat {
         }
     }
 
-    public record TravelerMessage(
-            String text, String singleChoiceId, OptionsChoice optionsChoice) {
-        public TravelerMessage(String text, String singleChoiceId) {
-            this(text, singleChoiceId, null);
-        }
-    }
+    public record TravelerMessage(String text, String singleChoiceId, OptionsChoice optionsChoice) {}
 
     static String canonicalPlaceId(String id) {
         String stripped = id == null ? "" : id.strip();
