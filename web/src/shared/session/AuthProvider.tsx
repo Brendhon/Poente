@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { readApiError } from '@/shared/api/error-reader';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
+import { isAppLocale, type AppLocale } from '@/shared/i18n/locales';
 import { useApiReadiness } from '@/shared/providers';
 import { localStorageKeys } from '@/shared/storage/keys';
 import {
@@ -26,6 +27,7 @@ interface AuthUserDto {
   email: string;
   name: string;
   pictureUrl?: string | null;
+  preferredLocale?: string | null;
 }
 
 interface GoogleIdentityHandle {
@@ -42,11 +44,19 @@ function mapAuthUser(dto: AuthUserDto): AuthUser {
     email: dto.email,
     name: dto.name,
     pictureUrl: dto.pictureUrl ?? null,
+    preferredLocale: isAppLocale(dto.preferredLocale) ? dto.preferredLocale : null,
   };
 }
 
 async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthUser> {
   const { data } = await apiClient.get<AuthUserDto>('/auth/me', { signal });
+  return mapAuthUser(data);
+}
+
+async function putPreferredLocale(locale: AppLocale): Promise<AuthUser> {
+  const { data } = await apiClient.put<AuthUserDto>('/auth/me/locale', {
+    preferredLocale: locale,
+  });
   return mapAuthUser(data);
 }
 
@@ -65,6 +75,7 @@ export interface AuthContextValue {
   retryBootstrap: () => void;
   signInWithSession: (session: AuthSession) => void;
   refreshUser: () => Promise<AuthUser>;
+  updatePreferredLocale: (locale: AppLocale) => Promise<AuthUser>;
   signOut: () => void;
 }
 
@@ -91,6 +102,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const activeBootstrapControllerRef = useRef<AbortController | null>(null);
   const statusRef = useRef<AuthStatus>(status);
   const validatedTokenRef = useRef<string | null>(null);
+  // Only the latest language save may update the user, so a slow earlier save never wins.
+  const localeSaveRef = useRef(0);
 
   const updateAuthStatus = useCallback((next: AuthStatus) => {
     statusRef.current = next;
@@ -232,6 +245,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return freshUser;
   }, [updateAuthStatus]);
 
+  const updatePreferredLocale = useCallback(async (locale: AppLocale): Promise<AuthUser> => {
+    const version = sessionVersionRef.current;
+    const save = ++localeSaveRef.current;
+    const updatedUser = await putPreferredLocale(locale);
+    if (sessionVersionRef.current === version && localeSaveRef.current === save) {
+      setCachedUser(updatedUser);
+      setUser(updatedUser);
+    }
+    return updatedUser;
+  }, []);
+
   const signOut = useCallback(() => {
     tryDisableGoogleAutoSelect();
     clearSessionState();
@@ -251,6 +275,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         retryBootstrap,
         signInWithSession,
         refreshUser,
+        updatePreferredLocale,
         signOut,
       }}
     >

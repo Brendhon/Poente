@@ -14,6 +14,7 @@ describe('auth-session', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: 'https://lh3.googleusercontent.com/a/example',
+      preferredLocale: null,
     };
 
     saveAuthSession('session-jwt', user);
@@ -30,6 +31,39 @@ describe('auth-session', () => {
     expect(getCachedUser()).toBeNull();
   });
 
+  it('reads a user cached before the language field existed as having no preference', () => {
+    const legacy = { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null };
+    window.localStorage.setItem(localStorageKeys.user, JSON.stringify(legacy));
+    expect(getCachedUser()).toEqual({ ...legacy, preferredLocale: null });
+
+    window.localStorage.setItem(
+      localStorageKeys.user,
+      JSON.stringify({ ...legacy, preferredLocale: 'en' }),
+    );
+    expect(getCachedUser()?.preferredLocale).toBe('en');
+
+    window.localStorage.setItem(
+      localStorageKeys.user,
+      JSON.stringify({ ...legacy, preferredLocale: 'es' }),
+    );
+    expect(getCachedUser()).toEqual({ ...legacy, preferredLocale: null });
+  });
+
+  it('keeps the device language on sign-out', () => {
+    window.localStorage.setItem(localStorageKeys.locale, 'en');
+    saveAuthSession('session-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+      preferredLocale: 'en',
+    });
+
+    clearAuthSession();
+
+    expect(window.localStorage.getItem(localStorageKeys.locale)).toBe('en');
+  });
+
   it('clears only user-scoped session keys and preserves unrelated preferences', () => {
     window.localStorage.setItem('poente:theme', 'dark');
     saveAuthSession('session-jwt', {
@@ -37,6 +71,7 @@ describe('auth-session', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     clearAuthSession();

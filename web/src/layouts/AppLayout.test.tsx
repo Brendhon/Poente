@@ -74,6 +74,7 @@ describe('AppLayout', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -92,6 +93,7 @@ describe('AppLayout', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -154,6 +156,7 @@ describe('AppLayout', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: 'https://lh3.googleusercontent.com/a/avatar',
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -172,6 +175,7 @@ describe('AppLayout', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: 'https://lh3.googleusercontent.com/a/avatar',
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -206,6 +210,7 @@ describe('AppLayout', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -224,6 +229,7 @@ describe('AppLayout', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -245,6 +251,7 @@ describe('AppLayout', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -257,6 +264,7 @@ describe('AppLayout', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',

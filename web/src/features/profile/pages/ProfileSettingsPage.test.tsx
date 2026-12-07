@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignInPage } from '@/features/auth';
 import { apiClient } from '@/shared/api/http-client';
 import * as runtimeConfig from '@/shared/environment/runtime-config';
+import { applyLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   AuthProvider,
@@ -18,6 +19,7 @@ import {
   saveAuthSession,
   setAccessToken,
 } from '@/shared/session';
+import { localStorageKeys } from '@/shared/storage/keys';
 import type { UserProfile } from '../api/profile-api';
 import { ProfileSettingsPage } from './ProfileSettingsPage';
 
@@ -48,6 +50,7 @@ function setupAuthSession() {
     email: 'ana@example.com',
     name: 'Ana Silva',
     pictureUrl: null,
+    preferredLocale: null,
   });
 }
 
@@ -115,6 +118,7 @@ async function setupAccountDeletion({
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         });
       case '/profile':
         if (unavailableProfile) throw new AxiosError('Network Error', 'ERR_NETWORK', config);
@@ -141,7 +145,37 @@ async function setupAccountDeletion({
   return { deletion, initialize, ...renderProfileSettings(true) };
 }
 
+function setupLanguageSettings(failSave = false) {
+  setupAuthSession();
+  const saves: unknown[] = [];
+  apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    const response = (data: unknown, status = 200) => ({
+      data,
+      status,
+      statusText: String(status),
+      headers: new AxiosHeaders(),
+      config,
+    });
+    const account = { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null };
+    if (config.url === '/auth/me') return response({ ...account, preferredLocale: 'pt-BR' });
+    if (config.url === '/profile') return response(EXISTING_PROFILE);
+    if (config.method === 'put' && config.url === '/auth/me/locale') {
+      const body = JSON.parse(config.data as string) as { preferredLocale: string };
+      saves.push(body);
+      if (failSave) {
+        failSave = false;
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
+      return response({ ...account, preferredLocale: body.preferredLocale });
+    }
+    throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+  };
+  const rendered = renderProfileSettings(true);
+  return { saves, ...rendered };
+}
+
 beforeEach(() => {
+  applyLocale('pt-BR');
   vi.stubGlobal(
     'Request',
     class extends OriginalRequest {
@@ -383,6 +417,43 @@ describe('ProfileSettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor');
     });
+  });
+
+  it('switches the language at once and saves it on the account', async () => {
+    const user = userEvent.setup();
+    const { saves, router } = setupLanguageSettings();
+
+    await user.click(await screen.findByRole('button', { name: 'Idioma' }));
+    expect(router.state.location.hash).toBe('#language');
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português (Brasil)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Language changed to English.');
+    expect(saves).toEqual([{ preferredLocale: 'en' }]);
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(localStorageKeys.locale)).toBe('en');
+    expect(getCachedUser()?.preferredLocale).toBe('en');
+    expect(router.state.location.pathname).toBe(ROUTES.profile);
+  });
+
+  it('keeps the new language and offers a retry when saving it fails', async () => {
+    const user = userEvent.setup();
+    const { saves } = setupLanguageSettings(true);
+
+    await user.click(await screen.findByRole('button', { name: 'Idioma' }));
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português (Brasil)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't save the language to your account.",
+    );
+    expect(document.documentElement.lang).toBe('en');
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Language changed to English.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(saves).toEqual([{ preferredLocale: 'en' }, { preferredLocale: 'en' }]);
   });
 
   it('shows affected data and keeps the account on cancellation before or after Google', async () => {
