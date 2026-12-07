@@ -238,7 +238,7 @@ describe('AtlasPage', () => {
     return screen.findByRole('dialog', { name: 'Detalhes da conversa' });
   }
 
-  it('shows models by role, tokens, estimated cost, latency and friendly failures', async () => {
+  it('shows usage summary with models by role, tokens, replies and average latency, hiding unavailable cost', async () => {
     mockApi((call) => {
       if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
       if (call.url === '/assistant/conversations/c1/usage') return [200, USAGE];
@@ -247,23 +247,57 @@ describe('AtlasPage', () => {
     renderPage();
 
     const dialog = await openDetails();
-    expect(await within(dialog).findByText('Modelo de planejamento')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Planejamento')).toBeInTheDocument();
     expect(within(dialog).getByText('gemini-lite')).toBeInTheDocument();
-    expect(within(dialog).getByText('Modelo de resposta')).toBeInTheDocument();
+    expect(within(dialog).getByText('Resposta')).toBeInTheDocument();
     expect(within(dialog).getByText('gemini-flash')).toBeInTheDocument();
     expect(within(dialog).getByText('1.500')).toBeInTheDocument();
-    expect(within(dialog).getByText('Custo estimado')).toBeInTheDocument();
-    expect(within(dialog).getAllByText(/Estimativa indisponível/)).toHaveLength(3);
-    expect(within(dialog).getByText(/3,2 s/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/2,2 s/)).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('A resposta foi interrompida. Tente de novo.'),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText('1.200')).toBeInTheDocument();
+    expect(within(dialog).getByText('300')).toBeInTheDocument();
+    expect(within(dialog).getByText('Respostas')).toBeInTheDocument();
+    expect(within(dialog).getByText('2')).toBeInTheDocument();
+    expect(within(dialog).getByText('Tempo médio')).toBeInTheDocument();
+    expect(within(dialog).getByText('2,7 s')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Custo estimado')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Estimativa indisponível/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/tarifas de referência/)).not.toBeInTheDocument();
+    expect(within(dialog).queryAllByRole('listitem')).toHaveLength(0);
     expect(dialog).not.toHaveTextContent(/TRUNCATED|PLAN|REPLY|CLASSIFY/);
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Opções da conversa' })).toHaveFocus();
+  });
+
+  it('shows estimated cost, web searches and reasoning tokens when present', async () => {
+    mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url === '/assistant/conversations/c1/usage') {
+        return [
+          200,
+          {
+            ...USAGE,
+            totals: {
+              ...USAGE.totals,
+              reasoningTokens: 200,
+              searches: 4,
+              estimatedCostUsd: 0.0123,
+            },
+          },
+        ];
+      }
+      return [200, history([turn({ id: 1 })])];
+    });
+    renderPage();
+
+    const dialog = await openDetails();
+    expect(await within(dialog).findByText('Custo estimado')).toBeInTheDocument();
+    expect(within(dialog).getByText('US$ 0,0123')).toBeInTheDocument();
+    expect(within(dialog).getByText(/tarifas de referência/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Pesquisas na web')).toBeInTheDocument();
+    expect(within(dialog).getByText('4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Raciocínio')).toBeInTheDocument();
+    expect(within(dialog).getByText('200')).toBeInTheDocument();
   });
 
   it('shows the empty and error states and retries the details', async () => {
@@ -300,7 +334,10 @@ describe('AtlasPage', () => {
   });
 
   it('reads the details again after a new reply', async () => {
-    let usage = { totals: USAGE.totals, turns: [USAGE.turns[1]] };
+    let usage = {
+      totals: { ...USAGE.totals, inputTokens: 700, outputTokens: 200 },
+      turns: [USAGE.turns[1]],
+    };
     const calls = mockApi((call) => {
       if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
       if (call.url === '/assistant/conversations/c1/usage') return [200, usage];
@@ -318,7 +355,7 @@ describe('AtlasPage', () => {
     renderPage();
 
     let dialog = await openDetails();
-    expect(await within(dialog).findAllByRole('listitem')).toHaveLength(1);
+    expect(await within(dialog).findByText('900')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -326,7 +363,7 @@ describe('AtlasPage', () => {
     await userEvent.type(screen.getByRole('textbox'), 'E agora?{Enter}');
     expect(await screen.findByText('Feito.')).toBeInTheDocument();
     dialog = await openDetails();
-    await waitFor(() => expect(within(dialog).getAllByRole('listitem')).toHaveLength(2));
+    expect(await within(dialog).findByText('1.500')).toBeInTheDocument();
     expect(calls.filter((call) => call.url.endsWith('/usage'))).toHaveLength(2);
   });
 

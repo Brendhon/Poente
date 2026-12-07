@@ -5,8 +5,7 @@ import {
   formatLatency,
   formatTokens,
   modelsByRole,
-  turnLabel,
-  turnNotice,
+  summarizeTurns,
 } from './usage-view';
 
 function op(operation: OperationUsage['operation'], model: string): OperationUsage {
@@ -23,13 +22,17 @@ function op(operation: OperationUsage['operation'], model: string): OperationUsa
   };
 }
 
-function usageTurn(operations: OperationUsage[], messageId: number | null = 1): TurnUsage {
+function usageTurn(
+  operations: OperationUsage[],
+  messageId: number | null = 1,
+  options: { status?: TurnUsage['status']; latencyMs?: number } = {},
+): TurnUsage {
   return {
     messageId,
-    status: messageId === null ? null : 'completed',
+    status: messageId === null ? null : (options.status ?? 'completed'),
     createdAt: '2026-11-29T14:32:00Z',
     failure: null,
-    latencyMs: 1,
+    latencyMs: options.latencyMs ?? 1,
     estimatedCostUsd: null,
     operations,
   };
@@ -49,63 +52,38 @@ describe('usage-view', () => {
     });
   });
 
-  it('explains a failed turn by its last failed call, in plain language', () => {
-    const failedOp = (
-      operation: OperationUsage['operation'],
-      failure: OperationUsage['failure'],
-    ): OperationUsage => ({ ...op(operation, 'm'), failure });
-    const failed = (operations: OperationUsage[]): Pick<TurnUsage, 'status' | 'operations'> => ({
-      status: 'failed',
-      operations,
+  it('summarizes replies, manual compactions and average latency ignoring pending turns', () => {
+    const turns = [
+      usageTurn([op('REPLY', 'flash')], 3, { status: 'pending', latencyMs: 500 }),
+      usageTurn([op('REPLY', 'flash')], 2, { status: 'failed', latencyMs: 2200 }),
+      usageTurn([op('COMPACT', 'lite')], null, { latencyMs: 800 }),
+      usageTurn([op('REPLY', 'flash')], 1, { status: 'completed', latencyMs: 3240 }),
+    ];
+    expect(summarizeTurns(turns)).toEqual({
+      replyCount: 3,
+      compactionCount: 1,
+      averageLatencyMs: 2720,
     });
-    expect(
-      turnNotice(failed([failedOp('SEARCH', 'TIMEOUT'), failedOp('REPLY', 'TRUNCATED')])),
-    ).toEqual({ text: 'A resposta foi interrompida. Tente de novo.', tone: 'failure' });
-    expect(turnNotice(failed([failedOp('REPLY', 'TIMEOUT')]))?.text).toMatch(/demorou demais/);
-    expect(turnNotice(failed([failedOp('PLAN', 'PROVIDER')]))?.text).toMatch(/indisponível/);
-    expect(turnNotice(failed([op('REPLY', 'm')]))?.text).toBe(
-      'O Atlas não respondeu esta mensagem.',
-    );
   });
 
-  it('notes a completed turn that absorbed a failed step, and stays silent otherwise', () => {
-    const completed = (
-      failure: OperationUsage['failure'],
-      operation: OperationUsage['operation'],
-    ) =>
-      turnNotice({
-        status: 'completed',
-        operations: [{ ...op(operation, 'm'), failure }, op('REPLY', 'm')],
-      });
-    expect(completed('INVALID_PLAN', 'PLAN')).toEqual({
-      text: 'O Atlas não conseguiu concluir uma ação desta resposta.',
-      tone: 'note',
+  it('returns null average latency when there are no finished replies', () => {
+    const turns = [
+      usageTurn([op('REPLY', 'flash')], 1, { status: 'pending', latencyMs: 500 }),
+      usageTurn([op('COMPACT', 'lite')], null, { latencyMs: 800 }),
+    ];
+    expect(summarizeTurns(turns)).toEqual({
+      replyCount: 1,
+      compactionCount: 1,
+      averageLatencyMs: null,
     });
-    expect(completed('PROVIDER', 'SEARCH')).toEqual({
-      text: 'A busca na web não respondeu; o Atlas seguiu sem ela.',
-      tone: 'note',
-    });
-    expect(completed(null, 'PLAN')).toBeNull();
-    expect(turnNotice({ status: 'pending', operations: [] })).toBeNull();
-    expect(
-      turnNotice({ status: null, operations: [{ ...op('COMPACT', 'm'), failure: 'TIMEOUT' }] }),
-    ).toEqual({ text: 'A compactação não foi concluída.', tone: 'failure' });
   });
 
   it('formats tokens, latency and the estimated cost', () => {
     expect(formatTokens(12345)).toBe('12.345');
     expect(formatLatency(850)).toBe('850 ms');
     expect(formatLatency(3240)).toBe('3,2 s');
-    expect(formatCostUsd(null)).toBe('Estimativa indisponível');
     expect(formatCostUsd(0.0123)).toBe('US$\u00a00,0123');
     expect(formatCostUsd(1.5)).toBe('US$\u00a01,50');
     expect(formatCostUsd(0.00001)).toBe('menos de US$\u00a00,0001');
-  });
-
-  it('labels replies and manual compactions', () => {
-    expect(turnLabel({ messageId: 3, createdAt: '2026-11-29T14:32:00Z' })).toMatch(/^Resposta · /);
-    expect(turnLabel({ messageId: null, createdAt: '2026-11-29T14:32:00Z' })).toMatch(
-      /^Compactação manual · /,
-    );
   });
 });

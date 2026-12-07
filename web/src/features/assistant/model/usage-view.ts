@@ -1,4 +1,4 @@
-import type { TurnUsage, UsageFailure, UsageOperation, UsageTotals } from './atlas-types';
+import type { TurnUsage, UsageOperation, UsageTotals } from './atlas-types';
 
 export type ModelRole = 'planning' | 'reply' | 'compaction';
 
@@ -29,38 +29,34 @@ export function modelsByRole(turns: TurnUsage[]): Record<ModelRole, string[]> {
   };
 }
 
-const FAILURE_COPY: Record<UsageFailure, string> = {
-  TRUNCATED: 'A resposta foi interrompida. Tente de novo.',
-  TIMEOUT: 'O Atlas demorou demais para responder. Tente de novo.',
-  PROVIDER: 'O serviço de IA ficou indisponível neste momento.',
-  INVALID_PLAN: 'O Atlas não conseguiu concluir uma ação desta resposta.',
-};
-
-export interface TurnNotice {
-  text: string;
-  /** `failure` when the reply did not come; `note` when it came despite a failed step. */
-  tone: 'failure' | 'note';
+export interface TurnSummary {
+  replyCount: number;
+  compactionCount: number;
+  averageLatencyMs: number | null;
 }
 
-/**
- * Plain-language notice for a turn, or null when every call went through. A failed turn is
- * explained by its last failed call, since an earlier search can fail and be absorbed.
- */
-export function turnNotice(turn: Pick<TurnUsage, 'status' | 'operations'>): TurnNotice | null {
-  const failed = turn.operations.filter((operation) => operation.failure);
-  if (turn.status === 'failed') {
-    const last = failed.at(-1)?.failure;
-    return {
-      text: last ? FAILURE_COPY[last] : 'O Atlas não respondeu esta mensagem.',
-      tone: 'failure',
-    };
+/** Counts replies and manual compactions, averaging latency across finished replies only. */
+export function summarizeTurns(turns: TurnUsage[]): TurnSummary {
+  let replyCount = 0;
+  let compactionCount = 0;
+  let finishedCount = 0;
+  let finishedLatencyMs = 0;
+  for (const turn of turns) {
+    if (turn.messageId === null) {
+      compactionCount += 1;
+      continue;
+    }
+    replyCount += 1;
+    if (turn.status !== 'pending') {
+      finishedCount += 1;
+      finishedLatencyMs += turn.latencyMs;
+    }
   }
-  if (turn.status === 'pending' || failed.length === 0) return null;
-  if (failed.some((operation) => operation.failure === 'INVALID_PLAN')) {
-    return { text: FAILURE_COPY.INVALID_PLAN, tone: 'note' };
-  }
-  if (turn.status === null) return { text: 'A compactação não foi concluída.', tone: 'failure' };
-  return { text: 'A busca na web não respondeu; o Atlas seguiu sem ela.', tone: 'note' };
+  return {
+    replyCount,
+    compactionCount,
+    averageLatencyMs: finishedCount > 0 ? Math.round(finishedLatencyMs / finishedCount) : null,
+  };
 }
 
 export function totalTokens(totals: UsageTotals): number {
@@ -83,21 +79,8 @@ const usd = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 4,
 });
 
-/** An estimate, never an invoice; null means some call had no configured rate. */
-export function formatCostUsd(value: number | null): string {
-  if (value === null) return 'Estimativa indisponível';
+/** Formats an estimated USD cost; callers omit cost UI when the estimate is null. */
+export function formatCostUsd(value: number): string {
   if (value > 0 && value < 0.0001) return `menos de ${usd.format(0.0001)}`;
   return usd.format(value);
-}
-
-const when = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-export function turnLabel(turn: Pick<TurnUsage, 'messageId' | 'createdAt'>): string {
-  const time = when.format(new Date(turn.createdAt));
-  return turn.messageId === null ? `Compactação manual · ${time}` : `Resposta · ${time}`;
 }
