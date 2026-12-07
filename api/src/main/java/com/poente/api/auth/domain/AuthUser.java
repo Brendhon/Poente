@@ -1,5 +1,6 @@
 package com.poente.api.auth.domain;
 
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -11,6 +12,7 @@ public record AuthUser(
         String email,
         String name,
         String pictureUrl,
+        SupportedLocale preferredLocale,
         Instant createdAt,
         Instant updatedAt) {
 

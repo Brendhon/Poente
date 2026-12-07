@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,13 +80,20 @@ class AuthIntegrationTest {
         JsonNode body = objectMapper.readTree(signInResult.getResponse().getContentAsString());
         String accessToken = body.get("accessToken").asString();
         String userId = body.get("user").get("id").asString();
+        assertThat(body.get("user").has("preferredLocale")).isTrue();
+        assertThat(body.get("user").get("preferredLocale").isNull()).isTrue();
 
-        mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+        MvcResult meResult = mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId))
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.name").value("Ana Viajante"))
-                .andExpect(jsonPath("$.pictureUrl").value("https://example.com/ana.png"));
+                .andExpect(jsonPath("$.pictureUrl").value("https://example.com/ana.png"))
+                .andReturn();
+
+        JsonNode meBody = objectMapper.readTree(meResult.getResponse().getContentAsString());
+        assertThat(meBody.has("preferredLocale")).isTrue();
+        assertThat(meBody.get("preferredLocale").isNull()).isTrue();
     }
 
     @Test
@@ -213,6 +221,7 @@ class AuthIntegrationTest {
                 "ghost-" + UUID.randomUUID() + "@example.com",
                 "Ghost User",
                 null,
+                null,
                 Instant.now(),
                 Instant.now());
 
@@ -260,10 +269,208 @@ class AuthIntegrationTest {
 
         JsonNode doc = objectMapper.readTree(result.getResponse().getContentAsString());
         JsonNode meGet = doc.path("paths").path("/auth/me").path("get");
+        JsonNode meLocalePut = doc.path("paths").path("/auth/me/locale").path("put");
         JsonNode googlePost = doc.path("paths").path("/auth/google").path("post");
 
         assertThat(meGet.path("security").isArray()).isTrue();
         assertThat(meGet.path("security").get(0).has("bearerAuth")).isTrue();
+        assertThat(meLocalePut.path("security").isArray()).isTrue();
+        assertThat(meLocalePut.path("security").get(0).has("bearerAuth")).isTrue();
         assertThat(googlePost.has("security")).isFalse();
+    }
+
+    @Test
+    void updatePreferredLocalePersistsIsIdempotentAndSurvivesGoogleReLogin() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String googleSub = "google-sub-locale-" + suffix;
+        String email = "locale-" + suffix + "@example.com";
+        String firstToken = "locale-google-1-" + suffix;
+        String secondToken = "locale-google-2-" + suffix;
+
+        when(googleIdTokenVerifier.verify(firstToken))
+                .thenReturn(new GoogleIdentity(googleSub, email, "Ana Locale", null));
+        when(googleIdTokenVerifier.verify(secondToken))
+                .thenReturn(new GoogleIdentity(googleSub, email, "Ana Locale", null));
+
+        MvcResult signInResult = mockMvc.perform(post("/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new GoogleSignInRequest(firstToken))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode signInBody = objectMapper.readTree(signInResult.getResponse().getContentAsString());
+        String accessToken = signInBody.get("accessToken").asString();
+        String userId = signInBody.get("user").get("id").asString();
+
+        MvcResult firstPut = mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdatePreferredLocaleRequest("en"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId))
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.name").value("Ana Locale"))
+                .andExpect(jsonPath("$.preferredLocale").value("en"))
+                .andReturn();
+
+        MvcResult secondPut = mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdatePreferredLocaleRequest("en"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(secondPut.getResponse().getContentAsString())
+                .isEqualTo(firstPut.getResponse().getContentAsString());
+
+        mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("en"));
+
+        mockMvc.perform(post("/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new GoogleSignInRequest(secondToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.id").value(userId))
+                .andExpect(jsonPath("$.user.preferredLocale").value("en"));
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdatePreferredLocaleRequest("pt-BR"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("pt-BR"));
+    }
+
+    @Test
+    void updatePreferredLocaleRejectsInvalidPayloadsWith400AndUnauthenticatedWith401() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String googleToken = "locale-validation-" + suffix;
+        when(googleIdTokenVerifier.verify(googleToken))
+                .thenReturn(new GoogleIdentity(
+                        "google-sub-val-" + suffix, "val-" + suffix + "@example.com", "Ana Val", null));
+
+        MvcResult signInResult = mockMvc.perform(post("/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new GoogleSignInRequest(googleToken))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String accessToken = objectMapper
+                .readTree(signInResult.getResponse().getContentAsString())
+                .get("accessToken")
+                .asString();
+
+        for (String body : new String[] {
+            "{\"preferredLocale\":\"fr-FR\"}",
+            "{\"preferredLocale\":\"pt\"}",
+            "{\"preferredLocale\":\"\"}",
+            "{\"preferredLocale\":null}",
+            "{}"
+        }) {
+            mockMvc.perform(put("/auth/me/locale")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredLocale\":\"en\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer malformed.jwt.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredLocale\":\"en\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        AuthUser phantomUser = new AuthUser(
+                UUID.randomUUID(),
+                "ghost-locale-sub-" + UUID.randomUUID(),
+                "ghost-locale-" + UUID.randomUUID() + "@example.com",
+                "Ghost Locale",
+                null,
+                null,
+                Instant.now(),
+                Instant.now());
+        String phantomToken = sessionTokenService.issue(phantomUser).accessToken();
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + phantomToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredLocale\":\"en\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void updatePreferredLocaleIsIsolatedBetweenUsers() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String tokenA = "locale-user-a-" + suffix;
+        String tokenB = "locale-user-b-" + suffix;
+        when(googleIdTokenVerifier.verify(tokenA))
+                .thenReturn(new GoogleIdentity("sub-a-" + suffix, "a-" + suffix + "@example.com", "User A", null));
+        when(googleIdTokenVerifier.verify(tokenB))
+                .thenReturn(new GoogleIdentity("sub-b-" + suffix, "b-" + suffix + "@example.com", "User B", null));
+
+        String jwtA = objectMapper
+                .readTree(mockMvc.perform(post("/auth/google")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(new GoogleSignInRequest(tokenA))))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("accessToken")
+                .asString();
+        String jwtB = objectMapper
+                .readTree(mockMvc.perform(post("/auth/google")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(new GoogleSignInRequest(tokenB))))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .get("accessToken")
+                .asString();
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredLocale\":\"en\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("en"));
+
+        MvcResult userBMe = mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtB))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode userBNode = objectMapper.readTree(userBMe.getResponse().getContentAsString());
+        assertThat(userBNode.has("preferredLocale")).isTrue();
+        assertThat(userBNode.get("preferredLocale").isNull()).isTrue();
+
+        mockMvc.perform(put("/auth/me/locale")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"preferredLocale\":\"pt-BR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("pt-BR"));
+
+        mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("en"));
+        mockMvc.perform(get("/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferredLocale").value("pt-BR"));
     }
 }

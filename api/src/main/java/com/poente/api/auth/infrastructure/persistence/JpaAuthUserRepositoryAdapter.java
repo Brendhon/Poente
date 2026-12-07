@@ -3,6 +3,7 @@ package com.poente.api.auth.infrastructure.persistence;
 import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.GoogleIdentity;
 import com.poente.api.auth.domain.port.AuthUserRepository;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -39,6 +40,14 @@ public class JpaAuthUserRepositoryAdapter implements AuthUserRepository {
     @Transactional(readOnly = true)
     public Optional<AuthUser> findById(UUID userId) {
         return jpaRepository.findById(userId).map(AuthUserEntity::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public Optional<AuthUser> updatePreferredLocale(UUID userId, SupportedLocale preferredLocale) {
+        return jpaRepository
+                .updatePreferredLocale(userId, preferredLocale.code(), Instant.now(clock))
+                .map(AuthUserEntity::toDomain);
     }
 
     @Override

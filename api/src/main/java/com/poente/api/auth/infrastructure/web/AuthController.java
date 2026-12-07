@@ -4,6 +4,7 @@ import com.poente.api.auth.application.AuthSessionResult;
 import com.poente.api.auth.application.DeleteAccountUseCase;
 import com.poente.api.auth.application.GetCurrentUserUseCase;
 import com.poente.api.auth.application.SignInWithGoogleUseCase;
+import com.poente.api.auth.application.UpdatePreferredLocaleUseCase;
 import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.AuthUserNotFoundException;
 import com.poente.api.shared.security.AuthPrincipal;
@@ -16,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -28,14 +30,17 @@ public class AuthController {
 
     private final SignInWithGoogleUseCase signInWithGoogleUseCase;
     private final GetCurrentUserUseCase getCurrentUserUseCase;
+    private final UpdatePreferredLocaleUseCase updatePreferredLocaleUseCase;
     private final DeleteAccountUseCase deleteAccountUseCase;
 
     public AuthController(
             SignInWithGoogleUseCase signInWithGoogleUseCase,
             GetCurrentUserUseCase getCurrentUserUseCase,
+            UpdatePreferredLocaleUseCase updatePreferredLocaleUseCase,
             DeleteAccountUseCase deleteAccountUseCase) {
         this.signInWithGoogleUseCase = signInWithGoogleUseCase;
         this.getCurrentUserUseCase = getCurrentUserUseCase;
+        this.updatePreferredLocaleUseCase = updatePreferredLocaleUseCase;
         this.deleteAccountUseCase = deleteAccountUseCase;
     }
 
@@ -54,6 +59,18 @@ public class AuthController {
         }
         AuthUser user = getCurrentUserUseCase.execute(principal);
         return AuthUserResponse.from(user);
+    }
+
+    @PutMapping("/me/locale")
+    @Operation(summary = "Update the preferred language of the currently authenticated user")
+    public AuthUserResponse updatePreferredLocale(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody UpdatePreferredLocaleRequest request) {
+        if (principal == null) {
+            throw new AuthUserNotFoundException(null);
+        }
+        AuthUser updated = updatePreferredLocaleUseCase.execute(principal, request.preferredLocale());
+        return AuthUserResponse.from(updated);
     }
 
     @PostMapping("/me/deletion/challenge")

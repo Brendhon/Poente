@@ -1,6 +1,7 @@
 package com.poente.api.auth.infrastructure.persistence;
 
 import com.poente.api.auth.domain.AuthUser;
+import com.poente.api.shared.i18n.SupportedLocale;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -28,6 +29,9 @@ public class AuthUserEntity {
     @Column(name = "picture_url", length = 2048)
     private String pictureUrl;
 
+    @Column(name = "preferred_locale", length = 5)
+    private String preferredLocale;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -37,7 +41,12 @@ public class AuthUserEntity {
     protected AuthUserEntity() {}
 
     public AuthUser toDomain() {
-        return new AuthUser(id, googleSub, email, name, pictureUrl, createdAt, updatedAt);
+        SupportedLocale resolvedLocale = preferredLocale == null
+                ? null
+                : SupportedLocale.fromCode(preferredLocale)
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Unsupported stored preferred_locale: " + preferredLocale));
+        return new AuthUser(id, googleSub, email, name, pictureUrl, resolvedLocale, createdAt, updatedAt);
     }
 
     public UUID getId() {
@@ -58,6 +67,10 @@ public class AuthUserEntity {
 
     public String getPictureUrl() {
         return pictureUrl;
+    }
+
+    public String getPreferredLocale() {
+        return preferredLocale;
     }
 
     public Instant getCreatedAt() {
