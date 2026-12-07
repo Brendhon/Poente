@@ -21,7 +21,7 @@ Operational entry point for AI sessions in **Poente** (personal travel planner m
 |---|---|
 | User conversation, plans, explanations, and walkthroughs | **pt-BR** |
 | All `README.md` files (`README.md`, `web/`, `api/`) and `docs/deploy.md` | **pt-BR** |
-| Initial UI copy and user-facing product text | **pt-BR** |
+| UI copy and user-facing product text | **pt-BR** source catalog with **en** translation (`web/src/shared/i18n/`) |
 | Code, identifiers, code comments, Javadoc/JSDoc | **English** |
 | `AGENTS.md`, `docs/**` (except `docs/deploy.md`), `.agents/**`, studies/proposals | **English** |
 | Git commit messages and PR descriptions | **English** |

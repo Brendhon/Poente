@@ -18,9 +18,10 @@ follows. Library, catalog, and contract choices live in
 
 The active interface language is the first match in:
 
-1. An explicit choice saved on this device (the language selector on the sign-in screen or in
+1. The account's `preferredLocale`, when signed in and set. At sign-in it replaces the device
+   choice below.
+2. An explicit choice saved on this device (the language selector on the sign-in screen or in
    Settings).
-2. The account's `preferredLocale` after sign-in.
 3. The browser's `navigator.languages`: any `en*` tag resolves to `en`.
 4. `pt-BR`.
 
