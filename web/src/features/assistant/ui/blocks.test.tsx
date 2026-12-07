@@ -147,6 +147,7 @@ describe('OptionsDeck', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
 
     expect(screen.getByText('Você escolheu 2 opções')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver outras opções' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar escolhas (2)' }));
     expect(onAnswer).toHaveBeenCalledWith({
       choice: { turnId: 9, ids: ['p1', 'p3'], labels: ['Café Lua', 'Cantina Mar'] },
@@ -193,15 +194,44 @@ describe('OptionsDeck', () => {
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
   });
 
-  it('offers to review when every option was discarded', async () => {
+  it('offers to review or request more options when every option was discarded', async () => {
     servePlaces({});
-    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+    const onAnswer = vi.fn();
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
     for (let i = 0; i < 3; i++)
       await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(screen.getByText(/Nenhuma opção escolhida/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver outras opções' })).toBeInTheDocument();
+
     await userEvent.click(screen.getByRole('button', { name: 'Rever' }));
     expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+
+    for (let i = 0; i < 3; i++)
+      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['more-options'], labels: ['Ver outras opções'] },
+    });
+  });
+
+  it('offers to request more options in single mode when every option was discarded', async () => {
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(
+      <OptionsDeck
+        block={{ ...block, mode: 'single' }}
+        turnId={12}
+        interactive
+        onAnswer={onAnswer}
+      />,
+    );
+    for (let i = 0; i < 3; i++)
+      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 12, ids: ['more-options'], labels: ['Ver outras opções'] },
+    });
   });
 
   function swipe(
