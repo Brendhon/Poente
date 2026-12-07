@@ -325,6 +325,11 @@ class EnrichActivityPlaceUseCaseTest {
         }
 
         @Override
+        public List<Activity> saveAll(List<Activity> activities) {
+            return activities.stream().map(this::save).toList();
+        }
+
+        @Override
         public Optional<Activity> findByIdAndTripId(UUID activityId, UUID tripId) {
             return Optional.ofNullable(storage.get(activityId))
                     .filter(activity -> activity.tripId().equals(tripId));

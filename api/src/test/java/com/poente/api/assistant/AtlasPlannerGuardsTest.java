@@ -14,6 +14,8 @@ import com.poente.api.assistant.domain.*;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.*;
 import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.Place;
+import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
@@ -563,7 +565,10 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Cervejaria Bohemia\"}}"),
                         step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Museu Imperial\"}}"),
                         step("{\"type\":\"options\",\"text\":\"Confira os três locais:\",\"mode\":\"multi\",\"ids\":[\"p1\",\"p2\",\"p3\"]}"));
-        replyWith().thenReturn("Explicação dos três locais.");
+        optionsReplyWith()
+                .thenReturn(
+                        new AiProvider.OptionsReply(
+                                "Explicação dos três locais.", List.of("Flores.", "Cerveja.", "História.")));
 
         var reply = reply(c, turn(c, "Me fale desses três e quero imagens"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Explicação dos três locais.");
@@ -630,5 +635,257 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var reply = reply(c, turn(c, "Quero fotos do Orquidário e restaurantes perto"), ignored -> {});
         assertThat(reply.text()).isEqualTo("Não consegui buscar fotos agora; veja no Google.");
         assertThat(reply.blocks()).isEmpty();
+    }
+
+    @Test
+    void deckPicksRequireCreateActivityProposalWithPlaceIdOrSingleQuestion() {
+        var c = store.create(owner.id(), null).id();
+        proposeTrip(c);
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("r1", "Tasca do Chico", "Lisboa"),
+                                new PlaceSearchResult("r2", "Taberna da Rua", "Lisboa")));
+        doReturn(simplePlace("r1", "Tasca do Chico"))
+                .when(placeDetails)
+                .execute(eq(principal()), eq(new PlaceDetailsQuery("r1", null)));
+        doReturn(simplePlace("r2", "Taberna da Rua"))
+                .when(placeDetails)
+                .execute(eq(principal()), eq(new PlaceDetailsQuery("r2", null)));
+
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Restaurantes\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"Escolha:\",\"mode\":\"multi\",\"ids\":[\"r1\",\"r2\"]}"));
+        optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Boas opções.", List.of("A.", "B.")));
+        var deckTurn = turn(c, "Onde comer?");
+        reply(c, deckTurn, ignored -> {});
+
+        // 1. Prose is rejected with unproposed_pick and recovers with a full proposal.
+        var pick = chat.travelerMessage(owner.id(), c, null, new AtlasChat.Choice(deckTurn.id(), List.of("r1", "r2")));
+        planAnyStage()
+                .thenReturn(textStep())
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("createActivity e o placeId exato");
+                            return step(
+                                    "{\"type\":\"proposal\",\"items\":["
+                                            + "{\"action\":\"createActivity\",\"args\":{\"title\":\"Tasca do Chico\",\"type\":\"FOOD\",\"startDate\":\"2027-03-10\",\"placeId\":\"r1\"}},"
+                                            + "{\"action\":\"createActivity\",\"args\":{\"title\":\"Taberna da Rua\",\"type\":\"FOOD\",\"startDate\":\"2027-03-11\",\"placeId\":\"r2\"}}"
+                                            + "]}");
+                        });
+        var pickTurn1 = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
+        var proposed1 =
+                chat.reply(principal(), c, pickTurn1, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        assertThat(proposed1.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("proposal");
+            assertThat(block.path("items")).hasSize(2);
+            assertThat(block.at("/items/0/preview/after/place/placeId").asString()).isEqualTo("r1");
+            assertThat(block.at("/items/1/preview/after/place/placeId").asString()).isEqualTo("r2");
+        });
+
+        // 2. Omitting one picked placeId is rejected with missing_picked_places and recovers on retry.
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"proposal\",\"items\":[{\"action\":\"createActivity\",\"args\":{\"title\":\"Tasca do Chico\",\"type\":\"FOOD\",\"startDate\":\"2027-03-10\",\"placeId\":\"r1\"}}]}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("cada local escolhido no deck");
+                            return step(
+                                    "{\"type\":\"proposal\",\"items\":["
+                                            + "{\"action\":\"createActivity\",\"args\":{\"title\":\"Tasca do Chico\",\"type\":\"FOOD\",\"startDate\":\"2027-03-10\",\"placeId\":\"r1\"}},"
+                                            + "{\"action\":\"createActivity\",\"args\":{\"title\":\"Taberna da Rua\",\"type\":\"FOOD\",\"startDate\":\"2027-03-11\",\"placeId\":\"r2\"}}"
+                                            + "]}");
+                        });
+        var pickTurn2 = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
+        var proposed2 =
+                chat.reply(principal(), c, pickTurn2, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        assertThat(proposed2.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("proposal");
+            assertThat(block.path("items")).hasSize(2);
+        });
+
+        // 3. A single clarifying question (with or without choices) is accepted when the day or time is missing.
+        var missingDayTurn = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
+        planAnyStage().thenReturn(questionStep("single", "Para qual dia e horário?", "10 de março", "11 de março"));
+        var asked =
+                chat.reply(principal(), c, missingDayTurn, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        assertThat(asked.blocks()).singleElement().satisfies(block -> assertThat(type(block)).isEqualTo("question"));
+    }
+
+    @Test
+    void moreOptionsValidatesTargetAndExcludesShownPlacesAcrossChain() throws Exception {
+        var c = store.create(owner.id(), null).id();
+        proposeTrip(c);
+        when(places.searchText(eq(principal()), any()))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("r1", "Tasca 1", "Lisboa"),
+                                new PlaceSearchResult("r2", "Tasca 2", "Lisboa")))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("r1", "Tasca 1", "Lisboa"),
+                                new PlaceSearchResult("r3", "Tasca 3", "Lisboa"),
+                                new PlaceSearchResult("r4", "Tasca 4", "Lisboa")))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("r1", "Tasca 1", "Lisboa"),
+                                new PlaceSearchResult("r3", "Tasca 3", "Lisboa"),
+                                new PlaceSearchResult("r4", "Tasca 4", "Lisboa")))
+                .thenReturn(
+                        List.of(
+                                new PlaceSearchResult("r1", "Tasca 1", "Lisboa"),
+                                new PlaceSearchResult("r3", "Tasca 3", "Lisboa")));
+
+        // Question turn rejects "more-options" with 400.
+        planAnyStage().thenReturn(questionStep("single", "Qual região?", "Centro", "Beira-mar"));
+        var questionTurn = turn(c, "Me ajude a escolher");
+        reply(c, questionTurn, ignored -> {});
+        var badQuestionChoice =
+                request("/" + c + "/messages")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        "{\"clientMessageId\":\""
+                                                + UUID.randomUUID()
+                                                + "\",\"choice\":{\"turnId\":"
+                                                + questionTurn.id()
+                                                + ",\"ids\":[\"more-options\"]}}"))
+                        .build();
+        assertThat(client.send(badQuestionChoice, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(400);
+
+        // Round 1 options turn: [r1, r2].
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Restaurantes\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"Veja opções:\",\"mode\":\"multi\",\"ids\":[\"r1\",\"r2\"]}"));
+        optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Primeira leva.", List.of("N1.", "N2.")));
+        var round1Turn = turn(c, "Onde comer?");
+        reply(c, round1Turn, ignored -> {});
+
+        // Mixing more-options with a placeId returns 400; another user's turn returns 404.
+        var mixedChoice =
+                request("/" + c + "/messages")
+                        .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                        "{\"clientMessageId\":\""
+                                                + UUID.randomUUID()
+                                                + "\",\"choice\":{\"turnId\":"
+                                                + round1Turn.id()
+                                                + ",\"ids\":[\"more-options\",\"r1\"]}}"))
+                        .build();
+        assertThat(client.send(mixedChoice, HttpResponse.BodyHandlers.ofString()).statusCode())
+                .isEqualTo(400);
+        var foreignUser = user();
+        assertThatThrownBy(
+                        () ->
+                                chat.travelerMessage(
+                                        foreignUser.id(),
+                                        c,
+                                        null,
+                                        new AtlasChat.Choice(round1Turn.id(), List.of(AtlasChat.MORE_OPTIONS_ID))))
+                .isInstanceOf(ConversationFailure.class);
+
+        // Round 2a more-options: rejects prose without search, filters out r1 before model, accepts [r3, r4].
+        var more1 =
+                chat.travelerMessage(
+                        owner.id(), c, null, new AtlasChat.Choice(round1Turn.id(), List.of(AtlasChat.MORE_OPTIONS_ID)));
+        assertThat(more1.optionsChoice().moreOptions()).isTrue();
+        planAnyStage()
+                .thenReturn(textStep())
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("nova busca com placesText");
+                            return step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Bistrôs\"}}");
+                        })
+                .thenAnswer(
+                        call -> {
+                            String seen = lastMessage(call);
+                            assertThat(seen).doesNotContain("r1").contains("r3", "r4");
+                            return step("{\"type\":\"options\",\"text\":\"Mais opções:\",\"mode\":\"multi\",\"ids\":[\"r3\",\"r4\"]}");
+                        });
+        optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Segunda leva.", List.of("N3.", "N4.")));
+        var round2aTurn = store.reserve(owner.id(), c, UUID.randomUUID(), more1.text()).turn();
+        var round2aReply =
+                chat.reply(principal(), c, round2aTurn, null, null, ignored -> {}, AtlasProgress.NONE, null, more1.optionsChoice());
+        assertThat(round2aReply.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("options");
+            assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
+                    .containsExactly("r3", "r4");
+        });
+
+        // Round 2b more-options on round1: rejects excluded r1 in options, then accepts [r3, r4].
+        planAnyStage()
+                .thenReturn(
+                        step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Tabernas\"}}"),
+                        step("{\"type\":\"options\",\"text\":\"Mais opções:\",\"mode\":\"multi\",\"ids\":[\"r1\",\"r3\"]}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("placeIds exatos");
+                            return step("{\"type\":\"options\",\"text\":\"Mais opções:\",\"mode\":\"multi\",\"ids\":[\"r3\",\"r4\"]}");
+                        });
+        optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Segunda leva.", List.of("N3.", "N4.")));
+        var round2Turn = store.reserve(owner.id(), c, UUID.randomUUID(), more1.text()).turn();
+        var round2Reply =
+                chat.reply(principal(), c, round2Turn, null, null, ignored -> {}, AtlasProgress.NONE, null, more1.optionsChoice());
+        assertThat(round2Reply.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("options");
+            assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
+                    .containsExactly("r3", "r4");
+        });
+
+        // Round 3 chained more-options: excludes both round 1 (r1, r2) and round 2 (r3, r4), leaving [] -> text allowed.
+        var more2 =
+                chat.travelerMessage(
+                        owner.id(), c, null, new AtlasChat.Choice(round2Turn.id(), List.of(AtlasChat.MORE_OPTIONS_ID)));
+        planAnyStage()
+                .thenReturn(step("{\"type\":\"read\",\"action\":\"placesText\",\"args\":{\"textQuery\":\"Cafés\"}}"))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).endsWith(": []");
+                            return textStep();
+                        });
+        replyWith().thenReturn("Não encontrei outros restaurantes diferentes por perto.");
+        var round3Turn = store.reserve(owner.id(), c, UUID.randomUUID(), more2.text()).turn();
+        var round3Reply =
+                chat.reply(principal(), c, round3Turn, null, null, ignored -> {}, AtlasProgress.NONE, null, more2.optionsChoice());
+        assertThat(round3Reply.blocks()).isEmpty();
+        assertThat(round3Reply.text()).contains("Não encontrei");
+    }
+
+    @Test
+    void plannerRecoversFromTripDatesConflictWithDedicatedCorrectionAndShiftActivities() {
+        var c = store.create(owner.id(), null).id();
+        UUID tripId = proposeTrip(c);
+        activity(tripId, "Museu", java.time.LocalDate.of(2027, 3, 10));
+        activity(tripId, "Praia", java.time.LocalDate.of(2027, 3, 12));
+
+        planAnyStage()
+                .thenReturn(
+                        step(
+                                """
+                                {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-05","endDate":"2027-03-07"}}]}
+                                """))
+                .thenAnswer(
+                        call -> {
+                            assertThat(lastMessage(call)).contains("2 atividade(s)", "shiftActivities");
+                            return step(
+                                    """
+                                    {"type":"proposal","items":[{"action":"updateTrip","args":{"startDate":"2027-03-05","endDate":"2027-03-07","shiftActivities":true}}]}
+                                    """);
+                        });
+
+        var result = reply(c, turn(c, "Muda a viagem para 5 a 7 de março mantendo o roteiro"), ignored -> {});
+        assertThat(result.blocks()).singleElement().satisfies(block -> {
+            assertThat(type(block)).isEqualTo("proposal");
+            assertThat(block.at("/items/0/preview/after/startDate").asString()).isEqualTo("2027-03-05");
+            assertThat(block.at("/items/0/preview/after/shiftedActivitiesCount").asInt()).isEqualTo(2);
+        });
+    }
+
+    private static Place simplePlace(String id, String name) {
+        return new Place(
+                id, name, "Lisboa, Portugal", null, null, "restaurant", List.of("restaurant"),
+                4.5, 100, List.of(), null, null, null, null, null, List.of());
     }
 }

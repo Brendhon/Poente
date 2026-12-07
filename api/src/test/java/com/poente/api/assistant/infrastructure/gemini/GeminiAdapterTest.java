@@ -142,6 +142,58 @@ class GeminiAdapterTest {
     }
 
     @Test
+    void optionsReplySendsOneNotePerCardAndParsesTheIntroAndNotes() throws Exception {
+        var json = JsonMapper.shared();
+        var requests = new LinkedBlockingQueue<JsonNode>();
+        String reply = "{\"intro\":\"Duas opções.\",\"notes\":[\"Perto.\",\"Barato.\"]}";
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    requests.add(json.readTree(exchange.getRequestBody()));
+                    String frame =
+                            """
+                            data: {"candidates":[{"content":{"parts":[{"text":%s}]},"finishReason":"STOP"}]}
+
+                            """
+                                    .formatted(json.writeValueAsString(reply));
+                    exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+                    exchange.sendResponseHeaders(200, 0);
+                    try (var body = exchange.getResponseBody()) {
+                        body.write(frame.getBytes(StandardCharsets.UTF_8));
+                    }
+                });
+        server.start();
+        try (var sdk =
+                Client.builder()
+                        .apiKey("local-test-key")
+                        .httpOptions(
+                                HttpOptions.builder()
+                                        .baseUrl(
+                                                "http://127.0.0.1:" + server.getAddress().getPort())
+                                        .build())
+                        .build()) {
+            var adapter = new GeminiAdapter("gemini-test", sdk, ignored -> {});
+            var messages =
+                    List.of(
+                            new AssistantMessage(
+                                    AssistantMessage.Role.USER,
+                                    "Cards exibidos: A; B.",
+                                    Instant.now()));
+            assertThat(adapter.optionsReply("Explique os cards", messages, 2))
+                    .isEqualTo(
+                            new AiProvider.OptionsReply("Duas opções.", List.of("Perto.", "Barato.")));
+        } finally {
+            server.stop(0);
+        }
+        var sent = requests.remove();
+        assertThat(sent.at("/generationConfig/responseMimeType").asString())
+                .isEqualTo("application/json");
+        assertThat(sent.at("/generationConfig/responseJsonSchema"))
+                .isEqualTo(json.valueToTree(PlanningSchema.optionsReply(2)));
+    }
+
+    @Test
     void readsOfficialSdkStreamAndOmitsThoughtParts() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext(

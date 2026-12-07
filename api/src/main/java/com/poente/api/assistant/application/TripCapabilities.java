@@ -75,6 +75,10 @@ class TripCapabilities implements CapabilityHandler {
             case updateTrip, createTrip -> {
                 // Kept in the command only: it decides whether confirming offers the itinerary.
                 patch.remove(ITINERARY_AGREED);
+                boolean shiftActivities = flag(patch, "shiftActivities");
+                if (c.action() == Capability.createTrip && shiftActivities) {
+                    throw new IllegalArgumentException("shiftActivities only applies to updateTrip");
+                }
                 if (patch.has("defaultCurrency")) throw new IllegalArgumentException("Change currency in trip settings");
                 var rawTravelers = patch.remove("travelers");
                 if (c.action() == Capability.updateTrip && rawTravelers != null) {
@@ -87,9 +91,14 @@ class TripCapabilities implements CapabilityHandler {
                 if (roster != null) before = records.tripDetails(roster.trip());
                 var fields = merge(before, patch, TripDetails.class);
                 var v = json.treeToValue(fields, TripDetails.class);
-                var checked =
+                var checkedPreview =
                         t != null
-                                ? updateTrip.preview(p, t, v, patch.path("profile").has("travelerCount"))
+                                ? updateTrip.previewWithImpact(
+                                        p, t, v, patch.path("profile").has("travelerCount"), shiftActivities)
+                                : null;
+                var checked =
+                        checkedPreview != null
+                                ? checkedPreview.trip()
                                 : new Trip(
                                         p.userId(),
                                         p.userId(),
@@ -105,6 +114,9 @@ class TripCapabilities implements CapabilityHandler {
                                         v.defaultCurrency());
                 checked.profile().validateTravelerCount(resolvedTravelers.size());
                 var result = records.tripDetails(checked);
+                if (shiftActivities && checkedPreview != null && checkedPreview.shiftedActivitiesCount() > 0) {
+                    result.put("shiftedActivitiesCount", checkedPreview.shiftedActivitiesCount());
+                }
                 if (!resolvedTravelers.isEmpty()) {
                     result.set("travelers", json.valueToTree(resolvedTravelers));
                     result.put("effectiveTravelerCount", checked.profile().effectiveTravelerCount(resolvedTravelers.size()));
@@ -158,7 +170,8 @@ class TripCapabilities implements CapabilityHandler {
             }
             case updateTrip ->
                     updateTrip.execute(p, t, json.treeToValue(records.editable(v.after(), TripDetails.class), TripDetails.class),
-                            c.args().path("profile").has("travelerCount"));
+                            c.args().path("profile").has("travelerCount"),
+                            c.args().path("shiftActivities").asBoolean(false));
             case deleteTrip -> deleteTrip.execute(p, t);
             default -> throw new IllegalArgumentException();
         }

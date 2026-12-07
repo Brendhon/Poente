@@ -10,11 +10,15 @@ import java.time.Instant;
 import java.time.format.TextStyle;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class AtlasChat {
@@ -65,8 +69,21 @@ public class AtlasChat {
                 + ")\n";
     }
 
-    private static int length(Turn t) {
-        return t.question().length() + t.answer().length();
+    /**
+     * What the model reads as the Atlas reply of each turn: a cards turn's text is only an intro,
+     * so the cards it showed follow it.
+     */
+    private Map<Long, String> modelAnswers(UUID owner, UUID id, List<Turn> turns) {
+        return modelAnswers(turns, proposals.optionsBlocks(owner, id, turns.stream().map(Turn::id).toList()));
+    }
+
+    private static Map<Long, String> modelAnswers(List<Turn> turns, Map<Long, JsonNode> shown) {
+        var answers = new HashMap<Long, String>();
+        for (var t : turns) {
+            var cards = shown.get(t.id());
+            answers.put(t.id(), cards == null ? t.answer() : t.answer() + "\n\n" + shownCards(cards));
+        }
+        return answers;
     }
 
     /** Compacts on the traveler's request, recording the call as usage without a turn. */
@@ -99,17 +116,19 @@ public class AtlasChat {
             UUID owner, UUID id, boolean manual, AtlasProgress progress) {
         var memory = store.memory(owner, id);
         var turns = store.recent(id, memory.compactedUntilMessageId(), maxTurns + 1);
-        int chars = turns.stream().mapToInt(AtlasChat::length).sum();
+        var answers = modelAnswers(owner, id, turns);
+        ToIntFunction<Turn> length = t -> t.question().length() + answers.get(t.id()).length();
+        int chars = turns.stream().mapToInt(length).sum();
         if (!manual && turns.size() < maxTurns && chars <= historyTokens * 3) return memory;
         int cut = 0;
         while (cut < turns.size() && (turns.size() - cut > 3 || chars > historyTokens * 3)) {
-            chars -= length(turns.get(cut++));
+            chars -= length.applyAsInt(turns.get(cut++));
         }
         if (cut == 0) return memory;
         var data = new StringBuilder(memory.compactedSummary());
         for (var t : turns.subList(0, cut)) {
             if (!t.question().isEmpty()) data.append("\nViajante: ").append(t.question());
-            data.append("\nAtlas: ").append(t.answer());
+            data.append("\nAtlas: ").append(answers.get(t.id()));
         }
         long until = turns.get(cut - 1).id();
         UUID lease = UUID.randomUUID();
@@ -138,23 +157,81 @@ public class AtlasChat {
         return store.memory(owner, id);
     }
 
+    public static final String MORE_OPTIONS_ID = "more-options";
+    public static final String MORE_OPTIONS_LABEL = "Ver outras opções";
+
+    private static final Pattern MORE_OPTIONS_CHAIN =
+            Pattern.compile(
+                    "^Escolha do turno (\\d+) \\[" + Pattern.quote(MORE_OPTIONS_ID) + "\\]:.*",
+                    Pattern.DOTALL);
+
     /** Choice IDs the traveler picked from one block of turn {@code turnId}. */
     public record Choice(long turnId, List<String> ids) {}
 
-    public record TravelerMessage(String text, String singleChoiceId) {}
+    /** Structured intent extracted when a choice targets an {@code options} deck block. */
+    public record OptionsChoice(
+            boolean moreOptions,
+            String mode,
+            List<String> pickedPlaceIds,
+            Set<String> excludedPlaceIds,
+            long sourceTurnId) {
+        public OptionsChoice(
+                boolean moreOptions,
+                String mode,
+                List<String> pickedPlaceIds,
+                Set<String> excludedPlaceIds) {
+            this(moreOptions, mode, pickedPlaceIds, excludedPlaceIds, 0L);
+        }
+    }
+
+    public record TravelerMessage(String text, String singleChoiceId, OptionsChoice optionsChoice) {}
+
+    static String canonicalPlaceId(String id) {
+        String stripped = id == null ? "" : id.strip();
+        return stripped.startsWith("places/") ? stripped.substring("places/".length()) : stripped;
+    }
 
     /** Resolves stored labels from a single block because the choice payload has no block ID. */
     public TravelerMessage travelerMessage(UUID owner, UUID conversation, String text, Choice choice) {
         if (choice == null) {
             if (text == null || text.isBlank()) throw new IllegalArgumentException();
-            return new TravelerMessage(text, null);
+            return new TravelerMessage(text, null, null);
         }
         var picked = new HashSet<>(choice.ids());
         if (picked.isEmpty() || picked.size() != choice.ids().size())
             throw new IllegalArgumentException();
+        var blocks = proposals.blocks(owner, conversation, choice.turnId());
+        if (choice.ids().size() == 1 && MORE_OPTIONS_ID.equals(choice.ids().getFirst())) {
+            OptionsChoice more = null;
+            for (var block : blocks) {
+                if (!block.path("type").asString("").equals(ReplyBlock.OPTIONS.type)) continue;
+                var options = block.path("options");
+                if (options.isEmpty()) continue;
+                if (more != null) throw new IllegalArgumentException();
+                var excluded = new LinkedHashSet<String>();
+                for (var option : options) {
+                    String pid = canonicalPlaceId(option.path("placeId").asString(""));
+                    if (!pid.isEmpty()) excluded.add(pid);
+                }
+                if (excluded.isEmpty()) throw new IllegalArgumentException();
+                more =
+                        new OptionsChoice(
+                                true,
+                                block.path("mode").asString("multi"),
+                                List.of(),
+                                Set.copyOf(excluded),
+                                choice.turnId());
+            }
+            if (more == null) throw new IllegalArgumentException();
+            return new TravelerMessage(
+                    choiceMessage(choice.turnId(), choice.ids(), List.of(MORE_OPTIONS_LABEL), text),
+                    null,
+                    more);
+        }
         Map<String, String> selectedLabels = Map.of();
         String singleChoiceId = null;
-        for (var block : proposals.blocks(owner, conversation, choice.turnId())) {
+        OptionsChoice optionsChoice = null;
+        for (var block : blocks) {
             boolean question = block.path("type").asString("").equals(ReplyBlock.QUESTION.type);
             var blockLabels = new HashMap<String, String>();
             for (var option : block.path(question ? "choices" : "options")) {
@@ -170,12 +247,22 @@ public class AtlasChat {
                 throw new IllegalArgumentException();
             selectedLabels = blockLabels;
             if (question && picked.size() == 1) singleChoiceId = choice.ids().getFirst();
+            if (!question) {
+                optionsChoice =
+                        new OptionsChoice(
+                                false,
+                                block.path("mode").asString("multi"),
+                                choice.ids().stream().map(AtlasChat::canonicalPlaceId).toList(),
+                                Set.of(),
+                                choice.turnId());
+            }
         }
         if (selectedLabels.isEmpty()) throw new IllegalArgumentException();
         var labels = choice.ids().stream().map(selectedLabels::get).toList();
         return new TravelerMessage(
                 choiceMessage(choice.turnId(), choice.ids(), labels, text),
-                singleChoiceId);
+                singleChoiceId,
+                optionsChoice);
     }
 
     /**
@@ -240,6 +327,19 @@ public class AtlasChat {
             Consumer<String> delta,
             AtlasProgress progress,
             Card receipt) {
+        return reply(principal, id, turn, singleChoiceId, focus, delta, progress, receipt, null);
+    }
+
+    public Reply reply(
+            AuthPrincipal principal,
+            UUID id,
+            Turn turn,
+            String singleChoiceId,
+            AtlasSnapshot.Focus focus,
+            Consumer<String> delta,
+            AtlasProgress progress,
+            Card receipt,
+            OptionsChoice optionsChoice) {
         UUID owner = principal.userId();
         meter.start();
         var saved = receipt == null ? List.<Item>of() : receipt.items().stream()
@@ -262,9 +362,13 @@ public class AtlasChat {
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
-            for (var t : store.latest(id, memory.compactedUntilMessageId(), maxTurns)) {
+            var history = store.latest(id, memory.compactedUntilMessageId(), maxTurns);
+            var shown = proposals.optionsBlocks(owner, id, history.stream().map(Turn::id).toList());
+            var answers = modelAnswers(history, shown);
+            var effectiveOptionsChoice = withChainedExcludedPlaces(optionsChoice, history, shown);
+            for (var t : history) {
                 if (!t.question().isEmpty()) messages.add(message(AssistantMessage.Role.USER, t.question()));
-                messages.add(message(AssistantMessage.Role.ASSISTANT, t.answer()));
+                messages.add(message(AssistantMessage.Role.ASSISTANT, answers.get(t.id())));
             }
             var question = new StringBuilder("Dados atuais:\n").append(today()).append(context);
             question.append('\n');
@@ -285,7 +389,14 @@ public class AtlasChat {
             AtlasPlanner.Result plan;
             String answer;
             try {
-                plan = planner.plan(principal, conversation.tripId(), messages, progress, receipt != null);
+                plan =
+                        planner.plan(
+                                principal,
+                                conversation.tripId(),
+                                messages,
+                                progress,
+                                receipt != null,
+                                effectiveOptionsChoice);
                 answer = plan.answer();
                 var cards = optionsBlock(plan.blocks());
                 String instruction =
@@ -344,6 +455,35 @@ public class AtlasChat {
         }
     }
 
+    private static OptionsChoice withChainedExcludedPlaces(
+            OptionsChoice optionsChoice, List<Turn> history, Map<Long, JsonNode> shown) {
+        if (optionsChoice == null || !optionsChoice.moreOptions()) return optionsChoice;
+        var byId = new HashMap<Long, Turn>(history.size());
+        for (var t : history) byId.put(t.id(), t);
+        var excluded = new LinkedHashSet<>(optionsChoice.excludedPlaceIds());
+        var visited = new HashSet<Long>();
+        Long currentId = optionsChoice.sourceTurnId() > 0 ? optionsChoice.sourceTurnId() : null;
+        while (currentId != null && visited.add(currentId)) {
+            var block = shown.get(currentId);
+            if (block != null) {
+                for (var option : block.path("options")) {
+                    String pid = canonicalPlaceId(option.path("placeId").asString(""));
+                    if (!pid.isEmpty()) excluded.add(pid);
+                }
+            }
+            var currentTurn = byId.get(currentId);
+            if (currentTurn == null) break;
+            var matcher = MORE_OPTIONS_CHAIN.matcher(currentTurn.question());
+            currentId = matcher.matches() ? Long.parseLong(matcher.group(1)) : null;
+        }
+        return new OptionsChoice(
+                true,
+                optionsChoice.mode(),
+                optionsChoice.pickedPlaceIds(),
+                Set.copyOf(excluded),
+                optionsChoice.sourceTurnId());
+    }
+
     /** The reply's options block, or null when the turn shows no cards. */
     private static JsonNode optionsBlock(List<JsonNode> blocks) {
         for (var block : blocks)
@@ -351,10 +491,14 @@ public class AtlasChat {
         return null;
     }
 
+    /** The longest card note kept; a longer one is cut at a word. */
+    public static final int NOTE_MAX_LENGTH = 300;
+
     /**
-     * Says why each card fits. The cards are already valid, so a failed reply keeps what was
-     * streamed, or the block's own title, instead of failing the turn. Place names come from
-     * Google, so they reach the model as a message and never as instruction text.
+     * Writes the intro and one note per card, stored on each option in card order. The cards are
+     * already valid, so failed notes leave them without one and a failed reply falls back to the
+     * block's own title, instead of failing the turn. Place names come from Google, so they reach
+     * the model as a message and never as instruction text.
      */
     private String optionsReply(
             String instruction,
@@ -362,20 +506,62 @@ public class AtlasChat {
             JsonNode cards,
             Consumer<String> delta,
             AtlasProgress progress) {
-        var names = new StringJoiner("; ", "Cards exibidos: ", ".");
-        for (var option : cards.path("options")) names.add(option.path("displayName").asString(""));
-        messages.add(message(AssistantMessage.Role.USER, names.toString()));
+        messages.add(message(AssistantMessage.Role.USER, shownCards(cards)));
         progress.report(AtlasProgress.Step.WRITING, null);
-        var streamed = new StringBuilder();
+        var options = cards.path("options");
+        String intro = "";
         try {
-            return streamCapturing(instruction, messages, delta, streamed);
-        } catch (ConversationFailure failure) {
-            log.warn("Atlas options reply skipped error={}", failure.reason());
-            if (!streamed.isEmpty()) return streamed.toString();
-            String title = cards.path("text").asString("");
-            delta.accept(title);
-            return title;
+            var reply = ai.optionsReply(instruction, messages, options.size());
+            if (reply == null) throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+            intro = reply.intro() == null ? "" : reply.intro().strip();
+            var notes = reply.notes() == null ? List.<String>of() : reply.notes();
+            if (notes.size() == options.size()) {
+                for (int i = 0; i < notes.size(); i++) {
+                    String note = bounded(notes.get(i));
+                    if (!note.isEmpty() && options.get(i) instanceof ObjectNode option)
+                        option.put("note", note);
+                }
+            } else
+                log.warn(
+                        "Atlas options notes skipped cards={} notes={}", options.size(), notes.size());
+        } catch (ConversationFailure | JacksonException failure) {
+            log.warn("Atlas options reply skipped error={}", failure.getClass().getSimpleName());
         }
+        if (intro.isEmpty()) intro = cards.path("text").asString("");
+        delta.accept(intro);
+        return intro;
+    }
+
+    /**
+     * The cards a reply showed, as the model reads them: names in one line, or one line per card
+     * with its note once the cards have notes.
+     */
+    private static String shownCards(JsonNode block) {
+        var options = block.path("options");
+        if (options.valueStream().allMatch(option -> option.path("note").asString("").isEmpty())) {
+            var names = new StringJoiner("; ", "Cards exibidos: ", ".");
+            for (var option : options) names.add(option.path("displayName").asString(""));
+            return names.toString();
+        }
+        var cards = new StringBuilder("Cards exibidos:");
+        for (var option : options) {
+            cards.append("\n- ").append(option.path("displayName").asString(""));
+            String note = option.path("note").asString("");
+            if (!note.isEmpty()) cards.append(": ").append(note);
+        }
+        return cards.toString();
+    }
+
+    /** The note stripped and cut to {@link #NOTE_MAX_LENGTH}, ending in an ellipsis when cut. */
+    public static String bounded(String note) {
+        String text = note == null ? "" : note.strip();
+        if (text.length() <= NOTE_MAX_LENGTH) return text;
+        int end = NOTE_MAX_LENGTH - 1;
+        // Never split an emoji or another character outside the basic plane.
+        if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        String cut = text.substring(0, end);
+        int space = cut.lastIndexOf(' ');
+        return (space > 0 ? cut.substring(0, space) : cut).stripTrailing() + "…";
     }
 
     static final String DEFERRED_QUESTION =

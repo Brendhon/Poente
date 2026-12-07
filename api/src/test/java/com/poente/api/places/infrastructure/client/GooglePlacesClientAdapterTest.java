@@ -287,7 +287,7 @@ class GooglePlacesClientAdapterTest {
         return new GooglePlacesClientAdapter(
                 restClient,
                 apiKey,
-                new BoundedPlaceDetailsCache(100, Duration.ofMinutes(15), FIXED_CLOCK));
+                new BoundedTtlCache<>(100, Duration.ofMinutes(15), FIXED_CLOCK));
     }
 
     private static MockClientHttpResponse jsonResponse(HttpStatus status, String body) {

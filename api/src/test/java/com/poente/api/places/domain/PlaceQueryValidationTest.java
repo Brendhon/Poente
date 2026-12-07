@@ -98,4 +98,27 @@ class PlaceQueryValidationTest {
         assertThatThrownBy(() -> new PlaceDetailsQuery("a".repeat(257), null))
                 .isInstanceOf(InvalidPlaceQueryException.class);
     }
+
+    @Test
+    void photosQueryDefaultsToTheGallerySizeAndEveryPhoto() {
+        assertThat(PlacePhotosQuery.of(" ChIJ1 ", null, null))
+                .isEqualTo(new PlacePhotosQuery("ChIJ1", PlacePhotosQuery.GALLERY_WIDTH_PX, PlacePhoto.LIMIT));
+        assertThat(PlacePhotosQuery.of("ChIJ1", "thumbnail", 1))
+                .isEqualTo(new PlacePhotosQuery("ChIJ1", PlacePhotosQuery.THUMBNAIL_WIDTH_PX, 1));
+        assertThat(PlacePhotosQuery.of("ChIJ1", "gallery", 3).maxWidthPx()).isEqualTo(800);
+    }
+
+    @Test
+    void photosQueryRejectsUnknownSizesLimitsAndPlaceIds() {
+        assertThatThrownBy(() -> PlacePhotosQuery.of("ChIJ1", "original", null))
+                .isInstanceOf(InvalidPlaceQueryException.class);
+        assertThatThrownBy(() -> PlacePhotosQuery.of("ChIJ1", null, 0))
+                .isInstanceOf(InvalidPlaceQueryException.class);
+        assertThatThrownBy(() -> PlacePhotosQuery.of("ChIJ1", null, 4))
+                .isInstanceOf(InvalidPlaceQueryException.class);
+        assertThatThrownBy(() -> PlacePhotosQuery.of("../etc", null, null))
+                .isInstanceOf(InvalidPlaceQueryException.class);
+        assertThatThrownBy(() -> new PlacePhotosQuery("ChIJ1", 1600, 1))
+                .isInstanceOf(InvalidPlaceQueryException.class);
+    }
 }

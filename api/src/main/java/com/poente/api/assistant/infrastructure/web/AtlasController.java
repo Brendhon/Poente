@@ -162,6 +162,8 @@ public class AtlasController {
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
                     and done contains id, persisted text and typed blocks (question, options, proposal, sources).
+                    Each options item has placeId, displayName, an optional formattedAddress, and an optional
+                    note (at most 300 characters) saying why the place fits; the text is then a short intro.
                     status reports work while a reply is being prepared: step (memory, understanding, thinking, trip, places, web, writing)
                     and an optional detail with the search it runs; clients ignore unknown steps.
                     An optional mode (fast or deep) picks the models for the turn; see GET /modes.
@@ -170,6 +172,8 @@ public class AtlasController {
                     Replaying a pending clientMessageId returns accepted only; consult history for completion.
                     Retry a failed traveler turn explicitly with a new clientMessageId. An optional focus {date, activityId}
                     names the trip day or activity the traveler asked from; it is live context for that turn only.
+                    Sending choice with ids=["more-options"] for an options turn requests a new place search
+                    excluding the places already shown in that deck chain.
                     Instead of clientMessageId, text, choice, and focus, send afterDecisionId for a
                     successful closing decision of an owned proposal. Its id is the replay key for
                     a read-only Atlas reply with no traveler message.
@@ -197,7 +201,7 @@ public class AtlasController {
                 throw new IllegalArgumentException();
             key = send.afterDecisionId();
             receipt = chat.continuationReceipt(owner, id, key);
-            message = new AtlasChat.TravelerMessage("", null);
+            message = new AtlasChat.TravelerMessage("", null, null);
         }
         var reservation = store.reserve(owner, id, key, message.text());
         // Only a new turn reads the focus; a replay answers from what was stored.
@@ -247,7 +251,8 @@ public class AtlasController {
                                             send.focus(),
                                             stream::delta,
                                             stream::status,
-                                            receipt));
+                                            receipt,
+                                            message.optionsChoice()));
         } catch (RuntimeException failure) {
             // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));

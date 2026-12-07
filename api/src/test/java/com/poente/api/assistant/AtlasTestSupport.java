@@ -184,6 +184,10 @@ abstract class AtlasTestSupport {
                         eq(AiProvider.Operation.REPLY), anyString(), anyList(), anyInt(), any()));
     }
 
+    org.mockito.stubbing.OngoingStubbing<AiProvider.OptionsReply> optionsReplyWith() {
+        return when(provider.optionsReply(anyString(), anyList(), anyInt()));
+    }
+
     AiProvider.Step textStep() {
         return step("{\"type\":\"text\"}");
     }

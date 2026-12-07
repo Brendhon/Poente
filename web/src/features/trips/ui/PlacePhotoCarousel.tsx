@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { Button, Skeleton, cn } from '@/shared/ui';
 import { usePlacePhotosQuery } from '../hooks/usePlaceQueries';
@@ -10,7 +10,10 @@ export interface PlacePhotoCarouselProps {
   className?: string;
 }
 
-/** Google photos of a place with their required author credit; hidden when none load. */
+/**
+ * Google photos of a place with their required author credit; hidden when none load, or a short
+ * notice when the monthly photo budget is used up.
+ */
 export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhotoCarouselProps) {
   const photosQuery = usePlacePhotosQuery(placeId);
   const [index, setIndex] = useState(0);
@@ -25,11 +28,19 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
   }
 
   // A photo whose short-lived URL fails is dropped; the others stay.
-  const photos = (photosQuery.data ?? []).filter((item) => !brokenUris.includes(item.uri));
+  const photos = (photosQuery.data?.photos ?? []).filter((item) => !brokenUris.includes(item.uri));
   const total = photos.length;
   const current = Math.min(index, total - 1);
   const photo = photos[current];
   if (!photo) {
+    if (photosQuery.data?.budgetExhausted) {
+      return (
+        <p className={cn('flex items-center gap-1.5 text-xs text-text-secondary', className)}>
+          <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Fotos indisponíveis até o próximo mês
+        </p>
+      );
+    }
     return null;
   }
   const author = photo.authors[0] ?? null;

@@ -71,6 +71,28 @@ describe('describeChanges', () => {
       { label: 'Grupo', before: 'Casal', after: 'Sozinho' },
       { label: 'Interesses do grupo', before: '—', after: 'Natureza, Forró' },
     ]);
+
+    const shiftedOne = item({
+      command: { action: 'updateTrip' },
+      before: { startDate: '2027-07-17', endDate: '2027-07-21' },
+      after: { startDate: '2027-07-12', endDate: '2027-07-16', shiftedActivitiesCount: 1 },
+    });
+    expect(describeChanges(shiftedOne)).toEqual([
+      { label: 'Início', before: '17 de jul 2027', after: '12 de jul 2027' },
+      { label: 'Fim', before: '21 de jul 2027', after: '16 de jul 2027' },
+      { label: 'Roteiro', after: '1 atividade será deslocada junto' },
+    ]);
+
+    const shiftedMany = item({
+      command: { action: 'updateTrip' },
+      before: { startDate: '2027-07-17', endDate: '2027-07-21' },
+      after: { startDate: '2027-07-12', endDate: '2027-07-16', shiftedActivitiesCount: 5 },
+    });
+    expect(describeChanges(shiftedMany)).toEqual([
+      { label: 'Início', before: '17 de jul 2027', after: '12 de jul 2027' },
+      { label: 'Fim', before: '21 de jul 2027', after: '16 de jul 2027' },
+      { label: 'Roteiro', after: '5 atividades serão deslocadas juntas' },
+    ]);
   });
 
   it('shows the proposed cost and currency without losing decimal precision', () => {

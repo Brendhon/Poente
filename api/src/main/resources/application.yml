@@ -90,6 +90,11 @@ app:
     timeout: ${GOOGLE_PLACES_TIMEOUT:PT5S}
     details-cache-ttl: ${GOOGLE_PLACES_DETAILS_CACHE_TTL:PT15M}
     details-cache-max-size: ${GOOGLE_PLACES_DETAILS_CACHE_MAX_SIZE:500}
+    # Below the photo URL validity Google returns (Cache-Control max-age on the image).
+    photo-cache-ttl: ${GOOGLE_PLACES_PHOTO_CACHE_TTL:PT1H}
+    photo-cache-max-size: ${GOOGLE_PLACES_PHOTO_CACHE_MAX_SIZE:500}
+    # Billed photo requests per calendar month (UTC); keep it below the Place Photos free tier.
+    photo-monthly-budget: ${GOOGLE_PLACES_PHOTO_MONTHLY_BUDGET:950}
 
 management:
   endpoints:

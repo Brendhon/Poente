@@ -34,6 +34,8 @@ export interface PlaceOption {
   placeId: string;
   displayName: string;
   formattedAddress?: string | null;
+  /** Why the place fits the request, at most 300 characters; absent in older turns. */
+  note?: string | null;
 }
 
 export interface OptionsBlock {

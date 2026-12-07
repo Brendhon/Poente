@@ -14,6 +14,9 @@ Personal travel planner domain concepts and phased extensions. Exact database sc
 - `country`: primary country ISO code + display name
 - `destinations`: optional cities or regions (free text or tags) providing context for place search
   and AI recommendations
+- `destinationPlaceId` (Phase 6): optional Google place ID resolved from the first destination and
+  replaceable by the traveler; it supplies the trip cover photo. Only the ID is stored, never photo
+  names or URIs ([visual discovery](../studies/visual-discovery/study.md)).
 - `startDate`, `endDate`: ISO local dates (`endDate >= startDate`)
 - **Date-range integrity guard:** updating `startDate` or `endDate` is rejected when existing
   activities fall outside the new `[startDate, endDate]` range, returning a structured error with

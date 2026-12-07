@@ -195,6 +195,21 @@ class AtlasLiveTest {
                 eval(id, scenario, attempt, "FAIL", startedNs, "[]", "choice_not_offered");
                 return failed;
             }
+            var previousOptions =
+                    previous == null
+                            ? List.<String>of()
+                            : previous.blocks().stream()
+                                    .filter(b -> b.path("type").asString("").equals("options"))
+                                    .flatMap(b -> b.path("options").valueStream())
+                                    .map(o -> o.path("placeId").asString(""))
+                                    .filter(pid -> !pid.isBlank())
+                                    .toList();
+            var pickedIds =
+                    choice != null
+                                    && !previousOptions.isEmpty()
+                                    && !choice.ids().equals(List.of(AtlasChat.MORE_OPTIONS_ID))
+                            ? choice.ids()
+                            : List.<String>of();
             var message = chat.travelerMessage(owner, conversation, step.say(), choice);
             var turn =
                     store.reserve(owner, conversation, UUID.randomUUID(), message.text()).turn();
@@ -211,7 +226,9 @@ class AtlasLiveTest {
                                         message.singleChoiceId(),
                                         null,
                                         ignored -> {},
-                                        AtlasProgress.NONE));
+                                        AtlasProgress.NONE,
+                                        null,
+                                        message.optionsChoice()));
             } catch (ConversationFailure failure) {
                 eval(id, scenario, attempt, "INFRA_ERROR", startedNs, "[]", failure.reason().toString());
                 return failed + " (" + failure.reason() + ")";
@@ -227,7 +244,9 @@ class AtlasLiveTest {
                             consulted(),
                             Mockito.mockingDetails(provider).getInvocations().stream()
                                     .anyMatch(i -> i.getMethod().getName().equals("search")),
-                            !Mockito.mockingDetails(places).getInvocations().isEmpty());
+                            !Mockito.mockingDetails(places).getInvocations().isEmpty(),
+                            previousOptions,
+                            pickedIds);
             boolean valid =
                     reply.blocks().stream()
                                     .allMatch(
@@ -295,6 +314,9 @@ class AtlasLiveTest {
                 previous.blocks().stream()
                         .filter(b -> b.path("type").asString("").equals("options"))
                         .findFirst();
+        if (cards.isPresent() && wanted.equals(List.of(AtlasChat.MORE_OPTIONS_ID))) {
+            return new AtlasChat.Choice(turnId, List.of(AtlasChat.MORE_OPTIONS_ID));
+        }
         if (cards.isPresent() && wanted.stream().allMatch(w -> w.matches("#\\d+"))) {
             var options = cards.get().path("options");
             var ids = new ArrayList<String>();

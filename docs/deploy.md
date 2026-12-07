@@ -96,6 +96,7 @@ Gere a chave da agenda com `openssl rand -hex 32` e encaminhe a saída diretamen
 - `DB_USER=<usuario-neon>`
 - `GOOGLE_CLIENT_ID=<seu-google-client-id>`
 - `CORS_ALLOWED_ORIGINS=https://<origem-do-web>`
+- `GOOGLE_PLACES_PHOTO_MONTHLY_BUDGET` *(opcional, padrão `950` em `application-prod.yml`)*: limite mensal de fotos cobradas do Place Photos, abaixo da cota gratuita mensal desse SKU. A contagem fica na tabela `place_photo_usage` (mês em UTC); ao atingir o limite, a API responde sem fotos (`budgetExhausted: true`) e registra um aviso `Monthly place photo budget reached` uma vez por mês. Não é segredo.
 
 ### OAuth do Google
 
@@ -177,7 +178,7 @@ No Console do Neon (**Branches → `production` (ou a branch principal do projet
 |---|---|---|
 | **GCP** (`Cloud Run`, `Artifact Registry`, `Secret Manager`, egress) | Console GCP → **Faturamento → Relatórios** e **Faturamento → Orçamentos e alertas** (projeto `triphold`) | Manter alerta de orçamento ativo e acompanhar uso, descontos de free tier e egress de `southamerica-east1`. |
 | **Neon** (PostgreSQL Free) | Console Neon → **Project Dashboard / Usage** | Acompanhar horas mensais de compute e armazenamento; o plano Free não envia alertas por e-mail e limites aparecem como erro na API. |
-| **Google Places API (New)** | Console GCP → **APIs e serviços → APIs e serviços ativados → Places API (New) → Métricas / Cotas** (e **Faturamento → Relatórios**) | Acompanhar volume de requisições e custo por SKU da Places API. |
+| **Google Places API (New)** | Console GCP → **APIs e serviços → APIs e serviços ativados → Places API (New) → Métricas / Cotas** (e **Faturamento → Relatórios**) | Acompanhar volume de requisições e custo por SKU da Places API. O SKU Place Photos tem um limite próprio na API (`GOOGLE_PLACES_PHOTO_MONTHLY_BUDGET`); confira o uso do mês com `select * from place_photo_usage order by month desc` no Neon. |
 | **Gemini API** (Atlas) | Google AI Studio (`aistudio.google.com`) → **Usage & Billing** / **API keys** | Acompanhar consumo de tokens, requisições e limites de taxa (*rate limits*). |
 
 ---

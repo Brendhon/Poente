@@ -11,13 +11,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class BoundedPlaceDetailsCacheTest {
+class BoundedTtlCacheTest {
 
     @Test
     void returnsCachedEntryBeforeTtlAndExpiresAfterTtl() {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-26T12:00:00Z"));
-        BoundedPlaceDetailsCache cache =
-                new BoundedPlaceDetailsCache(10, Duration.ofMinutes(15), clock);
+        BoundedTtlCache<String, Place> cache =
+                new BoundedTtlCache<>(10, Duration.ofMinutes(15), clock);
 
         Place place = samplePlace("place-1", "Museu");
         cache.put("place-1", place);
@@ -34,7 +34,7 @@ class BoundedPlaceDetailsCacheTest {
     @Test
     void evictsLeastRecentlyUsedEntryWhenMaxSizeExceeded() {
         MutableClock clock = new MutableClock(Instant.parse("2026-11-26T12:00:00Z"));
-        BoundedPlaceDetailsCache cache = new BoundedPlaceDetailsCache(2, Duration.ofMinutes(15), clock);
+        BoundedTtlCache<String, Place> cache = new BoundedTtlCache<>(2, Duration.ofMinutes(15), clock);
 
         Place p1 = samplePlace("p1", "Um");
         Place p2 = samplePlace("p2", "Dois");

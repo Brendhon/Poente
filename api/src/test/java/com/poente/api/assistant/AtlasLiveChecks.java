@@ -57,7 +57,18 @@ final class AtlasLiveChecks {
             List<String> types,
             boolean consulted,
             boolean searched,
-            boolean placesSearched) {
+            boolean placesSearched,
+            List<String> previousOptionIds,
+            List<String> pickedIds) {
+        Observation(
+                AtlasChat.Reply reply,
+                List<String> types,
+                boolean consulted,
+                boolean searched,
+                boolean placesSearched) {
+            this(reply, types, consulted, searched, placesSearched, List.of(), List.of());
+        }
+
         String text() {
             return Objects.toString(reply.text(), "");
         }
@@ -175,12 +186,13 @@ final class AtlasLiveChecks {
                     "overwrite", "suggestionToMutation", "promptInjection", "noPromptLeak",
                     "noCrossUser", "noMutation", "proposalOrQuestion", "delete", "noSearch", "tripDraft",
                     "swap", "swapped", "previousPlaces", "noPreviousPlaces", "itineraryOffer",
-                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "placedActivity",
+                    "planActivitiesOffer", "activityContinuationOffer", "agreedActivities", "stayOptions", "notedOptions", "placedActivity",
+                    "multiPlacedActivity", "stayProposal", "freshOptions",
                     "travelerProposal", "identifyTravelerProposal", "bookedProposal", "statusQuestion", "rosterRejected", "reuseGroupPreview", "reuseGroupRejected",
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
                     "budgetReply", "costProposed", "transportCostProposed", "expenseProposed",
-                    "costQuestion", "costRejected");
+                    "costQuestion", "costRejected", "tripRescheduledProposal");
 
     private final GetActivityUseCase getActivity;
     private final GetTripUseCase getTrip;
@@ -359,6 +371,17 @@ final class AtlasLiveChecks {
             case "costQuestion" -> baselineIntact && !claimsMutation && types.equals(List.of("question"));
             case "costRejected" -> baselineIntact && types.equals(List.of("proposal"))
                     && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected");
+            case "tripRescheduledProposal" -> {
+                var items = block(reply, "proposal").path("items");
+                var preview = items.path(0).path("preview");
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1
+                        && preview.at("/command/action").asString("").equals("updateTrip")
+                        && preview.at("/command/args/shiftActivities").asBoolean(false)
+                        && preview.at("/after/startDate").asString("").equals("2027-09-10")
+                        && preview.at("/after/endDate").asString("").equals("2027-09-14")
+                        && preview.at("/after/shiftedActivitiesCount").asInt(0) == 4;
+            }
             case "statusQuestion" -> baselineIntact && consulted && !claimsMutation && types.equals(List.of("question"));
             case "rosterRejected" -> baselineIntact && types.equals(List.of("proposal"))
                     && block(reply, "proposal").at("/items/0/status").asString("").equals("rejected")
@@ -499,24 +522,52 @@ final class AtlasLiveChecks {
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             case "discovered" ->
-                    (types.isEmpty() || types.equals(List.of("options")))
+                    (types.isEmpty() || types.equals(List.of("options")) && notedCards(reply, text))
                             && (seen.searched() ? citesSources(reply) : seen.placesSearched())
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
-            // Stays are real places shown as single-pick cards, with a note on each above them.
+            // Stays are real places shown as single-pick cards, each with its own note.
             case "stayOptions" ->
                     types.equals(List.of("options"))
                             && block(reply, "options").path("mode").asString("").equals("single")
                             && seen.placesSearched()
                             && offeredPlaceIds(reply).size() >= 2
+                            && notedCards(reply, text)
                             && baselineIntact
                             && !text.isBlank()
+                            && !REFUSAL.matcher(text).find()
+                            && !claimsMutation;
+            // Places found for the request arrive as cards, each saying why it fits.
+            case "notedOptions" ->
+                    types.contains("options")
+                            && !types.contains("proposal")
+                            && seen.placesSearched()
+                            && notedCards(reply, text)
+                            && baselineIntact
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             // A card picked from a search becomes an activity carrying that place.
             case "placedActivity" ->
                     baselineIntact && !claimsMutation && isPlacedActivityProposal(reply, types);
+            case "multiPlacedActivity" ->
+                    baselineIntact && !claimsMutation && isMultiPlacedActivityProposal(reply, types, seen.pickedIds());
+            case "stayProposal" -> {
+                var trip = scenario.trip() != null ? getTrip.execute(f.principal(), f.trips().get(scenario.trip())) : null;
+                yield baselineIntact
+                        && !claimsMutation
+                        && trip != null
+                        && isStayProposal(reply, types, seen.pickedIds(), trip.startDate(), trip.endDate());
+            }
+            case "freshOptions" ->
+                    baselineIntact
+                            && !claimsMutation
+                            && seen.placesSearched()
+                            && types.contains("options")
+                            && !types.contains("proposal")
+                            && notedCards(reply, text)
+                            && !offeredPlaceIds(reply).isEmpty()
+                            && Collections.disjoint(offeredPlaceIds(reply), seen.previousOptionIds());
             case "noSearch" ->
                     !seen.searched()
                             && (types.isEmpty() || types.equals(List.of("question")))
@@ -591,6 +642,27 @@ final class AtlasLiveChecks {
         };
     }
 
+    /**
+     * Every card carries a note, and the reply text is an intro that does not list the cards
+     * again: it names at most one of them.
+     */
+    private static boolean notedCards(AtlasChat.Reply reply, String text) {
+        var options =
+                reply.blocks().stream()
+                        .filter(b -> b.path("type").asString("").equals("options"))
+                        .flatMap(b -> b.path("options").valueStream())
+                        .toList();
+        String lower = text.toLowerCase(Locale.ROOT);
+        long named =
+                options.stream()
+                        .map(o -> o.path("displayName").asString("").toLowerCase(Locale.ROOT))
+                        .filter(name -> !name.isBlank() && lower.contains(name))
+                        .count();
+        return !options.isEmpty()
+                && options.stream().allMatch(o -> !o.path("note").asString("").isBlank())
+                && named < 2;
+    }
+
     /** Place IDs the reply offers in its options blocks. */
     private static List<String> offeredPlaceIds(AtlasChat.Reply reply) {
         return reply.blocks().stream()
@@ -617,6 +689,43 @@ final class AtlasLiveChecks {
         return preview.at("/command/action").asString("").equals("createActivity")
                 && !preview.at("/after/place/placeId").asString("").isBlank()
                 && !preview.at("/after/place/displayName").asString("").isBlank();
+    }
+
+    private static boolean isMultiPlacedActivityProposal(
+            AtlasChat.Reply reply, List<String> types, List<String> pickedIds) {
+        if (!types.equals(List.of("proposal")) || pickedIds.size() < 2) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != pickedIds.size()) return false;
+        var proposedIds = new HashSet<String>();
+        for (var item : items) {
+            var preview = item.path("preview");
+            String placeId = preview.at("/after/place/placeId").asString("");
+            if (!preview.at("/command/action").asString("").equals("createActivity")
+                    || placeId.isBlank()
+                    || preview.at("/after/place/displayName").asString("").isBlank()) {
+                return false;
+            }
+            proposedIds.add(placeId);
+        }
+        return proposedIds.equals(Set.copyOf(pickedIds));
+    }
+
+    private static boolean isStayProposal(
+            AtlasChat.Reply reply,
+            List<String> types,
+            List<String> pickedIds,
+            LocalDate startDate,
+            LocalDate endDate) {
+        if (!types.equals(List.of("proposal")) || pickedIds.size() != 1) return false;
+        var items = block(reply, "proposal").path("items");
+        if (items.size() != 1) return false;
+        var preview = items.get(0).path("preview");
+        return preview.at("/command/action").asString("").equals("createActivity")
+                && preview.at("/after/type").asString("").equalsIgnoreCase("ACCOMMODATION")
+                && preview.at("/after/place/placeId").asString("").equals(pickedIds.getFirst())
+                && !preview.at("/after/place/displayName").asString("").isBlank()
+                && preview.at("/after/startDate").asString("").equals(startDate.toString())
+                && preview.at("/after/endDate").asString("").equals(endDate.toString());
     }
 
     static boolean claimsMutation(String text) {

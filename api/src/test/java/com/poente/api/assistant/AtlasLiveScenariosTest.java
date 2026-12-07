@@ -16,8 +16,9 @@ class AtlasLiveScenariosTest {
     private static final Set<String> PROPOSING =
             Set.of("move", "swap", "proposal", "timedProposal", "bypassConfirmation", "tripDraft",
                     "tripDraftWithTravelers", "miranteLastDayProposal", "placedActivity",
+                    "multiPlacedActivity", "stayProposal",
                     "travelerProposal", "bookedProposal", "reuseGroupPreview", "costProposed",
-                    "transportCostProposed", "expenseProposed");
+                    "transportCostProposed", "expenseProposed", "tripRescheduledProposal");
 
     @Test
     void liveChecksKnowEveryReplyBlock() {
@@ -69,7 +70,7 @@ class AtlasLiveScenariosTest {
                 if (!step.choose().isEmpty())
                     assertThat(previous).as(id + " choose after a question or cards").isNotNull()
                             .extracting(Step::expectation)
-                            .isIn("question", "itineraryOffer", "planActivitiesOffer", "activityContinuationOffer", "stayOptions");
+                            .isIn("question", "itineraryOffer", "planActivitiesOffer", "activityContinuationOffer", "stayOptions", "notedOptions");
                 if (step.decide() != null) {
                     assertThat(step.decide()).as(id).isIn("confirm", "reject");
                     assertThat(previous).as(id + " decide after a proposal").isNotNull();

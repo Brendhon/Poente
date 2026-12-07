@@ -1,6 +1,5 @@
 package com.poente.api.places.infrastructure.client;
 
-import com.poente.api.places.domain.Place;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -9,15 +8,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Thread-safe bounded LRU in-memory cache with short TTL for Place Details snapshots. */
-public class BoundedPlaceDetailsCache {
+/** Thread-safe bounded LRU in-memory cache whose entries expire a fixed TTL after being stored. */
+public class BoundedTtlCache<K, V> {
 
     private final int maxSize;
     private final Duration ttl;
     private final Clock clock;
-    private final Map<String, CacheEntry> entries;
+    private final Map<K, CacheEntry<V>> entries;
 
-    public BoundedPlaceDetailsCache(int maxSize, Duration ttl, Clock clock) {
+    public BoundedTtlCache(int maxSize, Duration ttl, Clock clock) {
         if (maxSize < 1) {
             throw new IllegalArgumentException("maxSize must be at least 1");
         }
@@ -29,32 +28,32 @@ public class BoundedPlaceDetailsCache {
         this.clock = Objects.requireNonNull(clock, "clock is required");
         this.entries = new LinkedHashMap<>(Math.min(maxSize, 16), 0.75f, true) {
             @Override
-            protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
-                return size() > BoundedPlaceDetailsCache.this.maxSize;
+            protected boolean removeEldestEntry(Map.Entry<K, CacheEntry<V>> eldest) {
+                return size() > BoundedTtlCache.this.maxSize;
             }
         };
     }
 
-    public synchronized Optional<Place> get(String placeId) {
-        if (placeId == null || placeId.isBlank()) {
+    public synchronized Optional<V> get(K key) {
+        if (key == null) {
             return Optional.empty();
         }
-        CacheEntry entry = entries.get(placeId);
+        CacheEntry<V> entry = entries.get(key);
         if (entry == null) {
             return Optional.empty();
         }
         if (!Instant.now(clock).isBefore(entry.expiresAt())) {
-            entries.remove(placeId);
+            entries.remove(key);
             return Optional.empty();
         }
-        return Optional.of(entry.place());
+        return Optional.of(entry.value());
     }
 
-    public synchronized void put(String placeId, Place place) {
-        Objects.requireNonNull(placeId, "placeId is required");
-        Objects.requireNonNull(place, "place is required");
-        entries.put(placeId, new CacheEntry(place, Instant.now(clock).plus(ttl)));
+    public synchronized void put(K key, V value) {
+        Objects.requireNonNull(key, "key is required");
+        Objects.requireNonNull(value, "value is required");
+        entries.put(key, new CacheEntry<>(value, Instant.now(clock).plus(ttl)));
     }
 
-    private record CacheEntry(Place place, Instant expiresAt) {}
+    private record CacheEntry<V>(V value, Instant expiresAt) {}
 }

@@ -1,11 +1,13 @@
 package com.poente.api.places.infrastructure.web;
 
-import com.poente.api.places.domain.PlacePhotoImage;
+import com.poente.api.places.domain.PlacePhotos;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 @Schema(description = "Up to three place photos as short-lived image URLs; never store them")
-public record PlacePhotosResponse(List<Photo> photos) {
+public record PlacePhotosResponse(
+        List<Photo> photos,
+        @Schema(description = "True when the monthly photo budget stopped the list short") boolean budgetExhausted) {
 
     public record Photo(
             @Schema(example = "https://lh3.googleusercontent.com/places/AAcXr8q") String uri,
@@ -17,8 +19,9 @@ public record PlacePhotosResponse(List<Photo> photos) {
             @Schema(example = "Maria Souza") String displayName,
             @Schema(example = "https://maps.google.com/maps/contrib/1234", nullable = true) String uri) {}
 
-    static PlacePhotosResponse from(List<PlacePhotoImage> photos) {
-        return new PlacePhotosResponse(photos.stream()
+    static PlacePhotosResponse from(PlacePhotos result) {
+        return new PlacePhotosResponse(
+                result.photos().stream()
                 .map(photo -> new Photo(
                         photo.uri(),
                         photo.widthPx(),
@@ -26,6 +29,7 @@ public record PlacePhotosResponse(List<Photo> photos) {
                         photo.authors().stream()
                                 .map(author -> new Author(author.displayName(), author.uri()))
                                 .toList()))
-                .toList());
+                        .toList(),
+                result.budgetExhausted());
     }
 }

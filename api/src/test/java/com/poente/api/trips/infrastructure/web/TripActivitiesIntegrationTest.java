@@ -422,6 +422,100 @@ class TripActivitiesIntegrationTest {
     }
 
     @Test
+    void shiftActivitiesReschedulesTripAndActivitiesAtomicallyAndRejectsShorteningConflicts() throws Exception {
+        String auth = bearerForNewUser();
+        String otherAuth = bearerForNewUser();
+        String tripId = createTrip(auth, TRIP_START, TRIP_END);
+
+        Map<String, Object> timed = activityBody("leisure", "Museu", TRIP_START, TRIP_START);
+        timed.put("startTime", "09:00");
+        timed.put("endTime", "11:30");
+        timed.put("status", "booked");
+        String timedId = createActivity(auth, tripId, timed);
+        String multiDayId = createActivity(
+                auth, tripId, activityBody("accommodation", "Hotel", TRIP_START, TRIP_END));
+        String lastDayId = createActivity(
+                auth, tripId, activityBody("food", "Jantar", TRIP_END, TRIP_END));
+
+        // Backward shift (-5 days) preserves duration, times, and status atomically.
+        LocalDate backStart = TRIP_START.minusDays(5);
+        LocalDate backEnd = TRIP_END.minusDays(5);
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Férias", backStart, backEnd), "shiftActivities", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backStart.toString()))
+                .andExpect(jsonPath("$.endDate").value(backEnd.toString()));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + timedId)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backStart.toString()))
+                .andExpect(jsonPath("$.endDate").value(backStart.toString()))
+                .andExpect(jsonPath("$.startTime").value("09:00"))
+                .andExpect(jsonPath("$.endTime").value("11:30"))
+                .andExpect(jsonPath("$.status").value("booked"));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + multiDayId)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backStart.toString()))
+                .andExpect(jsonPath("$.endDate").value(backEnd.toString()));
+
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + lastDayId)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backEnd.toString()));
+
+        // Shortening with shiftActivities=true rolls back when shifted activities still fall outside.
+        LocalDate shortStart = backStart.plusDays(10);
+        LocalDate shortEnd = backStart.plusDays(10);
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Férias", shortStart, shortEnd), "shiftActivities", true))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TRIP_DATES_CONFLICT_WITH_ACTIVITIES"))
+                .andExpect(jsonPath("$.details.affectedActivitiesCount").value(2));
+
+        // Neither trip dates nor activity dates changed after rollback.
+        mockMvc.perform(get("/trips/" + tripId).header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backStart.toString()))
+                .andExpect(jsonPath("$.endDate").value(backEnd.toString()));
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + timedId)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(backStart.toString()));
+
+        // Forward shift (+7 days) succeeds and isolates ownership from other users.
+        LocalDate fwdStart = backStart.plusDays(7);
+        LocalDate fwdEnd = backEnd.plusDays(7);
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, otherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Férias", fwdStart, fwdEnd), "shiftActivities", true))))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put("/trips/" + tripId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                with(tripBody("Férias", fwdStart, fwdEnd), "shiftActivities", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(fwdStart.toString()))
+                .andExpect(jsonPath("$.endDate").value(fwdEnd.toString()));
+        mockMvc.perform(get("/trips/" + tripId + "/activities/" + lastDayId)
+                        .header(HttpHeaders.AUTHORIZATION, auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(fwdEnd.toString()));
+    }
+
+    @Test
     void itineraryEndpointReturnsBannersUntimedOrderedTimedDurationAndConflicts() throws Exception {
         String auth = bearerForNewUser();
         String tripId = createTrip(auth, TRIP_START, TRIP_END);

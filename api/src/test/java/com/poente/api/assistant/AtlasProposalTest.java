@@ -1333,4 +1333,36 @@ class AtlasProposalTest extends AtlasTestSupport {
         assertThat(staleOutcome.stale()).isTrue();
         assertThat(((Card) staleOutcome.result()).items().getFirst().status()).isEqualTo("unavailable");
     }
+
+    @Test
+    void updateTripWithShiftActivitiesPreviewsCountAndMovesTripAndActivitiesAtomically() {
+        var c = store.create(owner.id(), null).id();
+        UUID tripId = proposeTrip(c);
+        LocalDate day1 = LocalDate.of(2027, 3, 10);
+        LocalDate day3 = LocalDate.of(2027, 3, 12);
+        var act1 = activity(tripId, "Museu", day1, java.time.LocalTime.of(9, 0), java.time.LocalTime.of(11, 0));
+        var act2 = activity(tripId, "Praia", day3);
+
+        var card = offer(
+                c,
+                """
+                [{"action":"updateTrip","args":{"startDate":"2027-03-05","endDate":"2027-03-07","shiftActivities":true}}]
+                """);
+        var item = card.items().getFirst();
+        assertThat(item.preview().after().path("startDate").asString()).isEqualTo("2027-03-05");
+        assertThat(item.preview().after().path("endDate").asString()).isEqualTo("2027-03-07");
+        assertThat(item.preview().after().path("shiftedActivitiesCount").asInt()).isEqualTo(2);
+
+        // Before confirmation, original dates remain unchanged.
+        assertThat(trips.execute(principal(), tripId).startDate()).isEqualTo(day1);
+        assertThat(getActivity.execute(principal(), tripId, act1.id()).startDate()).isEqualTo(day1);
+
+        var outcome = decisions.decide(principal(), card.id(), decision(card, "confirm", item), false);
+        assertThat(outcome.stale()).isFalse();
+        assertThat(trips.execute(principal(), tripId).startDate()).isEqualTo(LocalDate.of(2027, 3, 5));
+        assertThat(trips.execute(principal(), tripId).endDate()).isEqualTo(LocalDate.of(2027, 3, 7));
+        assertThat(getActivity.execute(principal(), tripId, act1.id()).startDate()).isEqualTo(LocalDate.of(2027, 3, 5));
+        assertThat(getActivity.execute(principal(), tripId, act1.id()).startTime()).isEqualTo(java.time.LocalTime.of(9, 0));
+        assertThat(getActivity.execute(principal(), tripId, act2.id()).startDate()).isEqualTo(LocalDate.of(2027, 3, 7));
+    }
 }

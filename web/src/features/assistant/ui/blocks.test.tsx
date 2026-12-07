@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import { SWIPE_THRESHOLD_PX } from '../model/deck';
 import { OptionsDeck } from './OptionsDeck';
 import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
@@ -15,6 +16,8 @@ const originalAdapter = apiClient.defaults.adapter;
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   apiClient.defaults.adapter = originalAdapter;
 });
 
@@ -138,12 +141,13 @@ describe('OptionsDeck', () => {
       expect.stringContaining('query_place_id=p1'),
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Quero esta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
     expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Quero esta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
 
     expect(screen.getByText('Você escolheu 2 opções')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver outras opções' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar escolhas (2)' }));
     expect(onAnswer).toHaveBeenCalledWith({
       choice: { turnId: 9, ids: ['p1', 'p3'], labels: ['Café Lua', 'Cantina Mar'] },
@@ -156,8 +160,8 @@ describe('OptionsDeck', () => {
     withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Quero esta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
     // Going back to the picked card still offers the send, as on the next one.
     await userEvent.click(screen.getByRole('button', { name: 'Opção anterior' }));
     expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
@@ -180,10 +184,9 @@ describe('OptionsDeck', () => {
         onAnswer={onAnswer}
       />,
     );
-    expect(screen.queryByRole('button', { name: 'Quero esta' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Escolher esta' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
 
     expect(onAnswer).toHaveBeenCalledWith({
       choice: { turnId: 9, ids: ['p2'], labels: ['Bistrô Sol'] },
@@ -191,15 +194,223 @@ describe('OptionsDeck', () => {
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
   });
 
-  it('offers to review when every option was skipped', async () => {
+  it('offers to review or request more options when every option was discarded', async () => {
     servePlaces({});
-    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+    const onAnswer = vi.fn();
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
     for (let i = 0; i < 3; i++)
-      await userEvent.click(screen.getByRole('button', { name: 'Pular' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(screen.getByText(/Nenhuma opção escolhida/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Enviar escolhas/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver outras opções' })).toBeInTheDocument();
+
     await userEvent.click(screen.getByRole('button', { name: 'Rever' }));
     expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+
+    for (let i = 0; i < 3; i++)
+      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['more-options'], labels: ['Ver outras opções'] },
+    });
+  });
+
+  it('offers to request more options in single mode when every option was discarded', async () => {
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(
+      <OptionsDeck
+        block={{ ...block, mode: 'single' }}
+        turnId={12}
+        interactive
+        onAnswer={onAnswer}
+      />,
+    );
+    for (let i = 0; i < 3; i++)
+      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 12, ids: ['more-options'], labels: ['Ver outras opções'] },
+    });
+  });
+
+  function swipe(
+    target: Element,
+    points: { startX?: number; startY?: number; endX: number; endY?: number; pointerId?: number },
+  ) {
+    const startX = points.startX ?? 0;
+    const startY = points.startY ?? 0;
+    const endY = points.endY ?? startY;
+    const pointerId = points.pointerId ?? 1;
+    fireEvent.pointerDown(target, { pointerId, clientX: startX, clientY: startY, button: 0 });
+    fireEvent.pointerMove(target, {
+      pointerId,
+      clientX: startX + (points.endX - startX) / 2,
+      clientY: endY,
+    });
+    fireEvent.pointerMove(target, { pointerId, clientX: points.endX, clientY: endY });
+    fireEvent.pointerUp(target, { pointerId, clientX: points.endX, clientY: endY });
+  }
+
+  it('keeps on right swipe, discards on left swipe, and snaps back below threshold', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={onAnswer} />);
+
+    // Below threshold: snaps back without advancing.
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX - 12 });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+
+    // Right swipe past threshold keeps Café Lua and advances.
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
+
+    // Left swipe past threshold discards Bistrô Sol.
+    swipe(screen.getByRole('article'), { endX: -(SWIPE_THRESHOLD_PX + 20) });
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByRole('heading', { name: 'Cantina Mar' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar escolhas (1)' }));
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['p1'], labels: ['Café Lua'] },
+    });
+  });
+
+  it('answers immediately on right swipe in single mode', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    const onAnswer = vi.fn();
+    withQueries(
+      <OptionsDeck
+        block={{ ...block, mode: 'single' }}
+        turnId={9}
+        interactive
+        onAnswer={onAnswer}
+      />,
+    );
+
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(onAnswer).toHaveBeenCalledWith({
+      choice: { turnId: 9, ids: ['p1'], labels: ['Café Lua'] },
+    });
+  });
+
+  it('never answers with a swipe still exiting', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    const onAnswer = vi.fn();
+    const single = { ...block, mode: 'single' as const };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const deck = (interactive: boolean) => (
+      <QueryClientProvider client={client}>
+        <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(deck(true));
+
+    // The deck turns read-only before the exit animation ends: the pick is dropped.
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    rerender(deck(false));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    // Interactive again: the dropped exit no longer locks the deck.
+    rerender(deck(true));
+    expect(screen.getByRole('button', { name: 'Quero' })).toBeEnabled();
+  });
+
+  it('holds the send button while a kept card is still exiting', () => {
+    vi.useFakeTimers();
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Quero' }));
+
+    swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
+    expect(screen.getByRole('button', { name: 'Enviar escolhas (1)' })).toBeDisabled();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.getByRole('button', { name: 'Enviar escolhas (2)' })).toBeEnabled();
+  });
+
+  it('ignores vertical scroll drags and drags started on interactive controls or photo carousel', async () => {
+    servePlaces({
+      '/places/p1/photos': {
+        photos: [
+          {
+            uri: 'https://lh3.googleusercontent.com/p/a',
+            widthPx: 800,
+            heightPx: 600,
+            authors: [],
+          },
+        ],
+      },
+    });
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+
+    const carousel = await screen.findByRole('group', { name: 'Fotos de Café Lua' });
+    vi.useFakeTimers();
+
+    // Dragging starting inside PlacePhotoCarousel does not swipe the card.
+    swipe(carousel, { endX: SWIPE_THRESHOLD_PX + 40 });
+    // Predominantly vertical drag yields to page scroll.
+    swipe(screen.getByRole('article'), { endX: 12, endY: 140 });
+    // Dragging starting on a button or link inside the card does not swipe.
+    swipe(screen.getByRole('button', { name: 'Quero' }), { endX: SWIPE_THRESHOLD_PX + 40 });
+    swipe(screen.getByRole('link', { name: /Ver no Google Maps/ }), {
+      endX: -(SWIPE_THRESHOLD_PX + 40),
+    });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+  });
+
+  it('supports keyboard arrows and skips swipe animation under prefers-reduced-motion', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={9} interactive onAnswer={vi.fn()} />);
+
+    const card = screen.getByRole('article');
+    fireEvent.pointerDown(card, { pointerId: 1, clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: SWIPE_THRESHOLD_PX + 10, clientY: 0 });
+    expect(card.style.transform).toBe('');
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: SWIPE_THRESHOLD_PX + 10, clientY: 0 });
+
+    // Commits immediately with reduced motion and updates the polite status counter.
+    expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
+    expect(screen.getByText('2 de 3')).toHaveAttribute('aria-live', 'polite');
+
+    // Keyboard navigation keeps working when focus is inside the deck.
+    screen.getByRole('button', { name: 'Quero' }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('heading', { name: 'Café Lua' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Escolhida' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
   });
 });
 
@@ -291,7 +502,7 @@ describe('OptionsDeck place details', () => {
       'href',
       expect.stringContaining('query_place_id=h1'),
     );
-    expect(screen.getByRole('button', { name: 'Quero esta' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Quero' })).toBeEnabled();
   });
 
   it('drops a photo whose image fails and hides the carousel once none are left', async () => {
@@ -339,5 +550,46 @@ describe('SourcesBlock', () => {
       />,
     );
     expect(container.querySelector('iframe')).toBeNull();
+  });
+});
+
+describe('OptionsDeck notes', () => {
+  const block = {
+    type: 'options' as const,
+    text: 'Restaurantes perto do hotel',
+    options: [
+      {
+        placeId: 'n1',
+        displayName: 'Tasca do Chico',
+        formattedAddress: 'Rua A, 1',
+        note: 'Petiscos tradicionais a dois quarteirões do hotel.',
+      },
+      { placeId: 'n2', displayName: 'Bistrô Sol', formattedAddress: 'Rua B, 2' },
+    ],
+  };
+
+  it('shows the note under the place name, and a card without one as before', async () => {
+    servePlaces({});
+    withQueries(<OptionsDeck block={block} turnId={3} interactive onAnswer={vi.fn()} />);
+    // The reply text above the deck is the intro, so the block title is not repeated here.
+    expect(screen.queryByText('Restaurantes perto do hotel')).not.toBeInTheDocument();
+    const card = screen.getByRole('article', { name: 'Opção 1 de 2' });
+    expect(
+      within(card).getByText('Petiscos tradicionais a dois quarteirões do hotel.'),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    const next = screen.getByRole('article', { name: 'Opção 2 de 2' });
+    expect(within(next).getByRole('heading', { name: 'Bistrô Sol' })).toBeInTheDocument();
+    expect(within(next).queryByText(/Petiscos/)).not.toBeInTheDocument();
+  });
+
+  it('lists each note next to its name in the read-only version', () => {
+    withQueries(<OptionsDeck block={block} turnId={3} interactive={false} onAnswer={vi.fn()} />);
+    const list = screen.getByRole('list', { name: 'Opções sugeridas' });
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Tasca do Chico — Petiscos tradicionais a dois quarteirões do hotel.',
+    );
+    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent(/^Bistrô Sol$/);
   });
 });
