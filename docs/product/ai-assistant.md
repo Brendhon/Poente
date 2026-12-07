@@ -27,9 +27,10 @@ in natural language (`pt-BR`) like a real travel agent.
   combine with reliably.
 - Stay on travel and Poente topics: refuse unrelated requests in one sentence and, in mixed
   requests, answer only the travel part.
-- Offer per-conversation details on demand: models used, token consumption with an estimated cost,
-  latency per reply, and failures in plain language. Never expose raw logs, provider error messages,
-  or planner internals such as intents and stages.
+- Offer a per-conversation usage summary on demand: models grouped by role, token consumption,
+  web searches, reply count and average latency, and estimated cost when configured rates are
+  available. Never expose raw logs, provider error messages, or planner internals such as intents
+  and stages.
 - Guide decision ordering (e.g., pick key tours/activities first, then choose a well-located hotel)
   and assemble day-by-day itineraries.
 - When asked where activities could fit, consult the itinerary, respect the commitments the

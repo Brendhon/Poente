@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { AlertTriangle, Info, X } from 'lucide-react';
+import { Clock, Coins, Globe, MessageSquareText, Sparkles, X } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import { Button, cn, Skeleton, StateFeedback } from '@/shared/ui';
+import { Button, Skeleton, StateFeedback } from '@/shared/ui';
 import { useConversationUsage } from '../hooks/useAtlasConversation';
 import { getAtlasErrorMessage } from '../model/atlas-errors';
 import type { ConversationUsage } from '../model/atlas-types';
@@ -10,9 +10,8 @@ import {
   formatLatency,
   formatTokens,
   modelsByRole,
+  summarizeTurns,
   totalTokens,
-  turnLabel,
-  turnNotice,
 } from '../model/usage-view';
 
 export interface ConversationDetailsDialogProps {
@@ -23,11 +22,55 @@ export interface ConversationDetailsDialogProps {
   returnFocusTo: RefObject<HTMLButtonElement | null>;
 }
 
-function Row({ term, children }: { term: string; children: ReactNode }) {
+function StatCard({
+  icon,
+  label,
+  value,
+  note,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  note?: string;
+}) {
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-text-secondary">{term}</dt>
-      <dd className="min-w-0 break-words text-right text-text-primary">{children}</dd>
+    <div className="rounded-xl border border-border-subtle bg-bg-elevated px-3.5 py-3">
+      <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <p className="mt-1 text-base font-semibold tabular-nums text-text-primary">{value}</p>
+      {note ? <p className="mt-0.5 text-xs text-text-secondary">{note}</p> : null}
+    </div>
+  );
+}
+
+function TokenColumn({ label, count }: { label: string; count: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-text-secondary">{label}</dt>
+      <dd className="mt-0.5 text-sm font-medium tabular-nums text-text-primary">
+        {formatTokens(count)}
+      </dd>
+    </div>
+  );
+}
+
+function ModelRow({ role, models }: { role: string; models: string[] }) {
+  if (models.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+      <dt className="shrink-0 text-text-secondary">{role}</dt>
+      <dd className="flex flex-wrap justify-end gap-1.5">
+        {models.map((model) => (
+          <span
+            key={model}
+            className="whitespace-nowrap rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-xs text-text-primary"
+          >
+            {model}
+          </span>
+        ))}
+      </dd>
     </div>
   );
 }
@@ -35,78 +78,92 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 function UsageDetails({ usage }: { usage: ConversationUsage }) {
   const { totals, turns } = usage;
   const models = modelsByRole(turns);
+  const summary = summarizeTurns(turns);
+  const hasModels =
+    models.planning.length > 0 || models.reply.length > 0 || models.compaction.length > 0;
+  const compactionNote =
+    summary.compactionCount === 1
+      ? '+ 1 compactação'
+      : summary.compactionCount > 1
+        ? `+ ${formatTokens(summary.compactionCount)} compactações`
+        : undefined;
+
   return (
     <>
-      <dl className="mt-4 space-y-2 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3 text-sm">
-        {models.planning.length > 0 ? (
-          <Row term="Modelo de planejamento">{models.planning.join(', ')}</Row>
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <StatCard
+          icon={<MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          label="Respostas"
+          value={formatTokens(summary.replyCount)}
+          note={compactionNote}
+        />
+        {summary.averageLatencyMs !== null ? (
+          <StatCard
+            icon={<Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            label="Tempo médio"
+            value={formatLatency(summary.averageLatencyMs)}
+          />
         ) : null}
-        {models.reply.length > 0 ? (
-          <Row term="Modelo de resposta">{models.reply.join(', ')}</Row>
-        ) : null}
-        {models.compaction.length > 0 ? (
-          <Row term="Modelo de compactação">{models.compaction.join(', ')}</Row>
-        ) : null}
-        <Row term="Tokens totais">
-          {formatTokens(totalTokens(totals))}
-          <span className="block text-xs text-text-secondary">
-            {formatTokens(totals.inputTokens)} de entrada · {formatTokens(totals.outputTokens)} de
-            saída
-            {totals.reasoningTokens > 0
-              ? ` · ${formatTokens(totals.reasoningTokens)} de raciocínio`
-              : ''}
-          </span>
-        </Row>
         {totals.searches > 0 ? (
-          <Row term="Pesquisas na web">{formatTokens(totals.searches)}</Row>
+          <StatCard
+            icon={<Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            label="Pesquisas na web"
+            value={formatTokens(totals.searches)}
+          />
         ) : null}
-        <Row term="Custo estimado">{formatCostUsd(totals.estimatedCostUsd)}</Row>
-      </dl>
-      <p className="mt-2 text-xs text-text-secondary">
-        O custo é uma estimativa a partir de tarifas de referência, não uma cobrança.
-      </p>
+        {totals.estimatedCostUsd !== null ? (
+          <StatCard
+            icon={<Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            label="Custo estimado"
+            value={formatCostUsd(totals.estimatedCostUsd)}
+          />
+        ) : null}
+      </div>
 
-      <h3 className="mt-5 text-sm font-semibold text-text-primary">Respostas</h3>
-      <ol className="mt-2 space-y-2">
-        {turns.map((turn) => {
-          const notice = turnNotice(turn);
-          return (
-            <li
-              key={`${turn.messageId ?? 'c'}-${turn.createdAt}`}
-              className="rounded-xl border border-border-subtle px-4 py-3 text-sm"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span className="text-text-primary">{turnLabel(turn)}</span>
-                <span className="text-text-secondary">
-                  {turn.status === 'pending'
-                    ? 'Em andamento'
-                    : `${formatLatency(turn.latencyMs)} · ${formatCostUsd(turn.estimatedCostUsd)}`}
-                </span>
-              </div>
-              {notice ? (
-                <p
-                  className={cn(
-                    'mt-1.5 flex items-start gap-1.5',
-                    notice.tone === 'failure' ? 'text-danger' : 'text-text-secondary',
-                  )}
-                >
-                  {notice.tone === 'failure' ? (
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  {notice.text}
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
+      <section className="mt-3 rounded-xl border border-border-subtle bg-bg-elevated p-4">
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-sm text-text-secondary">
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Tokens
+          </span>
+          <span className="text-base font-semibold tabular-nums text-text-primary">
+            {formatTokens(totalTokens(totals))}
+          </span>
+        </div>
+        <dl
+          className={`mt-3 grid gap-2 border-t border-border-subtle pt-3 ${
+            totals.reasoningTokens > 0 ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
+          <TokenColumn label="Entrada" count={totals.inputTokens} />
+          <TokenColumn label="Saída" count={totals.outputTokens} />
+          {totals.reasoningTokens > 0 ? (
+            <TokenColumn label="Raciocínio" count={totals.reasoningTokens} />
+          ) : null}
+        </dl>
+      </section>
+
+      {hasModels ? (
+        <section className="mt-3 rounded-xl border border-border-subtle bg-bg-elevated p-4">
+          <h3 className="text-xs font-medium text-text-secondary">Modelos utilizados</h3>
+          <dl className="mt-2.5 space-y-2 text-sm">
+            <ModelRow role="Planejamento" models={models.planning} />
+            <ModelRow role="Resposta" models={models.reply} />
+            <ModelRow role="Compactação" models={models.compaction} />
+          </dl>
+        </section>
+      ) : null}
+
+      {totals.estimatedCostUsd !== null ? (
+        <p className="mt-3 text-xs text-text-secondary">
+          O custo é uma estimativa a partir de tarifas de referência, não uma cobrança.
+        </p>
+      ) : null}
     </>
   );
 }
 
-/** Models, tokens, estimated cost, latency per reply and plain-language failures. */
+/** Conversation usage summary: replies, average latency, tokens, models and optional USD cost. */
 export function ConversationDetailsDialog({
   conversationId,
   open,
@@ -141,13 +198,17 @@ export function ConversationDetailsDialog({
             </Dialog.Close>
           </div>
           <Dialog.Description className="mt-2 text-sm leading-relaxed text-text-secondary">
-            O que o Atlas usou para responder nesta conversa.
+            Resumo do uso do Atlas nesta conversa.
           </Dialog.Description>
 
           {query.isPending ? (
             <div className="mt-4 space-y-3" role="status" aria-label="Carregando detalhes">
-              <Skeleton className="h-28 w-full rounded-xl" />
-              <Skeleton className="h-14 w-full rounded-xl" />
+              <div className="grid grid-cols-2 gap-2.5">
+                <Skeleton className="h-16 w-full rounded-xl" />
+                <Skeleton className="h-16 w-full rounded-xl" />
+              </div>
+              <Skeleton className="h-24 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
             </div>
           ) : query.isError ? (
             <StateFeedback
