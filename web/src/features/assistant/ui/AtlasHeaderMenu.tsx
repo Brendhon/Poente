@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Archive, History, Info, MessageSquarePlus, MoreHorizontal } from 'lucide-react';
 import { useState, type RefObject } from 'react';
@@ -35,6 +36,7 @@ export function AtlasHeaderMenu({
   onRestart,
   onOpenArchived,
 }: AtlasHeaderMenuProps) {
+  const { t } = useTranslation('assistant');
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
@@ -42,7 +44,7 @@ export function AtlasHeaderMenu({
     <>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
-          <Button ref={triggerRef} variant="ghost" size="icon" aria-label="Opções da conversa">
+          <Button ref={triggerRef} variant="ghost" size="icon" aria-label={t('controls.menu')}>
             <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
           </Button>
         </DropdownMenu.Trigger>
@@ -55,7 +57,7 @@ export function AtlasHeaderMenu({
           >
             <DropdownMenu.Item className={itemClass} disabled={!canCompact} onSelect={onCompact}>
               <Archive className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Compactar conversa
+              {t('controls.compact')}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className={itemClass}
@@ -63,7 +65,7 @@ export function AtlasHeaderMenu({
               onSelect={() => setConfirmRestart(true)}
             >
               <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Nova conversa
+              {t('controls.restart')}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className={itemClass}
@@ -71,11 +73,11 @@ export function AtlasHeaderMenu({
               onSelect={() => setDetailsOpen(true)}
             >
               <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Detalhes da conversa
+              {t('usage.title')}
             </DropdownMenu.Item>
             <DropdownMenu.Item className={itemClass} onSelect={() => setArchivedOpen(true)}>
               <History className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Conversas anteriores
+              {t('archive.title')}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
@@ -99,9 +101,10 @@ export function AtlasHeaderMenu({
         open={confirmRestart}
         onOpenChange={setConfirmRestart}
         variant="primary"
-        title="Começar uma nova conversa?"
-        description="A conversa atual fica arquivada e o Atlas recomeça sem o histórico dela. Seus dados de viagem continuam como estão."
-        confirmLabel="Nova conversa"
+        title={t('controls.restartTitle')}
+        description={t('controls.restartDescription')}
+        confirmLabel={t('controls.restart')}
+        cancelLabel={t('controls.cancel')}
         isConfirming={isRestarting}
         onConfirm={() => {
           onRestart();

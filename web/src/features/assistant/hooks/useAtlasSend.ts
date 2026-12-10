@@ -5,7 +5,7 @@ import { StreamHttpError } from '@/shared/api/sse-stream';
 import { useApiReadiness } from '@/shared/providers';
 import { startConversation } from '../api/atlas-api';
 import { sendAtlasMessage } from '../api/atlas-stream';
-import { getAtlasErrorMessage } from '../model/atlas-errors';
+import { getAtlasErrorKey, type AtlasErrorKey } from '../model/atlas-errors';
 import type {
   AtlasConversation,
   AtlasFocus,
@@ -33,7 +33,7 @@ export interface LiveTurn {
   status: 'streaming' | 'failed';
   /** The latest step the server reported before text streams. */
   progress?: AtlasProgress;
-  error?: string;
+  error?: AtlasErrorKey;
   terminal?: boolean;
   draft: AtlasDraft;
 }
@@ -106,7 +106,7 @@ export function useAtlasSend(
             ? {
                 ...current,
                 status: 'failed',
-                error: 'O servidor demorou para responder. Tente enviar novamente.',
+                error: 'errors.timeout',
               }
             : current,
         );
@@ -202,7 +202,7 @@ export function useAtlasSend(
             ? {
                 ...current,
                 status: 'failed',
-                error: 'O servidor demorou para responder. Tente enviar novamente.',
+                error: 'errors.timeout',
               }
             : current,
         );
@@ -220,11 +220,7 @@ export function useAtlasSend(
               ...current,
               status: 'failed',
               terminal,
-              error: terminal
-                ? 'A alteração foi salva. O Atlas não conseguiu continuar a conversa agora.'
-                : code
-                  ? 'O Atlas não conseguiu responder agora. Tente novamente.'
-                  : getAtlasErrorMessage(error),
+              error: terminal ? 'errors.saved' : code ? 'errors.reply' : getAtlasErrorKey(error),
             }
           : current,
       );

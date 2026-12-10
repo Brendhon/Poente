@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
 import type { SourcesBlock as SourcesBlockData } from '../model/atlas-types';
 
@@ -9,12 +10,13 @@ function suggestionsDocument(html: string): string {
 
 /** Cited pages next to the reply, plus the live Google Search Suggestions in an isolated frame. */
 export function SourcesBlock({ block }: { block: SourcesBlockData }) {
+  const { t } = useTranslation('assistant');
   return (
     <div className="space-y-2">
       {block.sources.length > 0 ? (
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            Fontes
+            {t('options.sources')}
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-2">
             {block.sources.map((source) => (
@@ -27,7 +29,7 @@ export function SourcesBlock({ block }: { block: SourcesBlockData }) {
                 >
                   <ExternalLink className="h-3 w-3 shrink-0 text-accent-text" aria-hidden="true" />
                   <span className="truncate">{source.title}</span>
-                  <span className="sr-only">(abre em nova aba)</span>
+                  <span className="sr-only">{t('controls.newTab')}</span>
                 </a>
               </li>
             ))}
@@ -37,7 +39,7 @@ export function SourcesBlock({ block }: { block: SourcesBlockData }) {
       {block.searchSuggestions?.map((html, index) => (
         <div key={index} className="overflow-hidden rounded-lg" style={{ colorScheme: 'dark' }}>
           <iframe
-            title="Sugestões de pesquisa do Google"
+            title={t('options.googleSuggestions')}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             srcDoc={suggestionsDocument(html)}
             className="block h-16 w-full border-0"

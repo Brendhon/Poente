@@ -32,13 +32,11 @@ export interface SwipeDeckProps<T> {
   onSend: (picks: T[]) => void;
   /** Extra action on the end card when nothing was picked, such as asking for other options. */
   endAction?: ReactNode;
-  /** Language of the deck's own labels when it differs from the active one. */
-  lng?: string;
 }
 
 const SWIPE_EXIT_MS = 180;
 const SWIPE_IGNORE_SELECTOR =
-  '[role="group"][aria-roledescription="carrossel"], button, a, input, textarea, select';
+  '[role="group"][aria-roledescription], button, a, input, textarea, select';
 
 interface ActiveDrag {
   pointerId: number;
@@ -70,9 +68,8 @@ export function SwipeDeck<T>({
   renderCard,
   onSend,
   endAction,
-  lng,
 }: SwipeDeckProps<T>) {
-  const { t } = useTranslation(undefined, lng ? { lng } : undefined);
+  const { t } = useTranslation(['assistant', 'common']);
   const total = items.length;
   const [state, dispatch] = useReducer(deckReducer(total), initialDeck);
   const [dragOffset, setDragOffset] = useState(0);
@@ -225,7 +222,7 @@ export function SwipeDeck<T>({
         disabled={exiting !== null}
         onClick={() => onSend(selected)}
       >
-        {t('deck.send', { count: selected.length })}
+        {t('common:deck.send', { count: selected.length })}
       </Button>
     ) : null;
 
@@ -241,8 +238,8 @@ export function SwipeDeck<T>({
   return (
     <div
       role="region"
-      aria-roledescription="carrossel"
-      aria-label={t('deck.region')}
+      aria-roledescription={t('options.carousel')}
+      aria-label={t('common:deck.region')}
       onKeyDown={handleKey}
       className="space-y-3"
     >
@@ -254,7 +251,7 @@ export function SwipeDeck<T>({
             className={state.direction === 'forward' ? 'poente-slide-forward' : 'poente-slide-back'}
           >
             <article
-              aria-label={t('deck.card', { index: state.index + 1, total })}
+              aria-label={t('common:deck.card', { index: state.index + 1, total })}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={(event) => finishDrag(event, false)}
@@ -272,7 +269,7 @@ export function SwipeDeck<T>({
             >
               <div className="flex min-h-6 items-center justify-between gap-2">
                 <p className="text-xs font-medium text-text-secondary" aria-live="polite">
-                  {t('deck.position', { index: state.index + 1, total })}
+                  {t('common:deck.position', { index: state.index + 1, total })}
                 </p>
                 {dragging && frame.intent !== null && !reducedMotion ? (
                   <span
@@ -288,12 +285,12 @@ export function SwipeDeck<T>({
                     {frame.intent === 'keep' ? (
                       <>
                         <Heart className="h-3 w-3 fill-current" aria-hidden="true" />
-                        {t('deck.keep')}
+                        {t('common:deck.keep')}
                       </>
                     ) : (
                       <>
                         <X className="h-3 w-3" aria-hidden="true" />
-                        {t('deck.discard')}
+                        {t('common:deck.discard')}
                       </>
                     )}
                   </span>
@@ -304,7 +301,7 @@ export function SwipeDeck<T>({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t('deck.back')}
+                  aria-label={t('common:deck.back')}
                   disabled={state.index === 0 || exiting !== null}
                   onClick={() => dispatch({ type: 'back' })}
                 >
@@ -318,7 +315,7 @@ export function SwipeDeck<T>({
                   leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
                   onClick={() => dispatch({ type: 'discard', id: idOf(item) })}
                 >
-                  {t('deck.discard')}
+                  {t('common:deck.discard')}
                 </Button>
                 <Button
                   size="sm"
@@ -334,7 +331,7 @@ export function SwipeDeck<T>({
                     single ? onSend([item]) : dispatch({ type: 'keep', id: idOf(item) })
                   }
                 >
-                  {kept ? t('deck.chosen') : t('deck.keep')}
+                  {kept ? t('common:deck.chosen') : t('common:deck.keep')}
                 </Button>
               </div>
               {/* Picks can be sent from any card, without walking the rest of the deck. */}
@@ -346,7 +343,7 @@ export function SwipeDeck<T>({
             {selected.length > 0 ? (
               <>
                 <p className="text-sm font-medium text-text-primary">
-                  {t('deck.picked', { count: selected.length })}
+                  {t('common:deck.picked', { count: selected.length })}
                 </p>
                 <ul className="space-y-1 text-sm text-text-secondary">
                   {selected.map((pick) => (
@@ -361,7 +358,7 @@ export function SwipeDeck<T>({
                 </ul>
               </>
             ) : (
-              <p className="text-sm text-text-secondary">{t('deck.none')}</p>
+              <p className="text-sm text-text-secondary">{t('common:deck.none')}</p>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
@@ -370,7 +367,7 @@ export function SwipeDeck<T>({
                 leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => dispatch({ type: 'restart' })}
               >
-                {t('deck.review')}
+                {t('common:deck.review')}
               </Button>
               {selected.length === 0 ? endAction : null}
               {sendButton}

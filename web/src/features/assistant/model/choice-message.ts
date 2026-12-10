@@ -1,11 +1,19 @@
+import { MORE_OPTIONS_ID, MORE_OPTIONS_LABEL } from './deck';
+
 /** Matches the traveler message the API stores for a picked choice. */
-const CHOICE_PATTERN = /^Escolha do turno \d+ \[[^\]]*\]: ([\s\S]*)$/;
+const CHOICE_PATTERN = /^Escolha do turno \d+ \[([^\]]*)\]: ([\s\S]*)$/;
 
 /**
- * Turns a stored choice message into the picked labels; `null` for ordinary text. This client
- * never sends a note with a choice, so a label containing " — " stays whole.
+ * Only the fixed more-options choice has a known label boundary for an appended note.
  */
-export function readChoiceMessage(question: string): { labels: string } | null {
+export function readChoiceMessage(
+  question: string,
+): { labels: string; moreOptions: boolean; note?: string } | null {
   const match = CHOICE_PATTERN.exec(question);
-  return match ? { labels: match[1] } : null;
+  if (!match) return null;
+  const [, ids, labels] = match;
+  const moreOptions = ids === MORE_OPTIONS_ID;
+  return moreOptions && labels.startsWith(`${MORE_OPTIONS_LABEL} — `)
+    ? { labels: MORE_OPTIONS_LABEL, moreOptions, note: labels.slice(MORE_OPTIONS_LABEL.length) }
+    : { labels, moreOptions };
 }

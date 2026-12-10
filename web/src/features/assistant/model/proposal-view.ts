@@ -1,5 +1,6 @@
 import { format, isValid, parseISO } from 'date-fns';
-import { getDateFnsLocale } from '@/shared/i18n/formatting';
+import type { TFunction } from 'i18next';
+import { getDateFnsLocale, getIntlLocale } from '@/shared/i18n/formatting';
 import { getActiveLocale } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
 import {
@@ -18,58 +19,41 @@ import {
   type SharedActivityMove,
 } from '@/features/trips';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
-import type { JsonRecord, ProposalAction, ProposalBlock, ProposalItem } from './atlas-types';
+import type { JsonRecord, ProposalBlock, ProposalItem } from './atlas-types';
 
-export const ACTION_LABELS: Record<ProposalAction, string> = {
-  createTrip: 'Criar viagem',
-  updateTrip: 'Alterar viagem',
-  deleteTrip: 'Excluir viagem',
-  addTraveler: 'Adicionar viajante',
-  updateTraveler: 'Editar viajante',
-  removeTraveler: 'Remover da viagem',
-  reuseTraveler: 'Adicionar viajante',
-  removeSavedTraveler: 'Remover dos viajantes salvos',
-  createActivity: 'Nova atividade',
-  updateActivity: 'Alterar atividade',
-  deleteActivity: 'Excluir atividade',
-  createExpense: 'Novo custo geral',
-  updateExpense: 'Alterar custo geral',
-  deleteExpense: 'Excluir custo geral',
-  moveActivities: 'Mudar de dia',
-  updateProfile: 'Atualizar seu perfil',
-};
+const FIELD_LABELS = {
+  name: 'fields.name',
+  title: 'fields.title',
+  description: 'fields.description',
+  country: 'fields.country',
+  destinations: 'fields.destinations',
+  startDate: 'fields.startDate',
+  endDate: 'fields.endDate',
+  startTime: 'fields.startTime',
+  endTime: 'fields.endTime',
+  type: 'fields.category',
+  category: 'fields.category',
+  subType: 'fields.subType',
+  place: 'fields.place',
+  notes: 'fields.notes',
+  ageGroup: 'fields.ageGroup',
+  status: 'fields.status',
+  cost: 'fields.cost',
+  travelerCount: 'fields.travelerCount',
+  groupComposition: 'fields.groupComposition',
+  budgetTier: 'fields.budgetTier',
+  pace: 'fields.pace',
+  tripInterests: 'fields.tripInterests',
+  groupConstraints: 'fields.groupConstraints',
+  birthDate: 'fields.birthDate',
+  mobilityAccessibility: 'fields.mobilityAccessibility',
+  mobilityAccessibilityNote: 'fields.mobilityAccessibilityNote',
+  travelInterests: 'fields.travelInterests',
+  preferredPace: 'fields.preferredPace',
+  saveForFuture: 'fields.saveForFuture',
+} as const;
 
-const FIELD_LABELS: Record<string, string> = {
-  name: 'Nome',
-  title: 'Título',
-  description: 'Descrição',
-  country: 'País',
-  destinations: 'Destinos',
-  startDate: 'Início',
-  endDate: 'Fim',
-  startTime: 'Começa',
-  endTime: 'Termina',
-  type: 'Categoria',
-  category: 'Categoria',
-  subType: 'Tipo',
-  place: 'Local',
-  notes: 'Notas',
-  ageGroup: 'Faixa etária',
-  status: 'Status',
-  cost: 'Custo da atividade',
-  travelerCount: 'Viajantes',
-  groupComposition: 'Grupo',
-  budgetTier: 'Orçamento',
-  pace: 'Ritmo do grupo',
-  tripInterests: 'Interesses do grupo',
-  groupConstraints: 'Restrições',
-  birthDate: 'Nascimento',
-  mobilityAccessibility: 'Mobilidade',
-  mobilityAccessibilityNote: 'Acessibilidade',
-  travelInterests: 'Interesses',
-  preferredPace: 'Ritmo',
-  saveForFuture: 'Salvar na conta',
-};
+const PROPOSAL_FIELDS = Object.keys(FIELD_LABELS) as (keyof typeof FIELD_LABELS)[];
 
 type LabelOption = { readonly value: string; readonly label: string };
 
@@ -135,13 +119,14 @@ export function readableDates(text: string, locale: AppLocale = getActiveLocale(
 
 function formatValue(
   value: unknown,
+  t: TFunction<'assistant'>,
+  locale: AppLocale,
   field?: string,
   record: JsonRecord = {},
-  locale: AppLocale = getActiveLocale(),
 ): string {
   if (isEmpty(value)) return '—';
   if (Array.isArray(value))
-    return value.map((entry) => formatValue(entry, field, record, locale)).join(', ');
+    return value.map((entry) => formatValue(entry, t, locale, field, record)).join(', ');
   if (typeof value === 'object') {
     const nested = value as JsonRecord;
     if (
@@ -155,14 +140,24 @@ function formatValue(
     return String(nested.displayName ?? nested.name ?? '—');
   }
   if (typeof value === 'string') {
-    if (DATE.test(value)) return formatDay(value, locale);
-    const time = TIME.exec(value);
-    if (time) return time[1];
+    if (
+      DATE.test(value) &&
+      ['startDate', 'endDate', 'birthDate', 'destinationDate'].includes(field ?? '')
+    ) {
+      return isValid(parseISO(value)) ? formatDay(value, locale) : value;
+    }
+    if (field === 'startTime' || field === 'endTime') {
+      const time = TIME.exec(value);
+      if (time) {
+        const parsed = parseISO(`2000-01-01T${time[1]}`);
+        return isValid(parsed) ? format(parsed, 'p', { locale: getDateFnsLocale(locale) }) : value;
+      }
+    }
     // Previews carry enum names as the API serializes them (e.g. `FOOD`).
     return (field && FIELD_VALUE_LABELS[field]?.(value.toLowerCase(), record)) ?? value;
   }
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
-  return String(value);
+  if (typeof value === 'boolean') return t(value ? 'proposal.yes' : 'proposal.no');
+  return typeof value === 'number' ? value.toLocaleString(getIntlLocale(locale)) : String(value);
 }
 
 /** Flattens the nested trip profile so its fields read like the others. */
@@ -181,6 +176,7 @@ export interface ProposalChange {
 /** What the item changes, in reading order, with only the fields a traveler recognizes. */
 export function describeChanges(
   item: ProposalItem,
+  t: TFunction<'assistant'>,
   locale: AppLocale = getActiveLocale(),
 ): ProposalChange[] {
   const { action } = item.preview.command;
@@ -189,15 +185,15 @@ export function describeChanges(
   if (action === 'moveActivities') {
     const changes: ProposalChange[] = [
       {
-        label: 'Data',
-        before: formatValue(before.startDate, undefined, {}, locale),
-        after: formatValue(after.destinationDate, undefined, {}, locale),
+        label: t('fields.date'),
+        before: formatValue(before.startDate, t, locale, 'startDate'),
+        after: formatValue(after.destinationDate, t, locale, 'destinationDate'),
       },
     ];
     if (!isEmpty(before.startTime)) {
       changes.push({
-        label: 'Horário',
-        after: formatValue(before.startTime, undefined, {}, locale),
+        label: t('fields.time'),
+        after: formatValue(before.startTime, t, locale, 'startTime'),
       });
     }
     return changes;
@@ -216,15 +212,15 @@ export function describeChanges(
     action === 'reuseTraveler';
   const source = isDelete ? before : after;
   const changesRoster = action === 'addTraveler' || action === 'removeTraveler';
-  const changes = Object.keys(FIELD_LABELS).flatMap((key): ProposalChange[] => {
+  const changes = PROPOSAL_FIELDS.flatMap((key): ProposalChange[] => {
     if (changesRoster && key === 'travelerCount') return [];
     const label =
       key === 'travelerCount' &&
       (action === 'createTrip' || after.effectiveTravelerCount !== undefined)
-        ? 'Viajantes sem nome'
+        ? t('fields.unnamedTravelers')
         : key === 'cost' && action.endsWith('Expense')
-          ? 'Valor'
-          : FIELD_LABELS[key];
+          ? t('fields.amount')
+          : t(FIELD_LABELS[key]);
     if (isDelete || isCreate) {
       const sameDay = key === 'endDate' && source.endDate === source.startDate;
       if (action === 'addTraveler' && key === 'saveForFuture' && source[key] !== true) {
@@ -232,7 +228,7 @@ export function describeChanges(
       }
       return isEmpty(source[key]) || key === 'title' || key === 'name' || sameDay
         ? []
-        : [{ label, after: formatValue(source[key], key, source, locale) }];
+        : [{ label, after: formatValue(source[key], t, locale, key, source) }];
     }
     if (
       !(key in after) ||
@@ -243,19 +239,19 @@ export function describeChanges(
     return [
       {
         label,
-        before: formatValue(before[key], key, before, locale),
-        after: formatValue(after[key], key, after, locale),
+        before: formatValue(before[key], t, locale, key, before),
+        after: formatValue(after[key], t, locale, key, after),
       },
     ];
   });
   if (changesRoster && (before.travelerCount !== undefined || after.travelerCount !== undefined)) {
     changes.push({
-      label: 'Total de viajantes',
+      label: t('fields.totalTravelers'),
       before:
         before.travelerCount === after.travelerCount
           ? undefined
-          : formatValue(before.travelerCount, undefined, {}, locale),
-      after: formatValue(after.travelerCount, undefined, {}, locale),
+          : formatValue(before.travelerCount, t, locale),
+      after: formatValue(after.travelerCount, t, locale),
     });
   }
   if (
@@ -263,11 +259,9 @@ export function describeChanges(
     before.effectiveTravelerCount !== after.effectiveTravelerCount
   ) {
     changes.push({
-      label: 'Total de viajantes',
-      ...(isCreate
-        ? {}
-        : { before: formatValue(before.effectiveTravelerCount, undefined, {}, locale) }),
-      after: formatValue(after.effectiveTravelerCount, undefined, {}, locale),
+      label: t('fields.totalTravelers'),
+      ...(isCreate ? {} : { before: formatValue(before.effectiveTravelerCount, t, locale) }),
+      after: formatValue(after.effectiveTravelerCount, t, locale),
     });
   }
   if (
@@ -276,11 +270,8 @@ export function describeChanges(
     after.shiftedActivitiesCount > 0
   ) {
     changes.push({
-      label: 'Roteiro',
-      after:
-        after.shiftedActivitiesCount === 1
-          ? '1 atividade será deslocada junto'
-          : `${after.shiftedActivitiesCount} atividades serão deslocadas juntas`,
+      label: t('fields.itinerary'),
+      after: t('proposal.shifted', { count: after.shiftedActivitiesCount }),
     });
   }
   return changes;
@@ -297,13 +288,19 @@ export interface ProposedTraveler {
   saveForFuture: boolean;
 }
 
-function optionalValue(record: JsonRecord, field: string, locale: AppLocale): string | undefined {
-  return isEmpty(record[field]) ? undefined : formatValue(record[field], field, record, locale);
+function optionalValue(
+  record: JsonRecord,
+  field: string,
+  t: TFunction<'assistant'>,
+  locale: AppLocale,
+): string | undefined {
+  return isEmpty(record[field]) ? undefined : formatValue(record[field], t, locale, field, record);
 }
 
 /** Named travelers included in a trip creation proposal, formatted for review. */
 export function proposedTravelers(
   item: ProposalItem,
+  t: TFunction<'assistant'>,
   locale: AppLocale = getActiveLocale(),
 ): ProposedTraveler[] {
   if (item.preview.command.action !== 'createTrip') return [];
@@ -317,10 +314,10 @@ export function proposedTravelers(
     return [
       {
         name,
-        ageGroup: optionalValue(record, 'ageGroup', locale),
-        preferredPace: optionalValue(record, 'preferredPace', locale),
-        mobilityAccessibility: optionalValue(record, 'mobilityAccessibility', locale),
-        travelInterests: optionalValue(record, 'travelInterests', locale),
+        ageGroup: optionalValue(record, 'ageGroup', t, locale),
+        preferredPace: optionalValue(record, 'preferredPace', t, locale),
+        mobilityAccessibility: optionalValue(record, 'mobilityAccessibility', t, locale),
+        travelInterests: optionalValue(record, 'travelInterests', t, locale),
         notes: isEmpty(record.notes) ? undefined : String(record.notes),
         reused: record.reused === true,
         saveForFuture: record.saveForFuture === true,
@@ -329,10 +326,10 @@ export function proposedTravelers(
   });
 }
 
-export function itemTitle(item: ProposalItem): string {
+export function itemTitle(item: ProposalItem, t: TFunction<'assistant'>): string {
   const { before, after } = item.preview;
   const title = after?.title ?? after?.name ?? before?.title ?? before?.name;
-  return typeof title === 'string' && title ? title : ACTION_LABELS[item.preview.command.action];
+  return typeof title === 'string' && title ? title : t(`actions.${item.preview.command.action}`);
 }
 
 /** Activity ids this move would overlap; empty for other actions. */
@@ -398,6 +395,7 @@ export interface TripDeletionImpact {
 
 export function tripDeletionImpact(
   item: ProposalItem,
+  t: TFunction<'assistant'>,
   locale: AppLocale = getActiveLocale(),
 ): TripDeletionImpact {
   const before = item.preview.before ?? {};
@@ -405,8 +403,8 @@ export function tripDeletionImpact(
   const start = typeof before.startDate === 'string' ? formatDay(before.startDate, locale) : '';
   const end = typeof before.endDate === 'string' ? formatDay(before.endDate, locale) : '';
   return {
-    name: typeof before.name === 'string' ? before.name : 'Viagem',
-    period: start && end ? `${start} a ${end}` : '',
+    name: typeof before.name === 'string' ? before.name : t('deletion.trip'),
+    period: start && end ? t('proposal.dateRange', { start, end }) : '',
     activityCount: activities,
     conversationCount: Number(before.conversationCount ?? 0),
     messageCount: Number(before.messageCount ?? 0),

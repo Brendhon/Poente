@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
+import { applyLocale, DEFAULT_LOCALE, i18next } from '@/shared/i18n';
 import { archivedMeta, formatArchivedAt } from './archived-view';
 
 afterEach(() => {
@@ -20,14 +20,17 @@ describe('archived-view', () => {
 
   it('uses the active locale when formatting archivedMeta without explicit locale', () => {
     applyLocale('en');
-    const meta = archivedMeta({
-      id: '1',
-      tripId: null,
-      preview: 'Trip',
-      updatedAt: sampleDate,
-      messageCount: 3,
-    });
+    const meta = archivedMeta(
+      {
+        id: '1',
+        tripId: null,
+        preview: 'Trip',
+        updatedAt: sampleDate,
+        messageCount: 3,
+      },
+      i18next.getFixedT('en', 'assistant'),
+    );
     expect(meta).toMatch(/Nov\s+12,\s+2026/i);
-    expect(meta).toContain('3 mensagens');
+    expect(meta).toContain('3 messages');
   });
 });
