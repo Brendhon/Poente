@@ -1,10 +1,10 @@
 package com.poente.api.assistant.application;
 
+import static com.poente.api.assistant.application.AtlasLanguage.text;
+
 import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.application.port.LodgingSearch;
-import com.poente.api.auth.domain.AuthUser;
-import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.places.application.GetPlaceDetailsUseCase;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
@@ -37,7 +37,6 @@ class LodgingCapabilities {
     private final SearchPlacesUseCase places;
     private final GetPlaceDetailsUseCase details;
     private final LodgingSearch lodging;
-    private final AuthUserRepository users;
     private final TripCalendar calendar;
     private final Clock clock;
     private final ObjectMapper json;
@@ -45,13 +44,12 @@ class LodgingCapabilities {
     LodgingCapabilities(
             GetTripUseCase trips, GetActivityUseCase activity,
             SearchPlacesUseCase places, GetPlaceDetailsUseCase details, LodgingSearch lodging,
-            AuthUserRepository users, TripCalendar calendar, Clock clock, ObjectMapper json) {
+            TripCalendar calendar, Clock clock, ObjectMapper json) {
         this.trips = trips;
         this.activity = activity;
         this.places = places;
         this.details = details;
         this.lodging = lodging;
-        this.users = users;
         this.calendar = calendar;
         this.clock = clock;
         this.json = json;
@@ -68,7 +66,7 @@ class LodgingCapabilities {
 
     static final class InvalidStayDates extends IllegalArgumentException {}
 
-    Search search(AuthPrincipal principal, UUID tripId, JsonNode args) {
+    Search search(AuthPrincipal principal, UUID tripId, JsonNode args, SupportedLocale locale) {
         var trip = trips.execute(principal, tripId);
         var arrival = LocalDate.parse(args.required("arrival").asString());
         var departure = LocalDate.parse(args.required("departure").asString());
@@ -92,7 +90,7 @@ class LodgingCapabilities {
         Integer maxPrice = args.hasNonNull("maxPrice") ? integer(args.path("maxPrice"), 1, Integer.MAX_VALUE) : null;
         String name = args.path("name").asString("").strip();
         if (name.length() > 120) throw new IllegalArgumentException("A hotel name has at most 120 characters.");
-        boolean portuguese = portuguese(principal, args);
+        boolean portuguese = locale == SupportedLocale.PT_BR;
         var point = locate(principal, trip, args, !name.isEmpty());
         String query = name.isEmpty() ? null : point.area().isBlank() ? name : name + " " + point.area();
         var result = name.isEmpty() && !point.located() ? null : lodging.search(new LodgingSearch.Request(
@@ -136,22 +134,26 @@ class LodgingCapabilities {
     }
 
     /** Forecast monthly hotel rates near the area, read by the planner as data; never a quote. */
-    Object priceTrends(AuthPrincipal principal, UUID tripId, JsonNode args) {
+    Object priceTrends(AuthPrincipal principal, UUID tripId, JsonNode args, SupportedLocale locale) {
         var trip = trips.execute(principal, tripId);
         var point = locate(principal, trip, args, false);
-        if (!point.located()) return Map.of("unavailable", "Não consegui localizar a região para a previsão de preços.");
+        if (!point.located()) return Map.of("unavailable", text(locale,
+                "Não consegui localizar a região para a previsão de preços.", "I couldn’t locate the area for the price forecast."));
         var current = YearMonth.from(calendar.resolve(null));
         var start = args.hasNonNull("startMonth") ? YearMonth.parse(args.required("startMonth").asString()) : current;
         var end = args.hasNonNull("endMonth") ? YearMonth.parse(args.required("endMonth").asString()) : start.plusMonths(5);
         if (start.isBefore(current)) start = current;
         if (end.isBefore(start) || end.isAfter(start.plusMonths(11))) throw new IllegalArgumentException();
         var trends = lodging.priceTrends(new LodgingSearch.TrendsRequest(point.latitude(), point.longitude(), start, end,
-                trip.defaultCurrency(), portuguese(principal, args)));
+                trip.defaultCurrency(), locale == SupportedLocale.PT_BR));
         if (trends.status() != LodgingSearch.Status.FOUND) {
-            return Map.of("unavailable", "A previsão de preços de hospedagem do trivago está indisponível agora.");
+            return Map.of("unavailable", text(locale,
+                    "A previsão de preços de hospedagem do trivago está indisponível agora.", "Trivago’s lodging price forecast is currently unavailable."));
         }
         var data = new LinkedHashMap<String, Object>();
-        data.put("fonte", "Previsão de diárias médias do trivago (não é cotação nem disponibilidade)");
+        data.put("fonte", text(locale,
+                "Previsão de diárias médias do trivago (não é cotação nem disponibilidade)",
+                "Trivago’s forecast of average nightly rates, separate from quotes and availability"));
         data.put("destino", trends.destination() == null ? point.area() : trends.destination());
         data.put("moeda", trip.defaultCurrency());
         data.put("meses", trends.months());
@@ -167,15 +169,13 @@ class LodgingCapabilities {
         return allowed;
     }
 
-    record Quote(Command command, boolean portuguese) {}
-
-    Quote quote(AuthPrincipal principal, UUID tripId, JsonNode block, JsonNode offer) {
+    Command quote(AuthPrincipal principal, UUID tripId, JsonNode block, JsonNode offer, SupportedLocale locale) {
         var trip = trips.execute(principal, tripId);
         var arrival = LocalDate.parse(block.required("arrival").asString());
         var departure = LocalDate.parse(block.required("departure").asString());
-        boolean portuguese = block.required("portuguese").asBoolean();
+        boolean portuguese = locale == SupportedLocale.PT_BR;
         if (arrival.isBefore(calendar.resolve(null)) || arrival.isBefore(trip.startDate())
-                || departure.isAfter(trip.endDate())) return new Quote(null, portuguese);
+                || departure.isAfter(trip.endDate())) return null;
         var patch = json.createObjectNode()
                 .put("title", offer.required("name").asString())
                 .put("type", ActivityType.ACCOMMODATION.name())
@@ -192,7 +192,7 @@ class LodgingCapabilities {
         }
         String placeId = placeNear(principal, offer);
         if (placeId != null) patch.put("placeId", placeId);
-        return new Quote(new Command(Capability.createActivity, patch), portuguese);
+        return new Command(Capability.createActivity, patch);
     }
 
     /**
@@ -215,12 +215,6 @@ class LodgingCapabilities {
                  | InvalidPlaceQueryException unavailable) {
             return null;
         }
-    }
-
-    private boolean portuguese(AuthPrincipal principal, JsonNode criteria) {
-        return SupportedLocale.fromCode(criteria.path("locale").asString(""))
-                .or(() -> users.findById(principal.userId()).map(AuthUser::preferredLocale))
-                .orElse(SupportedLocale.PT_BR) == SupportedLocale.PT_BR;
     }
 
     private static int integer(JsonNode node, int min, int max) {

@@ -417,7 +417,7 @@ class AtlasConversationTest extends AtlasTestSupport {
         when(unavailable.owned(owner.id(), id, false)).thenThrow(replyFailure);
         when(unavailable.finish(pending.id(), null)).thenThrow(finishFailure);
         var failingChat =
-                new AtlasChat(unavailable, null, null, null, null, new AtlasMeter(), null, 8, 3000);
+                new AtlasChat(unavailable, null, null, null, null, new AtlasMeter(), null, null, 8, 3000);
 
         assertThatThrownBy(
                         () -> failingChat.reply(principal(), id, pending, null, ignored -> {}, AtlasProgress.NONE))

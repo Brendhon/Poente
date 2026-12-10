@@ -13,6 +13,7 @@ import com.poente.api.assistant.application.port.AiProvider.Operation;
 import com.poente.api.assistant.application.port.AiProvider.PlanningStage;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +38,7 @@ class GeminiAdapterTest {
         var replies =
                 new LinkedBlockingQueue<>(
                         List.of(
-                                "{\"intent\":\"MOVE_ACTIVITY\",\"extraQuestion\":true}",
+                                "{\"intent\":\"MOVE_ACTIVITY\",\"extraQuestion\":true,\"language\":\"en\"}",
                                 "{\"type\":\"read\",\"action\":\"itinerary\"}",
                                 "{\"type\":\"question\",\"mode\":\"single\",\"text\":\"Qual?\",\"choices\":[\"9h\",\"15h\"]}"));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -76,7 +77,7 @@ class GeminiAdapterTest {
                                     "Mova o passeio para terça.",
                                     Instant.now()));
             assertThat(adapter.classify(messages))
-                    .isEqualTo(new AiProvider.Classification(Intent.MOVE_ACTIVITY, true));
+                    .isEqualTo(new AiProvider.Classification(Intent.MOVE_ACTIVITY, true, "en"));
             assertThat(
                             adapter.plan(
                                             "Consulte o roteiro",
@@ -402,7 +403,7 @@ class GeminiAdapterTest {
                         .build()) {
             var found =
                     new GeminiAdapter("gemini-plan", sdk, calls::add)
-                            .search("Como é o clima em abril?");
+                            .search("Como é o clima em abril?", SupportedLocale.PT_BR);
             assertThat(found.text()).isEqualTo("Abril tem chuvas.");
             assertThat(found.sources())
                     .containsExactly(

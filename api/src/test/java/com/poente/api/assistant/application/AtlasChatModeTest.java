@@ -11,7 +11,7 @@ class AtlasChatModeTest {
     private static AtlasChat chat(boolean deepSupported) {
         var ai = mock(AiProvider.class);
         when(ai.supports(AiMode.DEEP)).thenReturn(deepSupported);
-        return new AtlasChat(null, ai, null, null, null, null, null, 8, 3000);
+        return new AtlasChat(null, ai, null, null, null, null, null, null, 8, 3000);
     }
 
     @Test

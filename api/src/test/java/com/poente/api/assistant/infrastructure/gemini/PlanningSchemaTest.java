@@ -43,7 +43,9 @@ class PlanningSchemaTest {
     void intentRequiresTheExtraQuestionFlagAfterTheIntent() {
         var schema = JsonMapper.shared().valueToTree(PlanningSchema.intent());
         assertThat(schema.at("/properties/extraQuestion/type").asString()).isEqualTo("boolean");
-        assertThat(schema.path("required").toString()).isEqualTo("[\"extraQuestion\",\"intent\"]");
+        assertThat(schema.at("/properties/language/enum").valueStream().map(v -> v.asString()))
+                .containsExactly("pt-BR", "en", "undetermined");
+        assertThat(schema.path("required").toString()).isEqualTo("[\"extraQuestion\",\"intent\",\"language\"]");
     }
 
     @Test

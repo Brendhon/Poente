@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.poente.api.assistant.application.AtlasChat;
 import com.poente.api.assistant.application.AtlasProgress;
+import com.poente.api.assistant.application.AtlasPrompts;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Classification;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
@@ -14,6 +15,7 @@ import com.poente.api.assistant.domain.AssistantMessage;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.places.domain.PlacesUnavailableException;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
 import java.time.LocalDate;
@@ -36,6 +38,15 @@ class AtlasBytesTest extends AtlasTestSupport {
     @Autowired CreateTripUseCase createTrip;
     @Autowired TripExpensesUseCase tripExpenses;
     @Autowired SavedTravelersUseCase savedTravelers;
+
+    @Test
+    void languageInstructionsForClassificationSearchMemoryAndContinuation() {
+        Golden.assertMatches("policy-intent.txt", AtlasPrompts.INTENT);
+        Golden.assertMatches("policy-english-search.txt", AtlasPrompts.localized(AtlasPrompts.SEARCH, SupportedLocale.EN));
+        Golden.assertMatches("policy-english-compact.txt", AtlasPrompts.localized(AtlasPrompts.COMPACT, SupportedLocale.EN));
+        Golden.assertMatches("policy-english-after-decision.txt",
+                AtlasPrompts.localized(AtlasPrompts.AFTER_DECISION, SupportedLocale.EN));
+    }
 
     @Test
     void plannerPolicyPerScopeAndStage() {
@@ -65,7 +76,7 @@ class AtlasBytesTest extends AtlasTestSupport {
 
         when(provider.classify(anyList()))
                 .thenReturn(new Classification(Intent.DESTINATION_INFO, false));
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(new AiProvider.Search("Chove pouco.", List.of(), ""));
         planAt(PlanningStage.WEB_LOOKUP)
                 .thenReturn(
@@ -130,7 +141,7 @@ class AtlasBytesTest extends AtlasTestSupport {
                                 new PlaceSearchResult("cerv-1", "Cervejaria", null)));
         when(places.searchNearby(eq(principal()), any()))
                 .thenReturn(List.of(new PlaceSearchResult("rest-1", "Restaurante", "Recife")));
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(
                         new AiProvider.Search(
                                 "Março tem pouca chuva.",
@@ -166,7 +177,7 @@ class AtlasBytesTest extends AtlasTestSupport {
 
         when(places.searchText(eq(principal()), any()))
                 .thenThrow(new PlacesUnavailableException("down"));
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
         Golden.assertMatches(
                 "read-placesText-unavailable.txt", readResult(c, step(reads.get("placesText"))));
@@ -414,7 +425,8 @@ class AtlasBytesTest extends AtlasTestSupport {
                 .thenReturn(textStep());
         replyWith().thenReturn("Não encontrei outras opções.");
         var msg = turn(c, "Escolha do turno 1 [orq-1]: Orquidário");
-        chat.reply(principal(), c, msg, null, null, ignored -> {}, AtlasProgress.NONE, null, choice);
+        chat.reply(principal(), c, msg, null, ignored -> {}, AtlasProgress.NONE,
+                new AtlasChat.TravelerMessage(msg.question(), null, choice, null, null), null);
         assertThat(captured.get()).as("planner retried after %s", bad).isNotNull();
         return captured.get();
     }

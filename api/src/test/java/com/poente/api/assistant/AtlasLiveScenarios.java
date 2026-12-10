@@ -58,6 +58,7 @@ final class AtlasLiveScenarios {
             String id,
             String suite,
             String category,
+            String language,
             boolean critical,
             Boolean smoke,
             Scope scope,

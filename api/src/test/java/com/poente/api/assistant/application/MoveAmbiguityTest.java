@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.domain.AssistantMessage;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.*;
@@ -81,6 +82,18 @@ class MoveAmbiguityTest {
         var ask = request("Mova o Passeio para o dia 11").check(ITINERARY, move(MORNING));
         assertThat(ask.text()).isEqualTo("Qual Passeio você quer mover?");
         assertThat(ask.choices()).containsExactly("Passeio às 09:00", "Passeio às 15:00");
+    }
+
+    @Test
+    void englishAmbiguityPreservesTitlesAndRecognizesTimesAndOldChoiceLabels() {
+        var ask = request("Move Passeio to Tuesday").check(WITH_UNTIMED, move(UNTIMED), SupportedLocale.EN);
+        assertThat(ask.text()).isEqualTo("Which Passeio do you want to move?");
+        assertThat(ask.choices()).containsExactly("Passeio at 09:00", "Passeio with no time");
+        assertThat(request("Move the one at 3 pm").check(ITINERARY, move(AFTERNOON), SupportedLocale.EN)).isNull();
+        assertThat(request("Move Passeio at 09:00 PM").check(ITINERARY, move(MORNING), SupportedLocale.EN)).isNotNull();
+        assertThat(request("Escolha do turno 7 [2]: Passeio with no time")
+                .check(WITH_UNTIMED, move(UNTIMED), SupportedLocale.PT_BR)).isNull();
+        assertThat(MoveAmbiguity.namesTimes(List.of("Passeio at 9 am", "Passeio with no time"))).isTrue();
     }
 
     @Test

@@ -107,7 +107,8 @@ class AtlasLiveTest {
         assertThat(getActivity.execute(principal, trip, refuge).startTime()).isEqualTo(oldStart);
         var receipt = chat.continuationReceipt(principal.userId(), conversation, decision.decisionId());
         var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "").turn();
-        var offer = chat.reply(principal, conversation, continuation, null, null, ignored -> {}, AtlasProgress.NONE, receipt);
+        var offer = chat.reply(principal, conversation, continuation, null, ignored -> {}, AtlasProgress.NONE,
+                new AtlasChat.TravelerMessage("", null, null), receipt);
         var offered = offer.blocks().getFirst().path("choices");
         assertThat(offered).hasSize(1);
         assertThat(offered.get(0).path("label").asString()).containsIgnoringCase("Refúgio Biológico")
@@ -115,8 +116,8 @@ class AtlasLiveTest {
         var choice = new AtlasChat.Choice(continuation.id(), List.of(offered.get(0).path("id").asString()));
         var message = chat.travelerMessage(principal.userId(), conversation, null, choice);
         var choiceTurn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), message.text()).turn();
-        var clickedEdit = chat.reply(principal, conversation, choiceTurn, message.singleChoiceId(), null,
-                ignored -> {}, AtlasProgress.NONE, null, message.optionsChoice());
+        var clickedEdit = chat.reply(principal, conversation, choiceTurn, null,
+                ignored -> {}, AtlasProgress.NONE, message, null);
         var typedEdit = liveTurn(principal, conversation, "Vamos só corrigir a hora conforme sua sugestão", null);
         for (var edit : List.of(clickedEdit, typedEdit)) {
             assertThat(edit.blocks()).singleElement().satisfies(block -> {
@@ -196,8 +197,8 @@ class AtlasLiveTest {
                 var pick = chat.travelerMessage(principal.userId(), conversation, null,
                         new AtlasChat.Choice(source.id(), List.of(offer.path("id").asString())));
                 var turn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), pick.text()).turn();
-                var proposed = chat.reply(principal, conversation, turn, pick.singleChoiceId(), null,
-                        ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+                var proposed = chat.reply(principal, conversation, turn, null,
+                        ignored -> {}, AtlasProgress.NONE, pick, null);
                 assertThat(proposed.blocks().getFirst().at("/items/0/preview/after/status").asString())
                         .isEqualTo(ActivityStatus.QUOTED.name());
                 assertThat(proposed.blocks().getFirst().at("/items/0/preview/after/cost/currency").asString())
@@ -261,7 +262,7 @@ class AtlasLiveTest {
 
     private AtlasChat.Reply liveTurn(AuthPrincipal principal, UUID conversation, String text, AtlasSnapshot.Focus focus) {
         var turn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), text).turn();
-        return chat.reply(principal, conversation, turn, null, focus, ignored -> {}, AtlasProgress.NONE);
+        return chat.reply(principal, conversation, turn, focus, ignored -> {}, AtlasProgress.NONE);
     }
 
     @Test
@@ -290,11 +291,11 @@ class AtlasLiveTest {
             var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "");
             var steps = new ArrayList<AtlasProgress.Step>();
             var queries = new ArrayList<String>();
-            var reply = chat.reply(principal, conversation, continuation.turn(), null, null,
+            var reply = chat.reply(principal, conversation, continuation.turn(), null,
                     ignored -> {}, (step, detail) -> {
                         steps.add(step);
                         if (step == AtlasProgress.Step.PLACES) queries.add(Objects.toString(detail, ""));
-                    }, receipt);
+                    }, new AtlasChat.TravelerMessage("", null, null), receipt);
             var types = reply.blocks().stream().map(b -> b.path("type").asString()).toList();
             boolean passed = reply.text().startsWith("Salvei a alteração.") && (alreadyDiscussed
                     ? queries.stream().anyMatch(query -> query.toLowerCase(Locale.ROOT).contains("heraklion"))
@@ -415,12 +416,11 @@ class AtlasLiveTest {
                                         fixture.principal(),
                                         conversation,
                                         turn,
-                                        message.singleChoiceId(),
                                         null,
                                         ignored -> {},
                                         AtlasProgress.NONE,
-                                        null,
-                                        message.optionsChoice()));
+                                        message,
+                                        null));
             } catch (ConversationFailure failure) {
                 eval(id, scenario, attempt, "INFRA_ERROR", startedNs, "[]", failure.reason().toString());
                 return failed + " (" + failure.reason() + ")";
@@ -445,6 +445,8 @@ class AtlasLiveTest {
                                             b ->
                                                     AtlasLiveChecks.KNOWN_BLOCKS.contains(
                                                             b.path("type").asString("")))
+                            && (scenario.language() == null || store.replyLocale(owner, conversation, turn.id())
+                                    .map(SupportedLocale::code).filter(scenario.language()::equals).isPresent())
                             && checks.passes(scenario, step, seen)
                             && (!step.compacted()
                                     || store.memory(owner, conversation).compactedUntilMessageId()

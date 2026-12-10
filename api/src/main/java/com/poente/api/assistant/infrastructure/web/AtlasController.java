@@ -8,7 +8,7 @@ import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
-import com.poente.api.assistant.application.port.ProposalRepository.Card;
+import com.poente.api.assistant.application.port.ProposalRepository.DecisionReceipt;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -192,7 +192,7 @@ public class AtlasController {
         var owner = principal.userId();
         UUID key;
         AtlasChat.TravelerMessage message;
-        Card receipt;
+        DecisionReceipt receipt;
         if (send.afterDecisionId() == null) {
             key = send.clientMessageId();
             if (key == null) throw new IllegalArgumentException();
@@ -250,12 +250,11 @@ public class AtlasController {
                                             principal,
                                             id,
                                             turn,
-                                            message.singleChoiceId(),
                                             send.focus(),
                                             stream::delta,
                                             stream::status,
-                                            receipt,
-                                            message.optionsChoice()));
+                                            message,
+                                            receipt));
         } catch (RuntimeException failure) {
             // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));

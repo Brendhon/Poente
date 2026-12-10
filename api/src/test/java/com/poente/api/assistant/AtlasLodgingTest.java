@@ -68,8 +68,7 @@ class AtlasLodgingTest extends AtlasTestSupport {
                 .isInstanceOf(ConversationFailure.class);
         var pick = chat.travelerMessage(owner.id(), conversation, null, choice);
         var pickedTurn = turn(conversation, pick.text());
-        var proposed = chat.reply(principal(), conversation, pickedTurn, pick.singleChoiceId(),
-                null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        var proposed = chat.reply(principal(), conversation, pickedTurn, null, ignored -> {}, AtlasProgress.NONE, pick, null);
         var card = json.treeToValue(proposed.blocks().getFirst(), Card.class);
         var item = card.items().getFirst();
         assertThat(item.preview().after().at("/cost/amount").asString()).isEqualTo("1000.00");
@@ -111,8 +110,7 @@ class AtlasLodgingTest extends AtlasTestSupport {
                 List.of("Recife", "Olinda"), arrival, departure, null, "BRL"));
         var refresh = new AtlasChat.Choice(search.id(), List.of(AtlasChat.REFRESH_LODGING_ID));
         var pick = chat.travelerMessage(owner.id(), conversation, null, refresh);
-        var refreshed = chat.reply(principal(), conversation, turn(conversation, pick.text()), pick.singleChoiceId(),
-                null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        var refreshed = chat.reply(principal(), conversation, turn(conversation, pick.text()), null, ignored -> {}, AtlasProgress.NONE, pick, null);
         assertThat(refreshed.text()).startsWith("Não consegui usar esta cotação");
         verify(lodging, times(1)).search(any());
     }
@@ -204,8 +202,7 @@ class AtlasLodgingTest extends AtlasTestSupport {
 
     private JsonNode proposedPlace(UUID conversation, Turn search, String offer) {
         var pick = chat.travelerMessage(owner.id(), conversation, null, new AtlasChat.Choice(search.id(), List.of(offer)));
-        var proposed = chat.reply(principal(), conversation, turn(conversation, pick.text()), pick.singleChoiceId(),
-                null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+        var proposed = chat.reply(principal(), conversation, turn(conversation, pick.text()), null, ignored -> {}, AtlasProgress.NONE, pick, null);
         var card = json.treeToValue(proposed.blocks().getFirst(), Card.class);
         return card.items().getFirst().preview().after().at("/place/placeId");
     }

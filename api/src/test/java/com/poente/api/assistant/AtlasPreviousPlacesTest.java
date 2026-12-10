@@ -11,6 +11,7 @@ import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.assistant.domain.Turn;
 import com.poente.api.auth.domain.*;
 import com.poente.api.places.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
@@ -87,7 +88,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         // Google's place names reach the model as a message, never as instruction text.
         verify(provider)
                 .optionsReply(
-                        endsWith(AtlasPrompts.REPLY_OPTIONS),
+                        endsWith(AtlasPrompts.localized(AtlasPrompts.REPLY_OPTIONS, SupportedLocale.PT_BR)),
                         argThat(
                                 messages ->
                                         messages.getLast()

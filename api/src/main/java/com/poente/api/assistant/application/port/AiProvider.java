@@ -3,6 +3,7 @@ package com.poente.api.assistant.application.port;
 import com.poente.api.assistant.application.AtlasActions.Capability;
 import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.domain.AssistantMessage;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.util.List;
 import java.util.function.Consumer;
 import tools.jackson.databind.node.ObjectNode;
@@ -30,7 +31,11 @@ public interface AiProvider {
      * The turn's intent, and whether the message also asks something the requested change alone
      * does not answer, which then gets its own reply next to the proposal.
      */
-    record Classification(Intent intent, boolean extraQuestion) {}
+    record Classification(Intent intent, boolean extraQuestion, String language) {
+        public Classification(Intent intent, boolean extraQuestion) {
+            this(intent, extraQuestion, "undetermined");
+        }
+    }
 
     enum PlanningStage {
         GENERAL,
@@ -74,7 +79,7 @@ public interface AiProvider {
 
     Classification classify(List<AssistantMessage> messages);
 
-    Search search(String query);
+    Search search(String query, SupportedLocale locale);
 
     Step plan(
             String instruction,

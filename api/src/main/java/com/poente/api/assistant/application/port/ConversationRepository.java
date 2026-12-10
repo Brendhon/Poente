@@ -1,6 +1,7 @@
 package com.poente.api.assistant.application.port;
 
 import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.time.OffsetDateTime;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
@@ -56,7 +57,7 @@ public interface ConversationRepository {
     void linkCreatedTrip(UUID owner, UUID id, UUID trip);
 
     /** Requires the conversation lock held by the decision that just linked the created trip. */
-    void appendItineraryOffer(UUID id, JsonNode offer);
+    void appendItineraryOffer(UUID id, JsonNode offer, SupportedLocale locale);
 
     Conversation owned(UUID owner, UUID id, boolean lock);
 
@@ -64,7 +65,14 @@ public interface ConversationRepository {
 
     Reservation reserve(UUID owner, UUID id, UUID key, String question);
 
-    boolean finish(long turn, String answer);
+    default boolean finish(long turn, String answer) {
+        return finish(turn, answer, null);
+    }
+
+    boolean finish(long turn, String answer, SupportedLocale locale);
+
+    /** Reads a completed turn owned by the caller. Legacy turns have an empty locale. */
+    Optional<SupportedLocale> replyLocale(UUID owner, UUID conversation, long turn);
 
     Memory memory(UUID owner, UUID id);
 

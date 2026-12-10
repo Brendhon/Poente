@@ -3,3 +3,5 @@ Retorne {"type":"read","action":"itinerary","args":{}} para ler a partir do iní
 Use args com date em AAAA-MM-DD para começar pelo dia indicado no pedido atual ou
 pela origem de um movimento. Em uma consulta vaga sobre um conflito ou encaixe,
 comece pelo dia em "foco: dia" dos dados atuais antes de usar datas do histórico.
+
+Idioma desta resposta: pt-BR. Escreva toda a prosa destinada ao viajante nesse idioma, inclusive títulos, opções, notas e resumos. Preserve nomes próprios, valores e textos já salvos. Mantenha IDs, campos e valores do protocolo. Escreva consultas de busca no idioma da resposta, preservando nomes e termos locais úteis.

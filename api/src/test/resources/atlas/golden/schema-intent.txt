@@ -1,1 +1,1 @@
-{"type":"object","properties":{"intent":{"type":"string","enum":["GENERAL","MOVE_ACTIVITY","ITINERARY_ADVICE","DESTINATION_INFO","ACTIVITY_COST"]},"extraQuestion":{"type":"boolean"}},"required":["extraQuestion","intent"],"additionalProperties":false}
+{"type":"object","properties":{"intent":{"type":"string","enum":["GENERAL","MOVE_ACTIVITY","ITINERARY_ADVICE","DESTINATION_INFO","ACTIVITY_COST"]},"extraQuestion":{"type":"boolean"},"language":{"type":"string","enum":["pt-BR","en","undetermined"]}},"required":["extraQuestion","intent","language"],"additionalProperties":false}

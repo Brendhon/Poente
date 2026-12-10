@@ -8,6 +8,7 @@ import com.poente.api.assistant.application.port.ProposalRepository;
 import com.poente.api.assistant.application.port.ProposalRepository.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.UserProfileValidationException;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.ActivityNotFoundException;
 import com.poente.api.trips.domain.InvalidActivityException;
@@ -33,16 +34,18 @@ public class AtlasDecisions {
     private final ConversationRepository conversations;
     private final AtlasActions actions;
     private final ObjectMapper json;
+    private final AtlasLanguage language;
 
     public AtlasDecisions(
             ProposalRepository proposals,
             ConversationRepository conversations,
             AtlasActions actions,
-            ObjectMapper json) {
+            ObjectMapper json, AtlasLanguage language) {
         this.proposals = proposals;
         this.conversations = conversations;
         this.actions = actions;
         this.json = json;
+        this.language = language;
     }
 
     /** Failures that make an item unavailable at confirmation instead of failing the decision. */
@@ -173,11 +176,13 @@ public class AtlasDecisions {
                     created = actions.apply(p, c.tripId(), i.preview());
                     if (created != null) {
                         conversations.linkCreatedTrip(p.userId(), c.id(), created);
+                        SupportedLocale locale = conversations.replyLocale(p.userId(), c.id(), s.message())
+                                .orElseGet(() -> language.account(p.userId()));
                         conversations.appendItineraryOffer(
                                 c.id(),
                                 json.valueToTree(
                                         AtlasPlanner.itineraryOffer(
-                                                i.preview().command().agreesItinerary())));
+                                                i.preview().command().agreesItinerary(), locale)), locale);
                     }
                 }
                 items.set(
