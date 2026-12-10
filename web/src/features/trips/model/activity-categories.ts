@@ -1,6 +1,6 @@
 import { trips as source } from '@/shared/i18n/catalogs/pt-BR/trips';
 import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
-import { DEFAULT_LOCALE, type AppLocale } from '@/shared/i18n/locales';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { ActivityType } from '../api/activities-api';
 
 export interface ActivitySubTypeOption {
@@ -21,8 +21,6 @@ export function getActivityCategories(locale: AppLocale): readonly ActivityCateg
     getCategoryMeta(value, locale),
   );
 }
-
-export const ACTIVITY_CATEGORIES = getActivityCategories(DEFAULT_LOCALE);
 
 const ACCOMMODATION_PRIMARY_TYPES = [
   'hotel',

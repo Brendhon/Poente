@@ -1,7 +1,7 @@
 import { ExternalLink, Star } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
+import { getIntlLocale, i18next, useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { LodgingBlock, LodgingOffer } from '../model/atlas-types';
@@ -41,11 +41,8 @@ export function LodgingDeck({
   busy = false,
   onAnswer,
 }: LodgingDeckProps) {
-  const activeLocale = useActiveLocale();
-  const language =
-    block.portuguese === undefined ? activeLocale : block.portuguese ? 'pt-BR' : 'en';
-  const { t } = useTranslation(undefined, { lng: language });
-  const locale = getIntlLocale(language);
+  const { t } = useTranslation('common');
+  const locale = getIntlLocale(useActiveLocale());
   const observed = new Intl.DateTimeFormat(locale, {
     dateStyle: 'short',
     timeStyle: 'short',
@@ -158,7 +155,6 @@ export function LodgingDeck({
           idOf={(offer) => offer.id}
           labelOf={(offer) => offer.name}
           single
-          lng={language}
           onSend={(picks) => choose(picks[0].id, picks[0].name)}
           renderCard={(offer) => (
             <>
@@ -204,7 +200,12 @@ export function LodgingDeck({
           variant="secondary"
           className="min-h-11"
           disabled={busy}
-          onClick={() => choose('refresh-lodging', t('lodging.refresh'))}
+          onClick={() => {
+            // The API stores the refresh choice in the original quote's language.
+            const quoteLocale = block.portuguese === false ? 'en' : 'pt-BR';
+            const storedLabel = i18next.getFixedT(quoteLocale, 'common')('lodging.refresh');
+            choose('refresh-lodging', storedLabel);
+          }}
         >
           {t('lodging.refresh')}
         </Button>

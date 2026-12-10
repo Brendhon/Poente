@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { getIntlLocale } from '@/shared/i18n/formatting';
 import { getActiveLocale } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
@@ -92,8 +93,12 @@ function getUsdFormatter(locale: AppLocale): Intl.NumberFormat {
 }
 
 /** Formats an estimated USD cost; callers omit cost UI when the estimate is null. */
-export function formatCostUsd(value: number, locale: AppLocale = getActiveLocale()): string {
+export function formatCostUsd(
+  value: number,
+  t: TFunction<'assistant'>,
+  locale: AppLocale = getActiveLocale(),
+): string {
   const usd = getUsdFormatter(locale);
-  if (value > 0 && value < 0.0001) return `menos de ${usd.format(0.0001)}`;
+  if (value > 0 && value < 0.0001) return t('usage.belowCost', { amount: usd.format(0.0001) });
   return usd.format(value);
 }

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { getIntlLocale } from '@/shared/i18n/formatting';
 import { getActiveLocale } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
@@ -27,8 +28,13 @@ export function formatArchivedAt(updatedAt: string, locale: AppLocale = getActiv
 
 export function archivedMeta(
   conversation: ArchivedConversation,
+  t: TFunction<'assistant'>,
   locale: AppLocale = getActiveLocale(),
 ): string {
   const count = conversation.messageCount;
-  return `${formatArchivedAt(conversation.updatedAt, locale)} · ${count} ${count === 1 ? 'mensagem' : 'mensagens'}`;
+  return t('archive.metadata', {
+    date: formatArchivedAt(conversation.updatedAt, locale),
+    count,
+    messages: count.toLocaleString(getIntlLocale(locale)),
+  });
 }

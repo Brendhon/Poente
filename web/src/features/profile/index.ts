@@ -8,13 +8,7 @@ export {
   type UserProfile,
 } from './api/profile-api';
 export { useUpdateUserProfileMutation, useUserProfileQuery } from './hooks/useProfileQueries';
-export {
-  getProfileOptions,
-  MOBILITY_ACCESSIBILITY_OPTIONS,
-  needsOnboarding,
-  TRAVEL_PACE_OPTIONS,
-  TRAVELER_AGE_OPTIONS,
-} from './model/profile-options';
+export { getProfileOptions, needsOnboarding } from './model/profile-options';
 export { OnboardingPage } from './pages/OnboardingPage';
 export { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 export {

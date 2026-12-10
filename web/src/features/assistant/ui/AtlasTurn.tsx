@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, RotateCcw } from 'lucide-react';
 import { useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
@@ -14,6 +15,7 @@ import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
 export function TravelerMessage({ question }: { question: string }) {
+  const { t } = useTranslation('assistant');
   const locale = useActiveLocale();
   if (!question) return null;
   const choice = readChoiceMessage(question);
@@ -22,9 +24,11 @@ export function TravelerMessage({ question }: { question: string }) {
       <div className="max-w-[85%] rounded-2xl rounded-br-md bg-bg-elevated px-4 py-2.5 text-sm leading-relaxed text-text-primary">
         {choice ? (
           <>
-            <span className="text-xs text-text-secondary">Escolhi: </span>
+            <span className="text-xs text-text-secondary">{t('chat.picked')} </span>
             <span className="whitespace-pre-line break-words">
-              {readableDates(choice.labels, locale)}
+              {choice.moreOptions
+                ? `${t('options.more')}${choice.note ?? ''}`
+                : readableDates(choice.labels, locale)}
             </span>
           </>
         ) : (
@@ -73,6 +77,7 @@ export function AtlasReply({
   onTripDeleted,
   onProposalClosed,
 }: AtlasReplyProps) {
+  const { t } = useTranslation('assistant');
   return (
     <div className="space-y-3">
       {text ? (
@@ -86,7 +91,7 @@ export function AtlasReply({
             className="h-2 w-2 animate-pulse rounded-full bg-accent-text motion-reduce:animate-none"
             aria-hidden="true"
           />
-          {progressLabel(progress)}
+          {progressLabel(progress, t)}
         </p>
       ) : null}
       {blocks.map((block, index) => {
@@ -162,6 +167,7 @@ export interface FailedReplyProps {
 }
 
 export function FailedReply({ message, onRetry, past = false }: FailedReplyProps) {
+  const { t } = useTranslation('assistant');
   return (
     <div
       role={past ? undefined : 'alert'}
@@ -176,7 +182,7 @@ export function FailedReply({ message, onRetry, past = false }: FailedReplyProps
           leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={onRetry}
         >
-          Tentar novamente
+          {t('controls.retry')}
         </Button>
       ) : null}
     </div>
@@ -184,10 +190,15 @@ export function FailedReply({ message, onRetry, past = false }: FailedReplyProps
 }
 
 export function CompactionDivider() {
+  const { t } = useTranslation('assistant');
   return (
-    <div role="separator" aria-label="Contexto compactado" className="flex items-center gap-3 py-1">
+    <div
+      role="separator"
+      aria-label={t('chat.compactedContext')}
+      className="flex items-center gap-3 py-1"
+    >
       <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
-      <span className="text-xs text-text-secondary">Mensagens acima resumidas para o Atlas</span>
+      <span className="text-xs text-text-secondary">{t('chat.compactedDivider')}</span>
       <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
     </div>
   );

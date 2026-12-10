@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
+import { applyLocale, DEFAULT_LOCALE, i18next } from '@/shared/i18n';
 import type { OperationUsage, TurnUsage } from './atlas-types';
 import {
   formatCostUsd,
@@ -8,6 +8,9 @@ import {
   modelsByRole,
   summarizeTurns,
 } from './usage-view';
+
+const pt = i18next.getFixedT('pt-BR', 'assistant');
+const en = i18next.getFixedT('en', 'assistant');
 
 afterEach(() => {
   applyLocale(DEFAULT_LOCALE);
@@ -91,16 +94,16 @@ describe('usage-view', () => {
     expect(formatLatency(3240, 'pt-BR')).toBe('3,2 s');
     expect(formatLatency(3240, 'en')).toBe('3.2 s');
 
-    expect(formatCostUsd(0.0123, 'pt-BR')).toBe('US$\u00a00,0123');
-    expect(formatCostUsd(1.5, 'pt-BR')).toBe('US$\u00a01,50');
-    expect(formatCostUsd(0.00001, 'pt-BR')).toBe('menos de US$\u00a00,0001');
+    expect(formatCostUsd(0.0123, pt, 'pt-BR')).toBe('US$\u00a00,0123');
+    expect(formatCostUsd(1.5, pt, 'pt-BR')).toBe('US$\u00a01,50');
+    expect(formatCostUsd(0.00001, pt, 'pt-BR')).toBe('menos de US$\u00a00,0001');
 
-    expect(formatCostUsd(0.0123, 'en')).toBe('$0.0123');
-    expect(formatCostUsd(1.5, 'en')).toBe('$1.50');
-    expect(formatCostUsd(0.00001, 'en')).toBe('menos de $0.0001');
+    expect(formatCostUsd(0.0123, en, 'en')).toBe('$0.0123');
+    expect(formatCostUsd(1.5, en, 'en')).toBe('$1.50');
+    expect(formatCostUsd(0.00001, en, 'en')).toBe('less than $0.0001');
 
     applyLocale('en');
     expect(formatTokens(12345)).toBe('12,345');
-    expect(formatCostUsd(1.5)).toBe('$1.50');
+    expect(formatCostUsd(1.5, en)).toBe('$1.50');
   });
 });

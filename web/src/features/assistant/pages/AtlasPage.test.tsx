@@ -7,6 +7,7 @@ import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { ApiReadinessProvider } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import {
@@ -20,6 +21,8 @@ import {
   turn,
   USAGE,
 } from '../atlas-test-utils';
+import { atlasKeys } from '../hooks/atlas-query-keys';
+import type { HistoryData } from '../hooks/useAtlasConversation';
 import type { ProposalBlock, ProposalItemStatus } from '../model/atlas-types';
 import { AtlasPage } from './AtlasPage';
 
@@ -27,6 +30,7 @@ const originalAdapter = apiClient.defaults.adapter;
 beforeEach(stubRequestWithoutSignal);
 afterEach(() => {
   cleanup();
+  applyLocale(DEFAULT_LOCALE);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
@@ -50,6 +54,58 @@ function bodyOf(fetchMock: ReturnType<typeof vi.fn>, call: number) {
 }
 
 describe('AtlasPage', () => {
+  it('localizes the more-options action and history without changing the stored choice', async () => {
+    applyLocale('en');
+    const storedChoice = 'Escolha do turno 19 [more-options]: Ver outras opções';
+    let turns = [
+      turn({
+        id: 19,
+        question: 'Sugira um café',
+        answer: 'Conheça o Café Lua.',
+        blocks: [
+          {
+            type: 'options',
+            mode: 'single',
+            options: [{ placeId: 'p1', displayName: 'Café Lua' }],
+          },
+        ],
+      }),
+    ];
+    mockApi((call) => {
+      if (call.url.startsWith('/assistant/conversations/active')) return [200, CONVERSATION];
+      if (call.url.includes('/messages')) return [200, history(turns)];
+      return [404, { code: 'NOT_FOUND' }];
+    });
+    const stream = controlledSse();
+    const fetchMock = vi.fn().mockResolvedValue(stream.response);
+    vi.stubGlobal('fetch', fetchMock);
+    const { queryClient } = renderPage();
+
+    expect(await screen.findByText('Conheça o Café Lua.')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show other options' }));
+
+    expect(await screen.findByText('Show other options')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, 0)).toMatchObject({ choice: { turnId: 19, ids: ['more-options'] } });
+    expect(bodyOf(fetchMock, 0)).not.toHaveProperty('text');
+    stream.emit('done', { id: 20, text: 'Encontrei outras opções.', blocks: [] });
+    stream.close();
+    expect(await screen.findByText('Encontrei outras opções.')).toBeInTheDocument();
+    expect(
+      queryClient.getQueryData<HistoryData>(atlasKeys.history(CONVERSATION.id))?.pages[0].items[0]
+        .question,
+    ).toBe(storedChoice);
+
+    turns = [
+      ...turns,
+      turn({ id: 20, question: storedChoice, answer: 'Encontrei outras opções.' }),
+    ];
+    cleanup();
+    renderPage();
+    expect(await screen.findByText('Show other options')).toBeInTheDocument();
+    expect(screen.getByText('Sugira um café')).toBeInTheDocument();
+  });
+
   it('starts a conversation from a starter, streams the reply and answers its question', async () => {
     const calls = mockApi((call) => {
       if (call.url.startsWith('/assistant/conversations/active')) return [204, ''];

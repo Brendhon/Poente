@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -6,14 +7,9 @@ import { atlasKeys } from '../hooks/atlas-query-keys';
 import type { AtlasConversation } from '../model/atlas-types';
 import { AtlasChat } from '../ui/AtlasChat';
 
-const STARTERS = [
-  'Quero planejar uma viagem do zero',
-  'Tenho as datas, me ajude a escolher o destino',
-  'Um fim de semana perto de casa',
-];
-
 /** Trip-less planning from the Dashboard; a confirmed trip takes the conversation along. */
 export function AtlasPage() {
+  const { t } = useTranslation('assistant');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -33,9 +29,13 @@ export function AtlasPage() {
       <AtlasChat
         tripId={null}
         title="Atlas"
-        subtitle="Planeje uma nova viagem conversando"
-        headerLeading={<BackLink to={ROUTES.home} label="Voltar às minhas viagens" />}
-        starters={STARTERS}
+        subtitle={t('chat.globalSubtitle')}
+        headerLeading={<BackLink to={ROUTES.home} label={t('chat.backToTrips')} />}
+        starters={[
+          t('chat.globalStarterPlan'),
+          t('chat.globalStarterDates'),
+          t('chat.globalStarterWeekend'),
+        ]}
         onTripCreated={openCreatedTrip}
         layout="page"
         className="h-full"

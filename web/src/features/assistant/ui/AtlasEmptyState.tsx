@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Compass } from 'lucide-react';
 
 export interface AtlasEmptyStateProps {
@@ -8,13 +9,12 @@ export interface AtlasEmptyStateProps {
 
 /** First screen of a conversation: what Atlas does here and a few ways to begin. */
 export function AtlasEmptyState({ inTrip, starters, onStart }: AtlasEmptyStateProps) {
+  const { t } = useTranslation('assistant');
   return (
     <div className="space-y-4 py-6 text-center">
       <Compass className="mx-auto h-8 w-8 text-accent-text" aria-hidden="true" />
       <p className="mx-auto max-w-sm text-sm leading-relaxed text-text-secondary">
-        {inTrip
-          ? 'Peça sugestões, ajuste o roteiro ou tire dúvidas sobre o destino. Nada muda sem sua confirmação.'
-          : 'Conte para onde quer ir, quando e com quem. O Atlas pergunta só o que faltar e monta a viagem com você.'}
+        {inTrip ? t('chat.tripIntro') : t('chat.globalIntro')}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {starters.map((starter) => (

@@ -1,32 +1,14 @@
 import type { TFunction } from 'i18next';
 import { profile as ptBR } from '@/shared/i18n/catalogs/pt-BR/profile';
-import type { MobilityAccessibility, TravelPace, UserProfile } from '../api/profile-api';
-import type { TravelerAgeGroup } from '../api/saved-travelers-api';
-
-export interface MobilityAccessibilityOption {
-  value: MobilityAccessibility;
-  label: string;
-  description: string;
-}
+import type { UserProfile } from '../api/profile-api';
 
 export interface TravelInterestOption {
   id: string;
   label: string;
 }
 
-export interface TravelPaceOption {
-  value: TravelPace;
-  label: string;
-  description: string;
-}
-
 const age = ['none', 'child', 'teen', 'adult', 'older_adult'] as const;
-export const TRAVELER_AGE_OPTIONS: readonly { value: TravelerAgeGroup | 'none'; label: string }[] =
-  age.map((value) => ({ value, label: ptBR.options.age[value] }));
 const mobility = ['none', 'limited_walking', 'wheelchair', 'stroller', 'other'] as const;
-export const MOBILITY_ACCESSIBILITY_OPTIONS: readonly MobilityAccessibilityOption[] = mobility.map(
-  (value) => ({ value, ...ptBR.options.mobility[value] }),
-);
 const interests = [
   'nature',
   'gastronomy',
@@ -44,10 +26,6 @@ export const TRAVEL_INTEREST_OPTIONS: readonly TravelInterestOption[] = interest
   label: ptBR.options.interests[id],
 }));
 const pace = ['relaxed', 'balanced', 'intense'] as const;
-export const TRAVEL_PACE_OPTIONS: readonly TravelPaceOption[] = pace.map((value) => ({
-  value,
-  ...ptBR.options.pace[value],
-}));
 
 export function getProfileOptions(t: TFunction<'profile'>) {
   return {

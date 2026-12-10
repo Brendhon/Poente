@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { i18next } from '@/shared/i18n';
 import type { UserProfile } from '../api/profile-api';
-import {
-  getProfileOptions,
-  MOBILITY_ACCESSIBILITY_OPTIONS,
-  needsOnboarding,
-  TRAVEL_INTEREST_OPTIONS,
-  TRAVEL_PACE_OPTIONS,
-} from './profile-options';
+import { getProfileOptions, needsOnboarding, TRAVEL_INTEREST_OPTIONS } from './profile-options';
 
 const BASE_PROFILE: UserProfile = {
   birthDate: null,
@@ -21,18 +15,15 @@ const BASE_PROFILE: UserProfile = {
 
 describe('profile-options', () => {
   it('defines all expected mobility, interest, and pace options', () => {
-    expect(MOBILITY_ACCESSIBILITY_OPTIONS.map((item) => item.value)).toEqual([
+    const options = getProfileOptions(i18next.getFixedT('pt-BR', 'profile'));
+    expect(options.mobility.map((item) => item.value)).toEqual([
       'none',
       'limited_walking',
       'wheelchair',
       'stroller',
       'other',
     ]);
-    expect(TRAVEL_PACE_OPTIONS.map((item) => item.value)).toEqual([
-      'relaxed',
-      'balanced',
-      'intense',
-    ]);
+    expect(options.pace.map((item) => item.value)).toEqual(['relaxed', 'balanced', 'intense']);
     expect(TRAVEL_INTEREST_OPTIONS.length).toBeGreaterThanOrEqual(6);
   });
 
@@ -42,7 +33,9 @@ describe('profile-options', () => {
     expect(en.pace).toContainEqual(
       expect.objectContaining({ value: 'balanced', label: 'Balanced' }),
     );
-    expect(ptBR.pace).toEqual(TRAVEL_PACE_OPTIONS);
+    expect(ptBR.pace).toContainEqual(
+      expect.objectContaining({ value: 'balanced', label: 'Equilibrado' }),
+    );
     expect(en.interests.map(({ id }) => id)).toEqual(TRAVEL_INTEREST_OPTIONS.map(({ id }) => id));
   });
 

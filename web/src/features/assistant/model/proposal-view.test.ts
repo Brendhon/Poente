@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
+import { applyLocale, DEFAULT_LOCALE, i18next } from '@/shared/i18n';
 import type { ProposalBlock, ProposalItem } from './atlas-types';
 import {
   canDecideAll,
@@ -11,6 +11,9 @@ import {
   readableDates,
   tripDeletionImpact,
 } from './proposal-view';
+
+const t = i18next.getFixedT('pt-BR', 'assistant');
+const en = i18next.getFixedT('en', 'assistant');
 
 afterEach(() => {
   applyLocale(DEFAULT_LOCALE);
@@ -28,12 +31,41 @@ function item(
 }
 
 describe('describeChanges', () => {
+  it('uses the trip and profile catalogs for proposal values in the requested language', () => {
+    const edit = item({
+      after: { type: 'LEISURE', subType: 'MUSEUM', status: 'BOOKED' },
+    });
+    const profile = item({
+      command: { action: 'updateProfile' },
+      after: { mobilityAccessibility: 'WHEELCHAIR', preferredPace: 'RELAXED' },
+    });
+
+    expect(describeChanges(edit, en, 'en').map(({ after }) => after)).toEqual([
+      'Leisure',
+      'Museum',
+      'Booked',
+    ]);
+    expect(describeChanges(profile, en, 'en').map(({ after }) => after)).toEqual([
+      'Wheelchair',
+      'Relaxed',
+    ]);
+  });
+
+  it('formats English times without changing traveler notes that look like dates', () => {
+    const edit = item({ after: { startTime: '14:30:00', notes: '2027-04-13' } });
+
+    expect(describeChanges(edit, en, 'en')).toEqual([
+      { label: 'Starts', before: '—', after: '2:30 PM' },
+      { label: 'Notes', before: '—', after: '2027-04-13' },
+    ]);
+  });
+
   it('lists only changed fields of an edit, in pt-BR', () => {
     const edit = item({
       before: { title: 'Museu', startTime: '10:00:00', notes: 'x', type: 'leisure' },
       after: { title: 'Museu', startTime: '14:30:00', notes: 'x', type: 'FOOD' },
     });
-    expect(describeChanges(edit)).toEqual([
+    expect(describeChanges(edit, t)).toEqual([
       { label: 'Começa', before: '10:00', after: '14:30' },
       { label: 'Categoria', before: 'Lazer', after: 'Alimentação' },
     ]);
@@ -45,7 +77,7 @@ describe('describeChanges', () => {
       before: { mobilityAccessibility: 'none', preferredPace: null },
       after: { mobilityAccessibility: 'OTHER', preferredPace: 'relaxed' },
     });
-    expect(describeChanges(profile)).toEqual([
+    expect(describeChanges(profile, t)).toEqual([
       { label: 'Mobilidade', before: 'Sem restrições', after: 'Outra necessidade' },
       { label: 'Ritmo', before: '—', after: 'Tranquilo' },
     ]);
@@ -54,7 +86,7 @@ describe('describeChanges', () => {
       before: { type: 'leisure', subType: 'museum', status: 'idea' },
       after: { type: 'OTHER', subType: 'pharmacy', status: 'booked' },
     });
-    expect(describeChanges(activity)).toEqual([
+    expect(describeChanges(activity, t)).toEqual([
       { label: 'Categoria', before: 'Lazer', after: 'Outro' },
       { label: 'Tipo', before: 'Museu', after: 'Farmácia' },
       { label: 'Status', before: 'Ideia', after: 'Reservada' },
@@ -64,7 +96,7 @@ describe('describeChanges', () => {
       before: { subType: 'museum' },
       after: { subType: 'Rooftop_Bar' },
     });
-    expect(describeChanges(loose)).toEqual([
+    expect(describeChanges(loose, t)).toEqual([
       { label: 'Tipo', before: 'Museu', after: 'Rooftop_Bar' },
     ]);
 
@@ -73,7 +105,7 @@ describe('describeChanges', () => {
       before: { profile: { groupComposition: 'couple' } },
       after: { profile: { groupComposition: 'solo', tripInterests: ['nature', 'Forró'] } },
     });
-    expect(describeChanges(trip)).toEqual([
+    expect(describeChanges(trip, t)).toEqual([
       { label: 'Grupo', before: 'Casal', after: 'Sozinho' },
       { label: 'Interesses do grupo', before: '—', after: 'Natureza, Forró' },
     ]);
@@ -83,7 +115,7 @@ describe('describeChanges', () => {
       before: { startDate: '2027-07-17', endDate: '2027-07-21' },
       after: { startDate: '2027-07-12', endDate: '2027-07-16', shiftedActivitiesCount: 1 },
     });
-    expect(describeChanges(shiftedOne)).toEqual([
+    expect(describeChanges(shiftedOne, t)).toEqual([
       { label: 'Início', before: '17 de jul 2027', after: '12 de jul 2027' },
       { label: 'Fim', before: '21 de jul 2027', after: '16 de jul 2027' },
       { label: 'Roteiro', after: '1 atividade será deslocada junto' },
@@ -94,7 +126,7 @@ describe('describeChanges', () => {
       before: { startDate: '2027-07-17', endDate: '2027-07-21' },
       after: { startDate: '2027-07-12', endDate: '2027-07-16', shiftedActivitiesCount: 5 },
     });
-    expect(describeChanges(shiftedMany)).toEqual([
+    expect(describeChanges(shiftedMany, t)).toEqual([
       { label: 'Início', before: '17 de jul 2027', after: '12 de jul 2027' },
       { label: 'Fim', before: '21 de jul 2027', after: '16 de jul 2027' },
       { label: 'Roteiro', after: '5 atividades serão deslocadas juntas' },
@@ -106,7 +138,7 @@ describe('describeChanges', () => {
       before: { cost: { amount: '90.00', currency: 'BRL' } },
       after: { cost: { amount: '185.50', currency: 'BRL' } },
     });
-    const [change] = describeChanges(edit);
+    const [change] = describeChanges(edit, t);
     expect(change.label).toBe('Custo da atividade');
     expect(change.before).toMatch(/R\$\s*90,00 \(BRL\)/);
     expect(change.after).toMatch(/R\$\s*185,50 \(BRL\)/);
@@ -114,7 +146,7 @@ describe('describeChanges', () => {
 
   it('prints the API scale even when the browser defaults to zero decimal places', () => {
     const edit = item({ after: { cost: { amount: '10.123', currency: 'IQD' } } });
-    expect(describeChanges(edit)[0].after).toMatch(/10,123.*\(IQD\)/);
+    expect(describeChanges(edit, t)[0].after).toMatch(/10,123.*\(IQD\)/);
   });
 
   it('summarizes a creation, flattening the trip profile and translating interests', () => {
@@ -132,8 +164,8 @@ describe('describeChanges', () => {
         },
       },
     });
-    expect(itemTitle(create)).toBe('Recife');
-    expect(describeChanges(create)).toEqual([
+    expect(itemTitle(create, t)).toBe('Recife');
+    expect(describeChanges(create, t)).toEqual([
       { label: 'País', after: 'Brasil' },
       { label: 'Início', after: '10 de mar 2027' },
       { label: 'Viajantes sem nome', after: '2' },
@@ -168,8 +200,8 @@ describe('describeChanges', () => {
         ],
       },
     });
-    expect(describeChanges(create)).toEqual([{ label: 'Total de viajantes', after: '3' }]);
-    expect(proposedTravelers(create)).toEqual([
+    expect(describeChanges(create, t)).toEqual([{ label: 'Total de viajantes', after: '3' }]);
+    expect(proposedTravelers(create, t)).toEqual([
       {
         name: 'Lucas',
         ageGroup: '18 a 59 anos',
@@ -199,7 +231,7 @@ describe('describeChanges', () => {
       before: { title: 'Praia', startDate: '2027-03-10', startTime: '09:00:00' },
       after: { destinationDate: '2027-03-11', conflicts: ['a1'] },
     });
-    expect(describeChanges(move)[0]).toEqual({
+    expect(describeChanges(move, t)[0]).toEqual({
       label: 'Data',
       before: '10 de mar 2027',
       after: '11 de mar 2027',
@@ -235,7 +267,7 @@ describe('batch and deletion', () => {
         messageCount: 7,
       },
     });
-    expect(tripDeletionImpact(deletion)).toEqual({
+    expect(tripDeletionImpact(deletion, t)).toEqual({
       name: 'Recife',
       period: '10 de mar 2027 a 12 de mar 2027',
       activityCount: 2,
@@ -269,8 +301,8 @@ describe('readableDates', () => {
         notes: 'Onix 1.0',
       },
     });
-    expect(itemTitle(createExpense)).toBe('Combustível e pedágios');
-    expect(describeChanges(createExpense)).toEqual([
+    expect(itemTitle(createExpense, t)).toBe('Combustível e pedágios');
+    expect(describeChanges(createExpense, t)).toEqual([
       { label: 'Categoria', after: 'Transporte' },
       { label: 'Notas', after: 'Onix 1.0' },
       { label: 'Valor', after: expect.stringMatching(/R\$\s*640,00 \(BRL\)/) },
@@ -289,7 +321,7 @@ describe('readableDates', () => {
         cost: { amount: '640.00', currency: 'BRL' },
       },
     });
-    expect(describeChanges(updateExpense)).toEqual([
+    expect(describeChanges(updateExpense, t)).toEqual([
       {
         label: 'Valor',
         before: expect.stringMatching(/R\$\s*535,00 \(BRL\)/),
@@ -306,8 +338,8 @@ describe('readableDates', () => {
       },
       after: {},
     });
-    expect(itemTitle(deleteExpense)).toBe('Seguro viagem');
-    expect(describeChanges(deleteExpense)).toEqual([
+    expect(itemTitle(deleteExpense, t)).toBe('Seguro viagem');
+    expect(describeChanges(deleteExpense, t)).toEqual([
       { label: 'Categoria', after: 'Outro' },
       { label: 'Valor', after: expect.stringMatching(/R\$\s*95,00 \(BRL\)/) },
     ]);
@@ -324,16 +356,16 @@ describe('readableDates', () => {
       before: { startDate: '2027-07-17', cost: { amount: '90.00', currency: 'BRL' } },
       after: { startDate: '2027-07-12', cost: { amount: '185.50', currency: 'BRL' } },
     });
-    expect(describeChanges(edit, 'en')).toEqual([
-      { label: 'Início', before: 'Jul 17, 2027', after: 'Jul 12, 2027' },
-      { label: 'Custo da atividade', before: 'R$90.00 (BRL)', after: 'R$185.50 (BRL)' },
+    expect(describeChanges(edit, en, 'en')).toEqual([
+      { label: 'Start', before: 'Jul 17, 2027', after: 'Jul 12, 2027' },
+      { label: 'Activity cost', before: 'R$90.00 (BRL)', after: 'R$185.50 (BRL)' },
     ]);
 
     const deletion = item({
       command: { action: 'deleteTrip' },
       before: { name: 'Recife', startDate: '2027-03-10', endDate: '2027-03-12', activities: [] },
     });
-    expect(tripDeletionImpact(deletion, 'en').period).toBe('Mar 10, 2027 a Mar 12, 2027');
+    expect(tripDeletionImpact(deletion, en, 'en').period).toBe('Mar 10, 2027 to Mar 12, 2027');
 
     applyLocale('en');
     expect(formatDay('2027-07-17')).toBe('Jul 17, 2027');

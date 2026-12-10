@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { apiClient } from '@/shared/api/http-client';
 import { SWIPE_THRESHOLD_PX } from '../model/deck';
 import { LodgingDeck } from './LodgingDeck';
@@ -17,6 +18,7 @@ const originalAdapter = apiClient.defaults.adapter;
 
 afterEach(() => {
   cleanup();
+  applyLocale(DEFAULT_LOCALE);
   vi.useRealTimers();
   vi.restoreAllMocks();
   apiClient.defaults.adapter = originalAdapter;
@@ -123,10 +125,11 @@ describe('LodgingDeck', () => {
     ]);
   });
 
-  it('lists a previous quote without picks, in the language it was made in', () => {
+  it('lists a previous quote in the interface language and preserves the offer', () => {
+    applyLocale('en');
     render(
       <LodgingDeck
-        block={{ ...lodgingBlock, portuguese: false }}
+        block={{ ...lodgingBlock, portuguese: true }}
         turnId={7}
         current={false}
         readOnly
@@ -311,7 +314,8 @@ describe('OptionsDeck', () => {
     });
   });
 
-  it('offers to request more options in single mode when every option was discarded', async () => {
+  it('shows the English more-options label and keeps the canonical Atlas choice', async () => {
+    applyLocale('en');
     servePlaces({});
     const onAnswer = vi.fn();
     withQueries(
@@ -323,8 +327,8 @@ describe('OptionsDeck', () => {
       />,
     );
     for (let i = 0; i < 3; i++)
-      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show other options' }));
     expect(onAnswer).toHaveBeenCalledWith({
       choice: { turnId: 12, ids: ['more-options'], labels: ['Ver outras opções'] },
     });
@@ -556,7 +560,7 @@ describe('OptionsDeck place details', () => {
     );
     expect(within(carousel).getByText('Foto · Google Maps')).toBeInTheDocument();
 
-    expect(await screen.findByText('4.4')).toBeInTheDocument();
+    expect(await screen.findByText('4,4')).toBeInTheDocument();
     expect(screen.getByText('(1.532 avaliações)')).toBeInTheDocument();
     expect(screen.getByText(/^Preço:/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Site oficial/ })).toHaveAttribute(

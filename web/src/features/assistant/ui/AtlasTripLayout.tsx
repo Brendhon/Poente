@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef } from 'react';
@@ -13,12 +14,6 @@ import type { AtlasFocus } from '../model/atlas-types';
 import { formatDay } from '../model/proposal-view';
 import { AtlasChat } from './AtlasChat';
 
-const STARTERS = [
-  'Sugira o que fazer no dia mais livre',
-  'Onde comer perto da hospedagem?',
-  'O que preciso saber antes de ir?',
-];
-
 /**
  * Keeps only a focus that still exists in the itinerary, so a stale or hand-edited link (deleted
  * activity, day outside the trip, invalid date) never blocks sending or breaks the page.
@@ -27,6 +22,7 @@ function useResolvedFocus(
   tripId: string,
   focus: AtlasFocus | undefined,
 ): { focus: AtlasFocus; label: string } | undefined {
+  const { t } = useTranslation('assistant');
   const locale = useActiveLocale();
   const itinerary = useTripItineraryQuery(tripId, Boolean(focus)).data;
   if (!focus || !itinerary) return undefined;
@@ -36,12 +32,15 @@ function useResolvedFocus(
         (item) => item.id === focus.activityId,
       );
       if (activity) {
-        return { focus: { activityId: activity.id }, label: `Atividade: ${activity.title}` };
+        return {
+          focus: { activityId: activity.id },
+          label: t('chat.activityFocus', { title: activity.title }),
+        };
       }
     } else if (day.date === focus.date) {
       return {
         focus: { date: day.date },
-        label: `Dia ${day.dayNumber} · ${formatDay(day.date, locale)}`,
+        label: t('chat.dayFocus', { day: day.dayNumber, date: formatDay(day.date, locale) }),
       };
     }
   }
@@ -50,6 +49,7 @@ function useResolvedFocus(
 
 /** Layout route: the trip workspace with Atlas beside it: docked on wide screens, an overlay below that. */
 export function AtlasTripLayout() {
+  const { t } = useTranslation('assistant');
   const { tripId = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -82,7 +82,7 @@ export function AtlasTripLayout() {
       tripId={trip.id}
       title="Atlas"
       subtitle={trip.name}
-      starters={STARTERS}
+      starters={[t('chat.tripStarterDay'), t('chat.tripStarterFood'), t('chat.tripStarterAdvice')]}
       focus={resolved?.focus}
       focusLabel={resolved?.label}
       onClearFocus={panel.clearFocus}
@@ -96,7 +96,7 @@ export function AtlasTripLayout() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Fechar Atlas"
+          aria-label={t('chat.closeAtlas')}
           onClick={() => {
             if (docked) scrollPosition.current = itineraryPane.current?.scrollTop ?? 0;
             panel.close();

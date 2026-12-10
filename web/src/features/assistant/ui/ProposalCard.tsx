@@ -1,9 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { ShareActivityMoveDialog, type SharedActivityMove } from '@/features/trips';
 import { useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import { useProposalDecision, type DecisionInput } from '../hooks/useProposalDecision';
-import { getAtlasErrorMessage } from '../model/atlas-errors';
+import { getAtlasErrorKey } from '../model/atlas-errors';
 import type { ProposalBlock, ProposalItem } from '../model/atlas-types';
 import {
   canDecideAll,
@@ -36,6 +37,7 @@ export function ProposalCard({
   readOnly = false,
   onProposalClosed,
 }: ProposalCardProps) {
+  const { t } = useTranslation('assistant');
   const locale = useActiveLocale();
   const decision = useProposalDecision(conversationId, card, onProposalClosed);
   const [acceptOverlaps, setAcceptOverlaps] = useState(false);
@@ -52,11 +54,12 @@ export function ProposalCard({
   const source = card.items.find((item) => item.preview.command.action === 'reuseTraveler')?.preview
     .after?.sourceTrip as
     { name?: string; startDate?: string; endDate?: string; alreadyOnTrip?: string[] } | undefined;
+  const alreadyOnTrip = source?.alreadyOnTrip;
   const availablePlaces = addedTravelers[0]?.preview.after?.remainingTravelerCapacity;
   const groupOverCapacity =
     typeof availablePlaces === 'number' && addedTravelers.length > availablePlaces;
   const hasConflicts = !readOnly && pending.some((item) => moveConflicts(item).length > 0);
-  const error = decision.isError ? getAtlasErrorMessage(decision.error) : null;
+  const error = decision.isError ? t(getAtlasErrorKey(decision.error)) : null;
 
   function decide(input: DecisionInput) {
     setStale(false);
@@ -84,7 +87,7 @@ export function ProposalCard({
 
   return (
     <section
-      aria-label="Proposta de alteração"
+      aria-label={t('proposal.region')}
       className="flex flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-4"
     >
       {source?.name && (
@@ -92,12 +95,15 @@ export function ProposalCard({
           <p className="text-sm font-medium text-text-primary">{source.name}</p>
           {source.startDate && source.endDate && (
             <p>
-              {formatDay(source.startDate, locale)} a {formatDay(source.endDate, locale)}
+              {t('proposal.dateRange', {
+                start: formatDay(source.startDate, locale),
+                end: formatDay(source.endDate, locale),
+              })}
             </p>
           )}
-          {Boolean(source.alreadyOnTrip?.length) && (
-            <p>Já na viagem · {source.alreadyOnTrip?.join(', ')}</p>
-          )}
+          {alreadyOnTrip && alreadyOnTrip.length > 0 ? (
+            <p>{t('proposal.alreadyOnTrip', { names: alreadyOnTrip.join(', ') })}</p>
+          ) : null}
         </div>
       )}
       <ul className="space-y-3">
@@ -126,14 +132,12 @@ export function ProposalCard({
             onChange={(event) => setAcceptOverlaps(event.target.checked)}
             className="h-4 w-4 accent-accent-solid"
           />
-          Manter mesmo com conflito de horário
+          {t('proposal.acceptOverlap')}
         </label>
       ) : null}
 
       {!readOnly && groupOverCapacity && (
-        <p className="text-xs text-warning">
-          Há {availablePlaces} vagas. Confirme as pessoas individualmente.
-        </p>
+        <p className="text-xs text-warning">{t('proposal.capacity', { count: availablePlaces })}</p>
       )}
       {!readOnly && canDecideAll(card) ? (
         <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle pt-3">
@@ -143,7 +147,7 @@ export function ProposalCard({
             disabled={decision.isPending}
             onClick={() => decide({ action: 'reject', itemIds: pending.map((item) => item.id) })}
           >
-            Recusar todas
+            {t('proposal.declineAll')}
           </Button>
           <Button
             size="sm"
@@ -151,17 +155,13 @@ export function ProposalCard({
             disabled={groupOverCapacity}
             onClick={() => decide({ action: 'confirm', itemIds: pending.map((item) => item.id) })}
           >
-            Confirmar todas
+            {t('proposal.confirmAll')}
           </Button>
         </div>
       ) : null}
 
       <div aria-live="polite" className="text-xs empty:sr-only">
-        {stale ? (
-          <p className="text-warning">
-            A proposta mudou desde que foi feita. Revise e confirme de novo.
-          </p>
-        ) : null}
+        {stale ? <p className="text-warning">{t('proposal.stale')}</p> : null}
         {error && !deleting ? (
           <p role="alert" className="text-danger">
             {error}
@@ -172,9 +172,9 @@ export function ProposalCard({
       {!readOnly && tripId && lastMove.length > 0 ? (
         <div>
           <p role="status" className="sr-only">
-            Alteração pronta para compartilhar.
+            {t('proposal.shareReady')}
           </p>
-          <ShareActivityMoveDialog tripId={tripId} moves={lastMove} />
+          <ShareActivityMoveDialog tripId={tripId} moves={lastMove} locale={locale} />
         </div>
       ) : null}
 

@@ -1,6 +1,6 @@
 import { trips as source } from '@/shared/i18n/catalogs/pt-BR/trips';
 import { i18next } from '@/shared/i18n/i18n';
-import { DEFAULT_LOCALE, type AppLocale } from '@/shared/i18n/locales';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { BudgetTier, GroupComposition, TripPace, TripProfileDto } from '../api/trips-api';
 
 export interface GroupCompositionOption {
@@ -58,13 +58,6 @@ export function getTripProfileOptions(locale: AppLocale) {
   ).map((id): TripInterestOption => ({ id, label: t(`profileInterest.${id}`) }));
   return { groupComposition, budgetTier, pace, interests };
 }
-
-const defaultOptions = getTripProfileOptions(DEFAULT_LOCALE);
-export const GROUP_COMPOSITION_OPTIONS: readonly GroupCompositionOption[] =
-  defaultOptions.groupComposition;
-export const BUDGET_TIER_OPTIONS: readonly BudgetTierOption[] = defaultOptions.budgetTier;
-export const TRIP_PACE_OPTIONS: readonly TripPaceOption[] = defaultOptions.pace;
-export const TRIP_INTEREST_OPTIONS: readonly TripInterestOption[] = defaultOptions.interests;
 
 export function hasTripProfileData(profile?: TripProfileDto | null): boolean {
   return countFilledTripProfileFields(profile) > 0;
