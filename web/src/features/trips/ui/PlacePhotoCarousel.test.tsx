@@ -64,7 +64,7 @@ describe('PlacePhotoCarousel', () => {
     renderCarousel('en');
 
     expect(
-      await screen.findByRole('img', { name: 'Photo 1 of 1 of Museo del Prado' }),
+      await screen.findByRole('img', { name: 'Museo del Prado, photo 1 of 1' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Photos of Museo del Prado' })).toHaveAttribute(
       'lang',

@@ -4,10 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import type { ReactElement } from 'react';
+import type { PropsWithChildren, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { apiClient } from '@/shared/api/http-client';
+import { AuthProvider } from '@/shared/session';
 import { SWIPE_THRESHOLD_PX } from '../model/deck';
 import { TravelerMessage } from './AtlasTurn';
 import { LodgingDeck } from './LodgingDeck';
@@ -43,7 +44,13 @@ function servePlaces(routes: Record<string, unknown>) {
 
 function withQueries(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(ui, {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 const choices = [
@@ -421,13 +428,10 @@ describe('OptionsDeck', () => {
     servePlaces({});
     const onAnswer = vi.fn();
     const single = { ...block, mode: 'single' as const };
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const deck = (interactive: boolean) => (
-      <QueryClientProvider client={client}>
-        <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
-      </QueryClientProvider>
+      <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
     );
-    const { rerender } = render(deck(true));
+    const { rerender } = withQueries(deck(true));
 
     // The deck turns read-only before the exit animation ends: the pick is dropped.
     swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
