@@ -159,6 +159,25 @@ function setupLanguageSettings(failSave = false) {
     const account = { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null };
     if (config.url === '/auth/me') return response({ ...account, preferredLocale: 'pt-BR' });
     if (config.url === '/profile') return response(EXISTING_PROFILE);
+    if (config.url === '/profile/saved-travelers') {
+      return response({
+        page: 0,
+        size: 20,
+        total: 1,
+        items: [
+          {
+            id: 'saved-1',
+            details: {
+              name: 'Conceição',
+              ageGroup: 'adult',
+              preferredPace: 'relaxed',
+              travelInterests: ['Gastronomia', 'Mercados locais'],
+              notes: 'Preferir pausas',
+            },
+          },
+        ],
+      });
+    }
     if (config.method === 'put' && config.url === '/auth/me/locale') {
       const body = JSON.parse(config.data as string) as { preferredLocale: string };
       saves.push(body);
@@ -434,6 +453,25 @@ describe('ProfileSettingsPage', () => {
     expect(window.localStorage.getItem(localStorageKeys.locale)).toBe('en');
     expect(getCachedUser()?.preferredLocale).toBe('en');
     expect(router.state.location.pathname).toBe(ROUTES.profile);
+    expect(router.state.location.hash).toBe('#language');
+    expect(document.title).toBe('My profile · Poente');
+    await user.click(screen.getByRole('button', { name: 'Interests and pace' }));
+    expect(router.state.location.hash).toBe('#preferences');
+    expect(screen.getByRole('button', { name: 'Culture and museums' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: /Balanced/ })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Saved travelers' }));
+    expect(router.state.location.hash).toBe('#saved-travelers');
+    expect(await screen.findByRole('link', { name: 'Edit Conceição' })).toHaveAttribute(
+      'href',
+      ROUTES.savedTravelerEdit('saved-1'),
+    );
+    expect(
+      screen.getByText('Ages 18–59 · Relaxed · Food and dining, Mercados locais · Preferir pausas'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the new language and offers a retry when saving it fails', async () => {

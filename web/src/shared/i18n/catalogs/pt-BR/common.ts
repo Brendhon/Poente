@@ -45,4 +45,67 @@ export const common = {
     saveError: 'Não foi possível salvar o idioma na sua conta.',
     retry: 'Tentar novamente',
   },
+  actions: {
+    retry: 'Tentar novamente',
+    confirm: 'Confirmar',
+    cancel: 'Cancelar',
+    close: 'Fechar',
+    back: 'Anterior',
+    next: 'Próxima',
+    edit: 'Editar',
+    remove: 'Remover',
+    keepEditing: 'Continuar editando',
+    leaveWithoutSaving: 'Sair sem salvar',
+    clearFilters: 'Limpar filtros',
+  },
+  shell: {
+    accountMenu: 'Menu da conta de {{name}}',
+    profile: 'Configurações do perfil',
+    loadingProfile: 'Carregando perfil',
+    skipToMain: 'Pular para o conteúdo principal',
+    signOut: 'Sair',
+    loadingPage: 'Carregando página',
+  },
+  notFound: {
+    documentTitle: 'Página não encontrada · Poente',
+    title: 'Página não encontrada',
+    description: 'O endereço acessado não existe ou foi movido.',
+    home: 'Voltar ao início',
+  },
+  choiceMenu: {
+    selection: '{{label}}: {{selection}}',
+  },
+  form: {
+    review: 'Revise os campos abaixo',
+  },
+  unsaved: {
+    title: 'Descartar alterações não salvas?',
+    description:
+      'Você tem alterações pendentes neste formulário. Se sair agora, o que foi modificado será perdido.',
+  },
+  wakeup: {
+    starting: 'Ligando o servidor…',
+    loading: 'Carregando seus roteiros…',
+    almostReady: 'Quase pronto, só mais um instante…',
+    title: 'Preparando o Poente…',
+    description:
+      'Quando fica um tempo sem uso, o servidor entra em repouso. Em cerca de 15 segundos tudo volta ao normal — você não precisa recarregar a página.',
+    timeout: 'O servidor demorou para responder',
+    timeoutDescription:
+      'Não conseguimos conectar agora. Verifique sua conexão e tente novamente em alguns segundos.',
+  },
+  feedback: {
+    error: {
+      title: 'Não foi possível carregar os dados',
+      description: 'Verifique sua conexão e tente novamente.',
+    },
+    empty: {
+      title: 'Nenhum item por aqui ainda',
+      description: 'Comece adicionando o primeiro registro para organizar sua viagem.',
+    },
+    'no-matches': {
+      title: 'Nenhum resultado encontrado',
+      description: 'Nenhum item corresponde aos filtros ativos no momento.',
+    },
+  },
 } as const;

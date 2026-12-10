@@ -1,15 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useApiReadiness } from '@/shared/providers';
 import { Button } from './Button';
 import { cn } from './cn';
 
-const WAKING_PHRASES = [
-  'Ligando o servidor…',
-  'Carregando seus roteiros…',
-  'Quase pronto, só mais um instante…',
-] as const;
+const WAKING_PHRASES = ['wakeup.starting', 'wakeup.loading', 'wakeup.almostReady'] as const;
 
 const PHRASE_ROTATION_MS = 3_500;
 
@@ -81,6 +78,7 @@ function PoenteWakeupMark({ animated }: PoenteWakeupMarkProps) {
 }
 
 function WakingStatusBody() {
+  const { t } = useTranslation();
   const [phraseIndex, setPhraseIndex] = useState(0);
 
   useEffect(() => {
@@ -97,7 +95,7 @@ function WakingStatusBody() {
     <div className="mt-6 space-y-4">
       <Dialog.Title asChild>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
-          Preparando o Poente…
+          {t('wakeup.title')}
         </h1>
       </Dialog.Title>
 
@@ -107,12 +105,11 @@ function WakingStatusBody() {
         aria-atomic="true"
         className="min-h-[2.5rem] text-sm font-medium text-accent-text"
       >
-        {WAKING_PHRASES[phraseIndex]}
+        {t(WAKING_PHRASES[phraseIndex])}
       </p>
 
       <Dialog.Description className="text-sm leading-relaxed text-text-secondary">
-        Quando fica um tempo sem uso, o servidor entra em repouso. Em cerca de 15 segundos tudo
-        volta ao normal — você não precisa recarregar a página.
+        {t('wakeup.description')}
       </Dialog.Description>
 
       <div
@@ -126,6 +123,7 @@ function WakingStatusBody() {
 }
 
 export function ApiWakeupOverlay() {
+  const { t } = useTranslation();
   const { status, retry } = useApiReadiness();
   const isVisible = status === 'waking' || status === 'unavailable';
   const isWaking = status === 'waking';
@@ -173,13 +171,12 @@ export function ApiWakeupOverlay() {
             <div role="alert" className="mt-6 space-y-4">
               <Dialog.Title asChild>
                 <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
-                  O servidor demorou para responder
+                  {t('wakeup.timeout')}
                 </h1>
               </Dialog.Title>
 
               <Dialog.Description className="text-sm leading-relaxed text-text-secondary">
-                Não conseguimos conectar agora. Verifique sua conexão e tente novamente em alguns
-                segundos.
+                {t('wakeup.timeoutDescription')}
               </Dialog.Description>
 
               <div className="pt-2">
@@ -189,7 +186,7 @@ export function ApiWakeupOverlay() {
                   onClick={retry}
                   leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
                 >
-                  Tentar novamente
+                  {t('actions.retry')}
                 </Button>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, LogOut, Settings } from 'lucide-react';
 import { Suspense, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { needsOnboarding, useUserProfileQuery } from '@/features/profile';
 import { ROUTES } from '@/shared/routes/routes';
@@ -26,6 +27,7 @@ function getUserInitials(name: string): string {
 }
 
 export function AppLayout({ headerActions }: AppLayoutProps) {
+  const { t } = useTranslation();
   const { user, signOut } = useAuth();
   const location = useLocation();
   const [failedPictureUrl, setFailedPictureUrl] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent-solid focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-accent-text focus:ring-offset-2 focus:ring-offset-bg-canvas"
       >
-        Pular para o conteúdo principal
+        {t('shell.skipToMain')}
       </a>
 
       <header className="sticky top-0 z-10 border-b border-border-subtle bg-bg-surface/85 backdrop-blur-sm">
@@ -79,7 +81,7 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
             {user && (
               <DropdownMenu.Root modal={false}>
                 <DropdownMenu.Trigger
-                  aria-label={`Menu da conta de ${user.name}`}
+                  aria-label={t('shell.accountMenu', { name: user.name })}
                   className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-surface data-[state=open]:bg-bg-elevated"
                 >
                   {showAvatarImage && user.pictureUrl ? (
@@ -123,12 +125,12 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
                     <DropdownMenu.Item asChild className={accountMenuItemClass}>
                       <Link to={ROUTES.profile} aria-current={isOnProfilePage ? 'page' : undefined}>
                         <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        Configurações do perfil
+                        {t('shell.profile')}
                       </Link>
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className={accountMenuItemClass} onSelect={signOut}>
                       <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Sair
+                      {t('shell.signOut')}
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
@@ -144,14 +146,14 @@ export function AppLayout({ headerActions }: AppLayoutProps) {
         className="mx-auto flex w-full max-w-7xl flex-1 scroll-mt-16 flex-col px-4 py-6 focus:outline-none md:px-6 md:py-8 lg:px-8"
       >
         {isCheckingFirstAccess ? (
-          <div className="space-y-4 py-2" aria-busy="true" aria-label="Carregando perfil">
+          <div className="space-y-4 py-2" aria-busy="true" aria-label={t('shell.loadingProfile')}>
             <Skeleton className="h-8 w-48" />
             <Skeleton className="h-40 w-full rounded-xl" />
           </div>
         ) : (
           <Suspense
             fallback={
-              <div className="space-y-4 py-2" aria-busy="true" aria-label="Carregando página">
+              <div className="space-y-4 py-2" aria-busy="true" aria-label={t('shell.loadingPage')}>
                 <Skeleton className="h-8 w-48" />
                 <Skeleton className="h-40 w-full rounded-xl" />
               </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useActiveLocale } from '@/shared/i18n';
 import { Button, Skeleton } from '@/shared/ui';
 import { loadGoogleIdentityScript } from '../model/google-identity';
@@ -18,6 +19,7 @@ export function GoogleSignInButton({
   nonce,
   onCredential,
 }: GoogleSignInButtonProps) {
+  const { t } = useTranslation(['auth', 'common']);
   const locale = useActiveLocale();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -86,11 +88,9 @@ export function GoogleSignInButton({
         role="alert"
         className="flex flex-col items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft p-4 text-center"
       >
-        <p className="text-sm text-text-primary">
-          Não foi possível carregar o botão de login do Google.
-        </p>
+        <p className="text-sm text-text-primary">{t('google.loadError')}</p>
         <Button variant="secondary" size="sm" onClick={() => setAttempt((current) => current + 1)}>
-          Tentar novamente
+          {t('common:actions.retry')}
         </Button>
       </div>
     );
@@ -105,7 +105,7 @@ export function GoogleSignInButton({
     >
       {scriptStatus === 'loading' && (
         <Skeleton
-          aria-label="Carregando botão do Google"
+          aria-label={t('google.loading')}
           className="h-11 w-full max-w-[320px] rounded-full"
         />
       )}

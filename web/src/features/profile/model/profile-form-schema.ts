@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { profile } from '@/shared/i18n/catalogs/pt-BR/profile';
 import type {
   MobilityAccessibility,
   OnboardingAction,
@@ -37,31 +38,37 @@ function isValidCalendarDate(iso: string): boolean {
   );
 }
 
+const validation = {
+  birthDate: 'validation.birthDate',
+  birthDateMin: 'validation.birthDateMin',
+  birthDateFuture: 'validation.birthDateFuture',
+  mobilityNoteLength: 'validation.mobilityNoteLength',
+  interestsLength: 'validation.interestsLength',
+  invalid: 'validation.invalid',
+} as const satisfies Record<string, `validation.${keyof typeof profile.validation}`>;
+
 export function createProfileFormSchema(todayIso: string = getTodayLocalIsoDate()) {
   return z.object({
     birthDate: z
-      .string()
+      .string(validation.invalid)
       .trim()
       .refine((value) => value === '' || isValidCalendarDate(value), {
-        message: 'Informe uma data de nascimento válida.',
+        message: validation.birthDate,
       })
       .refine((value) => value === '' || value >= MIN_BIRTH_DATE_ISO, {
-        message: 'A data de nascimento deve ser a partir de 1900.',
+        message: validation.birthDateMin,
       })
       .refine((value) => value === '' || value <= todayIso, {
-        message: 'A data de nascimento não pode estar no futuro.',
+        message: validation.birthDateFuture,
       }),
-    mobilityAccessibility: z.enum(MOBILITY_VALUES),
+    mobilityAccessibility: z.enum(MOBILITY_VALUES, validation.invalid),
     mobilityAccessibilityNote: z
-      .string()
-      .max(
-        MAX_MOBILITY_NOTE_LENGTH,
-        `A observação deve ter no máximo ${MAX_MOBILITY_NOTE_LENGTH} caracteres.`,
-      ),
+      .string(validation.invalid)
+      .max(MAX_MOBILITY_NOTE_LENGTH, validation.mobilityNoteLength),
     travelInterests: z
-      .array(z.string())
-      .max(MAX_TRAVEL_INTERESTS, `Selecione no máximo ${MAX_TRAVEL_INTERESTS} interesses.`),
-    preferredPace: z.union([z.literal(''), z.enum(PACE_VALUES)]),
+      .array(z.string(validation.invalid), validation.invalid)
+      .max(MAX_TRAVEL_INTERESTS, validation.interestsLength),
+    preferredPace: z.union([z.literal(''), z.enum(PACE_VALUES)], validation.invalid),
   });
 }
 

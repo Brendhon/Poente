@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 
 interface ChoiceMenuProps {
@@ -24,6 +25,7 @@ export function ChoiceMenu({
   restoreFocusOnSelect = true,
   onChange,
 }: ChoiceMenuProps) {
+  const { t } = useTranslation();
   const pendingChoice = useRef<string | null>(null);
   const selected = options.find((option) => option.value === value);
 
@@ -34,7 +36,9 @@ export function ChoiceMenu({
           type="button"
           variant="secondary"
           disabled={disabled}
-          aria-label={selected ? `${label}: ${selected.label}` : label}
+          aria-label={
+            selected ? t('choiceMenu.selection', { label, selection: selected.label }) : label
+          }
           aria-describedby={descriptionId}
           className="min-h-11 w-full justify-between gap-2 bg-bg-elevated/50 px-3 text-left data-[state=open]:border-accent-text"
         >

@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { getSignInErrorMessage } from './auth-errors';
+import { getSignInErrorKey } from './auth-errors';
 
 function makeApiError(status: number, code: string) {
   return new AxiosError(
@@ -18,28 +18,25 @@ function makeApiError(status: number, code: string) {
   );
 }
 
-describe('getSignInErrorMessage', () => {
-  it('maps INVALID_GOOGLE_TOKEN to a friendly pt-BR message without backend prose', () => {
-    const message = getSignInErrorMessage(makeApiError(401, 'INVALID_GOOGLE_TOKEN'));
-    expect(message).toContain('conta Google');
-    expect(message).not.toContain('raw backend prose');
+describe('getSignInErrorKey', () => {
+  it('maps INVALID_GOOGLE_TOKEN to the Google verification error key', () => {
+    expect(getSignInErrorKey(makeApiError(401, 'INVALID_GOOGLE_TOKEN'))).toBe(
+      'errors.invalidGoogle',
+    );
+    expect(getSignInErrorKey(makeApiError(401, 'UNAUTHORIZED'))).toBe('errors.invalidGoogle');
   });
 
-  it('maps VALIDATION_ERROR and INVALID_REQUEST to incomplete payload message', () => {
-    expect(getSignInErrorMessage(makeApiError(400, 'VALIDATION_ERROR'))).toContain(
-      'não enviou todas as informações',
-    );
-    expect(getSignInErrorMessage(makeApiError(400, 'INVALID_REQUEST'))).toContain(
-      'não enviou todas as informações',
-    );
+  it('maps VALIDATION_ERROR and INVALID_REQUEST to incomplete payload key', () => {
+    expect(getSignInErrorKey(makeApiError(400, 'VALIDATION_ERROR'))).toBe('errors.invalidRequest');
+    expect(getSignInErrorKey(makeApiError(400, 'INVALID_REQUEST'))).toBe('errors.invalidRequest');
   });
 
   it('maps network errors to connectivity guidance', () => {
     const networkErr = new AxiosError('Network Error', 'ERR_NETWORK');
-    expect(getSignInErrorMessage(networkErr)).toContain('Confira sua internet');
+    expect(getSignInErrorKey(networkErr)).toBe('errors.network');
   });
 
-  it('falls back to a generic pt-BR error for unknown failures', () => {
-    expect(getSignInErrorMessage(new Error('boom'))).toContain('fazer seu login');
+  it('falls back to a generic sign-in error key for unknown failures', () => {
+    expect(getSignInErrorKey(new Error('boom'))).toBe('errors.signIn');
   });
 });

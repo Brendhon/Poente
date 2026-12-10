@@ -158,11 +158,14 @@ describe('SignInPage', () => {
     });
     expect(document.documentElement.lang).toBe('en');
     expect(window.localStorage.getItem(localStorageKeys.locale)).toBe('en');
-    expect(screen.getByRole('heading', { name: 'Bem-vindo ao Poente' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome to Poente' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Plan your trip your way.' })).toBeInTheDocument();
+    expect(document.title).toBe('Poente — Trip planner');
     expect(requests).toEqual([]);
   });
 
-  it('displays pt-BR error alert when backend rejects Google token with 401', async () => {
+  it('localizes the existing alert when the rejected sign-in switches language', async () => {
+    const user = userEvent.setup();
     const queryClient = new QueryClient();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -210,6 +213,13 @@ describe('SignInPage', () => {
         'Não conseguimos confirmar sua conta Google. Tente entrar de novo.',
       );
     });
+
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português (Brasil)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t verify your Google account.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(
+      'Google ID token is invalid or expired',
+    );
   });
 
   it('redirects already-authenticated users from /login to sanitized next path', async () => {

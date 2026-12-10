@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { i18next } from '@/shared/i18n';
 import type { UserProfile } from '../api/profile-api';
 import {
+  getProfileOptions,
   MOBILITY_ACCESSIBILITY_OPTIONS,
   needsOnboarding,
   TRAVEL_INTEREST_OPTIONS,
@@ -32,6 +34,16 @@ describe('profile-options', () => {
       'intense',
     ]);
     expect(TRAVEL_INTEREST_OPTIONS.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('resolves canonical option values in an explicit locale', () => {
+    const en = getProfileOptions(i18next.getFixedT('en', 'profile'));
+    const ptBR = getProfileOptions(i18next.getFixedT('pt-BR', 'profile'));
+    expect(en.pace).toContainEqual(
+      expect.objectContaining({ value: 'balanced', label: 'Balanced' }),
+    );
+    expect(ptBR.pace).toEqual(TRAVEL_PACE_OPTIONS);
+    expect(en.interests.map(({ id }) => id)).toEqual(TRAVEL_INTEREST_OPTIONS.map(({ id }) => id));
   });
 
   it('requires onboarding only when neither completed nor skipped', () => {
