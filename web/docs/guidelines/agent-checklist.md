@@ -25,7 +25,7 @@ Cross-feature React-free?     -> src/shared/model/
 Shared types (no runtime)?    -> src/shared/types/
 ```
 
-UI copy goes in the typed catalogs of `src/shared/i18n/` (`pt-BR` source, `en` translation) ->
+Ship UI copy in both typed catalogs in the same PR.
 [architecture.md](architecture.md#ui-copy-and-languages).
 
 ## 2. Runtime boundary rule

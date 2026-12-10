@@ -21,6 +21,8 @@ Vitest test count. Never claim done on a partial gate.
 - Prefer fast pure-logic tests in the default node environment; opt into DOM testing only where
   behavior genuinely depends on browser/DOM APIs.
 - Never report `0` tests as "tests passed" — always state the actual count.
+- Keep the [catalog parity test](architecture.md#ui-copy-and-languages) in the Vitest suite run by
+  `pnpm gate`.
 - Atlas UI: `features/assistant/pages/AtlasConversations.test.tsx` plays whole conversations over a
   mocked SSE stream; `controlledSse` in `features/assistant/atlas-test-utils.tsx` feeds events one by
   one to assert what shows between them. Extend it when a block, progress step, or proposal state
