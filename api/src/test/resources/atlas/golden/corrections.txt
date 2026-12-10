@@ -1,7 +1,7 @@
 format: Retorne um passo no formato indicado, com todos os campos obrigatórios.
 confirmation: A confirmação acontece no cartão de proposta. Se os dados da alteração estão completos, retorne proposal; senão, pergunte só o dado que falta.
 degenerate: Uma question traz uma pergunta real e nenhuma ou pelo menos duas opções. Se os dados estão completos, retorne proposal; senão, pergunte só o dado que falta.
-ungrounded: Consulte itinerary antes de oferecer opções sobre a viagem. As opções devem vir do roteiro consultado.
+ungrounded_itinerary: O roteiro da viagem está no resultado de itinerary acima. Confira nele as opções sobre a viagem e retorne o passo de novo.
 option_ids: Em options, use entre 1 e 8 placeIds exatos retornados por placesText, placesNearby ou previousPlaces neste turno. Se faltar algum local, busque com placesText antes; se nenhum local foi encontrado, retorne {"type":"text"}.
 option_text: Em options, text deve ser uma frase curta de chamada (até 500 caracteres); a explicação detalhada dos locais será escrita na resposta.
 duplicate: Já existe a atividade "Museu" nesse dia. Para mudar a existente, use updateActivity com o activityId do roteiro. Só repita createActivity com "allowDuplicate": true nos args se o viajante pediu explicitamente outra atividade com o mesmo nome.

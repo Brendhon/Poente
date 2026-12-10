@@ -92,6 +92,8 @@ public class AtlasPlanner {
          * an error, once per turn.
          */
         boolean dayAdded, freeRetryUsed;
+        /** The server already read the itinerary for an ungrounded question this turn. */
+        boolean itineraryGrounded;
         int reads, errors;
 
         PlanningTurn(
@@ -152,6 +154,8 @@ public class AtlasPlanner {
         String phase = "decode";
         String stepKind = "unknown";
         Capability capability;
+        /** Options a rejected question offered; -1 for other steps. */
+        int choices = -1;
     }
 
     Result plan(
@@ -182,10 +186,11 @@ public class AtlasPlanner {
                     | UserProfileValidationException
                     | InvalidPlaceQueryException invalid) {
                 log.warn(
-                        "Atlas planning rejected phase={} type={} action={} error={}",
+                        "Atlas planning rejected phase={} type={} action={} choices={} error={}",
                         attempt.phase,
                         attempt.stepKind,
                         attempt.capability,
+                        attempt.choices,
                         invalid instanceof Rejected rejected
                                 ? rejected.reason.logName
                                 : invalid.getClass().getSimpleName());
@@ -259,7 +264,10 @@ public class AtlasPlanner {
         return switch (type) {
             case "text" -> textResult(turn);
             case "read" -> onRead(turn, attempt, stage, step);
-            case "question" -> onQuestion(turn, stage, n);
+            case "question" -> {
+                attempt.choices = n.path("choices").size();
+                yield onQuestion(turn, stage, n);
+            }
             case "options" -> onOptions(turn, n);
             case "proposal" -> onProposal(turn, attempt, n);
             default -> throw new IllegalArgumentException();
@@ -379,9 +387,15 @@ public class AtlasPlanner {
                             place.placeId(),
                             new PlaceSearchResult(
                                     place.placeId(), place.displayName(), place.formattedAddress()));
+        addReadResult(turn, cmd, data);
+        return null;
+    }
+
+    /** Sends a read result to the planner as the next message. */
+    private void addReadResult(PlanningTurn turn, Command cmd, Object data) {
         // Each itinerary day enters the context once per turn; repeated days read as duplicate
         // activities.
-        if (capability == Capability.itinerary && data instanceof List<?> days) {
+        if (cmd.action() == Capability.itinerary && data instanceof List<?> days) {
             var fresh =
                     days.stream()
                             .filter(
@@ -392,7 +406,7 @@ public class AtlasPlanner {
                             .toList();
             if (fresh.isEmpty()) {
                 turn.itineraryRead = true;
-                return null;
+                return;
             }
             data = fresh;
             turn.readDays.addAll(fresh);
@@ -400,7 +414,7 @@ public class AtlasPlanner {
         String result = json.writeValueAsString(data);
         if (result.length() > 16000)
             result = "Resultado extenso. Peça um intervalo mais específico.";
-        else if (capability == Capability.itinerary) {
+        else if (cmd.action() == Capability.itinerary) {
             turn.itineraryRead = true;
         }
         turn.messages.add(
@@ -408,7 +422,22 @@ public class AtlasPlanner {
                         AssistantMessage.Role.USER,
                         "Resultado de " + cmd.action() + " para " + cmd.args() + ": " + result,
                         Instant.now()));
-        return null;
+    }
+
+    /**
+     * Reads the itinerary the planner skipped before offering trip choices, so its retry can
+     * ground them. Policy-sanctioned choices (search offer, rooms) then pass on the retry instead
+     * of failing the turn; the retry is free, as after {@link #sendDay}.
+     */
+    private boolean groundInItinerary(PlanningTurn turn) {
+        if (turn.itineraryGrounded) return false;
+        turn.itineraryGrounded = true;
+        // Not recorded as a planner read: if the planner reads it again, the days already sent
+        // are skipped and planning continues instead of ending the turn as a repeated read.
+        var cmd = new Command(Capability.itinerary, json.createObjectNode());
+        addReadResult(turn, cmd, tools.read(turn.principal, turn.trip, cmd, turn.locale));
+        turn.dayAdded = true;
+        return true;
     }
 
     Result fromLodgingChoice(AuthPrincipal principal, UUID tripId, JsonNode block, String id, SupportedLocale locale) {
@@ -525,6 +554,8 @@ public class AtlasPlanner {
         for (var v : array(n, "choices", 0, 8)) labels.add(label(v));
         if (turn.trip != null && !turn.itineraryRead && offered > 0 && !turn.hasDeckPicks()
                 && !groundedTravelerSources(turn, stage, labels)) {
+            if (turn.travelerSources.isEmpty() && groundInItinerary(turn))
+                throw new Rejected(Rejection.UNGROUNDED_ITINERARY_ADDED);
             throw new Rejected(Rejection.UNGROUNDED_QUESTION);
         }
         // Choosing among same-titled activities may mean several of them, as the move allows.
@@ -835,6 +866,8 @@ public class AtlasPlanner {
         CONFIRMATION_QUESTION("ConfirmationQuestionException", "confirmation"),
         /** Trip choices offered before reading the itinerary they should come from. */
         UNGROUNDED_QUESTION("UngroundedQuestionException", "ungrounded"),
+        /** The same, answered by adding the itinerary to the context for the retry. */
+        UNGROUNDED_ITINERARY_ADDED("UngroundedQuestionException", "ungrounded_itinerary"),
         /** A question with a single option, or with no options and no actual question. */
         DEGENERATE_QUESTION("DegenerateQuestionException", "degenerate"),
         /** The same-titled activities asked about again right after the traveler picked. */
