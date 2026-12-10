@@ -29,6 +29,7 @@ export const auth = {
     signIn: 'Não conseguimos fazer seu login agora. Tente de novo em instantes.',
   },
   google: {
+    buttonTitle: 'Entrar com o Google',
     loadError: 'Não foi possível carregar o botão de login do Google.',
     loading: 'Carregando botão do Google',
   },

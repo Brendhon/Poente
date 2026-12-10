@@ -32,6 +32,7 @@ export const auth = {
     signIn: 'We couldn’t sign you in. Try again in a moment.',
   },
   google: {
+    buttonTitle: 'Sign in with Google',
     loadError: 'We couldn’t load the Google sign-in button.',
     loading: 'Loading Google sign-in',
   },

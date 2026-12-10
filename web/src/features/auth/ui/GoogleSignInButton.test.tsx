@@ -86,7 +86,9 @@ describe('GoogleSignInButton', () => {
     const renderButton = vi.fn((parent: HTMLElement, options: { locale?: string }) => {
       const btn = document.createElement('button');
       btn.textContent = options.locale === 'en' ? 'Sign in with Google' : 'Entrar com o Google';
-      parent.appendChild(btn);
+      const frame = document.createElement('iframe');
+      frame.title = 'Botão de login do Google';
+      parent.append(btn, frame);
     });
 
     (window as GoogleWindow).google = {
@@ -103,6 +105,7 @@ describe('GoogleSignInButton', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Entrar com o Google' })).toBeInTheDocument();
+      expect(screen.getByTitle('Entrar com o Google')).toBeInTheDocument();
     });
     expect(renderButton).toHaveBeenLastCalledWith(
       expect.any(HTMLElement),
@@ -115,10 +118,12 @@ describe('GoogleSignInButton', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeInTheDocument();
+      expect(screen.getByTitle('Sign in with Google')).toBeInTheDocument();
     });
     expect(renderButton).toHaveBeenLastCalledWith(
       expect.any(HTMLElement),
       expect.objectContaining({ locale: 'en' }),
     );
+    expect(initialize).toHaveBeenCalledTimes(1);
   });
 });

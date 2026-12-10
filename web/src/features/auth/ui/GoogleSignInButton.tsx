@@ -21,9 +21,11 @@ export function GoogleSignInButton({
 }: GoogleSignInButtonProps) {
   const { t } = useTranslation(['auth', 'common']);
   const locale = useActiveLocale();
+  const buttonTitle = t('google.buttonTitle');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onCredentialRef = useRef(onCredential);
+  const initializedRef = useRef<{ clientId: string; nonce?: string } | null>(null);
   const [scriptStatus, setScriptStatus] = useState<ScriptStatus>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -44,16 +46,25 @@ export function GoogleSignInButton({
         const container = containerRef.current;
         container.innerHTML = '';
 
-        googleId.initialize({
-          client_id: clientId,
-          ux_mode: 'popup',
-          ...(nonce ? { nonce, auto_select: false } : {}),
-          callback: (response) => {
-            if (active && response.credential) {
-              onCredentialRef.current(response.credential);
-            }
-          },
-        });
+        const initialized = initializedRef.current;
+        if (initialized?.clientId !== clientId || initialized.nonce !== nonce) {
+          const settings = { clientId, nonce };
+          googleId.initialize({
+            client_id: clientId,
+            ux_mode: 'popup',
+            ...(nonce ? { nonce, auto_select: false } : {}),
+            callback: (response) => {
+              if (
+                initializedRef.current === settings &&
+                containerRef.current &&
+                response.credential
+              ) {
+                onCredentialRef.current(response.credential);
+              }
+            },
+          });
+          initializedRef.current = settings;
+        }
 
         // GIS renderButton requires an integer pixel width; measure the full-width wrapper, capped at 320px.
         const availableWidth = wrapperRef.current?.clientWidth ?? 0;
@@ -68,6 +79,7 @@ export function GoogleSignInButton({
           locale,
           width,
         });
+        container.querySelector('iframe')?.setAttribute('title', buttonTitle);
 
         setScriptStatus('ready');
       })
@@ -80,7 +92,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [clientId, nonce, attempt, locale]);
+  }, [clientId, nonce, attempt, locale, buttonTitle]);
 
   if (scriptStatus === 'error') {
     return (
