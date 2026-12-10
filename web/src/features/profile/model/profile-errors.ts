@@ -19,9 +19,7 @@ export function getProfileSaveErrorKey(error: unknown) {
 
   if (
     parsed.kind === 'api' &&
-    (parsed.code === 'VALIDATION_ERROR' ||
-      parsed.code === 'INVALID_REQUEST' ||
-      parsed.status === 400)
+    (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST')
   ) {
     return 'errors.invalid';
   }
