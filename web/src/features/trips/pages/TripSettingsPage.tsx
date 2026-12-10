@@ -26,6 +26,7 @@ import {
   useUpdateTripMutation,
 } from '../hooks/useTripsQueries';
 import { formatTripDateRange } from '../model/trip-dates';
+import { countryDisplayName } from '../model/countries';
 import {
   getTripDeleteErrorMessage,
   getTripSaveErrorMessage,
@@ -181,7 +182,7 @@ export function TripSettingsPage() {
       <title>{t('settings.namedTitle', { name: trip.name })}</title>
       <PageHeader
         title={trip.name}
-        description={`${trip.country.name} · ${formatTripDateRange(trip.startDate, trip.endDate, locale)}`}
+        description={`${countryDisplayName(trip.country, locale)} · ${formatTripDateRange(trip.startDate, trip.endDate, locale)}`}
         back={{
           to: backTo,
           label: adjustingCount ? t('action.backToTravelers') : t('action.backToItinerary'),

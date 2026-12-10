@@ -320,3 +320,8 @@ export function findCountryByCode(
   }
   return undefined;
 }
+
+export function countryDisplayName(country: TripCountryDto, locale: AppLocale): string {
+  const localized = findCountryByCode(country.code, undefined, locale)?.name;
+  return localized && localized !== country.code ? localized : country.name;
+}

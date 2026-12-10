@@ -7,6 +7,7 @@ import { readApiError } from '@/shared/api/error-reader';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { useActiveLocale } from '@/shared/i18n';
+import { countryDisplayName } from '../model/countries';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Button,
@@ -123,6 +124,7 @@ function CalendarSettings({
   const linkField = useRef<HTMLInputElement>(null);
 
   const locale = useActiveLocale();
+  const countryName = trip ? countryDisplayName(trip.country, locale) : undefined;
   const options = useMemo(
     () => getTimeZoneOptions(trip?.startDate, locale),
     [trip?.startDate, locale],
@@ -257,7 +259,7 @@ function CalendarSettings({
               inputRef={zoneField}
               options={options}
               countryZoneIds={countryZoneIds}
-              countryName={trip?.country.name}
+              countryName={countryName}
               value={timeZone}
               query={zoneQuery}
               disabled={change.isPending}
@@ -274,9 +276,9 @@ function CalendarSettings({
             />
           </Field>
 
-          {isUsingSuggestion && trip?.country.name ? (
+          {isUsingSuggestion && countryName ? (
             <p className="text-xs text-text-secondary">
-              {t('calendar.suggestedFor', { country: trip.country.name })}
+              {t('calendar.suggestedFor', { country: countryName })}
             </p>
           ) : null}
 

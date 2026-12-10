@@ -248,7 +248,7 @@ export function SharedItineraryDocument({
                 <>
                   <p className="font-semibold">
                     {t('budget.estimatedTotal')}{' '}
-                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency, locale)}
                   </p>
                   {itinerary.budget.averagePerTraveler !== undefined && (
                     <p className="font-semibold">
@@ -256,6 +256,7 @@ export function SharedItineraryDocument({
                       {formatBudgetAmount(
                         itinerary.budget.averagePerTraveler,
                         itinerary.budget.currency,
+                        locale,
                       )}
                     </p>
                   )}

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
-import { findCountryByCode, getCountryOptions, isValidCountryCode } from './countries';
+import {
+  countryDisplayName,
+  findCountryByCode,
+  getCountryOptions,
+  isValidCountryCode,
+} from './countries';
 
 afterEach(() => {
   applyLocale(DEFAULT_LOCALE);
@@ -13,6 +18,11 @@ describe('countries', () => {
     expect(isValidCountryCode('JP')).toBe(true);
     expect(isValidCountryCode('XX')).toBe(false);
     expect(isValidCountryCode('br')).toBe(false);
+  });
+
+  it('localizes a persisted country by code and keeps a legacy unknown name', () => {
+    expect(countryDisplayName({ code: 'BR', name: 'Brasil' }, 'en')).toBe('Brazil');
+    expect(countryDisplayName({ code: 'XX', name: 'Destino legado' }, 'en')).toBe('Destino legado');
   });
 
   it('returns localized sorted country options for pt-BR and en and preserves unknown persisted country in edit mode', () => {

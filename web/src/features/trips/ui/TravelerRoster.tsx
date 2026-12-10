@@ -11,6 +11,8 @@ import {
 } from 'react';
 import {
   customTravelerInterests,
+  MAX_TRAVEL_INTEREST_LENGTH,
+  MAX_TRAVEL_INTERESTS,
   parseTravelerInterests,
   TravelerPreferenceFields,
   type TravelerCandidate,
@@ -291,7 +293,10 @@ function TravelerEditor({
             {error && (
               <p role="alert" className="text-sm text-danger">
                 {error === 'interestsLimit'
-                  ? t('traveler.interestsLimit')
+                  ? t('traveler.interestsLimit', {
+                      maxInterests: MAX_TRAVEL_INTERESTS,
+                      maxLength: MAX_TRAVEL_INTEREST_LENGTH,
+                    })
                   : getTravelerSaveErrorMessage(error.cause, t)}
               </p>
             )}

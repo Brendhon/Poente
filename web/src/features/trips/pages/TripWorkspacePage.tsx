@@ -9,6 +9,7 @@ import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useItineraryView } from '../hooks/useItineraryView';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
 import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
+import { countryDisplayName } from '../model/countries';
 import {
   getItineraryLoadErrorMessage,
   getTripsLoadErrorMessage,
@@ -134,7 +135,7 @@ export function TripWorkspacePage() {
             <TripStatusBadge status={trip.status} size="md" />
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span>{trip.country.name}</span>
+              <span>{countryDisplayName(trip.country, locale)}</span>
             </span>
             {trip.destinations.length > 0 && (
               <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">

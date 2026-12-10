@@ -23,6 +23,7 @@ import {
 } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
 import { getActivityCategories, isValidActivitySubType } from '../model/activity-categories';
+import { countryDisplayName } from '../model/countries';
 import {
   createActivityFormSchema,
   toActivityFormValues,
@@ -333,7 +334,7 @@ export function ActivityForm({
             <ActivityPlaceSearch
               activityType={type}
               selectedPlace={place}
-              tripCountryName={trip.country.name}
+              tripCountryName={countryDisplayName(trip.country, locale)}
               onSelectPlace={handleSelectPlace}
               onClearPlace={() => setValue('place', null, { shouldDirty: true })}
               onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}

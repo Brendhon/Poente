@@ -266,7 +266,8 @@ export const trips = {
     noTravelers: 'Nenhum viajante informado.',
     unavailableReuse: 'Pessoa indisponível para reaproveitar',
     limitReached: 'O grupo atingiu o limite de viajantes.',
-    interestsLimit: 'Use até 20 interesses, com no máximo 50 caracteres cada.',
+    interestsLimit:
+      'Use até {{maxInterests}} interesses, com no máximo {{maxLength}} caracteres cada.',
     editTraveler: 'Editar viajante',
     nameTraveler: 'Identificar viajante',
     addTraveler: 'Adicionar viajante',

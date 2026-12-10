@@ -5,6 +5,7 @@ import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Card, CardContent, CardFooter, CardHeader } from '@/shared/ui';
 import type { TripDto } from '../api/trips-api';
+import { countryDisplayName } from '../model/countries';
 import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
 import { TripStatusBadge } from './TripStatusBadge';
 
@@ -32,7 +33,7 @@ export function TripCard({ trip }: TripCardProps) {
           <div className="flex items-start justify-between gap-2">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-secondary">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span className="truncate">{trip.country.name}</span>
+              <span className="truncate">{countryDisplayName(trip.country, locale)}</span>
             </span>
             <TripStatusBadge status={trip.status} />
           </div>

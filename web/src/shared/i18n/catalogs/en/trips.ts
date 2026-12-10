@@ -269,7 +269,8 @@ export const trips = {
     noTravelers: 'No travelers added.',
     unavailableReuse: 'This traveler is unavailable to reuse',
     limitReached: 'The group has reached the traveler limit.',
-    interestsLimit: 'Add up to 20 interests, with up to 50 characters each.',
+    interestsLimit:
+      'Add up to {{maxInterests}} interests, with up to {{maxLength}} characters each.',
     editTraveler: 'Edit traveler',
     nameTraveler: 'Name traveler',
     addTraveler: 'Add traveler',
@@ -437,7 +438,7 @@ export const trips = {
     printError: "We couldn't open printing in this browser.",
     emptyDay: 'There are no scheduled activities.',
     namedTitle: 'Share · {{title}} · Poente',
-    mapsLink: 'Open {{name}} in Google Maps (opens in a new tab)',
+    mapsLink: 'Open in Google Maps ({{name}}, opens in a new tab)',
     genericInvite: 'See the trip itinerary on Poente:',
     invite: 'See the itinerary for "{{title}}" ({{range}}) on Poente:',
   },

@@ -9,6 +9,7 @@ export {
 } from './api/profile-api';
 export { useUpdateUserProfileMutation, useUserProfileQuery } from './hooks/useProfileQueries';
 export { getProfileOptions, needsOnboarding } from './model/profile-options';
+export { MAX_TRAVEL_INTERESTS } from './model/profile-form-schema';
 export { OnboardingPage } from './pages/OnboardingPage';
 export { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 export {
@@ -22,6 +23,7 @@ export {
 export { savedTravelerKeys, useSavedTravelers } from './hooks/useSavedTravelers';
 export {
   customTravelerInterests,
+  MAX_TRAVEL_INTEREST_LENGTH,
   parseTravelerInterests,
   travelerInterestOption,
 } from './model/traveler-preferences';
