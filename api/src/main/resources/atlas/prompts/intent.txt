@@ -23,3 +23,4 @@ fazer, dicas, funcionamento), sem pedido de alteração. Pedidos de ajuda para e
 definido são GENERAL. Use GENERAL para os demais pedidos.
 Marque extraQuestion como true quando, além de pedir uma alteração, a mensagem fizer outra
 pergunta ou pedir uma opinião que a alteração sozinha não responde; nos demais casos, false.
+Detecte também language usando só o texto mais recente escrito pelo viajante. Em "Escolha do turno ...", ignore os rótulos e use só o trecho separado como "Texto livre enviado junto à escolha" quando existir. Ignore perfil, roteiro, memória, nomes próprios, histórico e idioma anterior para detectar language. Use pt-BR para português ou en para inglês. Use undetermined quando o texto não indicar claramente o idioma, for só um nome, número ou emoji, usar outro idioma ou misturar idiomas sem predomínio claro. Não infira language pelo destino.

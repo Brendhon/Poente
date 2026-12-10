@@ -1,5 +1,6 @@
 package com.poente.api.assistant.application;
 
+import static com.poente.api.assistant.application.AtlasLanguage.text;
 import static com.poente.api.assistant.application.AtlasRecords.id;
 
 import com.poente.api.assistant.application.AtlasActions.Command;
@@ -8,6 +9,7 @@ import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.places.application.SearchPlacesUseCase;
 import com.poente.api.places.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.GetActivityUseCase;
 import com.poente.api.trips.application.ListPreviousPlacesUseCase;
@@ -37,8 +39,7 @@ class LookupCapabilities implements CapabilityHandler {
         this.lodging = lodging;
     }
 
-    @Override
-    public Object read(AuthPrincipal p, UUID t, Command c) {
+    Object read(AuthPrincipal p, UUID t, Command c, SupportedLocale locale) {
         var a = c.args();
         return switch (c.action()) {
             case placesText -> {
@@ -48,18 +49,19 @@ class LookupCapabilities implements CapabilityHandler {
                             new PlaceTextSearchQuery(
                                     a.required("textQuery").asString(), null, null));
                 } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
-                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                    yield Map.of("unavailable", text(locale, "A busca de locais no Google Places está indisponível agora.",
+                            "Google Places search is currently unavailable."));
                 }
             }
-            case lodgingSearch -> lodging.search(p, t, a);
-            case lodgingPriceTrends -> lodging.priceTrends(p, t, a);
+            case lodgingSearch -> lodging.search(p, t, a, locale);
+            case lodgingPriceTrends -> lodging.priceTrends(p, t, a, locale);
             case webSearch -> {
                 String query = a.required("query").asString().strip();
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();
                 try {
-                    yield ai.search(query);
+                    yield ai.search(query, locale);
                 } catch (ConversationFailure unavailable) {
-                    yield Map.of("summary", "A busca na web está indisponível agora.");
+                    yield Map.of("summary", text(locale, "A busca na web está indisponível agora.", "Web search is currently unavailable."));
                 }
             }
             case placesNearby -> {
@@ -74,7 +76,8 @@ class LookupCapabilities implements CapabilityHandler {
                                     List.of(a.required("includedType").asString()),
                                     PlaceNearbySearchQuery.RankPreference.DISTANCE));
                 } catch (PlacesUnavailableException | PlacesTimeoutException unavailable) {
-                    yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
+                    yield Map.of("unavailable", text(locale, "A busca de locais no Google Places está indisponível agora.",
+                            "Google Places search is currently unavailable."));
                 }
             }
             case previousPlaces ->

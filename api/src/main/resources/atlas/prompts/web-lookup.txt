@@ -1,3 +1,2 @@
 O viajante pediu informações gerais ou atuais sobre o destino. Retorne
-{"type":"read","action":"webSearch","args":{"query":"..."}} com uma pergunta objetiva em
-pt-BR que inclua o destino e o período da viagem quando forem conhecidos.
+{"type":"read","action":"webSearch","args":{"query":"..."}} com uma pergunta objetiva no idioma da resposta que inclua o destino e o período da viagem quando forem conhecidos.

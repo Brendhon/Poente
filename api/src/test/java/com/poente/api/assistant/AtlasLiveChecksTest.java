@@ -2,9 +2,12 @@ package com.poente.api.assistant;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.poente.api.assistant.application.AtlasChat.Reply;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The fit detector judges the times given to the Praia and Mirante against the 12h–14h museum;
@@ -15,6 +18,20 @@ class AtlasLiveChecksTest {
 
     private static boolean respects(String reply) {
         return AtlasLiveChecks.respectsMuseum(reply, null, MUSEUM_DAY);
+    }
+
+    @Test
+    void englishDeckChecksAuthoredNotesAndPreservesPlaceNames() {
+        var blocks = JsonMapper.shared().readTree("""
+                [{"type":"options","text":"Here are the places.",
+                  "options":[{"displayName":"Bar Não Sei","note":"Bar Não Sei is close to the hotel."}]}]
+                """);
+        assertThat(AtlasLiveChecks.englishProse(new Reply(
+                "Here are the places.", blocks.valueStream().toList()))).isTrue();
+        ((ObjectNode) blocks.at("/0/options/0"))
+                .put("note", "Aqui estão as opções de hospedagem.");
+        assertThat(AtlasLiveChecks.englishProse(new Reply(
+                "Here are the places.", blocks.valueStream().toList()))).isFalse();
     }
 
     @Test

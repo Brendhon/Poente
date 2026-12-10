@@ -8,6 +8,7 @@ import com.poente.api.assistant.application.AtlasPlanner;
 import com.poente.api.assistant.application.ReplyBlock;
 import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,7 +40,8 @@ public class ProposalStore implements ProposalRepository {
             long turn,
             String answer,
             List<JsonNode> blocks,
-            List<Preview> proposals) {
+            List<Preview> proposals,
+            SupportedLocale locale) {
         // A type the live evaluation does not know would pass its checks unseen.
         for (var block : blocks)
             if (!ReplyBlock.known(block.path("type").asString("")))
@@ -71,7 +73,7 @@ public class ProposalStore implements ProposalRepository {
                     .update();
             result.add(json.valueToTree(card));
         }
-        if (!conversations.finish(turn, answer)) throw new ConversationFailure(CONFLICT);
+        if (!conversations.finish(turn, answer, locale)) throw new ConversationFailure(CONFLICT);
         var stored = new ArrayList<JsonNode>();
         for (var block : result) {
             if (block.path("type").asString("").equals(ReplyBlock.SOURCES.type)) {
@@ -255,10 +257,10 @@ public class ProposalStore implements ProposalRepository {
                 .update();
     }
 
-    public Optional<Card> decisionCard(UUID owner, UUID conversation, UUID decisionId) {
+    public Optional<DecisionReceipt> decisionReceipt(UUID owner, UUID conversation, UUID decisionId) {
         return db.sql(
                         """
-                        select d.response::text from assistant_decisions d
+                        select d.response::text, m.reply_locale from assistant_decisions d
                         join assistant_proposals p on p.id=d.proposal_id
                         join assistant_messages m on m.id=p.message_id
                         join assistant_conversations c on c.id=m.conversation_id
@@ -266,7 +268,9 @@ public class ProposalStore implements ProposalRepository {
                           and d.response->>'type'='proposal'
                         """)
                 .params(owner, owner, conversation, decisionId)
-                .query((row, index) -> json.readValue(row.getString(1), Card.class))
+                .query((row, index) -> new DecisionReceipt(
+                        json.readValue(row.getString(1), Card.class),
+                        SupportedLocale.fromCode(row.getString(2)).orElse(null)))
                 .optional();
     }
 

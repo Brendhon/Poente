@@ -69,8 +69,8 @@ class AtlasMovePlanningTest extends AtlasTestSupport {
         });
         var receipt = chat.continuationReceipt(owner.id(), conversation, moveDecision.decisionId());
         var continuation = store.reserve(owner.id(), conversation, moveDecision.decisionId(), "").turn();
-        var offer = chat.reply(principal(), conversation, continuation, null, null,
-                ignored -> {}, AtlasProgress.NONE, receipt);
+        var offer = chat.reply(principal(), conversation, continuation, null,
+                ignored -> {}, AtlasProgress.NONE, new AtlasChat.TravelerMessage("", null, null), receipt);
         var choiceId = offer.blocks().getFirst().at("/choices/0/id").asString();
         var selected = chat.travelerMessage(owner.id(), conversation, null,
                 new AtlasChat.Choice(continuation.id(), List.of(choiceId)));

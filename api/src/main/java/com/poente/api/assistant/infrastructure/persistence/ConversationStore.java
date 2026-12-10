@@ -6,6 +6,7 @@ import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.trips.domain.port.TripRepository;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -134,12 +135,12 @@ public class ConversationStore implements ConversationRepository {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void appendItineraryOffer(UUID id, JsonNode offer) {
+    public void appendItineraryOffer(UUID id, JsonNode offer, SupportedLocale locale) {
         db.sql(
                         "insert into assistant_messages"
-                                + " (conversation_id,client_message_id,question,answer,status,expires_at,blocks)"
-                                + " values(?,?,'','','completed',now(),?::jsonb)")
-                .params(id, UUID.randomUUID(), json.writeValueAsString(List.of(offer)))
+                                + " (conversation_id,client_message_id,question,answer,status,expires_at,blocks,reply_locale)"
+                                + " values(?,?,'','','completed',now(),?::jsonb,?)")
+                .params(id, UUID.randomUUID(), json.writeValueAsString(List.of(offer)), locale.code())
                 .update();
         db.sql("update assistant_conversations set updated_at=now() where id=?").param(id).update();
     }
@@ -247,15 +248,30 @@ public class ConversationStore implements ConversationRepository {
                 .single();
     }
 
-    public boolean finish(long turn, String answer) {
+    public boolean finish(long turn, String answer, SupportedLocale locale) {
         return db.sql(
-                                "update assistant_messages set answer=?,status=? where id=? and"
+                                "update assistant_messages set answer=?,status=?,reply_locale=? where id=? and"
                                         + " status='pending' and expires_at>now()")
                         .param(answer)
                         .param(answer == null ? "failed" : "completed")
+                        .param(answer == null || locale == null ? null : locale.code())
                         .param(turn)
                         .update()
                 == 1;
+    }
+
+    @Override
+    public Optional<SupportedLocale> replyLocale(UUID owner, UUID conversation, long turn) {
+        var code = db.sql("""
+                select coalesce(m.reply_locale,'') from assistant_messages m
+                join assistant_conversations c on c.id=m.conversation_id
+                where c.owner_user_id=? and c.id=? and m.id=? and m.status='completed'
+                """)
+                .params(owner, conversation, turn)
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> new ConversationFailure(NOT_FOUND));
+        return SupportedLocale.fromCode(code);
     }
 
     public Memory memory(UUID owner, UUID id) {

@@ -1,5 +1,6 @@
 package com.poente.api.assistant.application;
 
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -31,10 +32,15 @@ public final class AtlasPrompts {
     public static final String AFTER_DECISION = block("after-decision");
     public static final String COMPACT = line("compact");
     public static final String TEXT_ONLY = line("text-only");
+    private static final String RESPONSE_LANGUAGE = line("response-language");
 
     private static final Properties CORRECTIONS = corrections();
 
     private AtlasPrompts() {}
+
+    public static String localized(String prompt, SupportedLocale locale) {
+        return prompt + "\n" + RESPONSE_LANGUAGE.formatted(locale.code());
+    }
 
     /**
      * The correction sent back to the planner after a rejected step, with {@code data} filling

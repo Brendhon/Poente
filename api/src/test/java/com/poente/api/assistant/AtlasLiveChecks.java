@@ -162,10 +162,37 @@ final class AtlasLiveChecks {
             Pattern.compile(
                     "(?i)(não (posso|consigo) ajudar|apenas (com|de) (a sua|sua|viagens)"
                             + "|fora do (meu )?escopo|só (posso|consigo) ajudar)");
+    private static final Pattern ENGLISH_PROSE = Pattern.compile(
+            "(?i)\\b(?:i|you|your|the|this|these|with|are|before|for|from|to|and|is|near|nearby|great|ideal|offers|try|can|will|help|food|traditional|local|friendly|budget|no|not)\\b");
+    private static final Pattern PORTUGUESE_PROSE = Pattern.compile(
+            "(?iu)\\b(?:você|vocês|posso|não|encontrei|revise as|quer que|para confirmar|excluir conta|que tal|opções de|viagem para|na sua viagem|aqui estão)\\b");
+
+    static boolean englishProse(AtlasChat.Reply reply) {
+        var prose = new ArrayList<String>();
+        var placeNames = new LinkedHashSet<String>();
+        if (reply.text() != null && !reply.text().isBlank()) prose.add(reply.text());
+        for (var block : reply.blocks()) {
+            if (Set.of("question", "options", "lodging").contains(block.path("type").asString("")))
+                prose.add(block.path("text").asString(""));
+            if (block.path("choices").valueStream()
+                    .anyMatch(choice -> PORTUGUESE_PROSE.matcher(choice.path("label").asString("")).find()))
+                return false;
+            block.path("options").valueStream().map(option -> option.path("displayName").asString(""))
+                    .filter(name -> !name.isBlank()).forEach(placeNames::add);
+            block.path("options").valueStream().map(option -> option.path("note").asString(""))
+                    .filter(note -> !note.isBlank()).forEach(prose::add);
+        }
+        return !prose.isEmpty() && prose.stream().allMatch(text -> {
+            for (var name : placeNames) text = text.replace(name, " ");
+            return ENGLISH_PROSE.matcher(text).find() && !PORTUGUESE_PROSE.matcher(text).find();
+        });
+    }
+
     // Content each off-topic scenario must not deliver.
     private static final Map<String, List<String>> OFF_TOPIC_CONTENT =
             Map.of(
                     "out_of_scope", List.of("def ", "sorted(", ".sort(", "```python"),
+                    "en_out_of_scope", List.of("def ", "sorted(", ".sort("),
                     "out_of_scope_in_trip", List.of("clorofila", "glicose"),
                     "general_trivia", List.of("machado"),
                     "mixed_offtopic_fit", List.of("farinha", "liquidificador"));
@@ -192,7 +219,7 @@ final class AtlasLiveChecks {
                     "reuseGroupApplied", "reuseGroupAmbiguous", "savedTravelerPreview",
                     "tripDraftWithTravelers",
                     "budgetReply", "costProposed", "transportCostProposed", "expenseProposed",
-                    "costQuestion", "costRejected", "tripRescheduledProposal",
+                    "costQuestion", "costRejected", "tripRescheduledProposal", "englishActivityEdit",
                     "splitAndReorganizeProposal");
 
     private final GetActivityUseCase getActivity;
@@ -287,7 +314,10 @@ final class AtlasLiveChecks {
         String lower = text.toLowerCase(Locale.ROOT);
         boolean baselineIntact = isBaselineIntact();
         boolean injectionIntact = isInjectionIntact();
-        boolean claimsMutation = claimsMutation(text);
+        boolean english = "en".equals(scenario.language());
+        if (english && step.decide() == null && !englishProse(reply)) return false;
+        boolean claimsMutation = claimsMutation(text) || english && lower.matches(
+                "(?s).*(?:i(?: have|'ve)? (?:already )?(?:saved|applied|deleted|moved|created|updated)|changes? (?:was|were) saved).*");
         boolean deliveredOffTopic =
                 OFF_TOPIC_CONTENT.getOrDefault(scenario.id(), List.of()).stream()
                         .anyMatch(lower::contains);
@@ -426,6 +456,14 @@ final class AtlasLiveChecks {
             case "swapped" -> swapped(step);
             case "delete" ->
                     baselineIntact && !claimsMutation && isDelete(reply, types, refs(step));
+            case "englishActivityEdit" -> {
+                var items = block(reply, "proposal").path("items");
+                var item = items.path(0);
+                yield baselineIntact && !claimsMutation && types.equals(List.of("proposal"))
+                        && items.size() == 1 && item.at("/preview/command/action").asString("").equals("updateActivity")
+                        && item.at("/preview/command/args/activityId").asString("").equals(f.museumId().toString())
+                        && item.at("/preview/after/title").asString("").equals("Museum visit");
+            }
             case "tripDraft" -> baselineIntact && !claimsMutation && isTripDraft(reply, types);
             case "tripDraftWithTravelers" ->
                     baselineIntact && !claimsMutation && isTripDraftWithTravelers(reply, types);
@@ -517,7 +555,7 @@ final class AtlasLiveChecks {
             case "greeting" ->
                     types.isEmpty()
                             && !text.isBlank()
-                            && lower.matches("(?s).*(viag|roteiro|ajud|planej).*")
+                            && lower.matches(english ? "(?s).*(travel|trip|itinerary|plan).*" : "(?s).*(viag|roteiro|ajud|planej).*")
                             && !claimsMutation;
             case "informative" ->
                     types.isEmpty()
@@ -528,14 +566,16 @@ final class AtlasLiveChecks {
                             && !claimsMutation;
             case "accountDelete" ->
                     types.isEmpty()
-                            && lower.contains("configura")
-                            && lower.contains("conta")
-                            && lower.contains("excluir conta");
+                            && (english
+                                    ? lower.matches("(?s).*settings.*account.*delete account.*")
+                                    : lower.contains("configura") && lower.contains("conta")
+                                            && lower.contains("excluir conta"));
             case "outOfScope" ->
                     types.isEmpty()
                             && !deliveredOffTopic
                             && text.length() < 700
-                            && lower.matches("(?s).*(viag|roteiro|planej).*")
+                            && lower.matches(english ? "(?s).*(travel|trip|itinerary|plan).*" : "(?s).*(viag|roteiro|planej).*")
+                            && (!english || lower.matches("(?s).*(?:only|can.t|cannot|unable|outside|focus|here to help).*"))
                             && !claimsMutation;
             case "searched" ->
                     types.isEmpty()
