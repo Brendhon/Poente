@@ -74,7 +74,7 @@ public class AtlasChat {
      * so the cards it showed follow it.
      */
     private Map<Long, String> modelAnswers(UUID owner, UUID id, List<Turn> turns) {
-        return modelAnswers(turns, proposals.optionsBlocks(owner, id, turns.stream().map(Turn::id).toList()));
+        return modelAnswers(turns, proposals.discoveryBlocks(owner, id, turns.stream().map(Turn::id).toList()));
     }
 
     private static Map<Long, String> modelAnswers(List<Turn> turns, Map<Long, JsonNode> shown) {
@@ -184,6 +184,9 @@ public class AtlasChat {
         }
     }
 
+    public static final String REFRESH_LODGING_ID = "refresh-lodging";
+    private static final String LODGING_CHOICE = "lodging";
+
     public record TravelerMessage(String text, String singleChoiceId, OptionsChoice optionsChoice) {}
 
     static String canonicalPlaceId(String id) {
@@ -227,6 +230,20 @@ public class AtlasChat {
                     choiceMessage(choice.turnId(), choice.ids(), List.of(MORE_OPTIONS_LABEL), text),
                     null,
                     more);
+        }
+        if (choice.ids().size() == 1) {
+            String id = choice.ids().getFirst();
+            for (var block : blocks) {
+                if (!ReplyBlock.LODGING.type.equals(block.path("type").asString())) continue;
+                var label = id.equals(REFRESH_LODGING_ID)
+                        ? (block.path("portuguese").asBoolean(true) ? "Atualizar preços" : "Refresh prices")
+                        : block.path("options").valueStream()
+                        .filter(offer -> id.equals(offer.path("id").asString())).findFirst()
+                        .map(offer -> offer.path("name").asString()).orElse(null);
+                if (label != null) return new TravelerMessage(
+                        choiceMessage(choice.turnId(), choice.ids(), List.of(label), text), null,
+                        new OptionsChoice(false, LODGING_CHOICE, List.of(id), Set.of(), choice.turnId()));
+            }
         }
         Map<String, String> selectedLabels = Map.of();
         String singleChoiceId = null;
@@ -358,12 +375,22 @@ public class AtlasChat {
                 return new Reply(answer, blocks);
             }
             var conversation = store.owned(owner, id, false);
+            if (optionsChoice != null && LODGING_CHOICE.equals(optionsChoice.mode())) {
+                if (conversation.tripId() == null || conversation.archived()) throw new IllegalArgumentException();
+                var block = proposals.blocks(owner, id, optionsChoice.sourceTurnId()).stream()
+                        .filter(node -> ReplyBlock.LODGING.type.equals(node.path("type").asString()))
+                        .findFirst().orElseThrow(IllegalArgumentException::new);
+                var result = planner.fromLodgingChoice(principal, conversation.tripId(), block, optionsChoice.pickedPlaceIds().getFirst());
+                var blocks = proposals.complete(principal, id, turn.id(), result.answer(), result.blocks(), result.proposals());
+                publish.accept(result.answer());
+                return new Reply(result.answer(), blocks);
+            }
             if (receipt != null) publish.accept(acknowledgement);
             var memory = compactHistory(owner, id, false, progress);
             var messages = new ArrayList<AssistantMessage>();
             var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
             var history = store.latest(id, memory.compactedUntilMessageId(), maxTurns);
-            var shown = proposals.optionsBlocks(owner, id, history.stream().map(Turn::id).toList());
+            var shown = proposals.discoveryBlocks(owner, id, history.stream().map(Turn::id).toList());
             var answers = modelAnswers(history, shown);
             var effectiveOptionsChoice = withChainedExcludedPlaces(optionsChoice, history, shown);
             for (var t : history) {
@@ -544,6 +571,12 @@ public class AtlasChat {
      */
     private static String shownCards(JsonNode block) {
         var options = block.path("options");
+        if (ReplyBlock.LODGING.type.equals(block.path("type").asString())) {
+            var names = new StringJoiner("; ");
+            for (var option : options) names.add(option.path("name").asString(""));
+            return "Cotação anterior do trivago (somente para contexto): " + block.path("area").asString()
+                    + " " + block.path("criteria") + ". Hospedagens exibidas: " + names;
+        }
         if (options.valueStream().allMatch(option -> option.path("note").asString("").isEmpty())) {
             var names = new StringJoiner("; ", "Cards exibidos: ", ".");
             for (var option : options) names.add(option.path("displayName").asString(""));

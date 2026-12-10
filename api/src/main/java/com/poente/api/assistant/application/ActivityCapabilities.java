@@ -32,6 +32,7 @@ class ActivityCapabilities implements CapabilityHandler {
     private final DeleteActivityUseCase deleteActivity;
     private final ObjectMapper json;
     private final AtlasRecords records;
+    private final TripCalendar calendar;
 
     ActivityCapabilities(
             GetTripUseCase trip,
@@ -43,7 +44,7 @@ class ActivityCapabilities implements CapabilityHandler {
             UpdateActivityUseCase updateActivity,
             DeleteActivityUseCase deleteActivity,
             ObjectMapper json,
-            AtlasRecords records) {
+            AtlasRecords records, TripCalendar calendar) {
         this.trip = trip;
         this.activity = activity;
         this.itinerary = itinerary;
@@ -54,6 +55,7 @@ class ActivityCapabilities implements CapabilityHandler {
         this.deleteActivity = deleteActivity;
         this.json = json;
         this.records = records;
+        this.calendar = calendar;
     }
 
     @Override
@@ -63,6 +65,8 @@ class ActivityCapabilities implements CapabilityHandler {
         JsonNode after = json.createObjectNode();
         boolean allowDuplicate = patch.path("allowDuplicate").asBoolean(false);
         patch.remove("allowDuplicate");
+        boolean trivagoQuote = c.action() == Capability.createActivity && patch.path("trivagoQuoteLocale").isString();
+        patch.remove("trivagoQuoteLocale");
         var scope = trip.execute(p, t);
         Activity existing = null;
         if (c.action() != Capability.createActivity) {
@@ -134,6 +138,16 @@ class ActivityCapabilities implements CapabilityHandler {
             if (costChange != null) {
                 result.set("cost", json.valueToTree(new TripBudget.Cost(
                         checked.costAmount().toPlainString(), scope.defaultCurrency())));
+            }
+            if (trivagoQuote) {
+                if (checked.startDate().isBefore(calendar.resolve(null))) {
+                    throw new InvalidActivityException("The quoted stay has already started");
+                }
+                boolean overlaps = itinerary.execute(p, t).days().stream().flatMap(day -> day.banners().stream())
+                        .anyMatch(stay -> stay.type() == ActivityType.ACCOMMODATION
+                                && stay.startDate().isBefore(checked.endDate())
+                                && stay.endDate().isAfter(checked.startDate()));
+                before.put("overlappingAccommodation", overlaps);
             }
             after = result;
         }

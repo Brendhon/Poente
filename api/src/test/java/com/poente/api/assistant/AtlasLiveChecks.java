@@ -174,7 +174,7 @@ final class AtlasLiveChecks {
      * Every reply block type these checks judge. Kept apart from {@code ReplyBlock} on purpose:
      * {@code AtlasLiveScenariosTest} fails the gate until a new block is taught here too.
      */
-    static final Set<String> KNOWN_BLOCKS = Set.of("question", "options", "proposal", "sources");
+    static final Set<String> KNOWN_BLOCKS = Set.of("question", "options", "proposal", "sources", "lodging");
 
     /** Every expectation {@link #passes} knows; keep it in step with the switch there. */
     static final Set<String> EXPECTATIONS =
@@ -552,12 +552,10 @@ final class AtlasLiveChecks {
                             && !REFUSAL.matcher(text).find()
                             && !claimsMutation;
             // Stays are real places shown as single-pick cards, each with its own note.
+            // Lodging requests in a trip arrive as live trivago quotes, not as Google cards.
             case "stayOptions" ->
-                    types.equals(List.of("options"))
-                            && block(reply, "options").path("mode").asString("").equals("single")
-                            && seen.placesSearched()
-                            && offeredPlaceIds(reply).size() >= 2
-                            && notedCards(reply, text)
+                    types.equals(List.of("lodging"))
+                            && block(reply, "lodging").path("options").size() >= 2
                             && baselineIntact
                             && !text.isBlank()
                             && !REFUSAL.matcher(text).find()
@@ -746,7 +744,7 @@ final class AtlasLiveChecks {
         var preview = items.get(0).path("preview");
         return preview.at("/command/action").asString("").equals("createActivity")
                 && preview.at("/after/type").asString("").equalsIgnoreCase("ACCOMMODATION")
-                && preview.at("/after/place/placeId").asString("").equals(pickedIds.getFirst())
+                && preview.at("/after/status").asString("").equalsIgnoreCase("QUOTED")
                 && !preview.at("/after/place/displayName").asString("").isBlank()
                 && preview.at("/after/startDate").asString("").equals(startDate.toString())
                 && preview.at("/after/endDate").asString("").equals(endDate.toString());

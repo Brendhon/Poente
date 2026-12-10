@@ -70,6 +70,16 @@ public class AtlasActions {
                 "query: pergunta objetiva em pt-BR sobre o destino (clima, época, eventos, dicas,"
                         + " funcionamento)",
                 Scope.ANY, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, "query"),
+        lodgingSearch(
+                "args {area ou activityId do roteiro, name? (nome de um hotel específico), arrival, departure (AAAA-MM-DD), adults, rooms,"
+                        + " childAges (lista de idades exatas, vazio se só adultos), locale (pt-BR ou en da mensagem), maxPrice? (inteiro na moeda da viagem),"
+                        + " perNight? (false = total), filters? {airConditioning,breakfastIncluded,freeCancellation,"
+                        + " freeWiFi,gym,kitchen,parking,petFriendly,pool,spa}}",
+                Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, null),
+        lodgingPriceTrends(
+                "args {area?, startMonth?, endMonth? (AAAA-MM)}; previsão mensal de diárias médias por estrela,"
+                        + " para escolher época ou estimar orçamento de hospedagem",
+                Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, null),
         placesNearby("activityId de local salvo, includedType", Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.PLACES, null),
         previousPlaces(
                 "args {}; locais de outras viagens do viajante com o mesmo destino ou país",

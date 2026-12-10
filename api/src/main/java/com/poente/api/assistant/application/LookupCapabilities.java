@@ -23,16 +23,18 @@ class LookupCapabilities implements CapabilityHandler {
     private final SearchPlacesUseCase places;
     private final ListPreviousPlacesUseCase previousPlaces;
     private final AiProvider ai;
+    private final LodgingCapabilities lodging;
 
     LookupCapabilities(
             GetActivityUseCase activity,
             SearchPlacesUseCase places,
             ListPreviousPlacesUseCase previousPlaces,
-            AiProvider ai) {
+            AiProvider ai, LodgingCapabilities lodging) {
         this.activity = activity;
         this.places = places;
         this.previousPlaces = previousPlaces;
         this.ai = ai;
+        this.lodging = lodging;
     }
 
     @Override
@@ -49,6 +51,8 @@ class LookupCapabilities implements CapabilityHandler {
                     yield Map.of("unavailable", "A busca de locais no Google Places está indisponível agora.");
                 }
             }
+            case lodgingSearch -> lodging.search(p, t, a);
+            case lodgingPriceTrends -> lodging.priceTrends(p, t, a);
             case webSearch -> {
                 String query = a.required("query").asString().strip();
                 if (query.isEmpty() || query.length() > 300) throw new IllegalArgumentException();

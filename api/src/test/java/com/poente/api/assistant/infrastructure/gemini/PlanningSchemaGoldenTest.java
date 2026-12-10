@@ -21,7 +21,7 @@ class PlanningSchemaGoldenTest {
     private static final List<Capability> TRIP =
             capabilities(
                     "profile trip travelers savedTravelers travelerSources itinerary placesText"
-                            + " webSearch placesNearby previousPlaces updateTrip deleteTrip"
+                            + " webSearch lodgingSearch placesNearby previousPlaces updateTrip deleteTrip"
                             + " addTraveler reuseTraveler importTravelers removeSavedTraveler"
                             + " updateTraveler removeTraveler updateProfile createActivity"
                             + " updateActivity deleteActivity expenses createExpense updateExpense"

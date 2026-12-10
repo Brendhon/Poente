@@ -95,8 +95,8 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                                 .equals("Cards exibidos: Café Anterior.")),
                         eq(1));
         // History keeps the note, and the next turn's model context shows the cards after the intro.
-        assertThat(proposals.optionsBlocks(stranger.id(), c, turnIds(c))).isEmpty();
-        assertThat(proposals.optionsBlocks(owner.id(), c, turnIds(c)).values())
+        assertThat(proposals.discoveryBlocks(stranger.id(), c, turnIds(c))).isEmpty();
+        assertThat(proposals.discoveryBlocks(owner.id(), c, turnIds(c)).values())
                 .singleElement()
                 .extracting(block -> block.at("/options/0/note").asString())
                 .isEqualTo("Você já foi e gostou do café da manhã.");

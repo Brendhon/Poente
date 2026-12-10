@@ -114,6 +114,26 @@ blocks consumed by `web/`:
    with suggestions but no pages is not persisted at all. A turn without a search, whose search
    failed, or whose search returned neither pages nor suggestions has no `sources` block.
 
+5. **`lodging`:** in a trip conversation every lodging request (where to stay, which hotel, a
+   hotel near a point, prices or availability) quotes live stays from the official trivago MCP,
+   with no need to name trivago. Reuse the trip's dates, destinations and group where
+   applicable. Ask for the relevant segment and exact child ages when the quote depends on them.
+   The provider receives coordinates or a hotel name, dates, occupancy and search filters. The
+   block keeps up to 12 offers, shown one at a time in the same swipe deck as place options:
+   photo, stars, review rating, top amenities, stay total and nightly rate, conditions, distance
+   to the searched point, advertiser and a link to the provider offer. The card credits trivago
+   and dates the quote. Refreshing runs an explicit new search. Selecting a stay uses the offer
+   stored in the owned conversation to preview a `quoted` accommodation activity; the Google
+   place matching the hotel name within 300 m of the provider's coordinates gives the activity
+   its address and map, and the stay is saved without a place when none matches. The exact stay
+   total enters the estimated budget only on confirmation and only in the travel budget currency.
+   When trivago fails (timeout, rate limit, unavailable or unverifiable data), the turn falls back
+   to Google Places options and says prices could not be checked; an empty result or an area that
+   cannot be located is answered directly. A question about the cheapest season or typical
+   lodging cost reads `lodgingPriceTrends`, the provider's monthly nightly-rate forecast by star
+   rating, answered in text as a trivago forecast that never enters the budget. trivago publishes
+   no MCP quota, so searches run only on the traveler's request.
+
 Reply text is Markdown, rendered without raw HTML or images (rendering rules in
 [atlas.md](../../web/docs/design-system/pages/atlas.md)).
 

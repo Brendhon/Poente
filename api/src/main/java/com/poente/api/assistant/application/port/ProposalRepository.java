@@ -73,5 +73,5 @@ public interface ProposalRepository {
     List<JsonNode> blocks(UUID owner, UUID conversation, long turn);
 
     /** The options block of each of the owned {@code turns} that showed cards, by turn ID. */
-    Map<Long, JsonNode> optionsBlocks(UUID owner, UUID conversation, List<Long> turns);
+    Map<Long, JsonNode> discoveryBlocks(UUID owner, UUID conversation, List<Long> turns);
 }

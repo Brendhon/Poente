@@ -33,7 +33,11 @@ public class AtlasPlanner {
     private final ObjectMapper json;
     private final AtlasMeter meter;
 
-    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json, AtlasMeter meter) {
+    private final LodgingCapabilities lodging;
+
+    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json, AtlasMeter meter,
+            LodgingCapabilities lodging) {
+        this.lodging = lodging;
         this.meter = meter;
         this.ai = ai;
         this.tools = tools;
@@ -102,7 +106,7 @@ public class AtlasPlanner {
             this.optionsChoice = optionsChoice;
             this.capabilities =
                     Arrays.stream(Capability.values())
-                            .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly()))
+                            .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly() && cap != Capability.lodgingSearch && cap != Capability.lodgingPriceTrends))
                             .toList();
             var policy = new StringBuilder(afterDecision ? AtlasPrompts.AFTER_DECISION : PLANNER_POLICY);
             for (var cap : capabilities)
@@ -352,6 +356,15 @@ public class AtlasPlanner {
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
         Object data = tools.read(turn.principal, turn.trip, cmd);
+        if (data instanceof LodgingCapabilities.Search search) {
+            if (!search.priceless()) return lodgingResult(search);
+            // Without prices the traveler still gets well-rated stays from Google Places.
+            turn.messages.add(new AssistantMessage(AssistantMessage.Role.USER,
+                    "Resultado de lodgingSearch: preços de hospedagem indisponíveis agora. Para recomendar hotéis,"
+                            + " use placesText com hotel e a região e diga em uma frase que não foi possível consultar preços.",
+                    Instant.now()));
+            return null;
+        }
         if (capability == Capability.placesText || capability == Capability.placesNearby)
             turn.placeSearchAttempted = true;
         if (capability == Capability.travelerSources && data instanceof Page<?> page) {
@@ -413,6 +426,100 @@ public class AtlasPlanner {
                         "Resultado de " + cmd.action() + " para " + cmd.args() + ": " + result,
                         Instant.now()));
         return null;
+    }
+
+    Result fromLodgingChoice(AuthPrincipal principal, UUID tripId, JsonNode block, String id) {
+        if (id.equals(AtlasChat.REFRESH_LODGING_ID)) {
+            var criteria = block.required("criteria");
+            try {
+                return lodgingResult(lodging.search(principal, tripId, criteria));
+            } catch (LodgingCapabilities.InvalidStayDates outdated) {
+                return outdatedLodging(block.required("portuguese").asBoolean());
+            } catch (IllegalArgumentException | InvalidPlaceQueryException unsearchable) {
+                // The trip may have changed since the quote, e.g. a second destination makes the saved area ambiguous.
+                return unsearchableLodging(block.required("portuguese").asBoolean());
+            }
+        }
+        var offer = block.required("options").valueStream()
+                .filter(option -> id.equals(option.path("id").asString()))
+                .findFirst().orElseThrow(IllegalArgumentException::new);
+        var quote = lodging.quote(principal, tripId, block, offer);
+        if (quote.command() == null) return outdatedLodging(quote.portuguese());
+        try {
+            var preview = previewQuote(principal, tripId, quote.command());
+            String answer = quote.portuguese()
+                    ? "Revise a hospedagem cotada. Se houver um valor no cartão, ele será somado ao orçamento estimado ao confirmar."
+                    : "Review the lodging quote. Any amount shown on the card will be added to the estimated budget on confirmation.";
+            return new Result(List.of(), List.of(preview), answer);
+        } catch (DuplicateActivityException duplicate) {
+            return new Result(List.of(), List.of(), quote.portuguese()
+                    ? "Essa hospedagem já está no roteiro nesse dia. Revise a atividade existente para ajustar o valor."
+                    : "This stay is already on the itinerary for that date. Review the existing activity to change its amount.");
+        } catch (InvalidActivityException stale) {
+            return unsearchableLodging(quote.portuguese());
+        }
+    }
+
+    /** A Google place that no longer resolves must not block saving the quote itself. */
+    private Preview previewQuote(AuthPrincipal principal, UUID tripId, Command command) {
+        boolean placed = command.args().has("placeId");
+        try {
+            return tools.preview(principal, tripId, command);
+        } catch (DuplicateActivityException duplicate) {
+            throw duplicate;
+        } catch (IllegalArgumentException unresolved) {
+            if (!placed) throw unresolved;
+            command.args().remove("placeId");
+            return tools.preview(principal, tripId, command);
+        }
+    }
+
+    private static Result unsearchableLodging(boolean portuguese) {
+        return new Result(List.of(), List.of(), portuguese
+                ? "Não consegui usar esta cotação com o roteiro atual. Diga a cidade ou o bairro e as datas para pesquisar de novo."
+                : "I couldn't use this quote with the current itinerary. Tell me the city or neighborhood and the dates to search again.");
+    }
+
+    private static Result outdatedLodging(boolean portuguese) {
+        return new Result(List.of(), List.of(), portuguese
+                ? "As datas desta cotação já não servem para a viagem. Informe o novo período para pesquisar."
+                : "The dates in this quote no longer fit the trip. Provide new dates to search again.");
+    }
+
+    private Result lodgingResult(LodgingCapabilities.Search search) {
+        boolean pt = search.portuguese();
+        var result = search.result();
+        var intro = result == null
+                ? (pt ? "Não consegui localizar a região. Informe a cidade, o bairro ou outro ponto de referência."
+                      : "I couldn't locate the area. Try a city, neighborhood, or another landmark.")
+                : switch (result.status()) {
+                    case FOUND -> pt ? "Encontrei estas opções de hospedagem no trivago."
+                            : "I found these stays on trivago.";
+                    case EMPTY -> pt ? "O trivago não encontrou ofertas. Experimente alterar as datas, a região ou os filtros."
+                            : "Trivago found no offers. Try changing the dates, area, or filters.";
+                    case RATE_LIMITED -> pt ? "O trivago limitou as consultas por enquanto. Tente novamente daqui a pouco."
+                            : "Trivago is limiting searches right now. Try again later.";
+                    case TIMEOUT -> pt ? "A consulta ao trivago demorou mais que o esperado. Você pode tentar novamente."
+                            : "The trivago search timed out. You can try again.";
+                    case INVALID_RESPONSE -> pt ? "O trivago respondeu, mas não consegui conferir os dados da cotação."
+                            : "Trivago replied, but I couldn't validate the quote data.";
+                    case UNAVAILABLE -> pt ? "A busca de hospedagem no trivago está indisponível agora."
+                            : "Trivago lodging search is currently unavailable.";
+                };
+        if (result == null || result.offers().isEmpty()) return new Result(List.of(), List.of(), intro);
+        var block = json.createObjectNode()
+                .put("type", ReplyBlock.LODGING.type)
+                .put("area", search.area())
+                .put("arrival", search.arrival().toString())
+                .put("departure", search.departure().toString())
+                .put("adults", search.adults())
+                .put("children", search.childAges().size())
+                .put("rooms", search.rooms())
+                .put("queriedAt", search.queriedAt().toString())
+                .put("portuguese", pt);
+        block.set("criteria", search.criteria());
+        block.set("options", json.valueToTree(result.offers()));
+        return new Result(List.of(block), List.of(), intro);
     }
 
     private Result onQuestion(PlanningTurn turn, PlanningStage stage, JsonNode n) {

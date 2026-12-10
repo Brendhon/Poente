@@ -166,22 +166,23 @@ public class ProposalStore implements ProposalRepository {
     }
 
     @Override
-    public Map<Long, JsonNode> optionsBlocks(UUID owner, UUID conversation, List<Long> turns) {
+    public Map<Long, JsonNode> discoveryBlocks(UUID owner, UUID conversation, List<Long> turns) {
         var found = new HashMap<Long, JsonNode>();
         if (turns.isEmpty()) return found;
         db.sql(
                         "select m.id,m.blocks::text from assistant_messages m join"
                                 + " assistant_conversations c on m.conversation_id=c.id where"
                                 + " c.owner_user_id=:owner and c.id=:conversation and m.id in (:turns)"
-                                + " and m.blocks @> cast(:options as jsonb)")
+                                + " and (m.blocks @> cast(:options as jsonb) or m.blocks @> cast(:lodging as jsonb))")
                 .param("owner", owner)
                 .param("conversation", conversation)
                 .param("turns", turns)
                 .param("options", "[{\"type\":\"" + ReplyBlock.OPTIONS.type + "\"}]")
+                .param("lodging", "[{\"type\":\"" + ReplyBlock.LODGING.type + "\"}]")
                 .query(
                         (r, i) -> {
                             for (var block : json.readValue(r.getString(2), JsonNode[].class))
-                                if (block.path("type").asString("").equals(ReplyBlock.OPTIONS.type))
+                                if (Set.of(ReplyBlock.OPTIONS.type, ReplyBlock.LODGING.type).contains(block.path("type").asString("")))
                                     found.put(r.getLong(1), block);
                             return null;
                         })
