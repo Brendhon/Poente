@@ -14,6 +14,7 @@ import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.assistant.domain.Turn;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.trips.application.CreateTripUseCase;
 import com.poente.api.trips.application.TripCalendar;
 import com.poente.api.trips.application.TripDetails;
@@ -23,6 +24,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
@@ -83,8 +86,9 @@ class AtlasLodgingTest extends AtlasTestSupport {
                 .satisfies(stay -> assertThat(stay.status().wireValue()).isEqualTo("quoted"));
     }
 
-    @Test
-    void acceptsNullOptionalArgumentsAndAnswersWhenARefreshNoLongerHasAnArea() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void acceptsNullOptionalArgumentsAndAnswersWhenARefreshNoLongerHasAnArea(boolean legacyEnglishQuote) {
         var arrival = calendar.resolve(null).plusMonths(2);
         var departure = arrival.plusDays(2);
         var trip = createTrip.execute(principal(), new TripDetails("Recife", null, new TripCountry("BR", "Brasil"),
@@ -101,9 +105,16 @@ class AtlasLodgingTest extends AtlasTestSupport {
                   "area":null,"activityId":null,"maxPrice":null,"filters":null,"perNight":null,
                   "arrival":"%s","departure":"%s","adults":2,"childAges":[],"rooms":1}}
                 """.formatted(arrival, departure)));
-        var search = turn(conversation, "Cote hospedagem para 2 adultos");
+        if (legacyEnglishQuote) {
+            users.updatePreferredLocale(owner.id(), SupportedLocale.PT_BR);
+            when(provider.classify(anyList())).thenReturn(
+                    new AiProvider.Classification(AiProvider.Intent.GENERAL, false, "en"));
+        }
+        var search = turn(conversation, legacyEnglishQuote ? "Find lodging for two adults" : "Cote hospedagem para 2 adultos");
         assertThat(reply(conversation, search, ignored -> {}).blocks().getFirst().path("type").asString())
                 .isEqualTo("lodging");
+        if (legacyEnglishQuote)
+            db.sql("update assistant_messages set reply_locale=null where id=?").param(search.id()).update();
         verify(lodging).search(argThat(request -> request.maxPrice() == null && request.filters().isEmpty()));
 
         updateTrip.execute(principal(), trip, new TripDetails("Recife", null, new TripCountry("BR", "Brasil"),
@@ -111,7 +122,8 @@ class AtlasLodgingTest extends AtlasTestSupport {
         var refresh = new AtlasChat.Choice(search.id(), List.of(AtlasChat.REFRESH_LODGING_ID));
         var pick = chat.travelerMessage(owner.id(), conversation, null, refresh);
         var refreshed = chat.reply(principal(), conversation, turn(conversation, pick.text()), null, ignored -> {}, AtlasProgress.NONE, pick, null);
-        assertThat(refreshed.text()).startsWith("Não consegui usar esta cotação");
+        assertThat(refreshed.text()).startsWith(legacyEnglishQuote
+                ? "I couldn't use this quote" : "Não consegui usar esta cotação");
         verify(lodging, times(1)).search(any());
     }
 

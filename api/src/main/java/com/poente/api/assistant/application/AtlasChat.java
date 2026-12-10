@@ -357,9 +357,18 @@ public class AtlasChat {
             boolean defer = AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId);
             boolean lodgingPick = optionsChoice != null && LODGING_CHOICE.equals(optionsChoice.mode());
             boolean routeByIntent = receipt == null && optionsChoice == null && !defer;
+            JsonNode lodgingBlock = null;
+            if (lodgingPick) {
+                if (conversation.tripId() == null || conversation.archived()) throw new IllegalArgumentException();
+                lodgingBlock = proposals.blocks(owner, id, optionsChoice.sourceTurnId()).stream()
+                        .filter(node -> ReplyBlock.LODGING.type.equals(node.path("type").asString()))
+                        .findFirst().orElseThrow(IllegalArgumentException::new);
+            }
             SupportedLocale inherited = receipt != null ? receipt.locale() :
                     !hasText && input.sourceTurn() != null
                             ? store.replyLocale(owner, id, input.sourceTurn()).orElse(null) : null;
+            if (inherited == null && !hasText && lodgingBlock != null && lodgingBlock.path("portuguese").isBoolean())
+                inherited = lodgingBlock.path("portuguese").asBoolean() ? SupportedLocale.PT_BR : SupportedLocale.EN;
             SupportedLocale fallback = inherited == null ? language.account(owner) : inherited;
             boolean needsContext = hasText || !defer && !lodgingPick;
             var context = needsContext ? snapshot.build(owner, conversation.tripId(), turn.question(), focus) : "";
@@ -394,11 +403,8 @@ public class AtlasChat {
                 return new Reply(answer, blocks);
             }
             if (lodgingPick) {
-                if (conversation.tripId() == null || conversation.archived()) throw new IllegalArgumentException();
-                var block = proposals.blocks(owner, id, optionsChoice.sourceTurnId()).stream()
-                        .filter(node -> ReplyBlock.LODGING.type.equals(node.path("type").asString()))
-                        .findFirst().orElseThrow(IllegalArgumentException::new);
-                var result = planner.fromLodgingChoice(principal, conversation.tripId(), block, optionsChoice.pickedPlaceIds().getFirst(), locale);
+                var result = planner.fromLodgingChoice(principal, conversation.tripId(), lodgingBlock,
+                        optionsChoice.pickedPlaceIds().getFirst(), locale);
                 var blocks = proposals.complete(principal, id, turn.id(), result.answer(), result.blocks(), result.proposals(), locale);
                 publish.accept(result.answer());
                 return new Reply(result.answer(), blocks);
