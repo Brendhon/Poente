@@ -94,7 +94,13 @@ const FIELD_VALUE_LABELS: Record<
     optionLabel(getProfileOptions(i18next.getFixedT(locale, 'profile')).mobility, value),
   tripInterests: (value, _, locale) =>
     getTripProfileOptions(locale).interests.find(({ id }) => id === value)?.label,
-  travelInterests: (value, _, locale) => travelerInterestOption(value, locale)?.label,
+  travelInterests: (value, _, locale) => {
+    const interest = travelerInterestOption(value, locale);
+    if (!interest) return undefined;
+    return getProfileOptions(i18next.getFixedT(locale, 'profile')).interests.find(
+      ({ id }) => id === interest.id,
+    )?.label;
+  },
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -15,7 +15,7 @@ import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
 export function TravelerMessage({ question }: { question: string }) {
-  const { t } = useTranslation('assistant');
+  const { t } = useTranslation(['assistant', 'common']);
   const locale = useActiveLocale();
   if (!question) return null;
   const choice = readChoiceMessage(question);
@@ -28,7 +28,9 @@ export function TravelerMessage({ question }: { question: string }) {
             <span className="whitespace-pre-line break-words">
               {choice.moreOptions
                 ? `${t('options.more')}${choice.note ?? ''}`
-                : readableDates(choice.labels, locale)}
+                : choice.refreshLodging
+                  ? t('common:lodging.refresh')
+                  : readableDates(choice.labels, locale)}
             </span>
           </>
         ) : (

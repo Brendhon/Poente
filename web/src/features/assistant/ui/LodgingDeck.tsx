@@ -5,6 +5,7 @@ import { getIntlLocale, i18next, useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { LodgingBlock, LodgingOffer } from '../model/atlas-types';
+import { REFRESH_LODGING_ID } from '../model/deck';
 import { SwipeDeck } from './SwipeDeck';
 
 interface LodgingDeckProps {
@@ -204,7 +205,7 @@ export function LodgingDeck({
             // The API stores the refresh choice in the original quote's language.
             const quoteLocale = block.portuguese === false ? 'en' : 'pt-BR';
             const storedLabel = i18next.getFixedT(quoteLocale, 'common')('lodging.refresh');
-            choose('refresh-lodging', storedLabel);
+            choose(REFRESH_LODGING_ID, storedLabel);
           }}
         >
           {t('lodging.refresh')}

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { apiClient } from '@/shared/api/http-client';
 import { SWIPE_THRESHOLD_PX } from '../model/deck';
+import { TravelerMessage } from './AtlasTurn';
 import { LodgingDeck } from './LodgingDeck';
 import { OptionsDeck } from './OptionsDeck';
 import { QuestionBlock } from './QuestionBlock';
@@ -92,6 +93,13 @@ const lodgingBlock = {
 };
 
 describe('LodgingDeck', () => {
+  it('shows a stored refresh choice in the interface language', () => {
+    applyLocale('en');
+    render(<TravelerMessage question="Escolha do turno 7 [refresh-lodging]: Atualizar preços" />);
+
+    expect(screen.getByText('Refresh prices')).toBeVisible();
+  });
+
   it('shows one stay at a time with photo, rating, and credit, and picks it by turn ID', async () => {
     const onAnswer = vi.fn();
     render(

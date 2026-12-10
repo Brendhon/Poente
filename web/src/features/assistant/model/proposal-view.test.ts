@@ -37,7 +37,11 @@ describe('describeChanges', () => {
     });
     const profile = item({
       command: { action: 'updateProfile' },
-      after: { mobilityAccessibility: 'WHEELCHAIR', preferredPace: 'RELAXED' },
+      after: {
+        mobilityAccessibility: 'WHEELCHAIR',
+        travelInterests: ['history', 'Natureza', 'Meu interesse'],
+        preferredPace: 'RELAXED',
+      },
     });
 
     expect(describeChanges(edit, en, 'en').map(({ after }) => after)).toEqual([
@@ -47,6 +51,7 @@ describe('describeChanges', () => {
     ]);
     expect(describeChanges(profile, en, 'en').map(({ after }) => after)).toEqual([
       'Wheelchair',
+      'History, Nature, Meu interesse',
       'Relaxed',
     ]);
   });
