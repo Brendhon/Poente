@@ -225,6 +225,7 @@ export function AtlasChat({
                         blocks={turn.blocks}
                         streaming={turn.status === 'pending'}
                         interactive={turn.id === lastInteractive}
+                        busy={Boolean(live) || busy}
                         conversationId={conversation.id}
                         tripId={tripId}
                         onAnswer={handleSend}

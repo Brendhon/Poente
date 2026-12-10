@@ -7,6 +7,7 @@ import { readChoiceMessage } from '../model/choice-message';
 import { type AtlasProgress, progressLabel } from '../model/progress-label';
 import { readableDates } from '../model/proposal-view';
 import { AtlasMarkdown } from './AtlasMarkdown';
+import { LodgingDeck } from './LodgingDeck';
 import { OptionsDeck } from './OptionsDeck';
 import { ProposalCard } from './ProposalCard';
 import { QuestionBlock } from './QuestionBlock';
@@ -42,6 +43,7 @@ export interface AtlasReplyProps {
   /** What the server reported it is doing while no text has streamed yet. */
   progress?: AtlasProgress;
   showProgress?: boolean;
+  busy?: boolean;
   /** Only the latest reply's question and options still accept an answer. */
   interactive: boolean;
   /** An archived conversation: proposals show their final state and take no decision. */
@@ -61,6 +63,7 @@ export function AtlasReply({
   streaming = false,
   progress,
   showProgress,
+  busy = false,
   interactive,
   readOnly = false,
   conversationId,
@@ -127,6 +130,18 @@ export function AtlasReply({
                 onTripCreated={onTripCreated}
                 onTripDeleted={onTripDeleted}
                 onProposalClosed={onProposalClosed}
+              />
+            );
+          case 'lodging':
+            return (
+              <LodgingDeck
+                key={index}
+                block={block}
+                turnId={turnId}
+                current={interactive}
+                busy={busy}
+                readOnly={readOnly}
+                onAnswer={onAnswer}
               />
             );
           case 'sources':

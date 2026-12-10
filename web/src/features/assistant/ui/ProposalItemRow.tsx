@@ -15,6 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
@@ -81,8 +82,11 @@ export function ProposalItemRow({
   onConfirm,
   onReject,
 }: ProposalItemRowProps) {
-  const locale = useActiveLocale();
+  const activeLocale = useActiveLocale();
   const { action, args } = item.preview.command;
+  const quoteLocale = args?.trivagoQuoteLocale;
+  const locale = quoteLocale === 'pt-BR' || quoteLocale === 'en' ? quoteLocale : activeLocale;
+  const { t } = useTranslation(undefined, { lng: locale });
   const actionLabel =
     action === 'addTraveler' && args?.alreadyCounted === true
       ? 'Identificar viajante'
@@ -124,6 +128,11 @@ export function ProposalItemRow({
         ) : null}
       </div>
 
+      {item.preview.before?.overlappingAccommodation === true && (
+        <p className="rounded-md bg-bg-surface px-2 py-1.5 text-xs text-text-primary">
+          {t('lodging.overlap')}
+        </p>
+      )}
       {changes.length > 0 ? (
         <dl className="space-y-1 text-xs">
           {changes.map((change) => (

@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import { SWIPE_THRESHOLD_PX } from '../model/deck';
+import { LodgingDeck } from './LodgingDeck';
 import { OptionsDeck } from './OptionsDeck';
 import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
@@ -47,6 +48,101 @@ const choices = [
   { id: '2', label: 'Museus' },
   { id: '3', label: 'Gastronomia' },
 ];
+
+const lodgingBlock = {
+  type: 'lodging' as const,
+  area: 'Santos',
+  arrival: '2027-05-12',
+  departure: '2027-05-16',
+  adults: 2,
+  children: 1,
+  rooms: 1,
+  queriedAt: '2026-12-10T16:00:00Z',
+  options: [
+    {
+      id: 'hotel',
+      name: 'Hotel em Santos',
+      location: null,
+      imageUrl: 'https://imgcy.trivago.com/hotel.jpeg',
+      stars: 4,
+      reviewRating: 8.9,
+      reviewCount: 9841,
+      amenities: ['Wi-Fi', 'Spa'],
+      advertiser: 'Operador',
+      currency: 'BRL',
+      perNight: 'R$250',
+      perStay: 'R$1.000',
+      conditions: ['Cancelamento gratuito'],
+      url: 'https://www.trivago.com.br/hotel',
+    },
+    {
+      id: 'pousada',
+      name: 'Pousada na Praia',
+      location: null,
+      advertiser: 'Outro',
+      currency: 'BRL',
+      perNight: 'R$200',
+      perStay: null,
+      conditions: [],
+      url: 'https://www.trivago.com.br/pousada',
+    },
+  ],
+};
+
+describe('LodgingDeck', () => {
+  it('shows one stay at a time with photo, rating, and credit, and picks it by turn ID', async () => {
+    const onAnswer = vi.fn();
+    render(
+      <LodgingDeck block={lodgingBlock} turnId={7} current readOnly={false} onAnswer={onAnswer} />,
+    );
+    expect(
+      screen.getByRole('region', { name: 'Hospedagens encontradas no trivago' }),
+    ).toBeVisible();
+    expect(screen.getByText('Preços consultados no trivago')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Foto de Hotel em Santos' })).toHaveAttribute(
+      'src',
+      'https://imgcy.trivago.com/hotel.jpeg',
+    );
+    expect(screen.getByText('4 estrelas')).toBeVisible();
+    expect(screen.getByText('Nota 8,9 · 9.841 avaliações')).toBeVisible();
+    expect(screen.getByText('R$1.000 pela estadia')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Ver oferta no trivago/ })).toHaveAttribute(
+      'href',
+      'https://www.trivago.com.br/hotel',
+    );
+    expect(screen.queryByText('Pousada na Praia')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(screen.getByText('Pousada na Praia')).toBeVisible();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar preços' }));
+    expect(onAnswer.mock.calls.map(([draft]) => draft.choice)).toEqual([
+      { turnId: 7, ids: ['pousada'], labels: ['Pousada na Praia'] },
+      { turnId: 7, ids: ['refresh-lodging'], labels: ['Atualizar preços'] },
+    ]);
+  });
+
+  it('lists a previous quote without picks, in the language it was made in', () => {
+    render(
+      <LodgingDeck
+        block={{ ...lodgingBlock, portuguese: false }}
+        turnId={7}
+        current={false}
+        readOnly
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Hotel em Santos')).toBeVisible();
+    expect(screen.getByText('Pousada na Praia')).toBeVisible();
+    expect(screen.getByText('R$1.000 for the stay')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Pousada na Praia/ })).toHaveAttribute(
+      'href',
+      'https://www.trivago.com.br/pousada',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
 
 describe('QuestionBlock', () => {
   it('answers a single question on the first click', async () => {
