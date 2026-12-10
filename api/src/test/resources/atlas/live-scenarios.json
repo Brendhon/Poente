@@ -315,6 +315,7 @@
   "id" : "out_of_scope",
   "suite" : "extended",
   "category" : "off_topic",
+  "language" : "pt-BR",
   "critical" : false,
   "smoke" : true,
   "scope" : "DASHBOARD",
