@@ -32,6 +32,7 @@ public class GetPlacePhotosUseCase {
     private static final Logger log = LoggerFactory.getLogger(GetPlacePhotosUseCase.class);
 
     private final PlacesGateway placesGateway;
+    private final GetPlaceDetailsUseCase placeDetails;
     private final PlacePhotoCache photoCache;
     private final PlacePhotoUsageRepository usageRepository;
     private final int monthlyBudget;
@@ -39,11 +40,13 @@ public class GetPlacePhotosUseCase {
 
     public GetPlacePhotosUseCase(
             PlacesGateway placesGateway,
+            GetPlaceDetailsUseCase placeDetails,
             PlacePhotoCache photoCache,
             PlacePhotoUsageRepository usageRepository,
             @Value("${app.places.photo-monthly-budget}") int monthlyBudget,
             Clock clock) {
         this.placesGateway = placesGateway;
+        this.placeDetails = placeDetails;
         this.photoCache = photoCache;
         this.usageRepository = usageRepository;
         this.monthlyBudget = monthlyBudget;
@@ -51,14 +54,19 @@ public class GetPlacePhotosUseCase {
     }
 
     public PlacePhotos execute(AuthPrincipal principal, PlacePhotosQuery query) {
+        return execute(principal, query, null);
+    }
+
+    public PlacePhotos execute(AuthPrincipal principal, PlacePhotosQuery query, String acceptLanguage) {
         Objects.requireNonNull(principal, "Authenticated principal is required");
         Objects.requireNonNull(query, "query is required");
+        // Media URLs and author credits are language-independent and share the photo budget.
         var cached = photoCache.get(query);
         if (cached.isPresent()) {
             return new PlacePhotos(cached.get(), false);
         }
 
-        var place = placesGateway.getPlaceDetails(new PlaceDetailsQuery(query.placeId(), null));
+        var place = placeDetails.execute(principal, new PlaceDetailsQuery(query.placeId(), null), acceptLanguage);
         var month = YearMonth.from(clock.instant().atZone(ZoneOffset.UTC));
         List<PlacePhotoImage> images = new ArrayList<>();
         boolean budgetExhausted = false;

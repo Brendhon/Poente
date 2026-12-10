@@ -13,6 +13,7 @@ import com.poente.api.places.domain.PlacePrediction;
 import com.poente.api.places.domain.PlaceTextSearchQuery;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.SocketTimeoutException;
@@ -25,6 +26,8 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -39,8 +42,9 @@ class GooglePlacesClientAdapterTest {
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), ZoneOffset.UTC);
 
-    @Test
-    void autocompleteSendsMinimalFieldMaskApiKeyAndOptionalFilters() {
+    @ParameterizedTest
+    @EnumSource(SupportedLocale.class)
+    void autocompleteSendsMinimalFieldMaskApiKeyAndOptionalFilters(SupportedLocale locale) {
         RecordingTransport transport = new RecordingTransport((method, uri, body) -> {
             String json =
                     """
@@ -71,7 +75,8 @@ class GooglePlacesClientAdapterTest {
                 "Museu",
                 new GeoCircle(40.4138, -3.6921, 5000.0),
                 List.of("museum"),
-                "sess-1"));
+                "sess-1",
+                locale));
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).placeId()).isEqualTo("ChIJ1");
@@ -91,14 +96,15 @@ class GooglePlacesClientAdapterTest {
                 .doesNotContain(" ");
         assertThat(req.body())
                 .contains("\"input\":\"Museu\"")
-                .contains("\"languageCode\":\"pt-BR\"")
+                .contains("\"languageCode\":\"%s\"".formatted(locale.code()))
                 .contains("\"sessionToken\":\"sess-1\"")
                 .contains("\"includedPrimaryTypes\":[\"museum\"]")
                 .contains("\"radius\":5000.0");
     }
 
-    @Test
-    void getPlaceDetailsNormalizesFieldsAndUsesCacheOnRepeatCalls() {
+    @ParameterizedTest
+    @EnumSource(SupportedLocale.class)
+    void getPlaceDetailsNormalizesFieldsAndUsesCacheOnRepeatCalls(SupportedLocale locale) {
         RecordingTransport transport = new RecordingTransport((method, uri, body) -> {
             String json =
                     """
@@ -129,8 +135,8 @@ class GooglePlacesClientAdapterTest {
 
         GooglePlacesClientAdapter adapter = newAdapter("secret-places-key", transport);
 
-        Place first = adapter.getPlaceDetails(new PlaceDetailsQuery("ChIJ1", "sess-1"));
-        Place second = adapter.getPlaceDetails(new PlaceDetailsQuery("ChIJ1", "sess-2"));
+        Place first = adapter.getPlaceDetails(new PlaceDetailsQuery("ChIJ1", "sess-1", locale));
+        Place second = adapter.getPlaceDetails(new PlaceDetailsQuery("ChIJ1", "sess-2", locale));
 
         assertThat(transport.requests).hasSize(1);
         assertThat(first).isEqualTo(second);
@@ -146,7 +152,7 @@ class GooglePlacesClientAdapterTest {
         RecordedRequest req = transport.requests.get(0);
         assertThat(req.method()).isEqualTo(HttpMethod.GET);
         assertThat(req.uri().toString())
-                .isEqualTo("https://places.test/v1/places/ChIJ1?languageCode=pt-BR&sessionToken=sess-1");
+                .isEqualTo("https://places.test/v1/places/ChIJ1?languageCode=%s&sessionToken=sess-1".formatted(locale.code()));
         String fieldMask = req.headers().getFirst(GooglePlacesClientAdapter.FIELD_MASK_HEADER);
         assertThat(fieldMask)
                 .isEqualTo(GooglePlacesClientAdapter.PLACE_DETAILS_FIELD_MASK)

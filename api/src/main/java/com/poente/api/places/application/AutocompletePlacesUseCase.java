@@ -13,14 +13,21 @@ import org.springframework.stereotype.Service;
 public class AutocompletePlacesUseCase {
 
     private final PlacesGateway placesGateway;
+    private final PlaceLocaleResolver localeResolver;
 
-    public AutocompletePlacesUseCase(PlacesGateway placesGateway) {
+    public AutocompletePlacesUseCase(PlacesGateway placesGateway, PlaceLocaleResolver localeResolver) {
         this.placesGateway = placesGateway;
+        this.localeResolver = localeResolver;
     }
 
     public List<PlacePrediction> execute(AuthPrincipal principal, PlaceAutocompleteQuery query) {
+        return execute(principal, query, null);
+    }
+
+    public List<PlacePrediction> execute(AuthPrincipal principal, PlaceAutocompleteQuery query, String acceptLanguage) {
         Objects.requireNonNull(principal, "Authenticated principal is required");
         Objects.requireNonNull(query, "Autocomplete query is required");
-        return placesGateway.autocomplete(query);
+        var locale = localeResolver.resolve(principal, acceptLanguage);
+        return placesGateway.autocomplete(new PlaceAutocompleteQuery(query.input(), query.locationBias(), query.includedPrimaryTypes(), query.sessionToken(), locale));
     }
 }

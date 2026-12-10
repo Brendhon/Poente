@@ -1,12 +1,14 @@
 package com.poente.api.places.domain;
 
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /** Validated query parameters for Google Places v1 autocomplete. */
 public record PlaceAutocompleteQuery(
-        String input, GeoCircle locationBias, List<String> includedPrimaryTypes, String sessionToken) {
+        String input, GeoCircle locationBias, List<String> includedPrimaryTypes, String sessionToken, SupportedLocale locale) {
 
     public static final int MAX_INPUT_LENGTH = 200;
     public static final int MAX_PRIMARY_TYPES = 5;
@@ -15,7 +17,12 @@ public record PlaceAutocompleteQuery(
     private static final Pattern PRIMARY_TYPE_PATTERN = Pattern.compile("^[a-z0-9_()]{1,64}$");
     private static final Pattern SESSION_TOKEN_PATTERN = Pattern.compile("^[A-Za-z0-9._:-]+$");
 
+    public PlaceAutocompleteQuery(String input, GeoCircle locationBias, List<String> includedPrimaryTypes, String sessionToken) {
+        this(input, locationBias, includedPrimaryTypes, sessionToken, SupportedLocale.defaultLocale());
+    }
+
     public PlaceAutocompleteQuery {
+        Objects.requireNonNull(locale, "locale is required");
         if (input == null) {
             throw new InvalidPlaceQueryException("input is required");
         }

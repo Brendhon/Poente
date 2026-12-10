@@ -10,6 +10,14 @@ import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.GoogleIdentity;
 import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.auth.domain.port.SessionTokenService;
+import com.poente.api.places.application.GetPlaceDetailsUseCase;
+import com.poente.api.places.application.SearchPlacesUseCase;
+import com.poente.api.places.domain.GeoCircle;
+import com.poente.api.places.domain.PlaceDetailsQuery;
+import com.poente.api.places.domain.PlaceNearbySearchQuery;
+import com.poente.api.places.domain.PlaceTextSearchQuery;
+import com.poente.api.shared.i18n.SupportedLocale;
+import com.poente.api.shared.security.AuthPrincipal;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -97,6 +105,12 @@ class PlacesIntegrationTest {
     @Autowired
     private SessionTokenService sessionTokenService;
 
+    @Autowired
+    private GetPlaceDetailsUseCase placeDetails;
+
+    @Autowired
+    private SearchPlacesUseCase searchPlaces;
+
     @BeforeEach
     void resetStub() {
         UPSTREAM_CALLS.clear();
@@ -173,6 +187,7 @@ class PlacesIntegrationTest {
             assertThat(call.apiKey()).isNotBlank();
         });
         JsonNode text = objectMapper.readTree(UPSTREAM_CALLS.getFirst().body());
+        assertThat(text.path("languageCode").asString()).isEqualTo("pt-BR");
         assertThat(text.path("textQuery").asString()).isEqualTo("Cafés em Lisboa");
         assertThat(text.path("includedType").asString()).isEqualTo("cafe");
         assertThat(text.path("pageSize").asInt()).isEqualTo(10);
@@ -180,6 +195,7 @@ class PlacesIntegrationTest {
         assertThat(text.at("/locationBias/circle/radius").asDouble()).isEqualTo(1);
 
         JsonNode nearby = objectMapper.readTree(UPSTREAM_CALLS.get(1).body());
+        assertThat(nearby.path("languageCode").asString()).isEqualTo("pt-BR");
         assertThat(nearby.path("rankPreference").asString()).isEqualTo("DISTANCE");
         assertThat(nearby.path("maxResultCount").asInt()).isEqualTo(10);
         assertThat(nearby.path("includedPrimaryTypes").get(1).asString()).isEqualTo("cafe");
@@ -345,6 +361,90 @@ class PlacesIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         assertThat(UPSTREAM_CALLS).isEmpty();
+    }
+
+    @Test
+    void persistedLanguageWinsOverRequestHeaderForAllPlaceLookups() throws Exception {
+        AuthUser user = newUser();
+        String auth = "Bearer " + sessionTokenService.issue(user).accessToken();
+        authUserRepository.updatePreferredLocale(user.id(), SupportedLocale.EN);
+        String placeId = "ChIJ-localized-" + UUID.randomUUID();
+        HANDLER.set(exchange -> sendJson(exchange, 200, exchange.getRequestMethod().equals("GET")
+                ? "{\"displayName\":{\"text\":\"Museum\"}}"
+                : "{}"));
+
+        mockMvc.perform(post("/places/autocomplete")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "pt-BR")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"input\":\"Museum\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/places/search-text")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "pt-BR")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"textQuery\":\"Museum\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/places/search-nearby")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "pt-BR")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"locationRestriction":{"latitude":1,"longitude":2,"radius":500},
+                                 "rankPreference":"DISTANCE"}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/places/" + placeId)
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "pt-BR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Museum"));
+
+        assertThat(UPSTREAM_CALLS).hasSize(4);
+        for (RecordedUpstreamCall call : UPSTREAM_CALLS.subList(0, 3)) {
+            assertThat(objectMapper.readTree(call.body()).path("languageCode").asString()).isEqualTo("en");
+        }
+        assertThat(UPSTREAM_CALLS.getLast().uri()).endsWith("?languageCode=en");
+
+        var principal = new AuthPrincipal(user.id(), user.email(), user.name());
+        assertThat(placeDetails.execute(principal, new PlaceDetailsQuery(placeId, null)).displayName())
+                .isEqualTo("Museum");
+        searchPlaces.searchText(principal, new PlaceTextSearchQuery("Museum", null, null));
+        searchPlaces.searchNearby(principal, new PlaceNearbySearchQuery(
+                new GeoCircle(1, 2, 500), List.of(), PlaceNearbySearchQuery.RankPreference.DISTANCE));
+        assertThat(UPSTREAM_CALLS).hasSize(6);
+        for (RecordedUpstreamCall call : UPSTREAM_CALLS.subList(4, 6)) {
+            assertThat(objectMapper.readTree(call.body()).path("languageCode").asString()).isEqualTo("en");
+        }
+    }
+
+    @Test
+    void detailsCachePartitionsByResolvedLanguageAndUsesPortugueseForUnsupportedHeader() throws Exception {
+        String auth = bearerForNewUser();
+        String placeId = "ChIJ-localized-cache-" + UUID.randomUUID();
+        HANDLER.set(exchange -> {
+            boolean english = exchange.getRequestURI().getQuery().contains("languageCode=en");
+            sendJson(exchange, 200, """
+                    {"displayName":{"text":"%s"},"formattedAddress":"%s"}
+                    """.formatted(english ? "Museum" : "Museu", english ? "Museum Street" : "Rua do Museu"));
+        });
+
+        for (int pass = 0; pass < 2; pass++) {
+            mockMvc.perform(get("/places/" + placeId)
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .header(HttpHeaders.ACCEPT_LANGUAGE, "es, en-GB;q=0.8, pt-BR;q=0.5"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.displayName").value("Museum"))
+                    .andExpect(jsonPath("$.formattedAddress").value("Museum Street"));
+            mockMvc.perform(get("/places/" + placeId)
+                            .header(HttpHeaders.AUTHORIZATION, auth)
+                            .header(HttpHeaders.ACCEPT_LANGUAGE, "es"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.displayName").value("Museu"))
+                    .andExpect(jsonPath("$.formattedAddress").value("Rua do Museu"));
+        }
+        assertThat(UPSTREAM_CALLS).extracting(RecordedUpstreamCall::uri).containsExactly(
+                "/v1/places/" + placeId + "?languageCode=en", "/v1/places/" + placeId + "?languageCode=pt-BR");
     }
 
     @Test
@@ -599,10 +699,13 @@ class PlacesIntegrationTest {
     }
 
     private String bearerForNewUser() {
+        return "Bearer " + sessionTokenService.issue(newUser()).accessToken();
+    }
+
+    private AuthUser newUser() {
         String suffix = UUID.randomUUID().toString();
-        AuthUser user = authUserRepository.upsertByGoogleIdentity(
+        return authUserRepository.upsertByGoogleIdentity(
                 new GoogleIdentity("places-sub-" + suffix, "places-" + suffix + "@example.com", "Viajante", null));
-        return "Bearer " + sessionTokenService.issue(user).accessToken();
     }
 
     private static void sendJson(HttpExchange exchange, int status, String json) throws IOException {

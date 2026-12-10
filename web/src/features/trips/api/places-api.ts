@@ -1,4 +1,5 @@
 import { apiClient } from '@/shared/api/http-client';
+import { getActiveLocale, type AppLocale } from '@/shared/i18n';
 import type { ActivityPlaceDto } from './activities-api';
 
 export interface PlacePredictionDto {
@@ -26,7 +27,7 @@ export async function autocompletePlaces(
   const { data } = await apiClient.post<PlaceAutocompleteResponseDto>(
     '/places/autocomplete',
     payload,
-    { signal },
+    { signal, headers: { 'Accept-Language': getActiveLocale() } },
   );
   return data.suggestions;
 }
@@ -35,9 +36,11 @@ export async function getPlaceDetails(
   placeId: string,
   sessionToken?: string,
   signal?: AbortSignal,
+  locale: AppLocale = getActiveLocale(),
 ): Promise<ActivityPlaceDto> {
   const { data } = await apiClient.get<ActivityPlaceDto>(`/places/${encodeURIComponent(placeId)}`, {
     params: sessionToken ? { sessionToken } : undefined,
+    headers: { 'Accept-Language': locale },
     signal,
   });
   return data;
@@ -68,7 +71,7 @@ export async function getPlacePhotos(
 ): Promise<PlacePhotosResponseDto> {
   const { data } = await apiClient.get<PlacePhotosResponseDto>(
     `/places/${encodeURIComponent(placeId)}/photos`,
-    { signal },
+    { signal, headers: { 'Accept-Language': getActiveLocale() } },
   );
   return { photos: data.photos, budgetExhausted: data.budgetExhausted === true };
 }

@@ -1,9 +1,11 @@
+import type { AppLocale } from '@/shared/i18n';
 import type { ActivityMoveSelection } from '../api/activities-api';
 import type { TripFilter } from '../api/trips-api';
 
 export const placeKeys = {
   all: ['places'] as const,
-  detail: (placeId: string) => [...placeKeys.all, 'detail', placeId] as const,
+  detail: (placeId: string, locale: AppLocale) =>
+    [...placeKeys.all, 'detail', placeId, locale] as const,
   photos: (placeId: string) => [...placeKeys.all, 'photos', placeId] as const,
 };
 

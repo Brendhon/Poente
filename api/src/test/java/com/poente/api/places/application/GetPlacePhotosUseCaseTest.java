@@ -1,7 +1,9 @@
 package com.poente.api.places.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import com.poente.api.auth.domain.port.AuthUserRepository;
 import com.poente.api.places.domain.Place;
 import com.poente.api.places.domain.PlaceAutocompleteQuery;
 import com.poente.api.places.domain.PlaceDetailsQuery;
@@ -44,15 +46,20 @@ class GetPlacePhotosUseCaseTest {
 
     private GetPlacePhotosUseCase useCase(int monthlyBudget, int cacheMaxSize) {
         return new GetPlacePhotosUseCase(
-                gateway, new InMemoryPlacePhotoCache(CACHE_TTL, cacheMaxSize, clock), usage, monthlyBudget, clock);
+                gateway,
+                new GetPlaceDetailsUseCase(gateway, new PlaceLocaleResolver(mock(AuthUserRepository.class))),
+                new InMemoryPlacePhotoCache(CACHE_TTL, cacheMaxSize, clock),
+                usage,
+                monthlyBudget,
+                clock);
     }
 
     @Test
-    void cacheHitReturnsTheSameUrlsWithoutAnyGoogleRequest() {
+    void cacheHitInAnotherLanguageReturnsTheSameUrlsWithoutBillingAnotherPhoto() {
         var useCase = useCase(100, 10);
         var query = PlacePhotosQuery.of("p1", "thumbnail", 1);
 
-        PlacePhotos first = useCase.execute(PRINCIPAL, query);
+        PlacePhotos first = useCase.execute(PRINCIPAL, query, "en");
         int callsAfterFirst = gateway.calls();
         PlacePhotos second = useCase.execute(PRINCIPAL, PlacePhotosQuery.of("p1", "thumbnail", 1));
 
