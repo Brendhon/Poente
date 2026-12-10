@@ -1,5 +1,7 @@
 import { Baby, Backpack, CircleHelp, HeartHandshake, UserRound } from 'lucide-react';
 import { useId, type Ref } from 'react';
+import { useTranslation } from 'react-i18next';
+import { getActiveLocale, i18next, type AppLocale } from '@/shared/i18n';
 import {
   Card,
   CardContent,
@@ -13,12 +15,8 @@ import {
   Textarea,
 } from '@/shared/ui';
 import type { TravelerDetails } from '../api/saved-travelers-api';
+import { getProfileOptions } from '../model/profile-options';
 import { travelerInterestOption } from '../model/traveler-preferences';
-import {
-  MOBILITY_ACCESSIBILITY_OPTIONS,
-  TRAVEL_PACE_OPTIONS,
-  TRAVELER_AGE_OPTIONS,
-} from '../model/profile-options';
 import {
   MobilityChoices,
   PreferenceRadioCards,
@@ -34,22 +32,26 @@ const AGE_ICONS = {
   older_adult: HeartHandshake,
 };
 
-const TRAVELER_SECTIONS = [
-  { value: 'basics', label: 'Dados básicos' },
-  { value: 'mobility', label: 'Mobilidade' },
-  { value: 'preferences', label: 'Interesses e ritmo' },
-] as const;
+const TRAVELER_SECTIONS = ['basics', 'mobility', 'preferences'] as const;
 
-export type TravelerPreferenceSection = (typeof TRAVELER_SECTIONS)[number]['value'];
+export type TravelerPreferenceSection = (typeof TRAVELER_SECTIONS)[number];
 
-export function travelerPreferencesText(details: TravelerDetails) {
+export function travelerPreferencesText(
+  details: TravelerDetails,
+  locale: AppLocale = getActiveLocale(),
+) {
+  const { age, pace, mobility, interests } = getProfileOptions(
+    i18next.getFixedT(locale, 'profile'),
+  );
   return [
-    TRAVELER_AGE_OPTIONS.find(({ value }) => value === details.ageGroup)?.label,
-    TRAVEL_PACE_OPTIONS.find(({ value }) => value === details.preferredPace)?.label,
-    MOBILITY_ACCESSIBILITY_OPTIONS.find(({ value }) => value === details.mobilityAccessibility)
-      ?.label,
+    age.find(({ value }) => value === details.ageGroup)?.label,
+    pace.find(({ value }) => value === details.preferredPace)?.label,
+    mobility.find(({ value }) => value === details.mobilityAccessibility)?.label,
     details.travelInterests
-      ?.map((interest) => travelerInterestOption(interest)?.label ?? interest)
+      ?.map((interest) => {
+        const id = travelerInterestOption(interest, locale)?.id;
+        return interests.find((option) => option.id === id)?.label ?? interest;
+      })
       .join(', '),
     details.notes,
   ]
@@ -83,7 +85,12 @@ export function TravelerPreferenceFields({
   /** Page layout: the section nav and the active section each get their own card surface. */
   framed?: boolean;
 }) {
+  const { t } = useTranslation('profile');
   const id = useId();
+  const sections = TRAVELER_SECTIONS.map((value) => ({
+    value,
+    label: value === 'preferences' ? t('sections.preferences') : t(`traveler.${value}`),
+  }));
   const interests = value.travelInterests ?? [];
   const selected = interests.flatMap((interest) => travelerInterestOption(interest)?.id ?? []);
 
@@ -96,7 +103,7 @@ export function TravelerPreferenceFields({
   const panels = (
     <>
       <div hidden={section !== 'basics'} className="space-y-5">
-        <Field htmlFor={`${id}-name`} label="Nome ou apelido" required error={nameError}>
+        <Field htmlFor={`${id}-name`} label={t('traveler.name')} required error={nameError}>
           <Input
             ref={nameInput}
             autoFocus={autoFocus}
@@ -107,10 +114,12 @@ export function TravelerPreferenceFields({
           />
         </Field>
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-text-primary">Faixa etária (opcional)</legend>
+          <legend className="text-sm font-medium text-text-primary">
+            {t('traveler.ageOptional')}
+          </legend>
           <PreferenceRadioCards
-            label="Faixa etária"
-            options={TRAVELER_AGE_OPTIONS}
+            label={t('traveler.age')}
+            options={getProfileOptions(t).age}
             icons={AGE_ICONS}
             value={value.ageGroup ?? 'none'}
             disabled={disabled}
@@ -130,11 +139,7 @@ export function TravelerPreferenceFields({
             onChange({ ...value, mobilityAccessibility: mobility === 'none' ? null : mobility })
           }
         />
-        <Field
-          htmlFor={`${id}-notes`}
-          label="Observações (opcional)"
-          hint="Inclua detalhes de mobilidade ou outras necessidades da pessoa."
-        >
+        <Field htmlFor={`${id}-notes`} label={t('traveler.notes')} hint={t('traveler.notesHint')}>
           <Textarea
             value={value.notes ?? ''}
             rows={3}
@@ -147,15 +152,13 @@ export function TravelerPreferenceFields({
 
       <div hidden={section !== 'preferences'} className="space-y-5">
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-text-primary">
-            Interesses e estilo de viagem
-          </legend>
+          <legend className="text-sm font-medium text-text-primary">{t('fields.interests')}</legend>
           <TravelInterestChoices values={selected} disabled={disabled} onToggle={toggleInterest} />
         </fieldset>
         <Field
           htmlFor={`${id}-interests`}
-          label="Outros interesses (opcional)"
-          hint="Escreva um interesse por linha."
+          label={t('traveler.otherInterests')}
+          hint={t('traveler.interestsHint')}
         >
           <Textarea
             value={interestText}
@@ -185,19 +188,19 @@ export function TravelerPreferenceFields({
         >
           <div className="@xl:hidden">
             <ChoiceMenu
-              label="Seção do viajante"
-              options={TRAVELER_SECTIONS}
+              label={t('traveler.section')}
+              options={sections}
               value={section}
               disabled={disabled}
               onChange={(value) => {
-                const selectedSection = TRAVELER_SECTIONS.find((item) => item.value === value);
-                if (selectedSection) onSectionChange(selectedSection.value);
+                const selectedSection = TRAVELER_SECTIONS.find((item) => item === value);
+                if (selectedSection) onSectionChange(selectedSection);
               }}
             />
           </div>
           <SectionNav
-            label="Seções do viajante"
-            options={TRAVELER_SECTIONS}
+            label={t('traveler.sections')}
+            options={sections}
             value={section}
             disabled={disabled}
             onChange={onSectionChange}
@@ -209,7 +212,7 @@ export function TravelerPreferenceFields({
           <Card className="min-w-0">
             <CardHeader>
               <CardTitle as="h2" className="font-display text-lg font-semibold">
-                {TRAVELER_SECTIONS.find((item) => item.value === section)?.label}
+                {sections.find((item) => item.value === section)?.label}
               </CardTitle>
             </CardHeader>
             <CardContent>{panels}</CardContent>

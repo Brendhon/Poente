@@ -18,7 +18,7 @@ void i18next.use(initReactI18next).init({
   fallbackLng: DEFAULT_LOCALE,
   supportedLngs: SUPPORTED_LOCALES,
   defaultNS: DEFAULT_NAMESPACE,
-  ns: [DEFAULT_NAMESPACE],
+  ns: Object.keys(resources[DEFAULT_LOCALE]),
   interpolation: { escapeValue: false },
   initAsync: false,
 });

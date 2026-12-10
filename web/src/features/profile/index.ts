@@ -9,6 +9,7 @@ export {
 } from './api/profile-api';
 export { useUpdateUserProfileMutation, useUserProfileQuery } from './hooks/useProfileQueries';
 export {
+  getProfileOptions,
   MOBILITY_ACCESSIBILITY_OPTIONS,
   needsOnboarding,
   TRAVEL_PACE_OPTIONS,

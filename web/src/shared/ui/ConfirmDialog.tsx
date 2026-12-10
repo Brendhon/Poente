@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 import { FormActions } from './FormActions';
 
@@ -26,13 +27,14 @@ export function ConfirmDialog({
   description,
   trigger,
   children,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
+  confirmLabel,
+  cancelLabel,
   variant = 'danger',
   isConfirming = false,
   confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   function handleOpenChange(nextOpen: boolean) {
     if (isConfirming && !nextOpen) {
       return;
@@ -66,7 +68,7 @@ export function ConfirmDialog({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Fechar"
+                aria-label={t('actions.close')}
                 disabled={isConfirming}
                 className="-mr-2 -mt-2 text-text-secondary hover:text-text-primary"
               >
@@ -83,7 +85,7 @@ export function ConfirmDialog({
           <FormActions divided={false} className="mt-6">
             <Dialog.Close asChild>
               <Button variant="secondary" disabled={isConfirming}>
-                {cancelLabel}
+                {cancelLabel ?? t('actions.cancel')}
               </Button>
             </Dialog.Close>
             <Button
@@ -94,7 +96,7 @@ export function ConfirmDialog({
                 onConfirm();
               }}
             >
-              {confirmLabel}
+              {confirmLabel ?? t('actions.confirm')}
             </Button>
           </FormActions>
         </Dialog.Content>

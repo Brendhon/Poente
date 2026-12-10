@@ -1,5 +1,6 @@
 import { AlertCircle, ArrowRight, Compass, Loader2, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { isApiWakeupError } from '@/shared/api/api-readiness';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
@@ -9,35 +10,38 @@ import { ROUTES } from '@/shared/routes/routes';
 import { sanitizeNextPath, useAuth } from '@/shared/session';
 import { Skeleton } from '@/shared/ui';
 import { signInWithGoogle } from '../api/auth-api';
-import { getSignInErrorMessage } from '../model/auth-errors';
+import { getSignInErrorKey } from '../model/auth-errors';
 import { GoogleSignInButton } from '../ui/GoogleSignInButton';
 import { TravelJournalPreview } from '../ui/TravelJournalPreview';
 
 const PLATFORM_HIGHLIGHTS = [
   {
     icon: Compass,
-    title: 'Um roteiro para cada dia',
-    description: 'Veja hospedagem, passeios e horários organizados, sem confusão.',
+    title: 'highlights.itineraryTitle',
+    description: 'highlights.itineraryDescription',
   },
   {
     icon: Sparkles,
-    title: 'Ajuda da IA, você decide',
-    description: 'O assistente sugere mudanças e só aplica se você aprovar.',
+    title: 'highlights.atlasTitle',
+    description: 'highlights.atlasDescription',
   },
   {
     icon: ShieldCheck,
-    title: 'Entre com o Google',
-    description: 'Sem criar senha: sua conta é criada na primeira vez que você entra.',
+    title: 'highlights.googleTitle',
+    description: 'highlights.googleDescription',
   },
 ] as const;
 
 export function SignInPage() {
+  const { t } = useTranslation('auth');
   const { status, bootstrapError, signInWithSession } = useAuth();
   const { waitUntilReady, notifyPossiblySleeping } = useApiReadiness();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<ReturnType<typeof getSignInErrorKey> | null>(
+    null,
+  );
   const submittingRef = useRef(false);
   const changeLocale = useChangeLocale();
 
@@ -54,7 +58,7 @@ export function SignInPage() {
       setIsSubmitting(true);
       setErrorMessage(null);
 
-      const finish = (message: string | null) => {
+      const finish = (message: ReturnType<typeof getSignInErrorKey> | null) => {
         if (message !== null) {
           setErrorMessage(message);
         }
@@ -86,11 +90,11 @@ export function SignInPage() {
             await attemptSignIn();
             return;
           } catch (retryError: unknown) {
-            finish(getSignInErrorMessage(retryError));
+            finish(getSignInErrorKey(retryError));
             return;
           }
         }
-        finish(getSignInErrorMessage(error));
+        finish(getSignInErrorKey(error));
       }
     },
     [navigate, nextPath, notifyPossiblySleeping, signInWithSession, waitUntilReady],
@@ -102,7 +106,7 @@ export function SignInPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-bg-canvas text-text-primary">
-      <title>Poente — Planejador de Viagens</title>
+      <title>{t('documentTitle')}</title>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="poente-horizon-glow absolute -left-32 -top-36 h-[30rem] w-[30rem] rounded-full blur-3xl motion-reduce:animate-none"
@@ -130,7 +134,7 @@ export function SignInPage() {
         </div>
         <div className="flex items-center gap-4">
           <span className="hidden text-xs font-medium text-text-secondary sm:inline">
-            Planejador de viagens
+            {t('tagline')}
           </span>
           <div className="w-44">
             <LanguageSelect
@@ -147,14 +151,16 @@ export function SignInPage() {
           <section className="space-y-7 lg:col-span-7">
             <div className="poente-enter space-y-3 motion-reduce:animate-none">
               <h1 className="font-display max-w-xl text-3xl font-semibold leading-tight tracking-tight text-text-primary sm:text-4xl lg:text-[2.625rem]">
-                Planeje sua viagem{' '}
-                <span className="whitespace-nowrap italic font-medium text-accent-text">
-                  do seu jeito.
-                </span>
+                <Trans
+                  t={t}
+                  i18nKey="heroTitle"
+                  components={{
+                    em: <em className="whitespace-nowrap font-medium text-accent-text" />,
+                  }}
+                />
               </h1>
               <p className="max-w-lg text-sm leading-relaxed text-text-secondary sm:text-base">
-                Guarde roteiros, lugares e gastos em um só lugar, com um assistente de IA para
-                ajudar você a planejar com calma.
+                {t('heroDescription')}
               </p>
             </div>
 
@@ -167,23 +173,21 @@ export function SignInPage() {
             <div className="poente-glass-surface poente-enter poente-enter-delay-1 rounded-2xl border border-border-subtle p-6 sm:p-8 motion-reduce:animate-none">
               <div className="space-y-1.5">
                 <h2 className="font-display text-xl font-semibold tracking-tight text-text-primary">
-                  Bem-vindo ao Poente
+                  {t('welcome')}
                 </h2>
-                <p className="text-sm leading-relaxed text-text-secondary">
-                  Entre com sua conta Google para ver e planejar suas viagens.
-                </p>
+                <p className="text-sm leading-relaxed text-text-secondary">{t('signInHint')}</p>
               </div>
 
               {hasDeepNextTarget && (
                 <div className="mt-4 flex items-center gap-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-text-primary">
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
-                  <span>Depois de entrar, você volta para a página que queria abrir.</span>
+                  <span>{t('returnHint')}</span>
                 </div>
               )}
 
               <div className="mt-6 space-y-4">
                 {status === 'loading' && !bootstrapError ? (
-                  <div role="status" aria-label="Verificando sessão" className="space-y-3">
+                  <div role="status" aria-label={t('checkingSession')} className="space-y-3">
                     <Skeleton className="mx-auto h-11 w-full max-w-[320px] rounded-full" />
                     <Skeleton className="mx-auto h-4 w-48" />
                   </div>
@@ -207,7 +211,7 @@ export function SignInPage() {
                           className="h-4 w-4 animate-spin text-accent-text motion-reduce:animate-none"
                           aria-hidden="true"
                         />
-                        <span>Entrando na sua conta...</span>
+                        <span>{t('signingIn')}</span>
                       </div>
                     )}
 
@@ -220,7 +224,7 @@ export function SignInPage() {
                           className="mt-0.5 h-4 w-4 shrink-0 text-danger"
                           aria-hidden="true"
                         />
-                        <span>{errorMessage}</span>
+                        <span>{t(errorMessage)}</span>
                       </div>
                     )}
                   </>
@@ -229,11 +233,13 @@ export function SignInPage() {
 
               <ul className="mt-6 space-y-3.5 border-t border-border-subtle pt-5">
                 {PLATFORM_HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
-                  <li key={title} className="flex items-start gap-3">
+                  <li key={t(title)} className="flex items-start gap-3">
                     <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-primary">{title}</p>
-                      <p className="text-xs leading-relaxed text-text-secondary">{description}</p>
+                      <p className="text-xs font-medium text-text-primary">{t(title)}</p>
+                      <p className="text-xs leading-relaxed text-text-secondary">
+                        {t(description)}
+                      </p>
                     </div>
                   </li>
                 ))}

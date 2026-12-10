@@ -1,6 +1,10 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { getProfileLoadErrorMessage, getProfileSaveErrorMessage } from './profile-errors';
+import {
+  getProfileLoadErrorKey,
+  getProfileSaveErrorKey,
+  getSavedTravelerErrorKey,
+} from './profile-errors';
 
 function makeApiError(status: number, code?: string) {
   const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
@@ -14,24 +18,33 @@ function makeApiError(status: number, code?: string) {
 }
 
 describe('profile-errors', () => {
-  it('returns network-specific pt-BR error messages without exposing backend prose', () => {
+  it('returns network-specific error keys', () => {
     const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
     const networkError = new AxiosError('Network Error', 'ERR_NETWORK', config);
 
-    expect(getProfileLoadErrorMessage(networkError)).toContain('conexão');
-    expect(getProfileSaveErrorMessage(networkError)).toContain('conexão');
+    expect(getProfileLoadErrorKey(networkError)).toBe('errors.network');
+    expect(getProfileSaveErrorKey(networkError)).toBe('errors.saveNetwork');
   });
 
   it('branches on VALIDATION_ERROR / INVALID_REQUEST for saves', () => {
-    expect(getProfileSaveErrorMessage(makeApiError(400, 'VALIDATION_ERROR'))).toContain(
-      'Revise os campos',
+    expect(getProfileSaveErrorKey(makeApiError(400, 'VALIDATION_ERROR'))).toBe('errors.invalid');
+    expect(getProfileSaveErrorKey(makeApiError(400, 'INVALID_REQUEST'))).toBe('errors.invalid');
+    expect(getProfileSaveErrorKey(makeApiError(500, 'INTERNAL_ERROR'))).toBe('errors.save');
+    expect(getProfileLoadErrorKey(makeApiError(500))).toBe('errors.load');
+  });
+
+  it('classifies saved-traveler failures by code or status and uses an operation-specific fallback', () => {
+    expect(
+      getSavedTravelerErrorKey(makeApiError(404, 'SAVED_TRAVELER_NOT_FOUND'), 'removeError'),
+    ).toBe('savedTravelers.notFound');
+    expect(getSavedTravelerErrorKey(makeApiError(404), 'loadDescription')).toBe(
+      'savedTravelers.notFound',
     );
-    expect(getProfileSaveErrorMessage(makeApiError(400, 'INVALID_REQUEST'))).toContain(
-      'Revise os campos',
+    expect(getSavedTravelerErrorKey(makeApiError(400, 'VALIDATION_ERROR'), 'saveError')).toBe(
+      'savedTravelers.invalid',
     );
-    expect(getProfileSaveErrorMessage(makeApiError(500, 'INTERNAL_ERROR'))).toContain(
-      'Não foi possível salvar',
+    expect(getSavedTravelerErrorKey(makeApiError(500), 'removeError')).toBe(
+      'savedTravelers.removeError',
     );
-    expect(getProfileLoadErrorMessage(makeApiError(500))).toContain('Não foi possível carregar');
   });
 });

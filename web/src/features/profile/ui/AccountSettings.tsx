@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { GoogleSignInButton } from '@/features/auth';
 import { readApiError } from '@/shared/api/error-reader';
 import { getRuntimeConfig } from '@/shared/environment/runtime-config';
@@ -21,12 +22,19 @@ interface AccountSettingsProps {
 }
 
 export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
+  const { t } = useTranslation(['profile', 'common']);
   const [open, setOpen] = useState(false);
   const [nonce, setNonce] = useState<string | null>(null);
   const [idToken, setIdToken] = useState<string | null>(null);
   const [loadingChallenge, setLoadingChallenge] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    | 'account.challengeError'
+    | 'account.mismatch'
+    | 'account.reauth'
+    | 'account.deletionError'
+    | null
+  >(null);
   const challengeRequest = useRef<AbortController | null>(null);
   const deletionPending = useRef(false);
 
@@ -48,7 +56,7 @@ export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
       }
     } catch (cause: unknown) {
       if (!controller.signal.aborted && readApiError(cause).status !== 401) {
-        setError('Não foi possível iniciar a confirmação com o Google.');
+        setError('account.challengeError');
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -88,11 +96,11 @@ export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
       setIdToken(null);
       setNonce(null);
       if (status === 403 && code === 'GOOGLE_ACCOUNT_MISMATCH') {
-        setError('Use a mesma conta Google com que você entrou no Poente.');
+        setError('account.mismatch');
       } else if (status === 400 && code === 'ACCOUNT_DELETION_REAUTH_REQUIRED') {
-        setError('A confirmação com o Google é inválida ou expirou. Tente novamente.');
+        setError('account.reauth');
       } else if (status !== 401) {
-        setError('Não foi possível concluir a exclusão. Tente novamente.');
+        setError('account.deletionError');
       }
     } finally {
       deletionPending.current = false;
@@ -104,9 +112,9 @@ export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
     <Card id="account" className="scroll-mt-20">
       <CardHeader>
         <CardTitle as="h2" className="font-display text-lg font-semibold">
-          Conta
+          {t('sections.account')}
         </CardTitle>
-        <CardDescription>Exclua sua conta e os dados associados a ela.</CardDescription>
+        <CardDescription>{t('account.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <ConfirmDialog
@@ -114,33 +122,33 @@ export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
           onOpenChange={handleOpenChange}
           trigger={
             <Button variant="danger" leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}>
-              Excluir conta
+              {t('account.delete')}
             </Button>
           }
-          title="Excluir conta"
-          description="Sua conta no Poente, seu perfil, suas viagens e suas atividades serão apagados. Essa ação é permanente."
-          confirmLabel="Excluir conta definitivamente"
+          title={t('account.delete')}
+          description={t('account.deleteDescription')}
+          confirmLabel={t('account.confirm')}
           confirmDisabled={!idToken}
           isConfirming={isDeleting}
           onConfirm={() => void confirmDeletion()}
         >
           <div className="mt-4 space-y-3">
             <p className="text-sm text-text-secondary">
-              Confirme com a mesma conta Google.
+              {t('account.sameAccount')}
               <strong className="block break-words text-text-primary">{user.email}</strong>
             </p>
             {loadingChallenge ? (
               <p role="status" className="text-sm text-text-secondary">
-                Preparando a confirmação com o Google…
+                {t('account.preparing')}
               </p>
             ) : null}
             {error ? (
               <div className="space-y-2">
                 <p role="alert" className="text-sm text-danger">
-                  {error}
+                  {t(error)}
                 </p>
                 <Button variant="secondary" size="sm" onClick={() => void requestChallenge()}>
-                  Tentar novamente
+                  {t('common:actions.retry')}
                 </Button>
               </div>
             ) : null}
@@ -153,7 +161,7 @@ export function AccountSettings({ user, onDeleted }: AccountSettingsProps) {
             ) : null}
             {idToken && !isDeleting ? (
               <p role="status" className="text-sm text-text-secondary">
-                Agora confirme a exclusão definitiva.
+                {t('account.ready')}
               </p>
             ) : null}
           </div>

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import {
   Accessibility,
   Baby,
@@ -21,19 +22,18 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Controller, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form';
 import { Button, Field, Input, Textarea, cn } from '@/shared/ui';
 import type { MobilityAccessibility, TravelPace } from '../api/profile-api';
 import {
   MAX_MOBILITY_NOTE_LENGTH,
+  MAX_TRAVEL_INTERESTS,
   MIN_BIRTH_DATE_ISO,
   type ProfileFormValues,
 } from '../model/profile-form-schema';
-import {
-  MOBILITY_ACCESSIBILITY_OPTIONS,
-  TRAVEL_INTEREST_OPTIONS,
-  TRAVEL_PACE_OPTIONS,
-} from '../model/profile-options';
+import { getProfileOptions } from '../model/profile-options';
+import { travelerInterestOption } from '../model/traveler-preferences';
 
 const MOBILITY_ICONS: Record<MobilityAccessibility, LucideIcon> = {
   none: Footprints,
@@ -149,6 +149,24 @@ export function PreferenceRadioCards<Value extends string>({
   );
 }
 
+export function profileValidationMessage(t: TFunction<'profile'>, key?: string) {
+  switch (key) {
+    case undefined:
+      return undefined;
+    case 'validation.birthDate':
+    case 'validation.birthDateFuture':
+      return t(key);
+    case 'validation.birthDateMin':
+      return t(key, { year: MIN_BIRTH_DATE_ISO.slice(0, 4) });
+    case 'validation.mobilityNoteLength':
+      return t(key, { max: MAX_MOBILITY_NOTE_LENGTH });
+    case 'validation.interestsLength':
+      return t(key, { max: MAX_TRAVEL_INTERESTS });
+    default:
+      return t('validation.invalid');
+  }
+}
+
 export interface BirthAndMobilityFieldsProps {
   register: UseFormRegister<ProfileFormValues>;
   control: Control<ProfileFormValues>;
@@ -168,13 +186,14 @@ export function BirthAndMobilityFields({
   todayIso,
   disabled = false,
 }: BirthAndMobilityFieldsProps) {
+  const { t } = useTranslation('profile');
   return (
     <div className="space-y-6">
       <Field
-        label="Data de nascimento (opcional)"
+        label={t('fields.birthDate')}
         htmlFor={idPrefix && `${idPrefix}-birthDate`}
-        hint="Ajuda a sugerir passeios e ritmos mais adequados para você."
-        error={errors.birthDate?.message}
+        hint={t('fields.birthDateHint')}
+        error={profileValidationMessage(t, errors.birthDate?.message)}
         className="max-w-xs"
       >
         <Input
@@ -193,6 +212,7 @@ export function BirthAndMobilityFields({
           <MobilityChoices
             id={idPrefix && `${idPrefix}-mobilityAccessibility`}
             value={field.value}
+            error={profileValidationMessage(t, errors.mobilityAccessibility?.message)}
             disabled={disabled}
             onBlur={field.onBlur}
             onChange={field.onChange}
@@ -201,15 +221,18 @@ export function BirthAndMobilityFields({
       />
 
       <Field
-        label="Observação sobre mobilidade ou acessibilidade (opcional)"
+        label={t('fields.mobilityNote')}
         htmlFor={idPrefix && `${idPrefix}-mobilityAccessibilityNote`}
-        hint={`Conte detalhes como preferência por elevadores ou pausas (${noteValue.length}/${MAX_MOBILITY_NOTE_LENGTH}).`}
-        error={errors.mobilityAccessibilityNote?.message}
+        hint={t('fields.mobilityNoteHint', {
+          length: noteValue.length,
+          max: MAX_MOBILITY_NOTE_LENGTH,
+        })}
+        error={profileValidationMessage(t, errors.mobilityAccessibilityNote?.message)}
       >
         <Textarea
           rows={3}
           maxLength={MAX_MOBILITY_NOTE_LENGTH}
-          placeholder="Ex.: evitar muitas escadas e longas caminhadas seguidas"
+          placeholder={t('fields.mobilityNoteExample')}
           disabled={disabled}
           {...register('mobilityAccessibilityNote')}
         />
@@ -223,6 +246,7 @@ export function MobilityChoices({
   value,
   disabled,
   optional = false,
+  error,
   onBlur,
   onChange,
 }: {
@@ -230,30 +254,35 @@ export function MobilityChoices({
   value: MobilityAccessibility;
   disabled?: boolean;
   optional?: boolean;
+  error?: string;
   onBlur?: () => void;
   onChange: (value: MobilityAccessibility) => void;
 }) {
+  const { t } = useTranslation('profile');
+  const errorId = useId();
+  const { mobility } = getProfileOptions(t);
   const options = optional
-    ? MOBILITY_ACCESSIBILITY_OPTIONS.map((option) =>
+    ? mobility.map((option) =>
         option.value === 'none'
           ? {
               ...option,
-              label: 'Não informada',
-              description: 'Sem necessidade de mobilidade registrada.',
+              label: t('options.age.none'),
+              description: t('fields.mobilityUnspecified'),
             }
           : option,
       )
-    : MOBILITY_ACCESSIBILITY_OPTIONS;
+    : mobility;
   return (
-    <fieldset id={id} tabIndex={id ? -1 : undefined} className="space-y-3">
-      <legend className="text-sm font-medium text-text-primary">Mobilidade e acessibilidade</legend>
-      {!optional && (
-        <p className="text-xs text-text-secondary">
-          Selecione o nível que melhor descreve suas necessidades durante os passeios.
-        </p>
-      )}
+    <fieldset
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-describedby={error ? errorId : undefined}
+      className="space-y-3"
+    >
+      <legend className="text-sm font-medium text-text-primary">{t('fields.mobility')}</legend>
+      {!optional && <p className="text-xs text-text-secondary">{t('fields.mobilityHint')}</p>}
       <PreferenceRadioCards
-        label="Mobilidade e acessibilidade"
+        label={t('fields.mobility')}
         options={options}
         icons={MOBILITY_ICONS}
         value={value}
@@ -261,6 +290,11 @@ export function MobilityChoices({
         onBlur={onBlur}
         onChange={onChange}
       />
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -278,31 +312,31 @@ export function TravelInterestsFields({
   idPrefix,
   disabled = false,
 }: TravelInterestsFieldsProps) {
+  const { t } = useTranslation('profile');
+  const errorId = useId();
+  const error = profileValidationMessage(t, errors.travelInterests?.message);
   return (
     <fieldset
       id={idPrefix && `${idPrefix}-travelInterests`}
       tabIndex={idPrefix ? -1 : undefined}
       className="space-y-3"
       disabled={disabled}
+      aria-describedby={error ? errorId : undefined}
     >
-      <legend className="text-sm font-medium text-text-primary">
-        Interesses e estilo de viagem
-      </legend>
-      <p className="text-xs text-text-secondary">
-        Escolha os temas que mais combinam com as suas viagens (pode marcar vários).
-      </p>
+      <legend className="text-sm font-medium text-text-primary">{t('fields.interests')}</legend>
+      <p className="text-xs text-text-secondary">{t('fields.interestsHint')}</p>
 
       <Controller
         name="travelInterests"
         control={control}
         render={({ field }) => (
           <TravelInterestChoices
-            values={field.value}
+            values={field.value.flatMap((interest) => travelerInterestOption(interest)?.id ?? [])}
             disabled={disabled}
             onToggle={(id) =>
               field.onChange(
-                field.value.includes(id)
-                  ? field.value.filter((item) => item !== id)
+                field.value.some((item) => travelerInterestOption(item)?.id === id)
+                  ? field.value.filter((item) => travelerInterestOption(item)?.id !== id)
                   : [...field.value, id],
               )
             }
@@ -310,9 +344,9 @@ export function TravelInterestsFields({
         )}
       />
 
-      {errors.travelInterests?.message ? (
-        <p role="alert" className="text-xs font-medium text-danger">
-          {errors.travelInterests.message}
+      {error ? (
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
+          {error}
         </p>
       ) : null}
     </fieldset>
@@ -328,9 +362,10 @@ export function TravelInterestChoices({
   disabled?: boolean;
   onToggle: (id: string) => void;
 }) {
+  const { t } = useTranslation('profile');
   return (
     <div className="flex flex-wrap gap-2.5">
-      {TRAVEL_INTEREST_OPTIONS.map((option) => {
+      {getProfileOptions(t).interests.map((option) => {
         const Icon = INTEREST_ICONS[option.id] ?? Zap;
         const isSelected = values.includes(option.id);
         return (
@@ -370,6 +405,7 @@ export function TravelPaceFields({
   idPrefix,
   disabled = false,
 }: TravelPaceFieldsProps) {
+  const { t } = useTranslation('profile');
   return (
     <Controller
       name="preferredPace"
@@ -379,7 +415,7 @@ export function TravelPaceFields({
           id={idPrefix && `${idPrefix}-preferredPace`}
           value={field.value}
           disabled={disabled}
-          error={errors.preferredPace?.message}
+          error={profileValidationMessage(t, errors.preferredPace?.message)}
           onBlur={field.onBlur}
           onChange={field.onChange}
         />
@@ -403,11 +439,18 @@ export function TravelPaceChoices({
   onBlur?: () => void;
   onChange: (value: TravelPace | '') => void;
 }) {
+  const { t } = useTranslation('profile');
+  const errorId = useId();
   return (
-    <fieldset id={id} tabIndex={id ? -1 : undefined} className="space-y-3">
-      <legend className="text-sm font-medium text-text-primary">Ritmo preferido</legend>
+    <fieldset
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-describedby={error ? errorId : undefined}
+      className="space-y-3"
+    >
+      <legend className="text-sm font-medium text-text-primary">{t('fields.pace')}</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-text-secondary">Define o ritmo de atividades ao longo do dia.</p>
+        <p className="text-xs text-text-secondary">{t('fields.paceHint')}</p>
         {value && (
           <Button
             type="button"
@@ -416,13 +459,13 @@ export function TravelPaceChoices({
             disabled={disabled}
             onClick={() => onChange('')}
           >
-            Limpar ritmo
+            {t('fields.clearPace')}
           </Button>
         )}
       </div>
       <PreferenceRadioCards
-        label="Ritmo preferido"
-        options={TRAVEL_PACE_OPTIONS}
+        label={t('fields.pace')}
+        options={getProfileOptions(t).pace}
         icons={PACE_ICONS}
         value={value}
         disabled={disabled}
@@ -431,7 +474,7 @@ export function TravelPaceChoices({
         onChange={onChange}
       />
       {error && (
-        <p role="alert" className="text-xs font-medium text-danger">
+        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
           {error}
         </p>
       )}
