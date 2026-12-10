@@ -210,7 +210,7 @@ class AtlasBytesTest extends AtlasTestSupport {
                 "degenerate",
                 retryMessage(c, PlanningStage.GENERAL, questionStep("single", "Qual horário?", "Manhã")));
         corrections.put(
-                "ungrounded",
+                "ungrounded_itinerary",
                 retryMessage(c, PlanningStage.GENERAL, questionStep("single", "Qual atividade?", "Museu", "Praia")));
         corrections.put(
                 "option_ids",

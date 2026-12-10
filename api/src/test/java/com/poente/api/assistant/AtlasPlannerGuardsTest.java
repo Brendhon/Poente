@@ -130,6 +130,36 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
     }
 
     @Test
+    void tripChoicesAskedBeforeReadingTheItineraryAreAskedAfterTheServerReadsIt() {
+        var c = store.create(owner.id(), null).id();
+        var t = proposeTrip(c);
+        activity(t, "Hotel Central", java.time.LocalDate.of(2027, 3, 10));
+        var offer = step("""
+                {"type":"question","text":"Quer que eu pesquise hospedagens mais baratas?","mode":"single","choices":["Buscar hospedagem","Agora não"]}
+                """);
+        var seen = new ArrayList<String>();
+        planAnyStage().thenAnswer(call -> {
+            List<AssistantMessage> context = call.getArgument(1);
+            seen.add(context.getLast().content());
+            return offer;
+        });
+
+        var asked = reply(c, turn(c, "Não tem nada mais barato no centro?"), ignored -> {});
+
+        assertThat(asked.blocks()).singleElement().satisfies(block -> {
+            assertThat(block.path("type").asString()).isEqualTo("question");
+            assertThat(block.at("/choices/0/label").asString()).isEqualTo("Buscar hospedagem");
+        });
+        // The retry sees the itinerary the server read, then the correction.
+        assertThat(seen).hasSize(2);
+        assertThat(seen.get(1)).isEqualTo(AtlasPrompts.correction("ungrounded_itinerary"));
+        verify(provider, times(1))
+                .plan(anyString(), argThat(context -> context.stream()
+                        .anyMatch(m -> m.content().startsWith("Resultado de itinerary")
+                                && m.content().contains("Hotel Central"))), anyList(), anyBoolean(), any());
+    }
+
+    @Test
     void nearbySearchUsesOwnedAnchorAndTripDateReviewIncludesNewCommitments() {
         var c = store.create(owner.id(), null).id();
         UUID t = proposeTrip(c);
@@ -215,8 +245,13 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .thenReturn(step(question))
                 .thenAnswer(
                         call -> {
+                            List<AssistantMessage> context = call.getArgument(1);
+                            assertThat(context.get(context.size() - 2).content())
+                                    .startsWith("Resultado de itinerary")
+                                    .contains("Mirante");
                             assertThat(lastMessage(call))
-                                    .contains("Consulte itinerary antes de oferecer opções");
+                                    .isEqualTo(AtlasPrompts.correction("ungrounded_itinerary"));
+                            // Reading it again, as the planner may, does not end the turn.
                             return readStep("itinerary");
                         })
                 .thenReturn(step(question));

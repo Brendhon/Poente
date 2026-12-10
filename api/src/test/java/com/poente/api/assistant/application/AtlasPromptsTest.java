@@ -39,6 +39,7 @@ class AtlasPromptsTest {
                     "advice",
                     "confirmation",
                     "ungrounded",
+                    "ungrounded_itinerary",
                     "degenerate",
                     "repeated",
                     "format",
