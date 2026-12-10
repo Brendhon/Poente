@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Clock, Copy, ExternalLink, LocateFixed, Share2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -43,6 +44,7 @@ const googleCalendarUrl = 'https://calendar.google.com/calendar/r/settings/addby
 type CalendarChange = { kind: 'configure'; timeZone: string } | { kind: 'rotate' | 'revoke' };
 
 export function TripCalendarPage() {
+  const { t } = useTranslation('trips');
   const { tripId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const queryKey = ['trip-calendar', tripId];
@@ -57,18 +59,18 @@ export function TripCalendarPage() {
     <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
       <title>
         {tripQuery.data
-          ? `Agenda · ${tripQuery.data.name} · Poente`
-          : 'Adicionar à agenda · Poente'}
+          ? t('calendar.namedTitle', { name: tripQuery.data.name })
+          : t('calendar.pageTitle')}
       </title>
       <PageHeader
-        title="Adicionar à agenda"
-        description="Assine o roteiro para ver título, horário, local e notas de cada atividade no Google Calendar, Apple ou Outlook."
+        title={t('calendar.title')}
+        description={t('calendar.intro')}
         back={{
           to: ROUTES.tripDetails(tripId, {
             view: searchParams.get('view') ?? undefined,
             day: searchParams.get('day') ?? undefined,
           }),
-          label: 'Voltar ao roteiro',
+          label: t('action.backToItinerary'),
         }}
       />
       {calendar.isPending ? (
@@ -76,7 +78,7 @@ export function TripCalendarPage() {
       ) : calendar.isError ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar a agenda"
+          title={t('calendar.loadError')}
           onAction={() => void calendar.refetch()}
         />
       ) : (
@@ -100,13 +102,23 @@ function CalendarSettings({
   status: TripCalendarStatus;
   trip?: TripDto;
 }) {
+  const { t } = useTranslation('trips');
   const queryClient = useQueryClient();
   const queryKey = ['trip-calendar', tripId];
   const [draftZone, setDraftZone] = useState<string | null>(null);
   const [zoneQuery, setZoneQuery] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<'rotate' | 'revoke' | null>(null);
-  const [feedback, setFeedback] = useState('');
-  const [shareError, setShareError] = useState('');
+  const [feedback, setFeedback] = useState<
+    | ''
+    | 'calendar.revoked'
+    | 'calendar.rotated'
+    | 'calendar.zoneSaved'
+    | 'calendar.linkCreated'
+    | 'calendar.stale'
+    | 'action.copiedLink'
+    | 'calendar.linkSelected'
+  >('');
+  const [shareError, setShareError] = useState<'' | 'sharing.shareError'>('');
   const zoneField = useRef<HTMLInputElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
 
@@ -134,15 +146,15 @@ function CalendarSettings({
   const guard = useUnsavedChangesGuard({ isDirty: hasUnsavedChanges });
   const feedUrl = status.active ? `${getRuntimeConfig().apiBaseUrl}${status.feedPath}` : '';
   const webcalUrl = status.active ? buildCalendarWebcalUrl(feedUrl) : null;
-  const shareData = buildCalendarShareData(feedUrl, trip?.name);
+  const shareData = buildCalendarShareData(feedUrl, trip?.name, locale);
   const canNativeShare =
     status.active &&
     typeof navigator.share === 'function' &&
     (navigator.canShare?.(shareData) ?? true);
 
   const conversionExample = useMemo(
-    () => formatTimeZoneConversionExample(timeZone, deviceZone, trip?.startDate),
-    [timeZone, deviceZone, trip?.startDate],
+    () => formatTimeZoneConversionExample(timeZone, deviceZone, trip?.startDate, locale),
+    [timeZone, deviceZone, trip?.startDate, locale],
   );
 
   const change = useMutation({
@@ -170,12 +182,12 @@ function CalendarSettings({
       if (action.kind === 'revoke') requestAnimationFrame(() => zoneField.current?.focus());
       setFeedback(
         action.kind === 'revoke'
-          ? 'Link revogado.'
+          ? 'calendar.revoked'
           : action.kind === 'rotate'
-            ? 'Novo link gerado.'
+            ? 'calendar.rotated'
             : status.active
-              ? 'Fuso salvo.'
-              : 'Link da agenda criado.',
+              ? 'calendar.zoneSaved'
+              : 'calendar.linkCreated',
       );
     },
     onError: async (error) => {
@@ -184,7 +196,7 @@ function CalendarSettings({
       if (code === 'CALENDAR_NOT_ACTIVE' || code === 'CALENDAR_CHANGED') {
         setConfirmation(null);
         await queryClient.invalidateQueries({ queryKey, exact: true });
-        setFeedback('O link mudou em outra sessão. Confira o estado atualizado.');
+        setFeedback('calendar.stale');
         requestAnimationFrame(() => zoneField.current?.focus());
       }
     },
@@ -193,7 +205,7 @@ function CalendarSettings({
   const errorCode = readApiError(change.error).code;
   const zoneError =
     change.isError && change.variables?.kind === 'configure' && errorCode === 'INVALID_REQUEST'
-      ? 'Escolha um fuso horário válido na lista.'
+      ? t('calendar.invalidZone')
       : undefined;
   const generalError =
     change.isError &&
@@ -205,11 +217,11 @@ function CalendarSettings({
     setShareError('');
     try {
       await navigator.clipboard.writeText(feedUrl);
-      setFeedback('Link copiado.');
+      setFeedback('action.copiedLink');
     } catch {
       linkField.current?.focus();
       linkField.current?.select();
-      setFeedback('Link selecionado. Copie pelo teclado ou pelo menu do dispositivo.');
+      setFeedback('calendar.linkSelected');
     }
   }
 
@@ -220,7 +232,7 @@ function CalendarSettings({
       await navigator.share(shareData);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setShareError('O menu de compartilhamento não abriu. Use Copiar link.');
+        setShareError('sharing.shareError');
       }
     }
   }
@@ -236,8 +248,8 @@ function CalendarSettings({
           }}
         >
           <Field
-            label="Fuso horário do destino"
-            hint="Escolha o fuso do lugar da viagem (onde os horários do roteiro acontecem). Sua agenda converte automaticamente para o fuso do seu dispositivo."
+            label={t('calendar.zone')}
+            hint={t('calendar.zoneHint')}
             error={zoneError}
             required
           >
@@ -264,7 +276,7 @@ function CalendarSettings({
 
           {isUsingSuggestion && trip?.country.name ? (
             <p className="text-xs text-text-secondary">
-              Sugerido automaticamente para {trip.country.name}.
+              {t('calendar.suggestedFor', { country: trip.country.name })}
             </p>
           ) : null}
 
@@ -283,7 +295,7 @@ function CalendarSettings({
                   if (change.isError) change.reset();
                 }}
               >
-                Usar fuso deste dispositivo
+                {t('calendar.useDeviceZone')}
               </Button>
             </div>
           ) : null}
@@ -293,16 +305,12 @@ function CalendarSettings({
               <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="text-text-primary">{conversionExample}</p>
-                <p>
-                  Usado em todas as atividades da viagem; se passar por mais de um fuso, escolha o
-                  do destino principal.
-                </p>
+                <p>{t('calendar.mainZoneHint')}</p>
               </div>
             </div>
           ) : (
             <p className="text-xs leading-relaxed text-text-secondary">
-              Usado em todas as atividades da viagem; se passar por mais de um fuso, escolha o do
-              destino principal.
+              {t('calendar.mainZoneHint')}
             </p>
           )}
 
@@ -313,24 +321,21 @@ function CalendarSettings({
               isLoading={change.isPending && change.variables.kind === 'configure'}
               leftIcon={<CalendarPlus size={17} aria-hidden="true" />}
             >
-              {status.active ? 'Salvar fuso' : 'Gerar link da agenda'}
+              {status.active ? t('calendar.saveZone') : t('calendar.createLink')}
             </Button>
           </FormActions>
         </form>
         {generalError && !confirmation && (
           <p role="alert" className="text-sm text-danger">
-            Não foi possível atualizar a agenda. Tente novamente.
+            {t('calendar.updateError')}
           </p>
         )}
       </Card>
 
       {status.active && (
         <Card className="min-w-0 space-y-4 p-5 sm:p-6">
-          <h2 className="font-display text-lg font-semibold">Link de assinatura</h2>
-          <Field
-            label="Endereço da agenda"
-            hint="Qualquer pessoa com este link pode ver títulos, horários, locais e notas das atividades."
-          >
+          <h2 className="font-display text-lg font-semibold">{t('calendar.subscriptionLink')}</h2>
+          <Field label={t('calendar.address')} hint={t('calendar.addressHint')}>
             <Input ref={linkField} value={feedUrl} readOnly />
           </Field>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -340,7 +345,7 @@ function CalendarSettings({
                 onClick={() => void shareFeedLink()}
                 leftIcon={<Share2 size={17} aria-hidden="true" />}
               >
-                Compartilhar link
+                {t('calendar.shareLink')}
               </Button>
             ) : null}
             <Button
@@ -349,43 +354,46 @@ function CalendarSettings({
               onClick={() => void copyLink()}
               leftIcon={<Copy size={17} aria-hidden="true" />}
             >
-              Copiar link
+              {t('action.copyLink')}
             </Button>
             {webcalUrl ? (
               <a
                 href={webcalUrl}
                 className={buttonVariants({ variant: 'secondary', className: 'min-h-11' })}
               >
-                <CalendarPlus size={17} aria-hidden="true" /> Assinar no app de agenda
+                <CalendarPlus size={17} aria-hidden="true" />
+                {t('calendar.subscribe')}
               </a>
             ) : null}
             <a
               href={googleCalendarUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Abrir no Google Calendar (nova aba)"
+              aria-label={t('calendar.openGoogleNewTab')}
               className={buttonVariants({ variant: 'ghost', className: 'min-h-11' })}
             >
-              <ExternalLink size={17} aria-hidden="true" /> Abrir no Google Calendar
+              <ExternalLink size={17} aria-hidden="true" />
+              {t('calendar.openGoogle')}
             </a>
           </div>
           <p className="text-sm leading-relaxed text-text-secondary">
-            Na Apple e no Outlook, toque em <strong>Assinar no app de agenda</strong> ou assine pelo
-            endereço. No Google Calendar pelo computador, cole o link em{' '}
-            <strong>A partir do URL</strong>. O Google pode levar horas para atualizar.
+            <Trans
+              t={t}
+              i18nKey="calendar.instructions"
+              components={{ subscribe: <strong />, fromUrl: <strong /> }}
+              values={{ subscribe: t('calendar.subscribe'), fromUrl: t('calendar.fromUrl') }}
+            />
           </p>
           {shareError ? (
             <p role="alert" className="text-sm text-danger">
-              {shareError}
+              {t(shareError)}
             </p>
           ) : null}
           <div className="flex flex-col flex-wrap gap-2 border-t border-border-subtle pt-3 sm:flex-row">
             {(['rotate', 'revoke'] as const).map((kind) => {
               const rotating = kind === 'rotate';
-              const label = rotating ? 'Gerar novo link' : 'Revogar link';
-              const description = rotating
-                ? 'O link atual deixará de funcionar. Use o novo endereço para assinar a agenda novamente.'
-                : 'O endereço atual deixará de funcionar para todas as pessoas e agendas que o usam.';
+              const label = rotating ? t('calendar.rotate') : t('calendar.revoke');
+              const description = rotating ? t('calendar.rotateHint') : t('calendar.revokeHint');
               return (
                 <ConfirmDialog
                   key={kind}
@@ -394,7 +402,7 @@ function CalendarSettings({
                     change.reset();
                     setConfirmation(open ? kind : null);
                   }}
-                  title={`${label}?`}
+                  title={t(rotating ? 'calendar.confirmRotate' : 'calendar.confirmRevoke')}
                   description={description}
                   confirmLabel={label}
                   trigger={
@@ -407,7 +415,7 @@ function CalendarSettings({
                 >
                   {confirmation === kind && generalError && (
                     <p role="alert" className="mt-3 text-sm text-danger">
-                      Não foi possível atualizar o link. Tente novamente.
+                      {t('calendar.linkUpdateError')}
                     </p>
                   )}
                 </ConfirmDialog>
@@ -417,7 +425,7 @@ function CalendarSettings({
         </Card>
       )}
       <p role="status" className="min-h-5 text-sm text-text-secondary">
-        {feedback}
+        {feedback ? t(feedback) : null}
       </p>
       <UnsavedChangesDialog guard={guard} />
     </>

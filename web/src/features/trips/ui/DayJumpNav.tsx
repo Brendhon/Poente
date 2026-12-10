@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useActiveLocale } from '@/shared/i18n';
 import { buttonVariants, ChoiceMenu } from '@/shared/ui';
 import type { ItineraryDayDto } from '../api/activities-api';
@@ -11,11 +12,12 @@ interface Props {
 }
 
 export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   if (presentation === 'sidebar') {
     return (
       <nav
-        aria-label="Dias da agenda"
+        aria-label={t('itinerary.scheduleDays')}
         className="sticky top-[calc(var(--itinerary-sticky-top,4rem)+4rem)] hidden max-h-[calc(100dvh-var(--itinerary-sticky-top,4rem)-5rem)] space-y-1 overflow-y-auto rounded-xl border border-border-subtle bg-bg-surface p-2 @3xl:block"
       >
         {days.map((day) => (
@@ -30,11 +32,11 @@ export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
                 'w-full justify-start gap-2 px-2 text-left aria-[current=date]:bg-accent-soft aria-[current=date]:text-accent-text',
             })}
           >
-            Dia {day.dayNumber}
+            {t('itinerary.day', { day: day.dayNumber })}
             <span className="ml-auto text-xs text-text-secondary">
               {formatItineraryDayHeading(day.date, locale).shortLabel}
             </span>
-            {day.hasTimeConflicts && <span className="sr-only">Conflito de horário</span>}
+            {day.hasTimeConflicts && <span className="sr-only">{t('itinerary.timeConflict')}</span>}
           </button>
         ))}
       </nav>
@@ -42,14 +44,20 @@ export function DayJumpNav({ presentation, days, selected, onSelect }: Props) {
   }
 
   return (
-    <nav aria-label="Dias do roteiro" className="w-full min-w-0 @3xl:hidden">
+    <nav aria-label={t('itinerary.days')} className="w-full min-w-0 @3xl:hidden">
       <ChoiceMenu
-        label="Selecionar dia"
+        label={t('itinerary.selectDay')}
         value={selected}
         onChange={onSelect}
         options={days.map((day) => ({
           value: day.date,
-          label: `Dia ${day.dayNumber} · ${formatItineraryDayHeading(day.date, locale).fullLabel}${day.hasTimeConflicts ? ' · Conflito' : ''}`,
+          label: [
+            t('itinerary.day', { day: day.dayNumber }),
+            formatItineraryDayHeading(day.date, locale).fullLabel,
+            day.hasTimeConflicts ? t('itinerary.timeConflictShort') : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }))}
       />
     </nav>

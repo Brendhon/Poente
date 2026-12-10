@@ -88,9 +88,9 @@ describe('formatActivityMoveSummary', () => {
 
     const enSummary = formatActivityMoveSummary(moves, undefined, 'en');
     expect(enSummary.split('\n')).toEqual([
-      'Mudança no roteiro',
-      '• Aquarium: de Monday, April 12 para Tuesday, April 13 · 09:00 – 11:00',
-      '• Zoo: de Monday, April 12 para Tuesday, April 13 · 09:00 – 11:00',
+      'Itinerary change',
+      '• Aquarium: from Monday, April 12 to Tuesday, April 13 · 9:00 AM – 11:00 AM',
+      '• Zoo: from Monday, April 12 to Tuesday, April 13 · 9:00 AM – 11:00 AM',
     ]);
 
     applyLocale('pt-BR');

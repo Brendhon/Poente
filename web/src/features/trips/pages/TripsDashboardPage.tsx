@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -22,6 +23,7 @@ function parsePageParam(raw: string | null): number {
 }
 
 export function TripsDashboardPage() {
+  const { t } = useTranslation('trips');
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeFilter = parseTripFilter(searchParams.get('filter'));
@@ -65,15 +67,13 @@ export function TripsDashboardPage() {
         <Sparkles className="size-4 shrink-0" aria-hidden="true" />
         Atlas
       </Link>
-      <title>Minhas viagens · Poente</title>
+      <title>{t('trip.myTripsTitle')}</title>
       <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto]">
         <div className="min-w-0 space-y-1.5">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
-            Minhas viagens
+            {t('trip.myTrips')}
           </h1>
-          <p className="text-sm leading-relaxed text-text-secondary">
-            Organize viagens ativas, futuras e passadas em um só lugar.
-          </p>
+          <p className="text-sm leading-relaxed text-text-secondary">{t('trip.dashboardIntro')}</p>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -85,7 +85,7 @@ export function TripsDashboardPage() {
             })}
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Nova viagem</span>
+            <span>{t('trip.new')}</span>
           </Link>
         </div>
         <div className="sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
@@ -98,9 +98,9 @@ export function TripsDashboardPage() {
       ) : tripsQuery.isError ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar suas viagens"
-          description={getTripsLoadErrorMessage(tripsQuery.error)}
-          actionLabel="Tentar novamente"
+          title={t('trip.dashboardError')}
+          description={getTripsLoadErrorMessage(tripsQuery.error, t)}
+          actionLabel={t('action.retry')}
           onAction={() => {
             void tripsQuery.refetch();
           }}
@@ -108,13 +108,13 @@ export function TripsDashboardPage() {
       ) : items.length === 0 && activeFilter === 'all' ? (
         <StateFeedback
           variant="empty"
-          title="Você ainda não tem viagens"
-          description="Crie sua primeira viagem para definir destino, datas e começar seu planejamento."
+          title={t('trip.empty')}
+          description={t('trip.emptyDescription')}
           action={
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <Link to={ROUTES.tripNew} className={buttonVariants({ variant: 'primary' })}>
                 <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Criar primeira viagem</span>
+                <span>{t('trip.createFirst')}</span>
               </Link>
             </div>
           }
@@ -122,9 +122,9 @@ export function TripsDashboardPage() {
       ) : items.length === 0 ? (
         <StateFeedback
           variant="no-matches"
-          title="Nenhuma viagem encontrada neste filtro"
-          description="Não há viagens correspondentes ao status selecionado no momento."
-          actionLabel="Limpar filtros"
+          title={t('trip.noMatches')}
+          description={t('trip.noMatchesDescription')}
+          actionLabel={t('trip.clearFilters')}
           onAction={() => handleFilterChange('all')}
         />
       ) : (
@@ -137,11 +137,11 @@ export function TripsDashboardPage() {
 
       {showPagination ? (
         <nav
-          aria-label="Paginação de viagens"
+          aria-label={t('trip.pagination')}
           className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"
         >
           <p className="text-xs text-text-secondary">
-            Página {page + 1} de {totalPages}
+            {t('trip.page', { page: page + 1, total: totalPages })}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -151,7 +151,7 @@ export function TripsDashboardPage() {
               onClick={() => handlePageChange(page - 1)}
               leftIcon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}
             >
-              Anterior
+              {t('action.previous')}
             </Button>
             <Button
               variant="secondary"
@@ -160,7 +160,7 @@ export function TripsDashboardPage() {
               onClick={() => handlePageChange(page + 1)}
               rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
             >
-              Próxima
+              {t('action.next')}
             </Button>
           </div>
         </nav>

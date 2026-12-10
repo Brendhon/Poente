@@ -1,33 +1,23 @@
 import { format } from 'date-fns';
-import { getDateFnsLocale } from '@/shared/i18n/formatting';
-import { getActiveLocale } from '@/shared/i18n/i18n';
+import { trips as source } from '@/shared/i18n/catalogs/pt-BR/trips';
+import { getDateFnsLocale, getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
 import type { ActivityDto, PlacePriceRangeDto, ScheduledActivityDto } from '../api/activities-api';
 import { parseIsoDate } from './trip-dates';
 
-const PRICE_LEVEL_LABELS: Record<string, string> = {
-  PRICE_LEVEL_FREE: 'Gratuito',
-  PRICE_LEVEL_INEXPENSIVE: 'Econômico',
-  PRICE_LEVEL_MODERATE: 'Moderado',
-  PRICE_LEVEL_EXPENSIVE: 'Elevado',
-  PRICE_LEVEL_VERY_EXPENSIVE: 'Muito elevado',
-};
-
-export function formatDurationMinutes(minutes: number): string {
-  if (!Number.isFinite(minutes) || minutes <= 0) {
-    return '0min';
-  }
-  const rounded = Math.round(minutes);
+export function formatDurationMinutes(
+  minutes: number,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const t = i18next.getFixedT(locale, 'trips');
+  const rounded = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0;
   const hours = Math.floor(rounded / 60);
   const remainder = rounded % 60;
 
-  if (hours === 0) {
-    return `${remainder}min`;
-  }
-  if (remainder === 0) {
-    return `${hours}h`;
-  }
-  return `${hours}h ${remainder}min`;
+  if (hours === 0) return t('time.durationMinutes', { minutes: remainder });
+  if (remainder === 0) return t('time.durationHours', { hours });
+  return t('time.durationHoursMinutes', { hours, minutes: remainder });
 }
 
 export function formatItineraryDayHeading(
@@ -50,41 +40,53 @@ export function formatItineraryDayHeading(
   };
 }
 
-export function formatActivityTimeRange(startTime: string | null, endTime: string | null): string {
-  if (!startTime) {
-    return 'Sem horário fixo';
-  }
-  if (!endTime) {
-    return `A partir das ${startTime}`;
-  }
-  return `${startTime} – ${endTime}`;
+export function formatActivityTime(time: string, locale: AppLocale = getActiveLocale()): string {
+  const parts = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(time);
+  if (!parts) return time;
+  return format(new Date(2000, 0, 1, Number(parts[1]), Number(parts[2])), 'p', {
+    locale: getDateFnsLocale(locale),
+  });
+}
+
+export function formatActivityTimeRange(
+  startTime: string | null,
+  endTime: string | null,
+  locale: AppLocale = getActiveLocale(),
+): string {
+  const t = i18next.getFixedT(locale, 'trips');
+  if (!startTime) return t('time.noTime');
+  const start = formatActivityTime(startTime, locale);
+  if (!endTime) return t('time.from', { time: start });
+  return `${start} – ${formatActivityTime(endTime, locale)}`;
 }
 
 export function getBannerDayRoleLabel(
   activity: Pick<ActivityDto, 'type' | 'startDate' | 'endDate'>,
   dayDate: string,
+  locale: AppLocale = getActiveLocale(),
 ): string {
+  const t = i18next.getFixedT(locale, 'trips');
   if (activity.endDate > activity.startDate) {
     if (activity.type === 'accommodation') {
       if (dayDate === activity.startDate) {
-        return 'Check-in';
+        return t('time.checkIn');
       }
       if (dayDate === activity.endDate) {
-        return 'Check-out';
+        return t('time.checkOut');
       }
-      return 'Estadia';
+      return t('time.stay');
     }
 
     if (dayDate === activity.startDate) {
-      return 'Início';
+      return t('time.start');
     }
     if (dayDate === activity.endDate) {
-      return 'Término';
+      return t('time.end');
     }
-    return 'Em andamento';
+    return t('time.ongoing');
   }
 
-  return activity.type === 'accommodation' ? 'Hospedagem' : 'Multi-dia';
+  return activity.type === 'accommodation' ? t('time.lodging') : t('time.multiDay');
 }
 
 export function resolveConflictingTitles(
@@ -109,21 +111,28 @@ export function formatHistoricalHoursNote(
   if (!date) {
     return null;
   }
-  return `Horário consultado em ${format(date, 'P', { locale: getDateFnsLocale(locale) })}, pode ter mudado.`;
+  return i18next.getFixedT(locale, 'trips')('place.historicalHours', {
+    date: format(date, 'P', { locale: getDateFnsLocale(locale) }),
+  });
 }
 
 export function formatPlacePriceLevel(
   priceLevel: string | null,
   priceRange: PlacePriceRangeDto | null,
+  locale: AppLocale = getActiveLocale(),
 ): string | null {
-  const levelLabel = priceLevel ? (PRICE_LEVEL_LABELS[priceLevel] ?? null) : null;
+  const t = i18next.getFixedT(locale, 'trips');
+  const levelLabel =
+    priceLevel && Object.hasOwn(source.placePrice, priceLevel)
+      ? t(`placePrice.${priceLevel as keyof typeof source.placePrice}`)
+      : null;
 
   if (priceRange?.startPrice || priceRange?.endPrice) {
     const start = priceRange.startPrice
-      ? `${priceRange.startPrice.currencyCode} ${priceRange.startPrice.amount}`
+      ? `${priceRange.startPrice.currencyCode} ${priceRange.startPrice.amount.toLocaleString(getIntlLocale(locale), { maximumFractionDigits: 20 })}`
       : null;
     const end = priceRange.endPrice
-      ? `${priceRange.endPrice.currencyCode} ${priceRange.endPrice.amount}`
+      ? `${priceRange.endPrice.currencyCode} ${priceRange.endPrice.amount.toLocaleString(getIntlLocale(locale), { maximumFractionDigits: 20 })}`
       : null;
     const rangeText = start && end ? `${start} – ${end}` : (start ?? end);
     if (rangeText) {

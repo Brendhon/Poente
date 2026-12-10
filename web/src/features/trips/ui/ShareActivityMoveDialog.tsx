@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Copy, Share2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -9,25 +10,29 @@ import {
   getMeetingPointGroups,
   type SharedActivityMove,
 } from '../model/activity-move-summary';
-import { formatItineraryDayHeading } from '../model/itinerary-formatters';
+import type { AppLocale } from '@/shared/i18n/locales';
+import { formatActivityTime, formatItineraryDayHeading } from '../model/itinerary-formatters';
 
 interface ShareActivityMoveDialogProps {
   tripId: string;
   moves: SharedActivityMove[];
+  locale?: AppLocale;
 }
 
 export function ShareActivityMoveDialog(props: ShareActivityMoveDialogProps) {
+  const { t } = useTranslation('trips', { lng: props.locale });
   const [open, setOpen] = useState(false);
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <Button
+          lang={props.locale}
           variant="secondary"
           className="min-h-11"
           leftIcon={<Share2 size={16} aria-hidden />}
         >
-          Compartilhar alteração
+          {t('move.share')}
         </Button>
       </Dialog.Trigger>
       {open ? <ShareActivityMoveContent {...props} /> : null}
@@ -35,12 +40,18 @@ export function ShareActivityMoveDialog(props: ShareActivityMoveDialogProps) {
   );
 }
 
-function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProps) {
-  const locale = useActiveLocale();
+function ShareActivityMoveContent({
+  tripId,
+  moves,
+  locale: requestedLocale,
+}: ShareActivityMoveDialogProps) {
+  const activeLocale = useActiveLocale();
+  const locale = requestedLocale ?? activeLocale;
+  const { t } = useTranslation('trips', { lng: locale });
   const itinerary = useTripItineraryQuery(tripId);
   const [meetingPointId, setMeetingPointId] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [shareError, setShareError] = useState('');
+  const [feedback, setFeedback] = useState<'' | 'move.copied' | 'move.selectMessage'>('');
+  const [shareError, setShareError] = useState<'' | 'move.shareError'>('');
   const heading = useRef<HTMLHeadingElement>(null);
   const preview = useRef<HTMLTextAreaElement>(null);
   const groups = getMeetingPointGroups(itinerary.data?.days ?? [], moves);
@@ -59,11 +70,11 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
     setFeedback('');
     try {
       await navigator.clipboard.writeText(text);
-      setFeedback('Alteração copiada.');
+      setFeedback('move.copied');
     } catch {
       preview.current?.focus();
       preview.current?.select();
-      setFeedback('Selecione e copie a mensagem.');
+      setFeedback('move.selectMessage');
     }
   }
 
@@ -74,7 +85,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
       await navigator.share({ text });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setShareError('O menu de compartilhamento não abriu. Use Copiar alteração.');
+        setShareError('move.shareError');
       }
     }
   }
@@ -83,6 +94,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
       <Dialog.Content
+        lang={requestedLocale}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           heading.current?.focus();
@@ -96,21 +108,26 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
               tabIndex={-1}
               className="font-display text-xl font-semibold"
             >
-              Compartilhar alteração
+              {t('move.share')}
             </Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-text-secondary">
-              Confira a mensagem antes de enviar ao grupo.
+              {t('move.shareHint')}
             </Dialog.Description>
           </div>
           <Dialog.Close asChild>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label="Fechar">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11"
+              aria-label={t('action.close')}
+            >
               <X size={19} aria-hidden />
             </Button>
           </Dialog.Close>
         </header>
 
         <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-          Mensagem
+          {t('move.message')}
           <textarea
             ref={preview}
             readOnly
@@ -121,18 +138,18 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
         </label>
 
         {itinerary.isPending ? (
-          <div role="status" aria-label="Carregando atividades para o ponto de encontro">
+          <div role="status" aria-label={t('move.loadingMeetingPoints')}>
             <Skeleton className="h-11" />
           </div>
         ) : itinerary.isError && !itinerary.data ? (
           <div className="flex flex-wrap items-center gap-x-2 text-sm text-text-secondary">
-            Não foi possível carregar os pontos de encontro.
+            {t('move.meetingPointsError')}
             <Button variant="ghost" onClick={() => void itinerary.refetch()}>
-              Tentar novamente
+              {t('action.retry')}
             </Button>
           </div>
         ) : groups.length ? (
-          <Field label="Ponto de encontro (opcional)">
+          <Field label={t('move.meetingPointOptional')}>
             <Select
               value={activity?.id ?? ''}
               onChange={(event) => {
@@ -141,12 +158,12 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
                 setShareError('');
               }}
             >
-              <option value="">Sem ponto de encontro</option>
+              <option value="">{t('move.noMeetingPoint')}</option>
               {groups.map(({ date, activities }) => (
                 <optgroup key={date} label={formatItineraryDayHeading(date, locale).fullLabel}>
                   {activities.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.startTime ? `${item.startTime} · ` : ''}
+                      {item.startTime ? `${formatActivityTime(item.startTime, locale)} · ` : ''}
                       {item.title}
                     </option>
                   ))}
@@ -159,7 +176,7 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           {canShare ? (
             <Button leftIcon={<Share2 size={17} aria-hidden />} onClick={() => void share()}>
-              Compartilhar
+              {t('action.share')}
             </Button>
           ) : null}
           <Button
@@ -167,15 +184,15 @@ function ShareActivityMoveContent({ tripId, moves }: ShareActivityMoveDialogProp
             leftIcon={<Copy size={17} aria-hidden />}
             onClick={() => void copy()}
           >
-            Copiar alteração
+            {t('move.copy')}
           </Button>
         </div>
         <p role="status" className="text-sm text-text-secondary empty:sr-only">
-          {feedback}
+          {feedback ? t(feedback) : null}
         </p>
         {shareError ? (
           <p role="alert" className="text-sm text-danger">
-            {shareError}
+            {t(shareError)}
           </p>
         ) : null}
       </Dialog.Content>

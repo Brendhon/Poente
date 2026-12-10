@@ -42,7 +42,9 @@ describe('itinerary-formatters', () => {
 
     const stay = { type: 'accommodation' as const, startDate: '2027-03-10', endDate: '2027-03-13' };
     expect(getBannerDayRoleLabel(stay, '2027-03-10')).toBe('Check-in');
-    expect(getBannerDayRoleLabel(stay, '2027-03-11')).toBe('Estadia');
+    expect(getBannerDayRoleLabel(stay, '2027-03-11')).toBe('Stay');
+    expect(getBannerDayRoleLabel(stay, '2027-03-11', 'pt-BR')).toBe('Estadia');
+    expect(formatActivityTimeRange('19:30', '21:00', 'en')).toBe('7:30 PM – 9:00 PM');
     expect(getBannerDayRoleLabel(stay, '2027-03-13')).toBe('Check-out');
   });
 
@@ -101,6 +103,7 @@ describe('itinerary-formatters', () => {
         endPrice: { currencyCode: 'EUR', amount: 30 },
       }),
     ).toBe('Moderado (EUR 15 – EUR 30)');
+    expect(formatPlacePriceLevel('PRICE_LEVEL_FREE', null, 'en')).toBe('Free');
 
     expect(toSafeExternalHref('https://maps.google.com/?cid=123')).toBe(
       'https://maps.google.com/?cid=123',
@@ -113,7 +116,7 @@ describe('itinerary-formatters', () => {
       'Horário consultado em 14/05/2026, pode ter mudado.',
     );
     expect(formatHistoricalHoursNote('2026-05-14', 'en')).toBe(
-      'Horário consultado em 05/14/2026, pode ter mudado.',
+      'Hours were checked on 05/14/2026 and may have changed.',
     );
     expect(formatHistoricalHoursNote(null)).toBeNull();
     expect(formatHistoricalHoursNote(undefined)).toBeNull();

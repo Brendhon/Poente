@@ -1,3 +1,4 @@
+import { trips as source } from '@/shared/i18n/catalogs/pt-BR/trips';
 import type { BadgeVariant } from '@/shared/ui';
 import type { TripFilter, TripStatus } from '../api/trips-api';
 
@@ -7,10 +8,10 @@ export interface TripFilterOption {
 }
 
 export const TRIP_FILTER_OPTIONS: readonly TripFilterOption[] = [
-  { value: 'all', label: 'Todas' },
-  { value: 'active', label: 'Ativas' },
-  { value: 'future', label: 'Futuras' },
-  { value: 'past', label: 'Passadas' },
+  { value: 'all', label: source.tripFilter.all },
+  { value: 'active', label: source.tripFilter.active },
+  { value: 'future', label: source.tripFilter.future },
+  { value: 'past', label: source.tripFilter.past },
 ];
 
 const VALID_FILTERS = new Set<TripFilter>(TRIP_FILTER_OPTIONS.map((option) => option.value));
@@ -28,7 +29,7 @@ export interface TripStatusMeta {
 }
 
 export const TRIP_STATUS_META: Record<TripStatus, TripStatusMeta> = {
-  active: { label: 'Ativa', variant: 'info' },
-  future: { label: 'Futura', variant: 'accent' },
-  past: { label: 'Passada', variant: 'neutral' },
+  active: { label: source.tripStatus.active, variant: 'info' },
+  future: { label: source.tripStatus.future, variant: 'accent' },
+  past: { label: source.tripStatus.past, variant: 'neutral' },
 };

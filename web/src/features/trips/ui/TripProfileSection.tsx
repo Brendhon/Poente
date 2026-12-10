@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   Baby,
   Coins,
@@ -30,15 +31,11 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from 'react-hook-form';
+import { useActiveLocale } from '@/shared/i18n';
 import { Field, Textarea, cn } from '@/shared/ui';
 import type { BudgetTier, GroupComposition, TripPace } from '../api/trips-api';
 import { TRIP_GROUP_CONSTRAINTS_MAX, type TripFormValues } from '../model/trip-form-schema';
-import {
-  BUDGET_TIER_OPTIONS,
-  GROUP_COMPOSITION_OPTIONS,
-  TRIP_INTEREST_OPTIONS,
-  TRIP_PACE_OPTIONS,
-} from '../model/trip-profile-options';
+import { getTripProfileOptions } from '../model/trip-profile-options';
 
 const GROUP_ICONS: Record<GroupComposition, LucideIcon> = {
   solo: User,
@@ -92,6 +89,9 @@ export function TripProfileSection({
   idPrefix,
   disabled = false,
 }: TripProfileSectionProps) {
+  const { t } = useTranslation('trips');
+  const { groupComposition, budgetTier, pace, interests } =
+    getTripProfileOptions(useActiveLocale());
   const constraintsLength = useWatch({ control, name: 'groupConstraints' }).length;
 
   return (
@@ -103,15 +103,13 @@ export function TripProfileSection({
         className="space-y-2.5"
         disabled={disabled}
       >
-        <legend className="text-sm font-medium text-text-primary">
-          Composição do grupo (opcional)
-        </legend>
+        <legend className="text-sm font-medium text-text-primary">{t('form.groupOptional')}</legend>
         <Controller
           name="groupComposition"
           control={control}
           render={({ field }) => (
             <div className="flex flex-wrap gap-2">
-              {GROUP_COMPOSITION_OPTIONS.map((option) => {
+              {groupComposition.map((option) => {
                 const Icon = GROUP_ICONS[option.value];
                 const isSelected = field.value === option.value;
                 return (
@@ -147,14 +145,14 @@ export function TripProfileSection({
         disabled={disabled}
       >
         <legend className="text-sm font-medium text-text-primary">
-          Faixa de orçamento (opcional)
+          {t('form.budgetOptional')}
         </legend>
         <Controller
           name="budgetTier"
           control={control}
           render={({ field }) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {BUDGET_TIER_OPTIONS.map((option) => {
+              {budgetTier.map((option) => {
                 const Icon = BUDGET_ICONS[option.value];
                 const isSelected = field.value === option.value;
                 return (
@@ -181,18 +179,14 @@ export function TripProfileSection({
         className="space-y-2.5"
         disabled={disabled}
       >
-        <legend className="text-sm font-medium text-text-primary">
-          Ritmo da viagem (opcional)
-        </legend>
-        <p className="text-xs text-text-secondary">
-          Sobrescreve o ritmo padrão do seu perfil apenas nesta viagem.
-        </p>
+        <legend className="text-sm font-medium text-text-primary">{t('form.paceOptional')}</legend>
+        <p className="text-xs text-text-secondary">{t('form.paceHint')}</p>
         <Controller
           name="pace"
           control={control}
           render={({ field }) => (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {TRIP_PACE_OPTIONS.map((option) => {
+              {pace.map((option) => {
                 const Icon = PACE_ICONS[option.value];
                 const isSelected = field.value === option.value;
                 return (
@@ -220,7 +214,7 @@ export function TripProfileSection({
         disabled={disabled}
       >
         <legend className="text-sm font-medium text-text-primary">
-          Interesses específicos da viagem (opcional)
+          {t('form.interestsOptional')}
         </legend>
         <Controller
           name="tripInterests"
@@ -238,7 +232,7 @@ export function TripProfileSection({
 
             return (
               <div className="flex flex-wrap gap-2">
-                {TRIP_INTEREST_OPTIONS.map((option) => {
+                {interests.map((option) => {
                   const Icon = INTEREST_ICONS[option.id] ?? Zap;
                   const isSelected = selectedSet.has(option.id);
                   return (
@@ -273,15 +267,18 @@ export function TripProfileSection({
       </fieldset>
 
       <Field
-        label="Restrições ou acessibilidade do grupo (opcional)"
+        label={t('form.constraintsOptional')}
         htmlFor={`${idPrefix}-groupConstraints`}
-        hint={`Informe detalhes como mobilidade reduzida, alergias ou horários (${constraintsLength}/${TRIP_GROUP_CONSTRAINTS_MAX}).`}
+        hint={t('form.constraintsHint', {
+          length: constraintsLength,
+          max: TRIP_GROUP_CONSTRAINTS_MAX,
+        })}
         error={errors.groupConstraints?.message}
       >
         <Textarea
           rows={3}
           maxLength={TRIP_GROUP_CONSTRAINTS_MAX}
-          placeholder="Ex.: Evitar escadas longas e incluir opções sem glúten."
+          placeholder={t('form.constraintsExample')}
           disabled={disabled}
           {...register('groupConstraints')}
         />

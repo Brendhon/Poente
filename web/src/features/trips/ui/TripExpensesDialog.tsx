@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
@@ -23,7 +24,7 @@ import {
   useDeleteTripExpenseMutation,
   useUpdateTripExpenseMutation,
 } from '../hooks/useTripExpenses';
-import { ACTIVITY_CATEGORIES, getCategoryMeta } from '../model/activity-categories';
+import { getActivityCategories, getCategoryMeta } from '../model/activity-categories';
 import {
   getTripExpenseDeleteErrorMessage,
   getTripExpenseSaveErrorMessage,
@@ -50,6 +51,7 @@ interface TripExpensesDialogProps {
 }
 
 export function TripExpensesDialog(props: TripExpensesDialogProps) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   const [open, setOpen] = useState(false);
   const { currency, total } = props;
@@ -59,7 +61,7 @@ export function TripExpensesDialog(props: TripExpensesDialogProps) {
       <Dialog.Trigger asChild>
         <button type="button" className={TRIP_UTILITY_CHIP_CLASS}>
           <Wallet className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-          <span className="shrink-0">Orçamento</span>
+          <span className="shrink-0">{t('budget.label')}</span>
           {total !== undefined && (
             <span className="min-w-0 truncate font-normal tabular-nums text-text-secondary">
               · {formatBudgetAmount(total, currency, locale)}
@@ -82,11 +84,15 @@ function TripExpensesDialogContent({
   fractionDigits = 2,
   expenses,
 }: TripExpensesDialogProps) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   const idPrefix = useId();
   const [formTarget, setFormTarget] = useState<TripExpenseDto | 'new' | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState('');
+  const [actionError, setActionError] = useState<{
+    action: 'save' | 'delete';
+    cause: unknown;
+  } | null>(null);
 
   const createMutation = useCreateTripExpenseMutation(tripId);
   const updateMutation = useUpdateTripExpenseMutation(tripId);
@@ -94,19 +100,19 @@ function TripExpensesDialogContent({
   const isBusy = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
 
   function openNewForm() {
-    setActionError('');
+    setActionError(null);
     setPendingDeleteId(null);
     setFormTarget('new');
   }
 
   function openEditForm(expense: TripExpenseDto) {
-    setActionError('');
+    setActionError(null);
     setPendingDeleteId(null);
     setFormTarget(expense);
   }
 
   async function handleSave(values: TripExpenseFormValues) {
-    setActionError('');
+    setActionError(null);
     const payload = toTripExpensePayload(values, currency);
     try {
       if (formTarget && formTarget !== 'new') {
@@ -116,12 +122,12 @@ function TripExpensesDialogContent({
       }
       setFormTarget(null);
     } catch (error) {
-      setActionError(getTripExpenseSaveErrorMessage(error));
+      setActionError({ action: 'save', cause: error });
     }
   }
 
   async function handleDelete(expenseId: string) {
-    setActionError('');
+    setActionError(null);
     try {
       await deleteMutation.mutateAsync(expenseId);
       setPendingDeleteId(null);
@@ -129,7 +135,7 @@ function TripExpensesDialogContent({
         setFormTarget(null);
       }
     } catch (error) {
-      setActionError(getTripExpenseDeleteErrorMessage(error));
+      setActionError({ action: 'delete', cause: error });
     }
   }
 
@@ -148,17 +154,17 @@ function TripExpensesDialogContent({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <Dialog.Title className="font-display text-xl font-semibold text-text-primary">
-              Orçamento da viagem
+              {t('budget.title')}
             </Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-text-secondary">
-              A estimativa soma os itens da agenda e os custos gerais com valor informado.
+              {t('budget.estimateHint')}
             </Dialog.Description>
           </div>
           <Dialog.Close asChild>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Fechar"
+              aria-label={t('action.close')}
               disabled={isBusy}
               className="-mr-2 -mt-2 text-text-secondary hover:text-text-primary"
             >
@@ -168,23 +174,23 @@ function TripExpensesDialogContent({
         </div>
 
         <section
-          aria-label="Resumo do orçamento"
+          aria-label={t('budget.summary')}
           className="mt-4 rounded-xl border border-border-subtle bg-bg-elevated/50 p-3"
         >
           {total === undefined ? (
-            <p className="text-sm text-text-secondary">Sem valores informados</p>
+            <p className="text-sm text-text-secondary">{t('budget.noAmounts')}</p>
           ) : (
             <>
               <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
                 <div>
-                  <dt className="text-text-secondary">Total estimado</dt>
+                  <dt className="text-text-secondary">{t('budget.estimatedTotal')}</dt>
                   <dd className="font-semibold tabular-nums">
                     {formatBudgetAmount(total, currency, locale)}
                   </dd>
                 </div>
                 {average !== undefined && (
                   <div>
-                    <dt className="text-text-secondary">Média estimada por pessoa</dt>
+                    <dt className="text-text-secondary">{t('budget.estimatedAverage')}</dt>
                     <dd className="font-semibold tabular-nums">
                       {formatBudgetAmount(average, currency, locale)}
                     </dd>
@@ -196,7 +202,7 @@ function TripExpensesDialogContent({
                   to={{ pathname: ROUTES.tripTravelers(tripId), search: itinerarySearch }}
                   className="inline-flex min-h-11 items-center text-sm text-accent-text underline"
                 >
-                  Preencher o grupo para ver a média
+                  {t('budget.addTravelersForAverage')}
                 </Link>
               )}
             </>
@@ -204,12 +210,16 @@ function TripExpensesDialogContent({
         </section>
 
         <div className="mt-5 space-y-4">
-          <h2 className="font-display text-base font-semibold">Custos gerais</h2>
+          <h2 className="font-display text-base font-semibold">{t('budget.generalCosts')}</h2>
           {actionError ? (
             <StateFeedback
               variant="error"
-              title="Não foi possível concluir"
-              description={actionError}
+              title={t('budget.error')}
+              description={
+                actionError.action === 'save'
+                  ? getTripExpenseSaveErrorMessage(actionError.cause, t)
+                  : getTripExpenseDeleteErrorMessage(actionError.cause, t)
+              }
             />
           ) : null}
 
@@ -223,7 +233,7 @@ function TripExpensesDialogContent({
               isSubmitting={createMutation.isPending || updateMutation.isPending}
               onSubmit={handleSave}
               onCancel={() => {
-                setActionError('');
+                setActionError(null);
                 setFormTarget(null);
               }}
             />
@@ -236,15 +246,15 @@ function TripExpensesDialogContent({
                 leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                 onClick={openNewForm}
               >
-                Adicionar custo geral
+                {t('budget.addGeneralCost')}
               </Button>
             </div>
           )}
 
           {expenses.length > 0 ? (
-            <ul className="space-y-2.5" aria-label="Lista de custos gerais">
+            <ul className="space-y-2.5" aria-label={t('budget.list')}>
               {expenses.map((expense) => {
-                const categoryMeta = getCategoryMeta(expense.category);
+                const categoryMeta = getCategoryMeta(expense.category, locale);
                 const confirmingDelete = pendingDeleteId === expense.id;
                 return (
                   <li
@@ -282,7 +292,7 @@ function TripExpensesDialogContent({
                               disabled={isBusy}
                               onClick={() => void handleDelete(expense.id)}
                             >
-                              Confirmar exclusão
+                              {t('budget.confirmDelete')}
                             </Button>
                             <Button
                               variant="ghost"
@@ -290,7 +300,7 @@ function TripExpensesDialogContent({
                               disabled={isBusy}
                               onClick={() => setPendingDeleteId(null)}
                             >
-                              Cancelar
+                              {t('action.cancel')}
                             </Button>
                           </>
                         ) : (
@@ -302,7 +312,7 @@ function TripExpensesDialogContent({
                               leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
                               onClick={() => openEditForm(expense)}
                             >
-                              Editar
+                              {t('action.edit')}
                             </Button>
                             <Button
                               variant="ghost"
@@ -311,11 +321,11 @@ function TripExpensesDialogContent({
                               className="text-danger hover:text-danger"
                               leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
                               onClick={() => {
-                                setActionError('');
+                                setActionError(null);
                                 setPendingDeleteId(expense.id);
                               }}
                             >
-                              Excluir
+                              {t('action.delete')}
                             </Button>
                           </>
                         )}
@@ -327,13 +337,8 @@ function TripExpensesDialogContent({
             </ul>
           ) : formTarget === null ? (
             <div className="rounded-xl border border-dashed border-border-subtle bg-bg-elevated/40 p-5 text-center">
-              <p className="text-sm font-medium text-text-primary">
-                Nenhum custo geral registrado ainda
-              </p>
-              <p className="mt-1 text-xs text-text-secondary">
-                Use esta lista para incluir gastos da viagem que não pertencem a um horário do
-                roteiro.
-              </p>
+              <p className="text-sm font-medium text-text-primary">{t('budget.noGeneralCosts')}</p>
+              <p className="mt-1 text-xs text-text-secondary">{t('budget.generalCostsHint')}</p>
             </div>
           ) : null}
         </div>
@@ -361,13 +366,15 @@ function TripExpenseForm({
   onSubmit,
   onCancel,
 }: TripExpenseFormProps) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const schema = useMemo(
-    () => createTripExpenseSchema(currency, fractionDigits),
-    [currency, fractionDigits],
+    () => createTripExpenseSchema(t, currency, fractionDigits),
+    [t, currency, fractionDigits],
   );
 
   const { register, handleSubmit, formState } = useForm<TripExpenseFormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema, { error: () => t('validation.invalidField') }),
     defaultValues: toTripExpenseFormValues(initialExpense),
   });
 
@@ -381,13 +388,18 @@ function TripExpenseForm({
       className="space-y-3 rounded-xl border border-border-strong bg-bg-elevated p-4"
     >
       <h3 className="text-sm font-semibold text-text-primary">
-        {isEditing ? 'Editar custo geral' : 'Novo custo geral'}
+        {isEditing ? t('budget.editCost') : t('budget.newCost')}
       </h3>
 
-      <Field label="Descrição" htmlFor={`${idPrefix}-title`} required error={errors.title?.message}>
+      <Field
+        label={t('form.description')}
+        htmlFor={`${idPrefix}-title`}
+        required
+        error={errors.title?.message}
+      >
         <Input
           id={`${idPrefix}-title`}
-          placeholder="Ex.: Combustível e pedágios (ida e volta)"
+          placeholder={t('budget.costExample')}
           maxLength={200}
           disabled={isSubmitting}
           {...register('title')}
@@ -396,13 +408,13 @@ function TripExpenseForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field
-          label="Categoria"
+          label={t('activity.category')}
           htmlFor={`${idPrefix}-category`}
           required
           error={errors.category?.message}
         >
           <Select id={`${idPrefix}-category`} disabled={isSubmitting} {...register('category')}>
-            {ACTIVITY_CATEGORIES.map((cat) => (
+            {getActivityCategories(locale).map((cat) => (
               <option key={cat.value} value={cat.value}>
                 {cat.label}
               </option>
@@ -411,7 +423,7 @@ function TripExpenseForm({
         </Field>
 
         <Field
-          label={`Valor estimado (${currency})`}
+          label={t('budget.estimatedAmount', { currency })}
           htmlFor={`${idPrefix}-costAmount`}
           required
           error={errors.costAmount?.message}
@@ -426,12 +438,16 @@ function TripExpenseForm({
         </Field>
       </div>
 
-      <Field label="Notas" htmlFor={`${idPrefix}-notes`} error={errors.notes?.message}>
+      <Field
+        label={t('activity.notes')}
+        htmlFor={`${idPrefix}-notes`}
+        error={errors.notes?.message}
+      >
         <Textarea
           id={`${idPrefix}-notes`}
           rows={2}
           maxLength={2000}
-          placeholder="Detalhes opcionais do cálculo ou da estimativa"
+          placeholder={t('budget.costNotesHint')}
           disabled={isSubmitting}
           {...register('notes')}
         />
@@ -439,10 +455,10 @@ function TripExpenseForm({
 
       <FormActions divided={false} className="gap-2 pt-1">
         <Button variant="secondary" size="sm" disabled={isSubmitting} onClick={onCancel}>
-          Cancelar
+          {t('action.cancel')}
         </Button>
         <Button type="submit" variant="primary" size="sm" isLoading={isSubmitting}>
-          {isEditing ? 'Salvar alterações' : 'Adicionar custo'}
+          {isEditing ? t('action.save') : t('budget.addCost')}
         </Button>
       </FormActions>
     </form>

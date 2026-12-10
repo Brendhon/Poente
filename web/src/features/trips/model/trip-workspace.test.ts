@@ -1,3 +1,4 @@
+import { i18next } from '@/shared/i18n';
 import { describe, expect, it } from 'vitest';
 import type {
   ActivityDto,
@@ -12,6 +13,8 @@ import {
   rosterSummary,
   selectedActivityContext,
 } from './trip-workspace';
+
+const t = i18next.getFixedT('pt-BR', 'trips');
 
 const activity = (id: string, title = id, costAmount: string | null = null) =>
   ({ id, title, costAmount }) as ActivityDto;
@@ -72,6 +75,7 @@ describe('selectedActivityContext', () => {
         day(3, { timedItems: [scheduled(show, ['gone'])] }),
       ]),
       'show',
+      t,
     );
     expect(result.activity).toBe(show);
     expect(result.conflictWarning).toBe(
@@ -80,7 +84,7 @@ describe('selectedActivityContext', () => {
   });
 
   it('finds nothing without a selection', () => {
-    expect(selectedActivityContext(itinerary([]), null)).toEqual({
+    expect(selectedActivityContext(itinerary([]), null, t)).toEqual({
       activity: undefined,
       conflictWarning: null,
     });

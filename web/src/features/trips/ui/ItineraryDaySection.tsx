@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Clock, Plus, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useActiveLocale } from '@/shared/i18n';
@@ -36,6 +37,7 @@ export function ItineraryDaySection({
   onMoved,
   onSelectActivity,
 }: ItineraryDaySectionProps) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   const { fullLabel } = formatItineraryDayHeading(day.date, locale);
   const isEmptyDay =
@@ -57,7 +59,7 @@ export function ItineraryDaySection({
                   tabIndex={-1}
                   className="scroll-mt-[calc(var(--itinerary-sticky-top,4rem)+var(--itinerary-day-offset,7rem))] font-display text-lg font-semibold text-text-primary md:text-xl"
                 >
-                  Dia {day.dayNumber}
+                  {t('itinerary.day', { day: day.dayNumber })}
                 </h2>
                 <span className="text-sm capitalize text-text-secondary">{fullLabel}</span>
               </div>
@@ -66,14 +68,18 @@ export function ItineraryDaySection({
                 {day.dailyDurationMinutes > 0 ? (
                   <Badge variant="neutral" size="sm">
                     <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{formatDurationMinutes(day.dailyDurationMinutes)} planejadas</span>
+                    <span>
+                      {t('itinerary.plannedDuration', {
+                        duration: formatDurationMinutes(day.dailyDurationMinutes, locale),
+                      })}
+                    </span>
                   </Badge>
                 ) : null}
 
                 {day.hasTimeConflicts ? (
                   <Badge variant="warning" size="sm">
                     <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Conflito de horário</span>
+                    <span>{t('itinerary.timeConflict')}</span>
                   </Badge>
                 ) : null}
               </div>
@@ -101,7 +107,7 @@ export function ItineraryDaySection({
                 })}
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Pedir ao Atlas</span>
+                <span>{t('action.askAtlas')}</span>
               </Link>
               <Link
                 to={ROUTES.activityNew(tripId, { date: day.date })}
@@ -113,7 +119,7 @@ export function ItineraryDaySection({
                 })}
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Adicionar neste dia</span>
+                <span>{t('itinerary.addOnDay')}</span>
               </Link>
             </div>
           </div>
@@ -124,11 +130,7 @@ export function ItineraryDaySection({
             )}
           >
             <p role="status" className="text-sm text-text-secondary">
-              {movedActivities?.length === 1
-                ? 'Atividade movida.'
-                : movedActivities?.length
-                  ? `${movedActivities.length} atividades movidas.`
-                  : ''}
+              {movedActivities?.length ? t('move.moved', { count: movedActivities.length }) : ''}
             </p>
             {movedActivities?.length ? (
               <ShareActivityMoveDialog tripId={tripId} moves={movedActivities} />
@@ -139,16 +141,14 @@ export function ItineraryDaySection({
         <CardContent className="space-y-5 p-4 pt-4 sm:p-5 sm:pt-5">
           {isEmptyDay ? (
             <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border-strong bg-bg-elevated/40 px-4 py-4 sm:flex-row sm:items-center">
-              <p className="text-sm text-text-secondary">
-                Nenhuma atividade registrada para este dia ainda.
-              </p>
+              <p className="text-sm text-text-secondary">{t('itinerary.noActivities')}</p>
             </div>
           ) : null}
 
           {day.banners.length > 0 ? (
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                Hospedagem e estadias multi-dia
+                {t('itinerary.accommodation')}
               </p>
               <div className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2">
                 {day.banners.map((banner) => (
@@ -161,13 +161,13 @@ export function ItineraryDaySection({
                     meta={formatTripDateRange(banner.startDate, banner.endDate, locale)}
                     badges={
                       <Badge variant="accent" size="sm">
-                        {getBannerDayRoleLabel(banner, day.date)}
+                        {getBannerDayRoleLabel(banner, day.date, locale)}
                       </Badge>
                     }
                     subtitle={
                       banner.startTime || banner.endTime ? (
                         <p className="text-xs text-text-secondary">
-                          {formatActivityTimeRange(banner.startTime, banner.endTime)}
+                          {formatActivityTimeRange(banner.startTime, banner.endTime, locale)}
                         </p>
                       ) : null
                     }
@@ -180,7 +180,7 @@ export function ItineraryDaySection({
           {day.untimedItems.length > 0 ? (
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                Sem horário definido
+                {t('itinerary.untimed')}
               </p>
               <div className="space-y-2">
                 {day.untimedItems.map((item) => (
@@ -190,7 +190,7 @@ export function ItineraryDaySection({
                     activity={item}
                     currency={currency}
                     onSelect={onSelectActivity}
-                    meta="Dia todo / livre"
+                    meta={t('itinerary.allDay')}
                     showNotes
                   />
                 ))}
@@ -201,7 +201,7 @@ export function ItineraryDaySection({
           {day.timedItems.length > 0 ? (
             <div className="space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                Cronograma do dia
+                {t('itinerary.schedule')}
               </p>
               <ol className="space-y-2.5">
                 {day.timedItems.map((scheduled) => {
@@ -223,11 +223,11 @@ export function ItineraryDaySection({
                       leading={
                         <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 @lg:w-32 @lg:flex-col @lg:items-start">
                           <span className="text-sm font-semibold tabular-nums text-text-primary">
-                            {formatActivityTimeRange(activity.startTime, activity.endTime)}
+                            {formatActivityTimeRange(activity.startTime, activity.endTime, locale)}
                           </span>
                           {scheduled.durationMinutes > 0 ? (
                             <span className="text-xs text-text-secondary">
-                              {formatDurationMinutes(scheduled.durationMinutes)}
+                              {formatDurationMinutes(scheduled.durationMinutes, locale)}
                             </span>
                           ) : null}
                         </div>
@@ -236,14 +236,14 @@ export function ItineraryDaySection({
                         scheduled.hasTimeConflict ? (
                           <Badge variant="warning" size="sm">
                             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>Conflito de horário</span>
+                            <span>{t('itinerary.timeConflict')}</span>
                           </Badge>
                         ) : null
                       }
                       footer={
                         scheduled.hasTimeConflict && conflictTitles.length > 0 ? (
                           <p className="wrap-anywhere text-xs font-medium text-warning">
-                            Sobrepõe com: {conflictTitles.join(', ')}
+                            {t('itinerary.overlaps', { titles: conflictTitles.join(', ') })}
                           </p>
                         ) : null
                       }

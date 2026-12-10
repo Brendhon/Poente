@@ -418,7 +418,7 @@ describe('TripWorkspacePage', () => {
       expect(dialog).toBeInTheDocument();
       expect(within(dialog).getByText('Museu Nacional do Prado')).toBeInTheDocument();
       expect(within(dialog).getByText('C. de Ruiz de Alarcón, 23, Madri')).toBeInTheDocument();
-      expect(within(dialog).getByText('4.8 (112.400)')).toBeInTheDocument();
+      expect(within(dialog).getByText('4,8 (112.400)')).toBeInTheDocument();
       expect(
         within(dialog).getByRole('img', { name: 'Foto 1 de 1 de Museu Nacional do Prado' }),
       ).toHaveAttribute('src', 'https://lh3.googleusercontent.com/p/prado');

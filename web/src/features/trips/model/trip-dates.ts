@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format } from 'date-fns';
 import { getDateFnsLocale } from '@/shared/i18n/formatting';
-import { getActiveLocale } from '@/shared/i18n/i18n';
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -42,8 +42,8 @@ export function getTripDurationDays(startDate: string, endDate: string): number 
   return Math.max(1, differenceInCalendarDays(end, start) + 1);
 }
 
-export function formatTripDuration(days: number): string {
-  return days === 1 ? '1 dia' : `${days} dias`;
+export function formatTripDuration(days: number, locale: AppLocale = getActiveLocale()): string {
+  return i18next.getFixedT(locale, 'trips')('trip.duration', { count: days });
 }
 
 export function formatTripDateRange(

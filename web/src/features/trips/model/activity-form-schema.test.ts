@@ -1,3 +1,4 @@
+import { i18next } from '@/shared/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   createActivityFormSchema,
@@ -5,13 +6,15 @@ import {
   toActivityMutationPayload,
 } from './activity-form-schema';
 
+const t = i18next.getFixedT('pt-BR', 'trips');
+
 const TRIP_BOUNDS = {
   startDate: '2027-03-10',
   endDate: '2027-03-15',
 };
 
 describe('activity-form-schema', () => {
-  const schema = createActivityFormSchema(TRIP_BOUNDS);
+  const schema = createActivityFormSchema(t, TRIP_BOUNDS);
 
   it('normalizes localized costs and distinguishes a clear from an omitted change', () => {
     const draft = {
@@ -32,12 +35,14 @@ describe('activity-form-schema', () => {
       amount: null,
       currency: 'BRL',
     });
-    const jpy = createActivityFormSchema(TRIP_BOUNDS, 'JPY', 0);
+    const jpy = createActivityFormSchema(t, TRIP_BOUNDS, 'JPY', 0);
     expect(jpy.safeParse(draft).success).toBe(false);
     expect(jpy.safeParse({ ...draft, costAmount: '0' }).success).toBe(true);
     expect(
-      createActivityFormSchema(TRIP_BOUNDS, 'IQD', 3).safeParse({ ...draft, costAmount: '1,235' })
-        .success,
+      createActivityFormSchema(t, TRIP_BOUNDS, 'IQD', 3).safeParse({
+        ...draft,
+        costAmount: '1,235',
+      }).success,
     ).toBe(true);
   });
 

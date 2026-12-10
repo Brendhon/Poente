@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   useEffect,
@@ -39,7 +40,7 @@ import {
   toManualTravelerCountValue,
   toTripFormPayload,
   toTripFormValues,
-  tripFormSchema,
+  createTripFormSchema,
   TRIP_TRAVELER_COUNT_MAX,
   type TripFormValues,
 } from '../model/trip-form-schema';
@@ -71,10 +72,10 @@ export interface TripFormProps {
 }
 
 export const TRIP_FORM_SECTIONS = [
-  { value: 'basics', label: 'Dados da viagem' },
-  { value: 'travelers', label: 'Viajantes' },
-  { value: 'details', label: 'Sobre a viagem' },
-  { value: 'profile', label: 'Perfil da viagem' },
+  { value: 'basics', labelKey: 'form.basics' },
+  { value: 'travelers', labelKey: 'traveler.title' },
+  { value: 'details', labelKey: 'itinerary.about' },
+  { value: 'profile', labelKey: 'form.profile' },
 ] as const;
 
 export type TripFormSection = (typeof TRIP_FORM_SECTIONS)[number]['value'];
@@ -121,6 +122,7 @@ export function TripForm({
   onSectionChange,
   onFormEdit,
 }: TripFormProps) {
+  const { t } = useTranslation('trips');
   const idPrefix = useId();
   const { search } = useLocation();
   const [destinationDraft, setDestinationDraft] = useState('');
@@ -136,6 +138,7 @@ export function TripForm({
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const endDateIsAutomatic = useRef(!initialTrip || initialTrip.startDate === initialTrip.endDate);
 
+  const schema = useMemo(() => createTripFormSchema(t), [t]);
   const {
     register,
     control,
@@ -151,7 +154,7 @@ export function TripForm({
     watch,
     formState,
   } = useForm<TripFormValues>({
-    resolver: zodResolver(tripFormSchema),
+    resolver: zodResolver(schema, { error: () => t('validation.invalidField') }),
     defaultValues: toTripFormValues(initialTrip),
     shouldFocusError: false,
   });
@@ -261,7 +264,7 @@ export function TripForm({
           namedCount + Number(values.travelerCount) > TRIP_TRAVELER_COUNT_MAX
         ) {
           setError('travelerCount', {
-            message: `O grupo pode ter até ${TRIP_TRAVELER_COUNT_MAX} viajantes ao todo.`,
+            message: t('traveler.max', { max: TRIP_TRAVELER_COUNT_MAX }),
           });
           reveal('travelers');
           setInvalidAttempt((attempt) => attempt + 1);
@@ -322,7 +325,7 @@ export function TripForm({
     basics: (
       <>
         <Field
-          label="Nome da viagem"
+          label={t('form.name')}
           htmlFor={`${idPrefix}-name`}
           required
           error={errors.name?.message}
@@ -331,13 +334,13 @@ export function TripForm({
             type="text"
             autoFocus={mode === 'create'}
             disabled={isSubmitting}
-            placeholder="Ex.: Férias em Portugal"
+            placeholder={t('form.nameExample')}
             {...register('name')}
           />
         </Field>
 
         <Field
-          label="País principal"
+          label={t('form.country')}
           htmlFor={`${idPrefix}-countryCode`}
           required
           error={errors.countryCode?.message}
@@ -373,7 +376,7 @@ export function TripForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
-            label="Data de início"
+            label={t('activity.startDate')}
             htmlFor={`${idPrefix}-startDate`}
             required
             error={errors.startDate?.message}
@@ -393,7 +396,7 @@ export function TripForm({
           </Field>
 
           <Field
-            label="Data de término"
+            label={t('activity.endDate')}
             htmlFor={`${idPrefix}-endDate`}
             required
             error={errors.endDate?.message}
@@ -425,22 +428,16 @@ export function TripForm({
                 }}
                 className="size-4 shrink-0 rounded accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
               />
-              Deslocar as atividades do roteiro junto com a nova data de início
+              {t('form.shiftActivities')}
             </label>
-            <p className="pl-7 text-xs text-text-secondary">
-              Todas as atividades mantêm a ordem dos dias e os horários.
-            </p>
+            <p className="pl-7 text-xs text-text-secondary">{t('form.shiftActivitiesHint')}</p>
           </div>
         ) : null}
 
         <Field
-          label="Moeda do orçamento"
+          label={t('form.budgetCurrency')}
           htmlFor={`${idPrefix}-defaultCurrency`}
-          hint={
-            mode === 'edit'
-              ? 'A moeda pode mudar enquanto não houver custos registrados nas atividades nem nos custos gerais.'
-              : undefined
-          }
+          hint={mode === 'edit' ? t('form.currencyHint') : undefined}
           error={errors.defaultCurrency?.message}
         >
           <Input
@@ -463,9 +460,9 @@ export function TripForm({
     travelers: (
       <>
         <Field
-          label="Viajantes sem nome (opcional)"
+          label={t('form.unnamedTravelersOptional')}
           htmlFor={`${idPrefix}-travelerCount`}
-          hint="Conte só as pessoas que ainda não têm nome na lista."
+          hint={t('form.unnamedTravelersHint')}
           error={errors.travelerCount?.message}
           className="max-w-xs"
         >
@@ -473,7 +470,7 @@ export function TripForm({
             type="text"
             inputMode="numeric"
             className="scroll-mt-24"
-            placeholder="Ex.: 2"
+            placeholder={t('form.countExample')}
             disabled={isSubmitting}
             {...register('travelerCount', { onBlur: () => void trigger('travelerCount') })}
           />
@@ -499,7 +496,7 @@ export function TripForm({
               to={{ pathname: ROUTES.tripTravelers(initialTrip.id), search }}
               className={buttonVariants({ variant: 'secondary' })}
             >
-              Gerenciar lista de viajantes
+              {t('form.manageTravelers')}
             </Link>
           )
         )}
@@ -526,15 +523,15 @@ export function TripForm({
         />
 
         <Field
-          label="Descrição (opcional)"
+          label={t('form.descriptionOptional')}
           htmlFor={`${idPrefix}-description`}
-          hint="Se preenchida, informe entre 10 e 1000 caracteres."
+          hint={t('form.descriptionHint')}
           error={errors.description?.message}
         >
           <Textarea
             rows={3}
             disabled={isSubmitting}
-            placeholder="Ex.: Roteiro entre Lisboa e Porto com foco em gastronomia e caminhadas."
+            placeholder={t('form.descriptionExample')}
             {...register('description')}
           />
         </Field>
@@ -552,11 +549,9 @@ export function TripForm({
   };
   const sectionDescriptions: Record<TripFormSection, string | undefined> = {
     basics: undefined,
-    travelers: total
-      ? `${total} ${total === 1 ? 'viajante no grupo' : 'viajantes no grupo'}`
-      : 'Informe a quantidade ou adicione pessoas.',
-    details: 'Destinos e descrição.',
-    profile: 'Composição do grupo, orçamento, ritmo, interesses e restrições.',
+    travelers: total ? t('traveler.groupCount', { count: total }) : t('form.addTravelersHint'),
+    details: t('form.aboutSummary'),
+    profile: t('form.profileSummary'),
   };
 
   return (
@@ -587,11 +582,11 @@ export function TripForm({
         />
 
         {section ? (
-          TRIP_FORM_SECTIONS.map(({ value, label }) => (
+          TRIP_FORM_SECTIONS.map(({ value, labelKey }) => (
             <Card key={value} hidden={value !== section}>
               <CardHeader>
                 <CardTitle as="h2" className="font-display text-lg font-semibold">
-                  {label}
+                  {t(labelKey)}
                 </CardTitle>
                 {sectionDescriptions[value] ? (
                   <CardDescription>{sectionDescriptions[value]}</CardDescription>
@@ -605,7 +600,7 @@ export function TripForm({
             <div className="min-w-0 space-y-5">{sectionFields.basics}</div>
             <div className="min-w-0 space-y-5">
               <FormDisclosure
-                label="Viajantes"
+                label={t('traveler.title')}
                 description={sectionDescriptions.travelers}
                 open={travelersOpen}
                 onToggle={() => setTravelersOpen(!travelersOpen)}
@@ -615,7 +610,7 @@ export function TripForm({
                 {sectionFields.travelers}
               </FormDisclosure>
               <FormDisclosure
-                label="Sobre a viagem"
+                label={t('itinerary.about')}
                 description={sectionDescriptions.details}
                 open={detailsOpen}
                 onToggle={() => setDetailsOpen(!detailsOpen)}
@@ -624,7 +619,7 @@ export function TripForm({
                 {sectionFields.details}
               </FormDisclosure>
               <FormDisclosure
-                label="Perfil da viagem"
+                label={t('form.profile')}
                 description={sectionDescriptions.profile}
                 open={profileOpen}
                 onToggle={() => setProfileOpen(!profileOpen)}
@@ -638,10 +633,10 @@ export function TripForm({
         )}
         <FormActions>
           <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-            Cancelar
+            {t('action.cancel')}
           </Button>
           <Button type="submit" variant="primary" isLoading={isSubmitting}>
-            {mode === 'create' ? 'Criar viagem' : 'Salvar alterações'}
+            {mode === 'create' ? t('form.create') : t('action.save')}
           </Button>
         </FormActions>
       </form>

@@ -74,8 +74,9 @@ export function ItineraryActivityCard({
   footer,
   hasConflict = false,
 }: ItineraryActivityCardProps) {
-  const category = getCategoryMeta(activity.type);
-  const subTypeLabel = getSubTypeLabel(activity.type, activity.subType);
+  const locale = useActiveLocale();
+  const category = getCategoryMeta(activity.type, locale);
+  const subTypeLabel = getSubTypeLabel(activity.type, activity.subType, locale);
 
   return (
     <Wrapper className="relative min-w-0">

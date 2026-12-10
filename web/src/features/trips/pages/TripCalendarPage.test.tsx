@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
 import * as runtimeConfig from '@/shared/environment/runtime-config';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import type { TripDto } from '../api/trips-api';
 import { EMPTY_TRIP_PROFILE } from '../model/trip-profile-options';
@@ -84,6 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  applyLocale(DEFAULT_LOCALE);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   apiClient.defaults.adapter = originalAdapter;
@@ -324,5 +326,21 @@ describe('TripCalendarPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'O menu de compartilhamento não abriu. Use Copiar link.',
     );
+
+    act(() => applyLocale('en'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The share menu couldn't open. Use Copy link.",
+    );
+    expect(screen.getByRole('link', { name: 'Subscribe in your calendar app' })).toHaveAttribute(
+      'href',
+      'webcal://api.poente.example.com/calendar/abc.ics',
+    );
+    expect(screen.getByText('From URL')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Share link' }));
+    expect(shareMock).toHaveBeenLastCalledWith({
+      title: 'Calendar · Expedição Peru · Poente',
+      text: 'Subscribe to the calendar for "Expedição Peru" on Poente:',
+      url: 'https://api.poente.example.com/calendar/abc.ics',
+    });
   });
 });

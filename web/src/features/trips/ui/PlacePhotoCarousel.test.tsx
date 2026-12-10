@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import type { AppLocale } from '@/shared/i18n/locales';
 import { PlacePhotoCarousel } from './PlacePhotoCarousel';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -20,11 +21,11 @@ function servePhotos(body: unknown) {
   });
 }
 
-function renderCarousel() {
+function renderCarousel(locale?: AppLocale) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PlacePhotoCarousel placeId="place-prado" placeName="Museo del Prado" />
+      <PlacePhotoCarousel placeId="place-prado" placeName="Museo del Prado" locale={locale} />
     </QueryClientProvider>,
   );
 }
@@ -54,6 +55,21 @@ describe('PlacePhotoCarousel', () => {
       await screen.findByRole('img', { name: 'Foto 1 de 1 de Museo del Prado' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(BUDGET_NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('uses the explicit locale for accessible labels and keeps the place name', async () => {
+    servePhotos({
+      photos: [{ uri: 'https://img.test/a', widthPx: 800, heightPx: 600, authors: [] }],
+    });
+    renderCarousel('en');
+
+    expect(
+      await screen.findByRole('img', { name: 'Photo 1 of 1 of Museo del Prado' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Photos of Museo del Prado' })).toHaveAttribute(
+      'lang',
+      'en',
+    );
   });
 
   it('renders nothing for a place without photos', async () => {

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/ui';
 import type { TripFilter } from '../api/trips-api';
 import { TRIP_FILTER_OPTIONS } from '../model/trip-filters';
@@ -8,10 +9,11 @@ export interface TripFilterTabsProps {
 }
 
 export function TripFilterTabs({ activeFilter, onChange }: TripFilterTabsProps) {
+  const { t } = useTranslation('trips');
   return (
     <div
       role="group"
-      aria-label="Filtrar viagens por status"
+      aria-label={t('trip.filterByStatus')}
       className="flex flex-wrap items-center gap-2"
     >
       {TRIP_FILTER_OPTIONS.map((option) => {
@@ -31,7 +33,7 @@ export function TripFilterTabs({ activeFilter, onChange }: TripFilterTabsProps) 
                 : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary',
             )}
           >
-            {option.label}
+            {t(`tripFilter.${option.value}`)}
           </button>
         );
       })}

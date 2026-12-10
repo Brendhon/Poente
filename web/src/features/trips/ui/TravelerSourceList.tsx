@@ -1,3 +1,7 @@
+import { format } from 'date-fns';
+import { useTranslation } from 'react-i18next';
+import { getDateFnsLocale, useActiveLocale } from '@/shared/i18n';
+import { parseIsoDate } from '../model/trip-dates';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button, Field, Input, Skeleton, StateFeedback } from '@/shared/ui';
@@ -13,6 +17,12 @@ export function TravelerSourceList({
   visible: boolean;
   onChoose: (trip: TravelerSource) => void;
 }) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
+  function formatDate(iso: string) {
+    const date = parseIsoDate(iso);
+    return date ? format(date, 'P', { locale: getDateFnsLocale(locale) }) : iso;
+  }
   const searchId = useId();
   const [sourcePage, setSourcePage] = useState(0);
   const [queryText, setQueryText] = useState('');
@@ -35,7 +45,7 @@ export function TravelerSourceList({
           setQuery(queryText.trim());
         }}
       >
-        <Field htmlFor={searchId} label="Buscar viagem" className="min-w-0 flex-1">
+        <Field htmlFor={searchId} label={t('traveler.searchTrip')} className="min-w-0 flex-1">
           <Input
             maxLength={100}
             value={queryText}
@@ -43,7 +53,7 @@ export function TravelerSourceList({
           />
         </Field>
         <Button type="submit" variant="secondary">
-          Buscar
+          {t('action.search')}
         </Button>
       </form>
       {sources.isLoading ? (
@@ -51,7 +61,7 @@ export function TravelerSourceList({
       ) : sources.isError ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar as viagens"
+          title={t('traveler.sourceLoadError')}
           onAction={() => void sources.refetch()}
         />
       ) : (
@@ -71,8 +81,10 @@ export function TravelerSourceList({
                     <span className="min-w-0 wrap-anywhere">
                       <span className="block">{trip.name}</span>
                       <span className="block text-xs text-text-secondary">
-                        {trip.startDate.split('-').reverse().join('/')} a{' '}
-                        {trip.endDate.split('-').reverse().join('/')}
+                        {t('traveler.sourceDates', {
+                          start: formatDate(trip.startDate),
+                          end: formatDate(trip.endDate),
+                        })}
                       </span>
                     </span>
                   </Button>
@@ -82,14 +94,8 @@ export function TravelerSourceList({
             {!eligible.length && (
               <StateFeedback
                 variant={query ? 'no-matches' : 'empty'}
-                title={
-                  query ? 'Nenhuma viagem encontrada' : 'Nenhuma viagem anterior com viajantes'
-                }
-                description={
-                  query
-                    ? 'Busque pelo nome de outra viagem.'
-                    : 'Quando houver uma viagem encerrada com pessoas cadastradas, ela aparecerá aqui.'
-                }
+                title={query ? t('traveler.noTrip') : t('traveler.noPastTrips')}
+                description={query ? t('traveler.tryAnotherName') : t('traveler.pastTripsHint')}
                 onAction={
                   query
                     ? () => {
@@ -109,7 +115,7 @@ export function TravelerSourceList({
                   disabled={sourcePage === 0}
                   onClick={() => setSourcePage(sourcePage - 1)}
                 >
-                  Anterior
+                  {t('action.previous')}
                 </Button>
                 <Button
                   type="button"
@@ -117,7 +123,7 @@ export function TravelerSourceList({
                   disabled={(sourcePage + 1) * sources.data.size >= sources.data.total}
                   onClick={() => setSourcePage(sourcePage + 1)}
                 >
-                  Próxima
+                  {t('action.next')}
                 </Button>
               </div>
             )}

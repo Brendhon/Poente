@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useRef } from 'react';
 import { travelerPreferencesText } from '@/features/profile';
 import { Button } from '@/shared/ui';
@@ -8,13 +9,14 @@ interface Props extends TravelerRosterProps<void> {
 }
 
 export function DraftTravelerRoster({ onRemove, ...roster }: Props) {
+  const { t } = useTranslation('trips');
   const addButton = useRef<HTMLButtonElement>(null);
 
   return (
     <TravelerRoster
       {...roster}
       addButton={addButton}
-      addLabel="Adicionar pessoa"
+      addLabel={t('traveler.addPerson')}
       addVariant="secondary"
       summaryClassName="text-sm leading-relaxed text-text-secondary"
       preferencesText={travelerPreferencesText}
@@ -23,13 +25,13 @@ export function DraftTravelerRoster({ onRemove, ...roster }: Props) {
           type="button"
           variant="ghost"
           disabled={roster.disabled}
-          aria-label={`Remover ${traveler.name}`}
+          aria-label={t('traveler.removePerson', { name: traveler.name })}
           onClick={() => {
             onRemove(traveler.id);
             requestAnimationFrame(() => addButton.current?.focus());
           }}
         >
-          Remover
+          {t('action.remove')}
         </Button>
       )}
       renderUnnamed={(unnamed, identifyTraveler) =>
@@ -41,7 +43,7 @@ export function DraftTravelerRoster({ onRemove, ...roster }: Props) {
               disabled={roster.disabled}
               onClick={identifyTraveler}
             >
-              Identificar quem já está no grupo
+              {t('traveler.nameExisting')}
             </Button>
           </div>
         )
