@@ -1,3 +1,6 @@
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { TFunction } from 'i18next';
+import type { AppLocale } from '@/shared/i18n/locales';
 import { z } from 'zod';
 import {
   ACTIVITY_STATUSES,
@@ -30,12 +33,13 @@ export function createCostPattern(fractionDigits = 2): RegExp {
 }
 
 export function getCostFormatErrorMessage(
+  t: TFunction<'trips'>,
   currency = DEFAULT_TRIP_CURRENCY,
   fractionDigits = 2,
 ): string {
   return fractionDigits === 0
-    ? `Informe um valor inteiro de até 12 dígitos em ${currency}.`
-    : `Informe um valor de até 12 dígitos inteiros e ${fractionDigits} casas decimais.`;
+    ? t('validation.wholeAmount', { currency })
+    : t('validation.decimalAmount', { count: fractionDigits });
 }
 
 export interface ActivityFormValues {
@@ -66,58 +70,63 @@ function normalizeTimeValue(raw: string | null | undefined): string {
 }
 
 export function createActivityFormSchema(
+  t: TFunction<'trips'>,
   tripBounds: TripDateBounds,
   currency = DEFAULT_TRIP_CURRENCY,
   fractionDigits = 2,
+  locale?: AppLocale,
 ) {
   const costPattern = createCostPattern(fractionDigits);
-  const rangeLabel = formatTripDateRange(tripBounds.startDate, tripBounds.endDate);
+
+  const tripRange = () => formatTripDateRange(tripBounds.startDate, tripBounds.endDate, locale);
 
   return z
     .object({
-      type: z.enum(ACTIVITY_TYPE_VALUES),
-      status: z.enum(ACTIVITY_STATUSES),
+      type: z.enum(ACTIVITY_TYPE_VALUES, { error: () => t('validation.invalidCategory') }),
+      status: z.enum(ACTIVITY_STATUSES, { error: () => t('validation.invalidStatus') }),
       subType: z.string().trim(),
       title: z
         .string()
         .trim()
-        .min(1, 'Informe um título para a atividade.')
-        .max(ACTIVITY_TITLE_MAX, `O título deve ter no máximo ${ACTIVITY_TITLE_MAX} caracteres.`),
+        .min(1, { error: () => t('validation.activityTitleRequired') })
+        .max(ACTIVITY_TITLE_MAX, {
+          error: () => t('validation.titleMax', { max: ACTIVITY_TITLE_MAX }),
+        }),
       place: z.custom<ActivityPlaceDto | null>().nullable(),
       startDate: z
         .string()
         .trim()
-        .min(1, 'Informe a data de início.')
+        .min(1, { error: () => t('validation.startDateRequired') })
         .refine((value) => parseIsoDate(value) !== null, {
-          message: 'Informe uma data de início válida.',
+          error: () => t('validation.startDateInvalid'),
         }),
       endDate: z
         .string()
         .trim()
-        .min(1, 'Informe a data de término.')
+        .min(1, { error: () => t('validation.endDateRequired') })
         .refine((value) => parseIsoDate(value) !== null, {
-          message: 'Informe uma data de término válida.',
+          error: () => t('validation.endDateInvalid'),
         }),
       startTime: z
         .string()
         .trim()
         .refine((value) => value === '' || TIME_PATTERN.test(value), {
-          message: 'Informe um horário de início válido (HH:mm).',
+          error: () => t('validation.startTimeInvalid'),
         }),
       endTime: z
         .string()
         .trim()
         .refine((value) => value === '' || TIME_PATTERN.test(value), {
-          message: 'Informe um horário de término válido (HH:mm).',
+          error: () => t('validation.endTimeInvalid'),
         }),
       costAmount: z
         .string()
         .trim()
         .refine((value) => value === '' || costPattern.test(value), {
-          message: getCostFormatErrorMessage(currency, fractionDigits),
+          error: () => getCostFormatErrorMessage(t, currency, fractionDigits),
         }),
       notes: z.string().refine((value) => value.trim().length <= ACTIVITY_NOTES_MAX, {
-        message: `As notas devem ter no máximo ${ACTIVITY_NOTES_MAX} caracteres.`,
+        error: () => t('validation.notesMax', { max: ACTIVITY_NOTES_MAX }),
       }),
     })
     .superRefine((values, ctx) => {
@@ -125,7 +134,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['subType'],
-          message: 'Selecione um subtipo compatível com a categoria escolhida.',
+          message: t('validation.subtypeInvalid'),
         });
       }
 
@@ -138,7 +147,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['startDate'],
-          message: `A data de início deve estar dentro do período da viagem (${rangeLabel}).`,
+          message: t('validation.startDateWithinTrip', { range: tripRange() }),
         });
       }
 
@@ -146,7 +155,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['endDate'],
-          message: `A data de término deve estar dentro do período da viagem (${rangeLabel}).`,
+          message: t('validation.endDateWithinTrip', { range: tripRange() }),
         });
       }
 
@@ -154,7 +163,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['endDate'],
-          message: 'A data de término deve ser igual ou posterior à data de início.',
+          message: t('validation.dateOrder'),
         });
       }
 
@@ -165,7 +174,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['startTime'],
-          message: 'Informe o horário de início quando definir um horário de término.',
+          message: t('validation.startTimeRequired'),
         });
       }
 
@@ -178,7 +187,7 @@ export function createActivityFormSchema(
         ctx.addIssue({
           code: 'custom',
           path: ['endTime'],
-          message: 'No mesmo dia, o horário de término deve ser posterior ao horário de início.',
+          message: t('validation.timeOrder'),
         });
       }
     });
@@ -189,6 +198,7 @@ export interface ToActivityFormValuesOptions {
   tripStartDate: string;
   tripEndDate: string;
   prefillDate?: string | null;
+  locale?: AppLocale;
 }
 
 export function toActivityFormValues({
@@ -196,8 +206,10 @@ export function toActivityFormValues({
   tripStartDate,
   tripEndDate,
   prefillDate,
+  locale = getActiveLocale(),
 }: ToActivityFormValuesOptions): ActivityFormValues {
   if (activity) {
+    const costAmount = activity.costAmount ?? '';
     return {
       type: activity.type,
       status: activity.status ?? 'idea',
@@ -209,7 +221,7 @@ export function toActivityFormValues({
       startTime: normalizeTimeValue(activity.startTime),
       endTime: normalizeTimeValue(activity.endTime),
       notes: activity.notes ?? '',
-      costAmount: activity.costAmount?.replace('.', ',') ?? '',
+      costAmount: locale === 'en' ? costAmount : costAmount.replace('.', ','),
     };
   }
 

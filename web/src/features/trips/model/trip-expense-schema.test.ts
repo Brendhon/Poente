@@ -1,3 +1,4 @@
+import { i18next } from '@/shared/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   createTripExpenseSchema,
@@ -5,9 +6,11 @@ import {
   toTripExpensePayload,
 } from './trip-expense-schema';
 
+const t = i18next.getFixedT('pt-BR', 'trips');
+
 describe('trip-expense-schema', () => {
   it('validates title, category, cost amount and notes for decimal currencies', () => {
-    const schema = createTripExpenseSchema('BRL', 2);
+    const schema = createTripExpenseSchema(t, 'BRL', 2);
 
     expect(
       schema.safeParse({
@@ -47,7 +50,7 @@ describe('trip-expense-schema', () => {
   });
 
   it('rejects decimals for zero-fraction currencies like JPY', () => {
-    const schema = createTripExpenseSchema('JPY', 0);
+    const schema = createTripExpenseSchema(t, 'JPY', 0);
 
     expect(
       schema.safeParse({
@@ -66,6 +69,17 @@ describe('trip-expense-schema', () => {
         notes: '',
       }).success,
     ).toBe(false);
+  });
+
+  it('localizes amount validation while retaining the trip currency', () => {
+    const schema = createTripExpenseSchema(i18next.getFixedT('en', 'trips'), 'JPY', 0);
+    const result = schema.safeParse({
+      title: 'Passe de trem',
+      category: 'transportation',
+      costAmount: '50.50',
+      notes: '',
+    });
+    expect(result.error?.issues[0].message).toBe('Enter a whole amount of up to 12 digits in JPY.');
   });
 
   it('maps between DTO, form values, and API mutation payload', () => {

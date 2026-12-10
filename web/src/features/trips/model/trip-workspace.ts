@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { ActivityDto, TripItineraryDto } from '../api/activities-api';
 import type { TravelerRosterDto } from '../api/trips-api';
 import { dayActivities } from './day-activities';
@@ -37,6 +38,7 @@ export function itineraryHasCosts(itinerary: TripItineraryDto | undefined): bool
 export function selectedActivityContext(
   itinerary: TripItineraryDto | undefined,
   selectedActivityId: string | null,
+  t: TFunction<'trips'>,
 ): { activity: ActivityDto | undefined; conflictWarning: string | null } {
   if (!selectedActivityId || !itinerary) {
     return { activity: undefined, conflictWarning: null };
@@ -62,10 +64,13 @@ export function selectedActivityContext(
         );
         if (conflictingTitles.length > 0) {
           conflictMessages.push(
-            `Dia ${day.dayNumber}: conflito de horário com ${conflictingTitles.join(', ')}.`,
+            t('itinerary.dayConflictWith', {
+              day: day.dayNumber,
+              titles: conflictingTitles.join(', '),
+            }),
           );
         } else {
-          conflictMessages.push(`Dia ${day.dayNumber}: conflito de horário detectado.`);
+          conflictMessages.push(t('itinerary.dayConflict', { day: day.dayNumber }));
         }
       }
     }

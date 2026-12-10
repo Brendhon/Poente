@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Loader2, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useActiveLocale } from '@/shared/i18n';
@@ -36,6 +37,7 @@ export function ActivityPlaceSearch({
   onDetailsPendingChange,
   disabled,
 }: ActivityPlaceSearchProps) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   const searchInputId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -44,7 +46,7 @@ export function ActivityPlaceSearch({
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<{ cause: unknown } | null>(null);
   const [isSearchExpanded, setIsSearchExpanded] = useState(!selectedPlace);
   const historicalHoursNote = formatHistoricalHoursNote(selectedPlace?.openingHoursAsOf, locale);
 
@@ -100,7 +102,7 @@ export function ActivityPlaceSearch({
         if (!controller.signal.aborted) {
           setPredictions([]);
           setHasSearched(true);
-          setSearchError(getPlacesErrorMessage(error));
+          setSearchError({ cause: error });
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -147,7 +149,7 @@ export function ActivityPlaceSearch({
       setHasSearched(false);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setSearchError(getPlacesErrorMessage(error));
+        setSearchError({ cause: error });
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -177,7 +179,7 @@ export function ActivityPlaceSearch({
             <div className="min-w-0 space-y-1">
               <Badge variant="accent" size="sm">
                 <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>Local selecionado</span>
+                <span>{t('place.selected')}</span>
               </Badge>
               <p className="wrap-break-word text-base font-semibold text-text-primary">
                 {selectedPlace.displayName}
@@ -204,7 +206,7 @@ export function ActivityPlaceSearch({
                 disabled={disabled || isLoadingDetails}
                 onClick={() => setIsSearchExpanded((prev) => !prev)}
               >
-                {isSearchExpanded ? 'Ocultar busca' : 'Trocar local'}
+                {isSearchExpanded ? t('place.hideSearch') : t('place.change')}
               </Button>
               <Button
                 type="button"
@@ -214,7 +216,7 @@ export function ActivityPlaceSearch({
                 leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={handleRemovePlace}
               >
-                Remover
+                {t('action.remove')}
               </Button>
             </div>
           </div>
@@ -225,7 +227,7 @@ export function ActivityPlaceSearch({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label htmlFor={searchInputId} className="block text-sm font-medium text-text-primary">
-              Pesquisar local em {tripCountryName}
+              {t('place.searchIn', { country: tripCountryName })}
             </label>
             <div className="relative">
               <Search
@@ -244,7 +246,7 @@ export function ActivityPlaceSearch({
                   }
                 }}
                 disabled={disabled || isLoadingDetails}
-                placeholder="Ex.: Museu do Prado, Hotel Chiado, Aeroporto..."
+                placeholder={t('place.searchExample')}
                 className="pl-10 pr-10"
               />
               {isSearching || isLoadingDetails ? (
@@ -254,9 +256,7 @@ export function ActivityPlaceSearch({
                 />
               ) : null}
             </div>
-            <p className="text-xs text-text-secondary">
-              Digite pelo menos 2 caracteres para buscar sugestões.
-            </p>
+            <p className="text-xs text-text-secondary">{t('place.searchMin')}</p>
           </div>
 
           {searchError ? (
@@ -264,13 +264,13 @@ export function ActivityPlaceSearch({
               role="alert"
               className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-warning"
             >
-              {searchError}
+              {getPlacesErrorMessage(searchError.cause, t)}
             </div>
           ) : null}
 
           {predictions.length > 0 ? (
             <ul
-              aria-label="Sugestões de locais"
+              aria-label={t('place.suggestions')}
               className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-bg-elevated/60"
             >
               {predictions.map((prediction) => (
@@ -299,7 +299,7 @@ export function ActivityPlaceSearch({
                       ) : null}
                     </div>
                     <span className="shrink-0 text-xs font-medium text-accent-text">
-                      Selecionar
+                      {t('action.select')}
                     </span>
                   </button>
                 </li>
@@ -310,8 +310,7 @@ export function ActivityPlaceSearch({
               role="status"
               className="rounded-xl border border-border-subtle bg-bg-elevated/40 px-4 py-3 text-xs text-text-secondary"
             >
-              Nenhum local encontrado para "{query.trim()}". Tente outro termo ou preencha
-              manualmente.
+              {t('place.noMatches', { query: query.trim() })}
             </div>
           ) : null}
         </div>
@@ -324,7 +323,7 @@ export function ActivityPlaceSearch({
           disabled={disabled || isLoadingDetails}
           onClick={() => onUseQueryAsTitle(query.trim())}
         >
-          Usar busca como título
+          {t('place.useAsTitle')}
         </Button>
       ) : null}
     </div>

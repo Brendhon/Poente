@@ -135,6 +135,8 @@ describe('activity-categories', () => {
     expect(isValidActivitySubType('leisure', 'hotel')).toBe(false);
     expect(isValidActivitySubType('food', '')).toBe(true);
     expect(getSubTypeLabel('leisure', 'museum')).toBe('Museu');
+    expect(getSubTypeLabel('leisure', 'museum', 'en')).toBe('Museum');
+    expect(getCategoryMeta('food', 'en').label).toBe('Food');
     expect(getSubTypeLabel('food', null)).toBeNull();
   });
 

@@ -1,12 +1,14 @@
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardFooter, CardHeader, Skeleton } from '@/shared/ui';
 
 const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5] as const;
 
 export function TripListSkeleton() {
+  const { t } = useTranslation('trips');
   return (
     <div
       role="status"
-      aria-label="Carregando viagens"
+      aria-label={t('trip.loading')}
       className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
     >
       {SKELETON_ITEMS.map((item) => (

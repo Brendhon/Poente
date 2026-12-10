@@ -1,3 +1,5 @@
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { SharedItinerary } from '../api/trip-sharing-api';
 import { formatTripDateRange } from './trip-dates';
 
@@ -13,19 +15,21 @@ export interface WebSharePayload {
 export function buildItineraryShareData(
   url: string,
   itinerary?: ShareableItinerarySummary,
+  locale: AppLocale = getActiveLocale(),
 ): WebSharePayload {
+  const t = i18next.getFixedT(locale, 'trips');
   if (!itinerary) {
     return {
-      title: 'Roteiro compartilhado · Poente',
-      text: 'Veja o roteiro da viagem no Poente:',
+      title: t('sharing.guestTitle'),
+      text: t('sharing.genericInvite'),
       url,
     };
   }
 
-  const range = formatTripDateRange(itinerary.startDate, itinerary.endDate);
+  const range = formatTripDateRange(itinerary.startDate, itinerary.endDate, locale);
   return {
     title: `${itinerary.title} · Poente`,
-    text: `Confira o roteiro "${itinerary.title}" (${range}) no Poente:`,
+    text: t('sharing.invite', { title: itinerary.title, range }),
     url,
   };
 }
@@ -34,8 +38,9 @@ export function buildItineraryShareData(
 export function formatItineraryShareMessage(
   url: string,
   itinerary?: ShareableItinerarySummary,
+  locale: AppLocale = getActiveLocale(),
 ): string {
-  const { text, url: shareUrl } = buildItineraryShareData(url, itinerary);
+  const { text, url: shareUrl } = buildItineraryShareData(url, itinerary, locale);
   return `${text}\n${shareUrl}`;
 }
 
@@ -49,13 +54,16 @@ export function buildCalendarWebcalUrl(feedUrl: string): string | null {
 }
 
 /** Builds a Web Share payload for a trip calendar subscription URL. */
-export function buildCalendarShareData(feedUrl: string, tripName?: string): WebSharePayload {
-  const trimmedName = tripName?.trim();
+export function buildCalendarShareData(
+  feedUrl: string,
+  tripName?: string,
+  locale: AppLocale = getActiveLocale(),
+): WebSharePayload {
+  const t = i18next.getFixedT(locale, 'trips');
+  const name = tripName?.trim();
   return {
-    title: trimmedName ? `Agenda · ${trimmedName} · Poente` : 'Agenda da viagem · Poente',
-    text: trimmedName
-      ? `Assine a agenda da viagem "${trimmedName}" no Poente:`
-      : 'Assine a agenda da viagem no Poente:',
+    title: name ? t('calendar.namedTitle', { name }) : t('calendar.shareTitle'),
+    text: name ? t('calendar.invite', { name }) : t('calendar.genericInvite'),
     url: feedUrl,
   };
 }

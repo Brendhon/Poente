@@ -194,7 +194,7 @@ describe('ActivityDetailSheet', () => {
 
     const card = screen.getByText('Local vinculado').closest('div.rounded-xl') as HTMLElement;
     expect(within(card).getByRole('heading', { name: 'Museo del Prado' })).toBeInTheDocument();
-    expect(within(card).getByText('4.8 (1.500)')).toBeInTheDocument();
+    expect(within(card).getByText('4,8 (1.500)')).toBeInTheDocument();
     expect(within(card).getByText('C. de Ruiz de Alarcón, 23, Madri')).toBeInTheDocument();
     expect(within(card).getByText('+34 913 30 28 00')).toBeInTheDocument();
     expect(within(card).getByText('Horário de funcionamento')).toBeInTheDocument();

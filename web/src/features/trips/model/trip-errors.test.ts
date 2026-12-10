@@ -1,3 +1,4 @@
+import { i18next } from '@/shared/i18n';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,6 +16,8 @@ import {
   isTripMissingOrInvalidIdError,
   isTripNotFoundError,
 } from './trip-errors';
+
+const t = i18next.getFixedT('pt-BR', 'trips');
 
 function makeApiError(status: number, code: string, details?: Record<string, unknown>) {
   return new AxiosError(
@@ -47,20 +50,20 @@ describe('trip-errors', () => {
 
   it('maps load, save, and delete errors to pt-BR copy without backend prose', () => {
     const networkErr = new AxiosError('Network', 'ERR_NETWORK');
-    expect(getTripsLoadErrorMessage(networkErr)).toContain('conectar ao servidor');
-    expect(getTripsLoadErrorMessage(makeApiError(500, 'INTERNAL'))).toContain(
+    expect(getTripsLoadErrorMessage(networkErr, t)).toContain('conectar ao servidor');
+    expect(getTripsLoadErrorMessage(makeApiError(500, 'INTERNAL'), t)).toContain(
       'carregar suas viagens',
     );
 
-    const validationMsg = getTripSaveErrorMessage(makeApiError(400, 'VALIDATION_ERROR'));
+    const validationMsg = getTripSaveErrorMessage(makeApiError(400, 'VALIDATION_ERROR'), t);
     expect(validationMsg).toContain('Revise os campos');
     expect(validationMsg).not.toContain('raw backend prose');
 
-    expect(getTripSaveErrorMessage(makeApiError(404, 'TRIP_NOT_FOUND'))).toContain(
+    expect(getTripSaveErrorMessage(makeApiError(404, 'TRIP_NOT_FOUND'), t)).toContain(
       'não foi encontrada',
     );
-    expect(getTripDeleteErrorMessage(networkErr)).toContain('conectar ao servidor');
-    expect(getTripDeleteErrorMessage(makeApiError(404, 'TRIP_NOT_FOUND'))).toContain(
+    expect(getTripDeleteErrorMessage(networkErr, t)).toContain('conectar ao servidor');
+    expect(getTripDeleteErrorMessage(makeApiError(404, 'TRIP_NOT_FOUND'), t)).toContain(
       'não foi encontrada',
     );
   });
@@ -70,16 +73,24 @@ describe('trip-errors', () => {
       affectedActivitiesCount: 1,
     });
     expect(isTripDatesConflictError(singleConflict)).toBe(true);
-    expect(getTripSaveErrorMessage(singleConflict)).toContain('1 atividade ficaria fora');
-    expect(getTripSaveErrorMessage(singleConflict)).not.toContain('raw backend prose');
+    expect(getTripSaveErrorMessage(singleConflict, t)).toContain('1 atividade ficaria fora');
+    expect(getTripSaveErrorMessage(singleConflict, t)).not.toContain('raw backend prose');
 
     const pluralConflict = makeApiError(409, 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES', {
       affectedActivitiesCount: 3,
     });
-    expect(getTripSaveErrorMessage(pluralConflict)).toContain('3 atividades ficariam fora');
+    expect(getTripSaveErrorMessage(pluralConflict, t)).toContain('3 atividades ficariam fora');
+
+    const english = i18next.getFixedT('en', 'trips');
+    expect(getTripSaveErrorMessage(singleConflict, english)).toContain(
+      '1 activity would fall outside',
+    );
+    expect(getTripSaveErrorMessage(pluralConflict, english)).toContain(
+      '3 activities would fall outside',
+    );
 
     const fallbackConflict = makeApiError(409, 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES');
-    expect(getTripSaveErrorMessage(fallbackConflict)).toContain('existem atividades fora');
+    expect(getTripSaveErrorMessage(fallbackConflict, t)).toContain('existem atividades fora');
   });
 
   it('maps activity, itinerary, and Google Places errors without leaking backend prose', () => {
@@ -87,32 +98,32 @@ describe('trip-errors', () => {
 
     expect(isActivityMissingOrInvalidIdError(makeApiError(404, 'ACTIVITY_NOT_FOUND'))).toBe(true);
     expect(isActivityMissingOrInvalidIdError(makeApiError(400, 'INVALID_REQUEST'))).toBe(true);
-    expect(getItineraryLoadErrorMessage(networkErr)).toContain('conectar ao servidor');
-    expect(getActivityLoadErrorMessage(makeApiError(404, 'ACTIVITY_NOT_FOUND'))).toContain(
+    expect(getItineraryLoadErrorMessage(networkErr, t)).toContain('conectar ao servidor');
+    expect(getActivityLoadErrorMessage(makeApiError(404, 'ACTIVITY_NOT_FOUND'), t)).toContain(
       'não foi encontrada',
     );
-    expect(getActivitySaveErrorMessage(makeApiError(400, 'VALIDATION_ERROR'))).toContain(
+    expect(getActivitySaveErrorMessage(makeApiError(400, 'VALIDATION_ERROR'), t)).toContain(
       'Revise os dados',
     );
-    expect(getActivityDeleteErrorMessage(networkErr)).toContain('conectar ao servidor');
+    expect(getActivityDeleteErrorMessage(networkErr, t)).toContain('conectar ao servidor');
 
-    expect(getPlacesErrorMessage(makeApiError(504, 'PLACES_TIMEOUT'))).toContain(
+    expect(getPlacesErrorMessage(makeApiError(504, 'PLACES_TIMEOUT'), t)).toContain(
       'demorou mais do que o esperado',
     );
-    expect(getPlacesErrorMessage(makeApiError(503, 'PLACES_UNAVAILABLE'))).toContain(
+    expect(getPlacesErrorMessage(makeApiError(503, 'PLACES_UNAVAILABLE'), t)).toContain(
       'indisponível no momento',
     );
-    expect(getPlacesErrorMessage(makeApiError(404, 'PLACE_NOT_FOUND'))).toContain(
+    expect(getPlacesErrorMessage(makeApiError(404, 'PLACE_NOT_FOUND'), t)).toContain(
       'detalhes deste local',
     );
   });
 
   it('maps traveler save errors to pt-BR copy without backend prose', () => {
-    expect(getTravelerSaveErrorMessage(makeApiError(404, 'TRAVELER_NOT_FOUND'))).toBe(
+    expect(getTravelerSaveErrorMessage(makeApiError(404, 'TRAVELER_NOT_FOUND'), t)).toBe(
       'Este viajante já foi removido. Atualize a página e tente novamente.',
     );
-    const generic = getTravelerSaveErrorMessage(makeApiError(500, 'INTERNAL'));
+    const generic = getTravelerSaveErrorMessage(makeApiError(500, 'INTERNAL'), t);
     expect(generic).toBe('Não foi possível salvar a alteração. Tente novamente.');
-    expect(getTravelerSaveErrorMessage(new AxiosError('Network', 'ERR_NETWORK'))).toBe(generic);
+    expect(getTravelerSaveErrorMessage(new AxiosError('Network', 'ERR_NETWORK'), t)).toBe(generic);
   });
 });

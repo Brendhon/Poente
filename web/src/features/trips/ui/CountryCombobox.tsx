@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { useEffect, useId, useState, type KeyboardEvent, type Ref } from 'react';
 import { Input, cn } from '@/shared/ui';
@@ -28,6 +29,7 @@ export function CountryCombobox({
   inputRef,
   disabled,
 }: CountryComboboxProps) {
+  const { t } = useTranslation('trips');
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -98,7 +100,7 @@ export function CountryCombobox({
         spellCheck={false}
         disabled={disabled}
         className="pr-10"
-        placeholder="Busque e selecione um país"
+        placeholder={t('form.searchCountry')}
         value={query ?? selectedCountry?.name ?? ''}
         onFocus={(event) => {
           setOpen(true);
@@ -124,7 +126,7 @@ export function CountryCombobox({
         <ul
           id={listId}
           role="listbox"
-          aria-label="Países"
+          aria-label={t('form.countries')}
           className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border-strong bg-bg-surface p-1 shadow-lg"
         >
           {matches.map((country, index) => (
@@ -150,7 +152,7 @@ export function CountryCombobox({
           role="status"
           className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg border border-border-strong bg-bg-surface px-4 py-3 text-sm text-text-secondary shadow-lg"
         >
-          Nenhum país encontrado.
+          {t('form.noCountries')}
         </p>
       ) : null}
     </div>

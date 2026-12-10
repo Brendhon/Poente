@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useActiveLocale } from '@/shared/i18n';
@@ -14,6 +15,7 @@ export interface TripCardProps {
 const MAX_VISIBLE_DESTINATIONS = 3;
 
 export function TripCard({ trip }: TripCardProps) {
+  const { t } = useTranslation('trips');
   const locale = useActiveLocale();
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
   const dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate, locale);
@@ -47,7 +49,7 @@ export function TripCard({ trip }: TripCardProps) {
               <span>{dateRangeLabel}</span>
             </span>
             <span aria-hidden="true">·</span>
-            <span>{formatTripDuration(durationDays)}</span>
+            <span>{formatTripDuration(durationDays, locale)}</span>
           </div>
 
           {trip.description ? (
@@ -73,7 +75,7 @@ export function TripCard({ trip }: TripCardProps) {
         </CardContent>
 
         <CardFooter className="justify-between text-xs font-medium text-text-secondary group-hover:text-text-primary">
-          <span>Abrir roteiro</span>
+          <span>{t('trip.openItinerary')}</span>
           <ArrowRight
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
             aria-hidden="true"

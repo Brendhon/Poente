@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Share2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -26,6 +27,7 @@ import { buildItineraryShareData, formatItineraryShareMessage } from '../model/t
 import { SharedItineraryDocument, SharedItineraryLoading } from '../ui/SharedItineraryDocument';
 
 export function TripSharingPage() {
+  const { t } = useTranslation('trips');
   const { tripId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const statusQuery = useQuery({
@@ -36,15 +38,15 @@ export function TripSharingPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
-      {!statusQuery.isSuccess ? <title>Compartilhar roteiro · Poente</title> : null}
+      {!statusQuery.isSuccess ? <title>{t('sharing.pageTitle')}</title> : null}
       <PageHeader
-        title="Compartilhar roteiro"
+        title={t('sharing.title')}
         back={{
           to: ROUTES.tripDetails(tripId, {
             view: searchParams.get('view') ?? undefined,
             day: searchParams.get('day') ?? undefined,
           }),
-          label: 'Voltar ao roteiro',
+          label: t('action.backToItinerary'),
         }}
       />
       {statusQuery.isPending ? (
@@ -52,7 +54,7 @@ export function TripSharingPage() {
       ) : statusQuery.isError ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar o compartilhamento"
+          title={t('sharing.loadError')}
           onAction={() => void statusQuery.refetch()}
         />
       ) : (
@@ -63,13 +65,23 @@ export function TripSharingPage() {
 }
 
 function SharingSettings({ tripId, status }: { tripId: string; status: TripSharingStatus }) {
+  const { t } = useTranslation('trips');
   const [draftCosts, setDraftCosts] = useState<boolean | null>(null);
   const [draftTravelers, setDraftTravelers] = useState<TravelerVisibility | null>(null);
   const travelerVisibilityHint = useId();
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [wasRevoked, setWasRevoked] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const [shareError, setShareError] = useState('');
+  const [feedback, setFeedback] = useState<
+    | ''
+    | 'sharing.deactivated'
+    | 'sharing.updated'
+    | 'sharing.activated'
+    | 'action.copiedLink'
+    | 'sharing.selectLink'
+    | 'sharing.copiedMessage'
+    | 'sharing.selectMessage'
+  >('');
+  const [shareError, setShareError] = useState<'' | 'sharing.stale' | 'sharing.shareError'>('');
   const [copyFallback, setCopyFallback] = useState<'link' | 'message' | null>(null);
   const costsCheckbox = useRef<HTMLInputElement>(null);
   const sharingHeading = useRef<HTMLHeadingElement>(null);
@@ -108,10 +120,10 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       });
       setFeedback(
         nextSettings === null
-          ? 'Link desativado.'
+          ? 'sharing.deactivated'
           : status.active
-            ? 'Visibilidade atualizada no mesmo link.'
-            : 'Link ativado.',
+            ? 'sharing.updated'
+            : 'sharing.activated',
       );
     },
     onError: async (error) => {
@@ -120,7 +132,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       setDraftTravelers(null);
       setRevokeOpen(false);
       setCopyFallback(null);
-      setShareError('O compartilhamento mudou em outra sessão. Confira as opções atualizadas.');
+      setShareError('sharing.stale');
       await queryClient.invalidateQueries({ queryKey: ['trip-sharing', tripId], exact: true });
       requestAnimationFrame(() => costsCheckbox.current?.focus());
     },
@@ -144,10 +156,10 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     try {
       await navigator.clipboard.writeText(url);
       setCopyFallback(null);
-      setFeedback('Link copiado.');
+      setFeedback('action.copiedLink');
     } catch {
       setCopyFallback('link');
-      setFeedback('Selecione e copie o endereço do link.');
+      setFeedback('sharing.selectLink');
       requestAnimationFrame(() => copyField.current?.focus());
     }
   }
@@ -158,10 +170,10 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     try {
       await navigator.clipboard.writeText(shareMessage);
       setCopyFallback(null);
-      setFeedback('Mensagem com link copiada.');
+      setFeedback('sharing.copiedMessage');
     } catch {
       setCopyFallback('message');
-      setFeedback('Selecione e copie a mensagem com o link.');
+      setFeedback('sharing.selectMessage');
       requestAnimationFrame(() => copyMessageField.current?.focus());
     }
   }
@@ -173,7 +185,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       await navigator.share(shareData);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        setShareError('O menu de compartilhamento não abriu. Use Copiar link.');
+        setShareError('sharing.shareError');
       }
     }
   }
@@ -188,8 +200,8 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
     <>
       <title>
         {preview.data
-          ? `Compartilhar · ${preview.data.title} · Poente`
-          : 'Compartilhar roteiro · Poente'}
+          ? t('sharing.namedTitle', { title: preview.data.title })
+          : t('sharing.pageTitle')}
       </title>
       <section
         aria-labelledby="sharing-heading"
@@ -202,20 +214,20 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             tabIndex={-1}
             className="font-display text-lg font-semibold"
           >
-            Link do roteiro
+            {t('sharing.link')}
           </h2>
           <Badge variant={status.active ? 'success' : 'neutral'}>
-            {status.active ? 'Link ativo' : wasRevoked ? 'Link desativado' : 'Privado'}
+            {status.active
+              ? t('sharing.active')
+              : wasRevoked
+                ? t('sharing.inactive')
+                : t('sharing.private')}
           </Badge>
         </div>
         {status.active ? (
-          <p className="text-sm text-text-secondary">
-            Qualquer pessoa com o link pode consultar o roteiro atualizado.
-          </p>
+          <p className="text-sm text-text-secondary">{t('sharing.publicHint')}</p>
         ) : (
-          <p className="text-sm text-text-secondary">
-            Após a ativação, qualquer pessoa com o link poderá consultar o roteiro.
-          </p>
+          <p className="text-sm text-text-secondary">{t('sharing.enableHint')}</p>
         )}
         <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
           <input
@@ -232,19 +244,19 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
             }}
             className="size-5 shrink-0 accent-accent-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-text"
           />
-          Incluir estimativas de custo
+          {t('sharing.includeCosts')}
         </label>
         <div className="max-w-sm space-y-1">
-          <p className="text-sm font-medium">Viajantes no link</p>
+          <p className="text-sm font-medium">{t('sharing.travelersVisibility')}</p>
           <ChoiceMenu
-            label="Viajantes no link"
+            label={t('sharing.travelersVisibility')}
             value={travelerVisibility}
             descriptionId={travelerVisibilityHint}
             disabled={changeSharing.isPending}
             options={[
-              { value: 'none', label: 'Ocultar' },
-              { value: 'count', label: 'Mostrar quantidade' },
-              { value: 'names', label: 'Mostrar quantidade e nomes' },
+              { value: 'none', label: t('sharing.hide') },
+              { value: 'count', label: t('sharing.showCount') },
+              { value: 'names', label: t('sharing.showNames') },
             ]}
             onChange={(value) => {
               setDraftTravelers(value as TravelerVisibility);
@@ -256,12 +268,10 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
           />
         </div>
         <p id={travelerVisibilityHint} className="text-sm text-text-secondary">
-          Ao compartilhar nomes, qualquer pessoa com o link também verá os nomes adicionados depois.
+          {t('sharing.namesHint')}
         </p>
         {hasUnsavedSettings ? (
-          <p className="text-sm text-text-secondary">
-            Salve as opções de visibilidade para compartilhar com esta prévia.
-          </p>
+          <p className="text-sm text-text-secondary">{t('sharing.saveBeforeSharing')}</p>
         ) : null}
         {!status.active || hasUnsavedSettings ? (
           <div className="space-y-2">
@@ -271,14 +281,14 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               onClick={() => save(settings)}
             >
               {status.active
-                ? 'Salvar visibilidade'
+                ? t('sharing.saveVisibility')
                 : wasRevoked
-                  ? 'Ativar novo link'
-                  : 'Ativar link'}
+                  ? t('sharing.enableNewLink')
+                  : t('sharing.enableLink')}
             </Button>
             {sharingFailed && !revokeOpen ? (
               <p role="alert" className="text-sm text-danger">
-                Não foi possível salvar o compartilhamento. Tente novamente.
+                {t('sharing.saveError')}
               </p>
             ) : null}
           </div>
@@ -290,7 +300,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
                 leftIcon={<Share2 size={17} aria-hidden="true" />}
                 onClick={() => void shareLink()}
               >
-                Compartilhar
+                {t('action.share')}
               </Button>
             ) : null}
             <Button
@@ -299,7 +309,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               leftIcon={<Copy size={17} aria-hidden="true" />}
               onClick={() => void copyLink()}
             >
-              Copiar link
+              {t('action.copyLink')}
             </Button>
             <Button
               variant="secondary"
@@ -307,7 +317,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               leftIcon={<Copy size={17} aria-hidden="true" />}
               onClick={() => void copyMessage()}
             >
-              Copiar mensagem
+              {t('sharing.copyMessage')}
             </Button>
             <a
               href={url}
@@ -315,13 +325,14 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               rel="noopener noreferrer"
               className={buttonVariants({ variant: 'ghost' })}
             >
-              Abrir página pública <span className="sr-only">(nova aba)</span>
+              {t('sharing.openPublic')}
+              <span className="sr-only">{t('action.newTab')}</span>
             </a>
           </div>
         )}
         {copyFallback === 'link' && status.active && !hasUnsavedSettings ? (
           <label className="block space-y-1 text-sm">
-            <span>Endereço do link</span>
+            <span>{t('sharing.address')}</span>
             <input
               ref={copyField}
               value={url}
@@ -333,7 +344,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
         ) : null}
         {copyFallback === 'message' && status.active && !hasUnsavedSettings ? (
           <label className="block space-y-1 text-sm">
-            <span>Mensagem pronta para compartilhar</span>
+            <span>{t('sharing.readyMessage')}</span>
             <textarea
               ref={copyMessageField}
               value={shareMessage}
@@ -345,11 +356,11 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
           </label>
         ) : null}
         <p role="status" className="text-sm text-text-secondary empty:sr-only">
-          {feedback}
+          {feedback ? t(feedback) : null}
         </p>
         {shareError ? (
           <p role="alert" className="text-sm text-danger">
-            {shareError}
+            {t(shareError)}
           </p>
         ) : null}
         {status.active ? (
@@ -360,7 +371,7 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
                 disabled={changeSharing.isPending}
                 className="px-0 text-danger hover:bg-transparent hover:underline"
               >
-                Desativar link
+                {t('sharing.disableLink')}
               </Button>
             }
             open={revokeOpen}
@@ -368,15 +379,15 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
               setRevokeOpen(open);
               changeSharing.reset();
             }}
-            title="Desativar link?"
-            description="O endereço atual deixará de abrir o roteiro. Ao ativar novamente, você receberá outro link. PDFs já salvos continuam disponíveis."
-            confirmLabel="Desativar link"
+            title={t('sharing.confirmDisable')}
+            description={t('sharing.disableHint')}
+            confirmLabel={t('sharing.disableLink')}
             isConfirming={changeSharing.isPending}
             onConfirm={() => save(null)}
           >
             {sharingFailed ? (
               <p role="alert" className="mt-3 text-sm text-danger">
-                Não foi possível desativar o link. Tente novamente.
+                {t('sharing.disableError')}
               </p>
             ) : null}
           </ConfirmDialog>
@@ -384,14 +395,14 @@ function SharingSettings({ tripId, status }: { tripId: string; status: TripShari
       </section>
       <section aria-labelledby="sharing-preview-heading" className="space-y-4">
         <h2 id="sharing-preview-heading" className="font-display text-lg font-semibold">
-          Prévia do roteiro
+          {t('sharing.preview')}
         </h2>
         {preview.isPending ? (
           <SharedItineraryLoading />
         ) : preview.isError ? (
           <StateFeedback
             variant="error"
-            title="Não foi possível carregar a prévia"
+            title={t('sharing.previewError')}
             onAction={() => void preview.refetch()}
           />
         ) : (

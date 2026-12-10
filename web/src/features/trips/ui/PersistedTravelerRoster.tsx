@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Ellipsis, UsersRound } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -14,8 +15,9 @@ interface Props extends TravelerRosterProps<Promise<void>> {
 }
 
 export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: Props) {
+  const { t } = useTranslation('trips');
   const [removing, setRemoving] = useState<DraftTraveler | null>(null);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<{ cause: unknown } | null>(null);
   const [removePending, setRemovePending] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -30,7 +32,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
       setRemoving(null);
       requestAnimationFrame(() => addButton.current?.focus());
     } catch (error) {
-      setRemoveError(getTravelerSaveErrorMessage(error));
+      setRemoveError({ cause: error });
     } finally {
       setRemovePending(false);
     }
@@ -40,7 +42,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
     <TravelerRoster
       {...roster}
       addButton={addButton}
-      addLabel="Adicionar viajantes"
+      addLabel={t('traveler.addTravelers')}
       addVariant="primary"
       summaryClassName="text-base font-semibold"
       disableRowActions={removePending}
@@ -61,7 +63,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
               variant="ghost"
               size="icon"
               disabled={roster.disabled || removePending}
-              aria-label={`Mais ações para ${traveler.name}`}
+              aria-label={t('traveler.moreActions', { name: traveler.name })}
               onFocus={(event) => {
                 removeButton.current = event.currentTarget;
               }}
@@ -82,7 +84,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
                   setRemoving(traveler);
                 }}
               >
-                Remover {traveler.name}
+                {t('traveler.removePerson', { name: traveler.name })}
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
@@ -93,9 +95,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
           <div className="rounded-xl border border-border-subtle bg-bg-elevated/50 p-3">
             <p className="flex items-center gap-2 text-sm font-medium">
               <UsersRound size={16} aria-hidden="true" className="text-accent-text" />
-              {unnamed
-                ? `${unnamed} ${unnamed === 1 ? 'pessoa sem nome' : 'pessoas sem nome'}`
-                : 'Pessoas sem nome'}
+              {unnamed ? t('traveler.unnamedCount', { count: unnamed }) : t('traveler.unnamed')}
             </p>
             <div className="flex flex-wrap gap-2">
               {unnamed > 0 && (
@@ -105,7 +105,7 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
                   disabled={roster.disabled}
                   onClick={identifyTraveler}
                 >
-                  Dar nome a uma pessoa
+                  {t('traveler.namePerson')}
                 </Button>
               )}
               {countSettings}
@@ -122,15 +122,18 @@ export function PersistedTravelerRoster({ countSettings, onRemove, ...roster }: 
             requestAnimationFrame(() => removeButton.current?.focus());
           }
         }}
-        title="Remover viajante?"
-        description={`Você quer retirar ${removing?.name ?? 'esta pessoa'} da viagem? O grupo ficará com ${total - 1} ${total === 2 ? 'viajante' : 'viajantes'}.`}
-        confirmLabel="Remover viajante"
+        title={t('traveler.confirmRemove')}
+        description={t('traveler.removeDescription', {
+          name: removing?.name ?? t('traveler.thisPerson'),
+          count: total - 1,
+        })}
+        confirmLabel={t('traveler.remove')}
         isConfirming={removePending}
         onConfirm={() => void handleRemove()}
       >
         {removeError && (
           <p role="alert" className="mt-3 text-sm text-danger">
-            {removeError}
+            {removeError ? getTravelerSaveErrorMessage(removeError.cause, t) : null}
           </p>
         )}
       </ConfirmDialog>

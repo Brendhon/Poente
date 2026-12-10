@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type Ref } from 'react';
 import { Input, cn } from '@/shared/ui';
@@ -28,6 +29,7 @@ export function TimeZoneCombobox({
   inputRef,
   disabled = false,
 }: TimeZoneComboboxProps) {
+  const { t } = useTranslation('trips');
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -140,7 +142,7 @@ export function TimeZoneCombobox({
         maxLength={100}
         disabled={disabled}
         className="pr-10"
-        placeholder="Busque por cidade, país, fuso ou UTC..."
+        placeholder={t('calendar.searchZone')}
         value={query ?? selectedOption?.displayLabel ?? value}
         onFocus={(event) => {
           setOpen(true);
@@ -166,7 +168,7 @@ export function TimeZoneCombobox({
         <ul
           id={listId}
           role="listbox"
-          aria-label="Fusos horários"
+          aria-label={t('calendar.zones')}
           className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border-strong bg-bg-surface p-1 shadow-lg"
         >
           {showSectionHeaders ? (
@@ -174,7 +176,9 @@ export function TimeZoneCombobox({
               role="presentation"
               className="px-3 pt-2 pb-1 text-xs font-medium text-text-secondary"
             >
-              {countryName ? `Fusos de ${countryName}` : 'Fusos do destino'}
+              {countryName
+                ? t('calendar.zonesForCountry', { country: countryName })
+                : t('calendar.destinationZones')}
             </li>
           ) : null}
           {countryMatches.map((option, idx) => renderOption(option, idx))}
@@ -183,7 +187,7 @@ export function TimeZoneCombobox({
               role="presentation"
               className="mt-1 border-t border-border-subtle px-3 pt-2 pb-1 text-xs font-medium text-text-secondary"
             >
-              Todos os fusos
+              {t('calendar.allZones')}
             </li>
           ) : null}
           {otherMatches.map((option, idx) => renderOption(option, countryMatches.length + idx))}
@@ -194,7 +198,7 @@ export function TimeZoneCombobox({
           role="status"
           className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg border border-border-strong bg-bg-surface px-4 py-3 text-sm text-text-secondary shadow-lg"
         >
-          Nenhum fuso horário encontrado.
+          {t('calendar.noZones')}
         </p>
       ) : null}
     </div>

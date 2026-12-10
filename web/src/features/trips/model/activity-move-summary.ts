@@ -1,9 +1,13 @@
 import { getIntlLocale } from '@/shared/i18n/formatting';
-import { getActiveLocale } from '@/shared/i18n/i18n';
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
 import type { AppLocale } from '@/shared/i18n/locales';
 import type { ActivityDto, ItineraryDayDto } from '../api/activities-api';
 import { dayActivities } from './day-activities';
-import { formatActivityTimeRange, formatItineraryDayHeading } from './itinerary-formatters';
+import {
+  formatActivityTime,
+  formatActivityTimeRange,
+  formatItineraryDayHeading,
+} from './itinerary-formatters';
 
 export interface SharedActivityMove {
   title: string;
@@ -39,8 +43,10 @@ export function getMeetingPointGroups(days: ItineraryDayDto[], moves: SharedActi
   });
 }
 
-function formatHours(start: string | null, end: string | null) {
-  return !start && end ? `Até ${end}` : formatActivityTimeRange(start, end);
+function formatHours(start: string | null, end: string | null, locale: AppLocale) {
+  return !start && end
+    ? i18next.getFixedT(locale, 'trips')('time.until', { time: formatActivityTime(end, locale) })
+    : formatActivityTimeRange(start, end, locale);
 }
 
 export function formatActivityMoveSummary(
@@ -49,7 +55,8 @@ export function formatActivityMoveSummary(
   locale: AppLocale = getActiveLocale(),
 ) {
   const intlLocale = getIntlLocale(locale);
-  const lines = moves
+  const t = i18next.getFixedT(locale, 'trips');
+  const lines: string[] = moves
     .slice()
     .sort(
       (a, b) =>
@@ -61,7 +68,12 @@ export function formatActivityMoveSummary(
     .map(({ title, sourceDate, destinationDate, startTime, endTime }) => {
       const from = formatItineraryDayHeading(sourceDate, locale).fullLabel;
       const to = formatItineraryDayHeading(destinationDate, locale).fullLabel;
-      return `• ${title}: de ${from} para ${to} · ${formatHours(startTime, endTime)}`;
+      return t('move.summaryItem', {
+        title,
+        from,
+        to,
+        time: formatHours(startTime, endTime, locale),
+      });
     });
 
   if (meetingPoint) {
@@ -70,11 +82,11 @@ export function formatActivityMoveSummary(
     const details = [
       title,
       formatItineraryDayHeading(date, locale).fullLabel,
-      startTime || endTimeOnMeetingDay ? formatHours(startTime, endTimeOnMeetingDay) : null,
+      startTime || endTimeOnMeetingDay ? formatHours(startTime, endTimeOnMeetingDay, locale) : null,
       place?.formattedAddress,
     ].filter(Boolean);
-    lines.push('', `Ponto de encontro: ${details.join(' · ')}`);
+    lines.push('', t('move.summaryMeetingPoint', { details: details.join(' · ') }));
   }
 
-  return ['Mudança no roteiro', ...lines].join('\n');
+  return [t('move.summaryTitle'), ...lines].join('\n');
 }
