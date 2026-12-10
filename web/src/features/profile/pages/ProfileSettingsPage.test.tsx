@@ -454,7 +454,7 @@ describe('ProfileSettingsPage', () => {
     expect(getCachedUser()?.preferredLocale).toBe('en');
     expect(router.state.location.pathname).toBe(ROUTES.profile);
     expect(router.state.location.hash).toBe('#language');
-    expect(document.title).toBe('My profile · Poente');
+    expect(document.title).toBe('Settings · Poente');
     await user.click(screen.getByRole('button', { name: 'Interests and pace' }));
     expect(router.state.location.hash).toBe('#preferences');
     expect(screen.getByRole('button', { name: 'Culture and museums' })).toHaveAttribute(

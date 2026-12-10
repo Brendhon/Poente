@@ -4,10 +4,10 @@ import type { profile as ptBR } from '../pt-BR/profile';
 export const profile = {
   onboarding: {
     documentTitle: 'Welcome · Poente',
-    loading: 'Loading your setup',
+    loading: 'Loading travel preferences',
     goToTrips: 'Go to my trips',
     title: 'Make Poente yours',
-    description: 'Share as much as you like. You can update your preferences later in My profile.',
+    description: 'Share as much as you like. You can change these preferences in Settings anytime.',
     skip: 'Skip for now',
     leaveTitle: 'Leave setup?',
     leaveDescription: 'Leaving setup now will discard the preferences you entered.',
@@ -18,7 +18,7 @@ export const profile = {
     loadErrorTitle: 'We couldn’t load your profile',
     saved: 'Profile preferences saved.',
     backToTrips: 'Back to my trips',
-    documentTitle: 'My profile · Poente',
+    documentTitle: 'Settings · Poente',
     title: 'Settings',
     description: 'Manage your travel preferences and account.',
     section: 'Profile section',
@@ -95,10 +95,10 @@ export const profile = {
     mobilityNote: 'Mobility or accessibility note (optional)',
     mobilityNoteExample: 'For example, avoid lots of stairs or long walks without a break',
     mobility: 'Mobility and accessibility',
-    mobilityHint: 'Choose the option that best describes your needs on outings.',
+    mobilityHint: 'Choose the option that best describes how you get around.',
     interestsHint: 'Choose as many interests as you like.',
     pace: 'Preferred pace',
-    paceHint: 'Sets the pace of activities throughout the day.',
+    paceHint: 'Choose how much you’d like to fit into each day.',
     clearPace: 'Clear pace',
     mobilityNoteHint:
       'Share details such as a preference for elevators or breaks ({{length}}/{{max}}).',
@@ -115,7 +115,7 @@ export const profile = {
     mobility: {
       none: {
         label: 'No restrictions',
-        description: 'Walking, stairs, and a mix of ways to get around.',
+        description: 'Walking and stairs are fine.',
       },
       limited_walking: {
         label: 'Short walks',
@@ -153,7 +153,7 @@ export const profile = {
       },
       balanced: {
         label: 'Balanced',
-        description: 'A mix of main outings and breaks.',
+        description: 'Time for the highlights and a few breaks.',
       },
       intense: {
         label: 'Intense',

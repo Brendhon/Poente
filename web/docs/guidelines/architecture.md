@@ -26,11 +26,13 @@ The interface speaks `pt-BR` and `en`; product rules and glossary live in
   unknown key or a wrong `{{placeholder}}` fails `tsc`; JSON would widen strings and lose
   placeholder typing. `en` must satisfy `CatalogShape` of its `pt-BR` twin, and
   `catalog-parity.test.ts` checks keys, placeholders, plural forms, and empty strings.
+- Ship every user-facing change in both languages in the same PR. Add text, titles, accessible
+  names, hints, placeholders, and feedback to the typed catalogs. Preserve traveler-provided text,
+  proper names, and language-neutral data.
 - Register a new namespace in `shared/i18n/resources.ts` for both languages.
 - React-free `model/` code returns catalog keys (with interpolation values) or receives `t`; it
   never imports React hooks.
 - Language names in the selector are written in their own language and are not catalog entries.
-- Copy not yet extracted to a catalog is still inline pt-BR; new copy goes to the catalog.
 
 ## Layer contract (mandatory)
 

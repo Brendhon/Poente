@@ -287,7 +287,7 @@ describe('OnboardingPage', () => {
     await user.click(screen.getByRole('link', { name: 'Ir ao início' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Sair do onboarding?')).toBeInTheDocument();
+      expect(screen.getByText('Sair da configuração inicial?')).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: 'Sair sem salvar' }));

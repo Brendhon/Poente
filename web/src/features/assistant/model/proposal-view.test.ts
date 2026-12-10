@@ -65,6 +65,21 @@ describe('describeChanges', () => {
     ]);
   });
 
+  it('formats countries from the proposal code rather than the saved name', () => {
+    const edit = item({
+      command: { action: 'updateTrip' },
+      before: { country: { code: 'CH', name: 'Suíça' } },
+      after: { country: { code: 'DE', name: 'Germany' } },
+    });
+
+    expect(describeChanges(edit, en, 'en')).toEqual([
+      { label: 'Country', before: 'Switzerland', after: 'Germany' },
+    ]);
+    expect(describeChanges(edit, t, 'pt-BR')).toEqual([
+      { label: 'País', before: 'Suíça', after: 'Alemanha' },
+    ]);
+  });
+
   it('lists only changed fields of an edit, in pt-BR', () => {
     const edit = item({
       before: { title: 'Museu', startTime: '10:00:00', notes: 'x', type: 'leisure' },

@@ -3,13 +3,12 @@ import type { auth as ptBR } from '../pt-BR/auth';
 
 export const auth = {
   highlights: {
-    itineraryTitle: 'An itinerary for each day',
-    itineraryDescription: 'See your stays, outings, and schedule in one place.',
-    atlasTitle: 'AI suggestions, your call',
-    atlasDescription: 'Your assistant suggests changes and applies them with your approval.',
+    itineraryTitle: 'A day-by-day itinerary',
+    itineraryDescription: 'See where you’re staying, what you’re doing, and when.',
+    atlasTitle: 'You decide what to change',
+    atlasDescription: 'Atlas suggests changes and waits for your approval.',
     googleTitle: 'Sign in with Google',
-    googleDescription:
-      'Your account is created the first time you sign in. You don’t need a new password.',
+    googleDescription: 'Poente creates your account the first time you sign in with Google.',
   },
   heroTitle: 'Plan your trip <em>your way.</em>',
   documentTitle: 'Poente — Trip planner',
@@ -18,12 +17,12 @@ export const auth = {
     'Keep itineraries, places, and expenses together, with an AI assistant to help you plan at your own pace.',
   welcome: 'Welcome to Poente',
   signInHint: 'Sign in with your Google account to see and plan your trips.',
-  returnHint: 'After you sign in, we’ll take you back to the page you were opening.',
+  returnHint: 'Sign in to return to the page you were trying to open.',
   checkingSession: 'Checking your session',
   sessionError: {
     title: 'We couldn’t verify your session',
     description: 'Check your connection and try again.',
-    signIn: 'Go to sign-in',
+    signIn: 'Back to sign-in',
   },
   signingIn: 'Signing in…',
   errors: {
@@ -37,8 +36,8 @@ export const auth = {
     loading: 'Loading Google sign-in',
   },
   preview: {
-    tripName: 'Fall on the Atlantic Coast',
+    tripName: 'Fall on the Atlantic coast',
     tripDescription: 'Alfama viewpoints, walks along the Tagus, and a day trip to Sintra.',
-    proposal: 'Atlas · Suggested change',
+    proposal: 'Atlas · Proposal',
   },
 } as const satisfies CatalogShape<typeof ptBR>;

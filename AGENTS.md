@@ -28,6 +28,10 @@ Operational entry point for AI sessions in **Poente** (personal travel planner m
 
 Never translate a file's language casually. Always speak with the user — including implementation plans and walkthroughs and final reports — in **pt-BR**.
 
+Ship traveler-facing features with **pt-BR and en parity in the same PR**. Follow the
+[localization rules and glossary](docs/product/localization.md) and the
+[Web catalog rules](web/docs/guidelines/architecture.md#ui-copy-and-languages).
+
 ## Commit shape
 
 Conventional Commits in **English** (`feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`, `ci`, `style`, `perf`), optional monorepo scope (`web`, `api`, `deploy`, `docs`, `agents`):
