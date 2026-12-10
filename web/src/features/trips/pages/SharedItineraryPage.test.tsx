@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as apiReadiness from '@/shared/api/api-readiness';
 import { apiClient } from '@/shared/api/http-client';
 import { ApiReadinessProvider } from '@/shared/providers';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import type { SharedItinerary } from '../api/trip-sharing-api';
 import { SharedItineraryPage } from './SharedItineraryPage';
@@ -57,6 +58,7 @@ function renderPage(hash: string, withReadinessProvider = false, search = '') {
 
 afterEach(() => {
   cleanup();
+  applyLocale(DEFAULT_LOCALE);
   vi.useRealTimers();
   vi.restoreAllMocks();
   apiClient.defaults.adapter = originalAdapter;
@@ -102,6 +104,31 @@ describe('SharedItineraryPage', () => {
     ).toBeInTheDocument();
     expect(itineraryCalls).toEqual([VALID_TOKEN]);
     expect(document.title).toBe('Fim de semana em Curitiba · Poente');
+  });
+
+  it('renders the shared itinerary in the visitor locale while retaining the itinerary and its link', async () => {
+    const itinerary = {
+      ...ITINERARY,
+      budget: { currency: 'BRL', total: '1200.50', hasCosts: true },
+      travelers: { count: 1, names: ['Luísa'] },
+    };
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
+      data: itinerary,
+      status: 200,
+      statusText: 'OK',
+      headers: new AxiosHeaders(),
+      config,
+    });
+
+    applyLocale('en');
+    renderPage(VALID_TOKEN);
+    expect(await screen.findByRole('heading', { name: itinerary.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Friday, March 12' })).toBeInTheDocument();
+    expect(screen.getByText('1 traveler')).toBeInTheDocument();
+    expect(screen.getByText('Luísa')).toBeInTheDocument();
+    expect(screen.getByText('Pausa para café')).toBeInTheDocument();
+    expect(screen.getByText(/R\$1,200\.50/)).toBeInTheDocument();
+    expect(window.location.hash).toBe('#' + VALID_TOKEN);
   });
 
   it('strips tracking query params when sharing or copying, and handles share/clipboard fallbacks', async () => {

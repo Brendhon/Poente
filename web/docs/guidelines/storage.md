@@ -26,6 +26,12 @@ All browser storage reads and writes go through typed wrappers in `src/shared/st
 - Only persist explicit user preference choices; do not write system defaults into storage (doing
   so prevents the app from following OS theme/locale changes).
 
+## Language preference
+
+- `poente:locale` holds the language the traveler picked explicitly (sign-in or Settings
+  selector) or the account language applied after sign-in; read and write it only through
+  `shared/i18n/locale-preference.ts`. Sign-out keeps it.
+
 ## Security note
 
 Browser storage is readable by JavaScript in the same origin and is not a defense against XSS.

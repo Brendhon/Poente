@@ -1,5 +1,6 @@
 package com.poente.api.auth.infrastructure.web;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.poente.api.auth.domain.AuthUser;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
@@ -14,9 +15,21 @@ public record AuthUserResponse(
                         example = "https://lh3.googleusercontent.com/a/example",
                         description = "Optional profile picture URL",
                         nullable = true)
-                String pictureUrl) {
+                String pictureUrl,
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+                @Schema(
+                        example = "pt-BR",
+                        description = "Preferred interface language (pt-BR or en), null when not explicitly set",
+                        allowableValues = {"pt-BR", "en"},
+                        nullable = true)
+                String preferredLocale) {
 
     public static AuthUserResponse from(AuthUser user) {
-        return new AuthUserResponse(user.id(), user.email(), user.name(), user.pictureUrl());
+        return new AuthUserResponse(
+                user.id(),
+                user.email(),
+                user.name(),
+                user.pictureUrl(),
+                user.preferredLocale() != null ? user.preferredLocale().code() : null);
     }
 }

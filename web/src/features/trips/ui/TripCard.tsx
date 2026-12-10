@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Card, CardContent, CardFooter, CardHeader } from '@/shared/ui';
 import type { TripDto } from '../api/trips-api';
+import { countryDisplayName } from '../model/countries';
 import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
 import { TripStatusBadge } from './TripStatusBadge';
 
@@ -13,8 +16,10 @@ export interface TripCardProps {
 const MAX_VISIBLE_DESTINATIONS = 3;
 
 export function TripCard({ trip }: TripCardProps) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
-  const dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate);
+  const dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate, locale);
   const visibleDestinations = trip.destinations.slice(0, MAX_VISIBLE_DESTINATIONS);
   const remainingCount = trip.destinations.length - visibleDestinations.length;
 
@@ -28,7 +33,7 @@ export function TripCard({ trip }: TripCardProps) {
           <div className="flex items-start justify-between gap-2">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-secondary">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span className="truncate">{trip.country.name}</span>
+              <span className="wrap-anywhere">{countryDisplayName(trip.country, locale)}</span>
             </span>
             <TripStatusBadge status={trip.status} />
           </div>
@@ -45,7 +50,7 @@ export function TripCard({ trip }: TripCardProps) {
               <span>{dateRangeLabel}</span>
             </span>
             <span aria-hidden="true">·</span>
-            <span>{formatTripDuration(durationDays)}</span>
+            <span>{formatTripDuration(durationDays, locale)}</span>
           </div>
 
           {trip.description ? (
@@ -71,7 +76,7 @@ export function TripCard({ trip }: TripCardProps) {
         </CardContent>
 
         <CardFooter className="justify-between text-xs font-medium text-text-secondary group-hover:text-text-primary">
-          <span>Abrir roteiro</span>
+          <span>{t('trip.openItinerary')}</span>
           <ArrowRight
             className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
             aria-hidden="true"

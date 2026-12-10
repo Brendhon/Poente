@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/shared/routes/routes';
@@ -21,7 +22,7 @@ import {
 } from '@/shared/ui';
 import type { UserProfile } from '../api/profile-api';
 import { useUpdateUserProfileMutation, useUserProfileQuery } from '../hooks/useProfileQueries';
-import { getProfileLoadErrorMessage, getProfileSaveErrorMessage } from '../model/profile-errors';
+import { getProfileLoadErrorKey, getProfileSaveErrorKey } from '../model/profile-errors';
 import {
   createProfileFormSchema,
   getTodayLocalIsoDate,
@@ -31,6 +32,7 @@ import {
 } from '../model/profile-form-schema';
 import { SavedTravelersSection } from '../ui/SavedTravelersSection';
 import { AccountSettings } from '../ui/AccountSettings';
+import { LanguageSettings } from '../ui/LanguageSettings';
 import {
   getProfileValidationIssues,
   ProfilePreferenceSections,
@@ -47,12 +49,15 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-const PROFILE_SECTIONS = [
-  { value: 'mobility', label: 'Dados e mobilidade' },
-  { value: 'preferences', label: 'Interesses e ritmo' },
-  { value: 'saved-travelers', label: 'Viajantes salvos' },
-  { value: 'account', label: 'Conta' },
+const PROFILE_SECTION_VALUES = [
+  'mobility',
+  'preferences',
+  'saved-travelers',
+  'language',
+  'account',
 ] as const;
+
+type ProfileSection = (typeof PROFILE_SECTION_VALUES)[number];
 
 interface ProfileSettingsFormProps {
   initialProfile: UserProfile;
@@ -67,11 +72,14 @@ function ProfileSettingsForm({
   onSelectSection,
   resetNavigationGuard,
 }: ProfileSettingsFormProps) {
+  const { t } = useTranslation(['profile', 'common']);
   const updateMutation = useUpdateUserProfileMutation();
   const idPrefix = useId();
   const [invalidAttempt, setInvalidAttempt] = useState(0);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccessMessage, setSubmitSuccessMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ReturnType<typeof getProfileSaveErrorKey> | null>(
+    null,
+  );
+  const [submitSucceeded, setSubmitSucceeded] = useState(false);
 
   const todayIso = useMemo(() => getTodayLocalIsoDate(), []);
   const schema = useMemo(() => createProfileFormSchema(todayIso), [todayIso]);
@@ -99,13 +107,13 @@ function ProfileSettingsForm({
 
   async function onSubmit(values: ProfileFormValues) {
     setSubmitError(null);
-    setSubmitSuccessMessage(null);
+    setSubmitSucceeded(false);
     try {
       const updated = await updateMutation.mutateAsync(toUpdateProfilePayload(values));
       reset(toProfileFormValues(updated));
-      setSubmitSuccessMessage('Preferências de perfil salvas com sucesso.');
+      setSubmitSucceeded(true);
     } catch (error) {
-      setSubmitError(getProfileSaveErrorMessage(error));
+      setSubmitError(getProfileSaveErrorKey(error));
     }
   }
 
@@ -126,6 +134,7 @@ function ProfileSettingsForm({
             const [firstIssue, ...remaining] = getProfileValidationIssues(
               validationErrors,
               idPrefix,
+              t,
             );
             if (firstIssue && remaining.length === 0) revealIssue(firstIssue.id);
             setInvalidAttempt((value) => value + 1);
@@ -138,23 +147,23 @@ function ProfileSettingsForm({
             role="alert"
             className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
           >
-            {submitError}
+            {t(submitError)}
           </div>
         ) : null}
 
-        {submitSuccessMessage ? (
+        {submitSucceeded ? (
           <div
             role="status"
             aria-live="polite"
             className="rounded-lg border border-success/35 bg-success-soft px-4 py-3 text-sm text-success"
           >
-            {submitSuccessMessage}
+            {t('settings.saved')}
           </div>
         ) : null}
 
         <FormValidationSummary
           attempt={invalidAttempt}
-          issues={getProfileValidationIssues(errors, idPrefix)}
+          issues={getProfileValidationIssues(errors, idPrefix, t)}
           onRevealIssue={revealIssue}
         />
         <ProfilePreferenceSections
@@ -176,10 +185,10 @@ function ProfileSettingsForm({
             onClick={() => {
               reset();
               setSubmitError(null);
-              setSubmitSuccessMessage(null);
+              setSubmitSucceeded(false);
             }}
           >
-            Descartar alterações
+            {t('settings.discard')}
           </Button>
           <Button
             type="submit"
@@ -187,7 +196,7 @@ function ProfileSettingsForm({
             isLoading={updateMutation.isPending}
             leftIcon={<Check className="h-4 w-4" aria-hidden="true" />}
           >
-            Salvar preferências
+            {t('settings.save')}
           </Button>
         </FormActions>
       </form>
@@ -199,10 +208,10 @@ function ProfileSettingsForm({
             cancelLeave();
           }
         }}
-        title="Descartar alterações?"
-        description="Você tem alterações não salvas no seu perfil. Se sair agora, essas mudanças serão perdidas."
-        confirmLabel="Sair sem salvar"
-        cancelLabel="Continuar editando"
+        title={t('settings.discardTitle')}
+        description={t('settings.discardDescription')}
+        confirmLabel={t('common:actions.leaveWithoutSaving')}
+        cancelLabel={t('common:actions.keepEditing')}
         variant="danger"
         onConfirm={confirmLeave}
       />
@@ -214,9 +223,14 @@ export function ProfileSettingsPage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const { t } = useTranslation(['profile', 'common']);
   const profileQuery = useUserProfileQuery(Boolean(user));
-  const section =
-    PROFILE_SECTIONS.find(({ value }) => hash === `#${value}`)?.value ?? 'preferences';
+  const profileSections = PROFILE_SECTION_VALUES.map((value) => ({
+    value,
+    label: value === 'language' ? t('common:language.label') : t(`sections.${value}`),
+  }));
+  const section: ProfileSection =
+    PROFILE_SECTION_VALUES.find((value) => hash === `#${value}`) ?? 'preferences';
   const preferenceSection = section === 'mobility' || section === 'preferences' ? section : null;
 
   function selectSection(value: string) {
@@ -235,20 +249,20 @@ export function ProfileSettingsPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
-      <title>Meu perfil · Poente</title>
+      <title>{t('settings.documentTitle')}</title>
       <PageHeader
-        title="Configurações"
-        description="Gerencie suas preferências de viagem e sua conta."
-        back={{ to: ROUTES.home, label: 'Voltar às minhas viagens' }}
+        title={t('settings.title')}
+        description={t('settings.description')}
+        back={{ to: ROUTES.home, label: t('settings.backToTrips') }}
       />
 
       <nav
-        aria-label="Seção do perfil"
+        aria-label={t('settings.section')}
         className="sticky top-[calc(4rem+1px)] z-[5] bg-bg-canvas py-1 lg:hidden"
       >
         <ChoiceMenu
-          label="Seção do perfil"
-          options={PROFILE_SECTIONS}
+          label={t('settings.section')}
+          options={profileSections}
           value={section}
           onChange={selectSection}
         />
@@ -284,8 +298,8 @@ export function ProfileSettingsPage() {
           ) : null}
 
           <SectionNav
-            label="Seções de configurações"
-            options={PROFILE_SECTIONS}
+            label={t('settings.sections')}
+            options={profileSections}
             value={section}
             onChange={selectSection}
             className="hidden lg:block"
@@ -302,20 +316,21 @@ export function ProfileSettingsPage() {
           ) : (
             preferenceSection &&
             (profileQuery.isLoading ? (
-              <div role="status" aria-label="Carregando perfil">
+              <div role="status" aria-label={t('common:shell.loadingProfile')}>
                 <Skeleton className="h-64 w-full rounded-xl" />
               </div>
             ) : (
               <StateFeedback
                 variant="error"
-                title="Não foi possível carregar seu perfil"
-                description={getProfileLoadErrorMessage(profileQuery.error)}
-                actionLabel="Tentar novamente"
+                title={t('settings.loadErrorTitle')}
+                description={t(getProfileLoadErrorKey(profileQuery.error))}
+                actionLabel={t('common:actions.retry')}
                 onAction={() => void profileQuery.refetch()}
               />
             ))
           )}
           {user && section === 'saved-travelers' ? <SavedTravelersSection /> : null}
+          {user && section === 'language' ? <LanguageSettings /> : null}
           {user && section === 'account' ? (
             <AccountSettings key={user.id} user={user} onDeleted={handleAccountDeleted} />
           ) : null}

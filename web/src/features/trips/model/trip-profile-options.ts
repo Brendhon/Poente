@@ -1,3 +1,6 @@
+import { trips as source } from '@/shared/i18n/catalogs/pt-BR/trips';
+import { i18next } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { BudgetTier, GroupComposition, TripPace, TripProfileDto } from '../api/trips-api';
 
 export interface GroupCompositionOption {
@@ -33,67 +36,28 @@ export const EMPTY_TRIP_PROFILE: TripProfileDto = {
   groupConstraints: null,
 };
 
-export const GROUP_COMPOSITION_OPTIONS: readonly GroupCompositionOption[] = [
-  { value: 'solo', label: 'Sozinho' },
-  { value: 'couple', label: 'Casal' },
-  { value: 'family_with_kids', label: 'Família com crianças' },
-  { value: 'friends', label: 'Amigos' },
-  { value: 'group', label: 'Grupo' },
-];
-
-export const BUDGET_TIER_OPTIONS: readonly BudgetTierOption[] = [
-  {
-    value: 'budget',
-    label: 'Econômico',
-    description: 'Priorizar opções gratuitas, transporte público e boa relação custo-benefício.',
-  },
-  {
-    value: 'moderate',
-    label: 'Moderado',
-    description: 'Equilíbrio entre conforto e gastos controlados no dia a dia.',
-  },
-  {
-    value: 'comfort',
-    label: 'Conforto',
-    description: 'Hospedagens bem localizadas, restaurantes selecionados e deslocamentos práticos.',
-  },
-  {
-    value: 'luxury',
-    label: 'Luxo',
-    description: 'Experiências exclusivas, alta gastronomia e máximo conforto.',
-  },
-];
-
-export const TRIP_PACE_OPTIONS: readonly TripPaceOption[] = [
-  {
-    value: 'relaxed',
-    label: 'Tranquilo',
-    description: 'Poucos compromissos por dia e tempo livre sem pressa.',
-  },
-  {
-    value: 'balanced',
-    label: 'Equilibrado',
-    description: 'Bom ritmo entre passeios principais e pausas para descanso.',
-  },
-  {
-    value: 'intense',
-    label: 'Intenso',
-    description: 'Aproveitar ao máximo cada turno com agenda cheia.',
-  },
-];
-
-export const TRIP_INTEREST_OPTIONS: readonly TripInterestOption[] = [
-  { id: 'nature', label: 'Natureza' },
-  { id: 'gastronomy', label: 'Gastronomia' },
-  { id: 'culture', label: 'Cultura e museus' },
-  { id: 'history', label: 'História' },
-  { id: 'beaches', label: 'Praias' },
-  { id: 'adventure', label: 'Aventura' },
-  { id: 'shopping', label: 'Compras' },
-  { id: 'family', label: 'Família' },
-  { id: 'wellness', label: 'Bem-estar' },
-  { id: 'nightlife', label: 'Vida noturna' },
-];
+export function getTripProfileOptions(locale: AppLocale) {
+  const t = i18next.getFixedT(locale, 'trips');
+  const groupComposition = (Object.keys(source.profileGroup) as GroupComposition[]).map(
+    (value): GroupCompositionOption => ({ value, label: t(`profileGroup.${value}`) }),
+  );
+  const budgetTier = (Object.keys(source.profileBudget) as BudgetTier[]).map(
+    (value): BudgetTierOption => ({
+      value,
+      label: t(`profileBudget.${value}.label`),
+      description: t(`profileBudget.${value}.description`),
+    }),
+  );
+  const pace = (Object.keys(source.profilePace) as TripPace[]).map((value): TripPaceOption => ({
+    value,
+    label: t(`profilePace.${value}.label`),
+    description: t(`profilePace.${value}.description`),
+  }));
+  const interests = (
+    Object.keys(source.profileInterest) as (keyof typeof source.profileInterest)[]
+  ).map((id): TripInterestOption => ({ id, label: t(`profileInterest.${id}`) }));
+  return { groupComposition, budgetTier, pace, interests };
+}
 
 export function hasTripProfileData(profile?: TripProfileDto | null): boolean {
   return countFilledTripProfileFields(profile) > 0;

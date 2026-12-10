@@ -1,10 +1,16 @@
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import type { ItineraryDayDto } from '../api/activities-api';
 import { dayActivities } from '../model/day-activities';
 import { ActivityStatusBadge } from './ActivityStatus';
-import { formatDurationMinutes, formatItineraryDayHeading } from '../model/itinerary-formatters';
+import {
+  formatActivityTime,
+  formatDurationMinutes,
+  formatItineraryDayHeading,
+} from '../model/itinerary-formatters';
 
 interface Props {
   tripId: string;
@@ -14,6 +20,8 @@ interface Props {
 }
 
 export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   return (
     <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
       {days.map((day) => {
@@ -30,18 +38,22 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                 className="text-left after:absolute after:inset-0 after:rounded-xl"
                 onClick={() => openDay(day.date)}
               >
-                Dia {day.dayNumber}{' '}
+                {t('itinerary.day', { day: day.dayNumber })}{' '}
                 <span className="block font-sans text-sm capitalize text-text-secondary">
-                  {formatItineraryDayHeading(day.date).fullLabel}
+                  {formatItineraryDayHeading(day.date, locale).fullLabel}
                 </span>
               </button>
             </h2>
             <div className="my-3 flex flex-wrap gap-2 text-xs">
               {day.dailyDurationMinutes > 0 && (
-                <span>{formatDurationMinutes(day.dailyDurationMinutes)} planejadas</span>
+                <span>
+                  {t('itinerary.plannedDuration', {
+                    duration: formatDurationMinutes(day.dailyDurationMinutes, locale),
+                  })}
+                </span>
               )}
               {day.hasTimeConflicts && (
-                <strong className="text-warning">Conflito de horário</strong>
+                <strong className="text-warning">{t('itinerary.timeConflict')}</strong>
               )}
             </div>
             {items.length ? (
@@ -51,14 +63,14 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                     <span className="min-w-0 flex-1 truncate">
                       {item.startTime && item.startDate === day.date && (
                         <span className="mr-2 tabular-nums text-text-secondary">
-                          {item.startTime}
+                          {formatActivityTime(item.startTime, locale)}
                         </span>
                       )}
                       {item.title}
                     </span>
                     {item.costAmount !== null ? (
                       <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
-                        ≈ {formatBudgetAmount(item.costAmount, currency)}
+                        ≈ {formatBudgetAmount(item.costAmount, currency, locale)}
                       </span>
                     ) : null}
                     <ActivityStatusBadge status={item.status} />
@@ -66,19 +78,19 @@ export function ItineraryOverview({ tripId, days, currency, openDay }: Props) {
                 ))}
                 {items.length > 2 && (
                   <li className="text-xs text-text-secondary">
-                    Mais {items.length - 2} no roteiro
+                    {t('itinerary.moreActivities', { count: items.length - 2 })}
                   </li>
                 )}
               </ul>
             ) : (
               <>
-                <p className="text-sm text-text-secondary">Dia livre</p>
+                <p className="text-sm text-text-secondary">{t('itinerary.freeDay')}</p>
                 <Link
                   className="relative inline-flex min-h-11 items-center text-sm text-accent-text"
                   to={ROUTES.activityNew(tripId, { date: day.date })}
                   state={{ view: 'overview', day: day.date }}
                 >
-                  Adicionar atividade
+                  {t('itinerary.addActivity')}
                 </Link>
               </>
             )}

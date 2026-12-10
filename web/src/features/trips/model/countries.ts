@@ -1,3 +1,6 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 import type { TripCountryDto } from '../api/trips-api';
 
 const ISO_COUNTRY_CODES = [
@@ -254,38 +257,61 @@ const ISO_COUNTRY_CODES = [
 
 const ISO_COUNTRY_SET = new Set<string>(ISO_COUNTRY_CODES);
 
-function buildCountryCatalog(): readonly TripCountryDto[] {
-  const displayNames =
-    typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
-      ? new Intl.DisplayNames(['pt-BR'], { type: 'region' })
-      : null;
-
-  return ISO_COUNTRY_CODES.map((code) => ({
-    code,
-    name: displayNames?.of(code)?.trim() || code,
-  })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+interface CountryCatalogEntry {
+  readonly catalog: readonly TripCountryDto[];
+  readonly byCode: ReadonlyMap<string, TripCountryDto>;
 }
 
-const COUNTRY_CATALOG = buildCountryCatalog();
-const COUNTRY_BY_CODE = new Map(COUNTRY_CATALOG.map((country) => [country.code, country]));
+const countryCatalogCache = new Map<AppLocale, CountryCatalogEntry>();
+
+function buildCountryCatalog(locale: AppLocale): CountryCatalogEntry {
+  const cached = countryCatalogCache.get(locale);
+  if (cached) {
+    return cached;
+  }
+
+  const intlLocale = getIntlLocale(locale);
+  const displayNames =
+    typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
+      ? new Intl.DisplayNames([intlLocale], { type: 'region' })
+      : null;
+
+  const catalog = ISO_COUNTRY_CODES.map((code) => ({
+    code,
+    name: displayNames?.of(code)?.trim() || code,
+  })).sort((a, b) => a.name.localeCompare(b.name, intlLocale));
+
+  const entry: CountryCatalogEntry = {
+    catalog,
+    byCode: new Map(catalog.map((country) => [country.code, country])),
+  };
+  countryCatalogCache.set(locale, entry);
+  return entry;
+}
 
 export function isValidCountryCode(code: string): boolean {
   return ISO_COUNTRY_SET.has(code);
 }
 
-export function getCountryOptions(extra?: TripCountryDto | null): readonly TripCountryDto[] {
-  if (!extra || COUNTRY_BY_CODE.has(extra.code)) {
-    return COUNTRY_CATALOG;
+export function getCountryOptions(
+  extra?: TripCountryDto | null,
+  locale: AppLocale = getActiveLocale(),
+): readonly TripCountryDto[] {
+  const { catalog, byCode } = buildCountryCatalog(locale);
+  if (!extra || byCode.has(extra.code.trim().toUpperCase())) {
+    return catalog;
   }
-  return [...COUNTRY_CATALOG, extra].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  return [...catalog, extra].sort((a, b) => a.name.localeCompare(b.name, getIntlLocale(locale)));
 }
 
 export function findCountryByCode(
   code: string,
   extra?: TripCountryDto | null,
+  locale: AppLocale = getActiveLocale(),
 ): TripCountryDto | undefined {
   const normalized = code.trim().toUpperCase();
-  const known = COUNTRY_BY_CODE.get(normalized);
+  const { byCode } = buildCountryCatalog(locale);
+  const known = byCode.get(normalized);
   if (known) {
     return known;
   }
@@ -293,4 +319,9 @@ export function findCountryByCode(
     return extra;
   }
   return undefined;
+}
+
+export function countryDisplayName(country: TripCountryDto, locale: AppLocale): string {
+  const localized = findCountryByCode(country.code, undefined, locale)?.name;
+  return localized && localized !== country.code ? localized : country.name;
 }

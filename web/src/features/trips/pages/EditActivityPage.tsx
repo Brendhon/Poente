@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -22,6 +23,7 @@ import {
 import { ActivityForm, type ActivityFormSubmitHelpers } from '../ui/ActivityForm';
 
 export function EditActivityPage() {
+  const { t } = useTranslation('trips');
   const { tripId = '', activityId = '' } = useParams();
   const { state } = useLocation();
   const context = { view: state?.view, day: state?.day };
@@ -30,7 +32,7 @@ export function EditActivityPage() {
   const tripQuery = useTripQuery(tripId);
   const activityQuery = useActivityQuery(tripId, activityId, Boolean(tripQuery.data));
   const updateMutation = useUpdateActivityMutation(tripId, activityId);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{ cause: unknown } | null>(null);
 
   async function handleSubmit(
     payload: ActivityMutationPayload,
@@ -42,7 +44,7 @@ export function EditActivityPage() {
       allowNextNavigation();
       navigate(ROUTES.tripDetails(tripId, { ...context, activityId }));
     } catch (error) {
-      setSubmitError(getActivitySaveErrorMessage(error));
+      setSubmitError({ cause: error });
     }
   }
 
@@ -50,10 +52,10 @@ export function EditActivityPage() {
     return (
       <section
         role="status"
-        aria-label="Carregando atividade para edição"
+        aria-label={t('activity.loadingEdit')}
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
-        <title>Editar atividade · Poente</title>
+        <title>{t('activity.editTitle')}</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-56" />
@@ -69,24 +71,24 @@ export function EditActivityPage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <title>Editar atividade · Poente</title>
+        <title>{t('activity.editTitle')}</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
-            title="Viagem não encontrada"
-            description="Esta viagem não existe, foi removida ou não pertence à sua conta."
+            title={t('trip.notFound')}
+            description={t('trip.notFoundDescription')}
             action={
               <Link to={ROUTES.home} className={buttonVariants({ variant: 'primary' })}>
-                Voltar às viagens
+                {t('action.backToTrips')}
               </Link>
             }
           />
         ) : (
           <StateFeedback
             variant="error"
-            title="Não foi possível carregar a viagem"
-            description={getTripsLoadErrorMessage(tripQuery.error)}
-            actionLabel="Tentar novamente"
+            title={t('trip.loadError')}
+            description={getTripsLoadErrorMessage(tripQuery.error, t)}
+            actionLabel={t('action.retry')}
             onAction={() => {
               void tripQuery.refetch();
             }}
@@ -103,27 +105,27 @@ export function EditActivityPage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <title>Editar atividade · Poente</title>
+        <title>{t('activity.editTitle')}</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
-            title="Atividade não encontrada"
-            description="Esta atividade não existe, foi removida ou não pertence a esta viagem."
+            title={t('activity.notFound')}
+            description={t('activity.notFoundDescription')}
             action={
               <Link
                 to={ROUTES.tripDetails(trip.id, context)}
                 className={buttonVariants({ variant: 'primary' })}
               >
-                Voltar ao roteiro
+                {t('action.backToItinerary')}
               </Link>
             }
           />
         ) : (
           <StateFeedback
             variant="error"
-            title="Não foi possível carregar a atividade"
-            description={getActivityLoadErrorMessage(activityQuery.error)}
-            actionLabel="Tentar novamente"
+            title={t('activity.loadError')}
+            description={getActivityLoadErrorMessage(activityQuery.error, t)}
+            actionLabel={t('action.retry')}
             onAction={() => {
               void activityQuery.refetch();
             }}
@@ -137,18 +139,13 @@ export function EditActivityPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
-      <title>{`Editar ${activity.title} · Poente`}</title>
+      <title>{t('activity.namedEditTitle', { title: activity.title })}</title>
       <PageHeader
-        title="Editar atividade"
-        description={
-          <>
-            Ajuste datas, horários, notas ou troque a categoria e o local em{' '}
-            <span className="font-medium text-text-primary">{trip.name}</span>.
-          </>
-        }
+        title={t('activity.edit')}
+        description={t('activity.editIntro', { name: trip.name })}
         back={{
           to: ROUTES.tripDetails(trip.id, { ...context, activityId: activity.id }),
-          label: 'Voltar ao roteiro',
+          label: t('action.backToItinerary'),
         }}
       />
 
@@ -160,7 +157,7 @@ export function EditActivityPage() {
             trip={trip}
             initialActivity={activity}
             isSubmitting={updateMutation.isPending}
-            submitError={submitError}
+            submitError={submitError ? getActivitySaveErrorMessage(submitError.cause, t) : null}
             onSubmit={handleSubmit}
             onCancel={() =>
               navigate(ROUTES.tripDetails(trip.id, { ...context, activityId: activity.id }))

@@ -1,5 +1,7 @@
+import type { TFunction } from 'i18next';
 import { z } from 'zod';
 import { readApiError } from '@/shared/api/error-reader';
+import { getIntlLocale } from '@/shared/i18n/formatting';
 import type {
   CreateTripPayload,
   DraftTraveler,
@@ -34,7 +36,8 @@ export function mergeDestinations(
   current: readonly string[],
   incoming: readonly string[],
 ): string[] {
-  const seen = new Set(current.map((item) => item.trim().toLocaleLowerCase('pt-BR')));
+  const intlLocale = getIntlLocale();
+  const seen = new Set(current.map((item) => item.trim().toLocaleLowerCase(intlLocale)));
   const next = [...current];
 
   for (const rawItem of incoming) {
@@ -42,7 +45,7 @@ export function mergeDestinations(
     if (!cleaned) {
       continue;
     }
-    const key = cleaned.toLocaleLowerCase('pt-BR');
+    const key = cleaned.toLocaleLowerCase(intlLocale);
     if (seen.has(key)) {
       continue;
     }
@@ -53,117 +56,129 @@ export function mergeDestinations(
   return next;
 }
 
-const destinationItemSchema = z
-  .string()
-  .trim()
-  .min(1, 'Cada destino deve ter pelo menos 1 caractere.')
-  .max(
-    TRIP_DESTINATION_MAX_LENGTH,
-    `Cada destino deve ter no máximo ${TRIP_DESTINATION_MAX_LENGTH} caracteres.`,
-  );
+export function createTripFormSchema(t: TFunction<'trips'>) {
+  const destinationItemSchema = z
+    .string()
+    .trim()
+    .min(1, { error: () => t('validation.destinationMin') })
+    .max(TRIP_DESTINATION_MAX_LENGTH, {
+      error: () => t('validation.destinationMax', { max: TRIP_DESTINATION_MAX_LENGTH }),
+    });
 
-export const tripFormSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(TRIP_NAME_MIN, `O nome deve ter pelo menos ${TRIP_NAME_MIN} caracteres.`)
-      .max(TRIP_NAME_MAX, `O nome deve ter no máximo ${TRIP_NAME_MAX} caracteres.`),
-    defaultCurrency: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{3}$/, 'Informe um código de moeda válido, como BRL ou EUR.'),
-    countryCode: z
-      .string()
-      .trim()
-      .min(1, 'Selecione o país principal da viagem.')
-      .refine((value) => isValidCountryCode(value) || /^[A-Z]{2}$/.test(value), {
-        message: 'Selecione um país válido.',
+  return z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(TRIP_NAME_MIN, { error: () => t('validation.nameMin', { min: TRIP_NAME_MIN }) })
+        .max(TRIP_NAME_MAX, { error: () => t('validation.nameMax', { max: TRIP_NAME_MAX }) }),
+      defaultCurrency: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{3}$/, { error: () => t('validation.currencyInvalid') }),
+      countryCode: z
+        .string()
+        .trim()
+        .min(1, { error: () => t('validation.countryRequired') })
+        .refine((value) => isValidCountryCode(value) || /^[A-Z]{2}$/.test(value), {
+          error: () => t('validation.countryInvalid'),
+        }),
+      startDate: z
+        .string()
+        .trim()
+        .min(1, { error: () => t('validation.startDateRequired') })
+        .refine((value) => parseIsoDate(value) !== null, {
+          error: () => t('validation.startDateInvalid'),
+        }),
+      endDate: z
+        .string()
+        .trim()
+        .min(1, { error: () => t('validation.endDateRequired') })
+        .refine((value) => parseIsoDate(value) !== null, {
+          error: () => t('validation.endDateInvalid'),
+        }),
+      destinations: z.array(destinationItemSchema).max(TRIP_DESTINATIONS_MAX, {
+        error: () => t('validation.destinationsMax', { max: TRIP_DESTINATIONS_MAX }),
       }),
-    startDate: z
-      .string()
-      .trim()
-      .min(1, 'Informe a data de início.')
-      .refine((value) => parseIsoDate(value) !== null, {
-        message: 'Informe uma data de início válida.',
+      description: z
+        .string()
+        .refine(
+          (value) => {
+            const trimmed = value.trim();
+            return trimmed.length === 0 || trimmed.length >= TRIP_DESCRIPTION_MIN;
+          },
+          {
+            error: () => t('validation.descriptionMin', { min: TRIP_DESCRIPTION_MIN }),
+          },
+        )
+        .refine((value) => value.trim().length <= TRIP_DESCRIPTION_MAX, {
+          error: () => t('validation.descriptionMax', { max: TRIP_DESCRIPTION_MAX }),
+        }),
+      travelerCount: z
+        .string()
+        .trim()
+        .refine(
+          (value) => {
+            if (value.length === 0) {
+              return true;
+            }
+            if (!/^\d+$/.test(value)) {
+              return false;
+            }
+            const parsed = Number(value);
+            return parsed >= TRIP_TRAVELER_COUNT_MIN && parsed <= TRIP_TRAVELER_COUNT_MAX;
+          },
+          {
+            error: () =>
+              t('validation.travelerCountRange', {
+                min: TRIP_TRAVELER_COUNT_MIN,
+                max: TRIP_TRAVELER_COUNT_MAX,
+              }),
+          },
+        ),
+      groupComposition: z.enum(['', 'solo', 'couple', 'family_with_kids', 'friends', 'group'], {
+        error: () => t('validation.invalidGroup'),
       }),
-    endDate: z
-      .string()
-      .trim()
-      .min(1, 'Informe a data de término.')
-      .refine((value) => parseIsoDate(value) !== null, {
-        message: 'Informe uma data de término válida.',
+      budgetTier: z.enum(['', 'budget', 'moderate', 'comfort', 'luxury'], {
+        error: () => t('validation.invalidTier'),
       }),
-    destinations: z
-      .array(destinationItemSchema)
-      .max(TRIP_DESTINATIONS_MAX, `Adicione no máximo ${TRIP_DESTINATIONS_MAX} destinos.`),
-    description: z
-      .string()
-      .refine(
-        (value) => {
-          const trimmed = value.trim();
-          return trimmed.length === 0 || trimmed.length >= TRIP_DESCRIPTION_MIN;
-        },
-        {
-          message: `A descrição deve ter pelo menos ${TRIP_DESCRIPTION_MIN} caracteres ou ficar vazia.`,
-        },
-      )
-      .refine((value) => value.trim().length <= TRIP_DESCRIPTION_MAX, {
-        message: `A descrição deve ter no máximo ${TRIP_DESCRIPTION_MAX} caracteres.`,
+      pace: z.enum(['', 'relaxed', 'balanced', 'intense'], {
+        error: () => t('validation.invalidPace'),
       }),
-    travelerCount: z
-      .string()
-      .trim()
-      .refine(
-        (value) => {
-          if (value.length === 0) {
-            return true;
-          }
-          if (!/^\d+$/.test(value)) {
-            return false;
-          }
-          const parsed = Number(value);
-          return parsed >= TRIP_TRAVELER_COUNT_MIN && parsed <= TRIP_TRAVELER_COUNT_MAX;
-        },
-        {
-          message: `Informe um número inteiro entre ${TRIP_TRAVELER_COUNT_MIN} e ${TRIP_TRAVELER_COUNT_MAX}.`,
-        },
-      ),
-    groupComposition: z.enum(['', 'solo', 'couple', 'family_with_kids', 'friends', 'group']),
-    budgetTier: z.enum(['', 'budget', 'moderate', 'comfort', 'luxury']),
-    pace: z.enum(['', 'relaxed', 'balanced', 'intense']),
-    tripInterests: z
-      .array(
-        z
-          .string()
-          .trim()
-          .min(1)
-          .max(
-            TRIP_INTEREST_MAX_LENGTH,
-            `Cada interesse deve ter no máximo ${TRIP_INTEREST_MAX_LENGTH} caracteres.`,
-          ),
-      )
-      .max(TRIP_INTERESTS_MAX, `Selecione no máximo ${TRIP_INTERESTS_MAX} interesses.`),
-    groupConstraints: z
-      .string()
-      .refine((value) => value.trim().length <= TRIP_GROUP_CONSTRAINTS_MAX, {
-        message: `As restrições devem ter no máximo ${TRIP_GROUP_CONSTRAINTS_MAX} caracteres.`,
-      }),
-  })
-  .superRefine((values, ctx) => {
-    const start = parseIsoDate(values.startDate);
-    const end = parseIsoDate(values.endDate);
-    if (start && end && end < start) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'A data de término deve ser igual ou posterior à data de início.',
-      });
-    }
-  });
+      tripInterests: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1, { error: () => t('validation.interestRequired') })
+            .max(TRIP_INTEREST_MAX_LENGTH, {
+              error: () => t('validation.interestMax', { max: TRIP_INTEREST_MAX_LENGTH }),
+            }),
+        )
+        .max(TRIP_INTERESTS_MAX, {
+          error: () => t('validation.interestsMax', { max: TRIP_INTERESTS_MAX }),
+        }),
+      groupConstraints: z
+        .string()
+        .refine((value) => value.trim().length <= TRIP_GROUP_CONSTRAINTS_MAX, {
+          error: () => t('validation.constraintsMax', { max: TRIP_GROUP_CONSTRAINTS_MAX }),
+        }),
+    })
+    .superRefine((values, ctx) => {
+      const start = parseIsoDate(values.startDate);
+      const end = parseIsoDate(values.endDate);
+      if (start && end && end < start) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endDate'],
+          message: t('validation.dateOrder'),
+        });
+      }
+    });
+}
 
-export type TripFormValues = z.infer<typeof tripFormSchema>;
+export type TripFormValues = z.infer<ReturnType<typeof createTripFormSchema>>;
 
 /** The unnamed-traveler count field value: the manual count when set, else the trip total. */
 export function toManualTravelerCountValue(trip?: TripDto): string {
@@ -201,10 +216,11 @@ export function toTripMutationPayload(
   const trimmedDescription = values.description.trim();
   const trimmedTravelerCount = values.travelerCount.trim();
   const trimmedConstraints = values.groupConstraints.trim();
-  const country = findCountryByCode(values.countryCode, fallbackCountry) ?? {
-    code: values.countryCode.trim().toUpperCase(),
-    name: values.countryCode.trim().toUpperCase(),
-  };
+  const countryCode = values.countryCode.trim().toUpperCase();
+  const country =
+    fallbackCountry?.code.toUpperCase() === countryCode
+      ? fallbackCountry
+      : (findCountryByCode(countryCode) ?? { code: countryCode, name: countryCode });
 
   return {
     name: values.name.trim(),

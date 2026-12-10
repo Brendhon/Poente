@@ -2,9 +2,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { AtlasMarkdown } from './AtlasMarkdown';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('AtlasMarkdown', () => {
   it('renders headings, rules and bold list items without stray markers', () => {
@@ -28,8 +32,10 @@ describe('AtlasMarkdown', () => {
   });
 
   it('opens links in a new tab without opener access', () => {
+    applyLocale('en');
     render(<AtlasMarkdown text="Veja [o site](https://example.com)." />);
     const link = screen.getByRole('link', { name: 'o site' });
+    expect(link).toHaveAccessibleDescription('(opens in a new tab)');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });

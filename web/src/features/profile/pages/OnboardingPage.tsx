@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
@@ -16,7 +17,7 @@ import {
   StateFeedback,
 } from '@/shared/ui';
 import { useUpdateUserProfileMutation, useUserProfileQuery } from '../hooks/useProfileQueries';
-import { getProfileLoadErrorMessage, getProfileSaveErrorMessage } from '../model/profile-errors';
+import { getProfileLoadErrorKey, getProfileSaveErrorKey } from '../model/profile-errors';
 import {
   createProfileFormSchema,
   DEFAULT_PROFILE_FORM_VALUES,
@@ -41,6 +42,7 @@ function sanitizeReturnTo(raw: unknown): string {
 }
 
 export function OnboardingPage() {
+  const { t } = useTranslation(['profile', 'common']);
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -50,7 +52,9 @@ export function OnboardingPage() {
 
   const idPrefix = useId();
   const [invalidAttempt, setInvalidAttempt] = useState(0);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<ReturnType<typeof getProfileSaveErrorKey> | null>(
+    null,
+  );
 
   const todayIso = useMemo(() => getTodayLocalIsoDate(), []);
   const schema = useMemo(() => createProfileFormSchema(todayIso), [todayIso]);
@@ -78,10 +82,10 @@ export function OnboardingPage() {
     return (
       <section
         role="status"
-        aria-label="Carregando onboarding"
+        aria-label={t('onboarding.loading')}
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
-        <title>Boas-vindas · Poente</title>
+        <title>{t('onboarding.documentTitle')}</title>
         <div className="space-y-2">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-8 w-72" />
@@ -95,11 +99,11 @@ export function OnboardingPage() {
   if (profileQuery.isError) {
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <title>Boas-vindas · Poente</title>
+        <title>{t('onboarding.documentTitle')}</title>
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar seu perfil"
-          description={getProfileLoadErrorMessage(profileQuery.error)}
+          title={t('settings.loadErrorTitle')}
+          description={t(getProfileLoadErrorKey(profileQuery.error))}
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button
@@ -108,10 +112,10 @@ export function OnboardingPage() {
                   void profileQuery.refetch();
                 }}
               >
-                Tentar novamente
+                {t('common:actions.retry')}
               </Button>
               <Link to={returnTo} className={buttonVariants({ variant: 'secondary' })}>
-                Ir para minhas viagens
+                {t('onboarding.goToTrips')}
               </Link>
             </div>
           }
@@ -139,7 +143,7 @@ export function OnboardingPage() {
       guard.allowNextNavigation();
       navigate(returnTo, { replace: true });
     } catch (error) {
-      setSubmitError(getProfileSaveErrorMessage(error));
+      setSubmitError(getProfileSaveErrorKey(error));
     }
   }
 
@@ -151,16 +155,16 @@ export function OnboardingPage() {
       guard.allowNextNavigation();
       navigate(returnTo, { replace: true });
     } catch (error) {
-      setSubmitError(getProfileSaveErrorMessage(error));
+      setSubmitError(getProfileSaveErrorKey(error));
     }
   }
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
-      <title>Boas-vindas · Poente</title>
+      <title>{t('onboarding.documentTitle')}</title>
       <PageHeader
-        title="Personalize seu jeito de viajar"
-        description="Preencha o que quiser. Você pode editar suas preferências depois em Meu perfil."
+        title={t('onboarding.title')}
+        description={t('onboarding.description')}
         actions={
           <Button
             type="button"
@@ -171,7 +175,7 @@ export function OnboardingPage() {
             }
             onClick={() => void handleSkip()}
           >
-            Pular por agora
+            {t('onboarding.skip')}
           </Button>
         }
       />
@@ -187,12 +191,12 @@ export function OnboardingPage() {
             role="alert"
             className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
           >
-            {submitError}
+            {t(submitError)}
           </div>
         )}
         <FormValidationSummary
           attempt={invalidAttempt}
-          issues={getProfileValidationIssues(errors, idPrefix)}
+          issues={getProfileValidationIssues(errors, idPrefix, t)}
         />
         <ProfilePreferenceSections
           register={register}
@@ -211,15 +215,15 @@ export function OnboardingPage() {
               updateMutation.isPending && updateMutation.variables?.onboardingAction === 'complete'
             }
           >
-            Salvar preferências
+            {t('settings.save')}
           </Button>
         </FormActions>
       </form>
       <UnsavedChangesDialog
         guard={guard}
-        title="Sair do onboarding?"
-        description="Você já preencheu algumas preferências. Se sair agora sem concluir ou pular, essas escolhas não serão salvas."
-        cancelLabel="Continuar"
+        title={t('onboarding.leaveTitle')}
+        description={t('onboarding.leaveDescription')}
+        cancelLabel={t('onboarding.continueSetup')}
       />
     </section>
   );

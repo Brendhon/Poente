@@ -1,7 +1,10 @@
 package com.poente.api.assistant.application;
 
+import static com.poente.api.assistant.application.AtlasLanguage.text;
+
 import com.poente.api.assistant.application.AtlasActions.Command;
 import com.poente.api.assistant.domain.AssistantMessage;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.text.Normalizer;
 import java.time.LocalTime;
 import java.util.*;
@@ -21,14 +24,15 @@ final class MoveAmbiguity {
     /** Earlier traveler messages that still belong to the move, each answered with a question. */
     private static final int ANSWERED_QUESTIONS = 2;
 
-    private static final String NEAR_TIME = "\\s+(?:(?:das|de|da|do|as|a)\\s+)?";
+    private static final String NEAR_TIME = "\\s+(?:(?:das|de|da|do|as|a|at)\\s+)?";
 
     /** The question the server asks instead of the move; several choices may be picked. */
     record Question(String text, List<String> choices) {}
 
     private record SameDayActivity(String id, String title, LocalTime start) {
-        String label() {
-            return title + (start == null ? " sem horário" : " às " + start);
+        String label(SupportedLocale locale) {
+            return title + (start == null ? text(locale, " sem horário", " with no time")
+                    : text(locale, " às ", " at ") + start);
         }
     }
 
@@ -104,13 +108,17 @@ final class MoveAmbiguity {
      * or null when the traveler's words tell the activities apart.
      */
     Question check(Object itinerary, Command move) {
+        return check(itinerary, move, SupportedLocale.defaultLocale());
+    }
+
+    Question check(Object itinerary, Command move, SupportedLocale locale) {
         var moved = new HashSet<String>();
         for (var id : move.args().path("activityIds")) moved.add(id.asString(""));
         String source = move.args().path("sourceDate").asString("");
         for (var same : twinsOn(itinerary, source).values()) {
             var chosen = same.stream().filter(a -> moved.contains(a.id())).toList();
             if (same.size() < 2 || chosen.isEmpty()) continue;
-            var labels = same.stream().map(SameDayActivity::label).toList();
+            var labels = same.stream().map(activity -> activity.label(locale)).toList();
             // Twins with the same label cannot be told apart, so asking would never end.
             if (labels.stream().map(MoveAmbiguity::normalize).distinct().count() < same.size())
                 continue;
@@ -119,7 +127,8 @@ final class MoveAmbiguity {
                             || chosen.size() == same.size() && plural(same.getFirst().title());
             if (!clear) {
                 String title = same.getFirst().title();
-                return new Question("Qual " + title + " você quer mover?", labels);
+                return new Question(text(locale, "Qual " + title + " você quer mover?",
+                        "Which " + title + " do you want to move?"), labels);
             }
         }
         return null;
@@ -127,18 +136,25 @@ final class MoveAmbiguity {
 
     private static boolean identified(SameDayActivity a, String words) {
         String title = Pattern.quote(normalize(a.title()));
-        String subject = "(?:" + title + "|\\b(?:o|a|aquele|aquela)(?=" + NEAR_TIME + "\\d))";
+        String subject = "(?:" + title + "|\\b(?:o|a|aquele|aquela|the one)(?=" + NEAR_TIME + "\\d))";
         String when =
                 a.start() == null
-                        ? "sem horario"
-                        : "0?"
-                                + a.start().getHour()
-                                + "\\s*(?:h|:|horas?)\\s*"
-                                + (a.start().getMinute() == 0
-                                        ? "(?:00)?"
-                                        : "%02d".formatted(a.start().getMinute()))
-                                + "(?!\\d)";
+                        ? "(?:sem horario|with no time|without a time|unscheduled)"
+                        : time(a.start());
         return Pattern.compile("(?U)\\b" + subject + NEAR_TIME + when).matcher(words).find();
+    }
+
+    private static String time(LocalTime start) {
+        int hour = start.getHour();
+        String minute = String.format(Locale.ROOT, "%02d", start.getMinute());
+        String hour24 = (hour < 10 ? "0?" : "") + hour;
+        String time24 = hour24 + "\\s*(?:h|:|horas?)\\s*"
+                + (start.getMinute() == 0 ? "(?:00)?" : minute) + "(?!\\d|\\s*[ap]\\.?m)";
+        int hour12 = hour % 12 == 0 ? 12 : hour % 12;
+        String minutes12 = start.getMinute() == 0 ? "(?::00)?" : ":" + minute;
+        String time12 = (hour12 < 10 ? "0?" : "") + hour12 + minutes12 + "\\s*"
+                + (hour < 12 ? "a" : "p") + "\\.?m\\b";
+        return "(?:" + time12 + "|" + time24 + ")";
     }
 
     /** The title in the plural, e.g. "passeios de barco", "jantares", "paes". */
@@ -222,7 +238,7 @@ final class MoveAmbiguity {
     }
 
     private static final Pattern TIME_LABEL =
-            Pattern.compile("\\d{1,2}\\s*(?:h|:|horas?)|sem horario");
+            Pattern.compile("\\d{1,2}\\s*(?:h|:|horas?|[ap]\\.?m\\b)|sem horario|with no time|without a time|unscheduled");
 
     /** Each date with same-titled activities that every label picks one of. */
     private static List<Map.Entry<String, List<SameDayActivity>>> offeredTwins(

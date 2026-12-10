@@ -1,5 +1,7 @@
 package com.poente.api.assistant.application;
 
+import static com.poente.api.assistant.application.AtlasLanguage.text;
+
 import com.poente.api.assistant.application.AtlasActions.*;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.AiProvider.Intent;
@@ -9,6 +11,7 @@ import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.UserProfileValidationException;
 import com.poente.api.places.domain.InvalidPlaceQueryException;
 import com.poente.api.places.domain.PlaceSearchResult;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.*;
 import com.poente.api.trips.domain.port.SavedTravelerRepository.Page;
@@ -33,7 +36,11 @@ public class AtlasPlanner {
     private final ObjectMapper json;
     private final AtlasMeter meter;
 
-    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json, AtlasMeter meter) {
+    private final LodgingCapabilities lodging;
+
+    public AtlasPlanner(AiProvider ai, AtlasActions tools, ObjectMapper json, AtlasMeter meter,
+            LodgingCapabilities lodging) {
+        this.lodging = lodging;
         this.meter = meter;
         this.ai = ai;
         this.tools = tools;
@@ -62,7 +69,8 @@ public class AtlasPlanner {
         final AuthPrincipal principal;
         final UUID trip;
         final List<AssistantMessage> messages;
-        final List<AssistantMessage> initialMessages;
+        final SupportedLocale locale;
+        final Result clarification;
         final List<Capability> capabilities;
         final String generalPolicy;
         final MoveAmbiguity ambiguity;
@@ -92,24 +100,28 @@ public class AtlasPlanner {
                 List<AssistantMessage> messages,
                 AtlasProgress progress,
                 boolean afterDecision,
-                AtlasChat.OptionsChoice optionsChoice) {
+                AtlasChat.OptionsChoice optionsChoice,
+                AiProvider.Classification classification, SupportedLocale locale) {
             this.principal = principal;
             this.progress = progress;
             this.trip = trip;
             this.messages = messages;
-            this.initialMessages = List.copyOf(messages);
+            this.locale = locale;
+            this.clarification = clarify(locale);
             this.afterDecision = afterDecision;
             this.optionsChoice = optionsChoice;
             this.capabilities =
                     Arrays.stream(Capability.values())
-                            .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly()))
+                            .filter(cap -> cap.available(trip) && (!afterDecision || cap.readOnly() && cap != Capability.lodgingSearch && cap != Capability.lodgingPriceTrends))
                             .toList();
             var policy = new StringBuilder(afterDecision ? AtlasPrompts.AFTER_DECISION : PLANNER_POLICY);
             for (var cap : capabilities)
                 policy.append(cap.name()).append(": ").append(cap.description).append('\n');
             this.generalPolicy = policy.toString();
-            this.ambiguity = new MoveAmbiguity(initialMessages);
-            if (afterDecision || optionsChoice != null) this.intent = Intent.GENERAL;
+            this.ambiguity = new MoveAmbiguity(messages);
+            this.intent = afterDecision || optionsChoice != null ? Intent.GENERAL : classification.intent();
+            this.extraQuestion = !afterDecision && optionsChoice == null && classification.extraQuestion();
+            if (trip == null && intent != Intent.DESTINATION_INFO) intent = Intent.GENERAL;
         }
 
         boolean moreOptions() {
@@ -142,28 +154,14 @@ public class AtlasPlanner {
         Capability capability;
     }
 
-    public Result plan(
-            AuthPrincipal p, UUID trip, List<AssistantMessage> messages, AtlasProgress progress) {
-        return plan(p, trip, messages, progress, false);
-    }
-
-    Result plan(
-            AuthPrincipal p,
-            UUID trip,
-            List<AssistantMessage> messages,
-            AtlasProgress progress,
-            boolean afterDecision) {
-        return plan(p, trip, messages, progress, afterDecision, null);
-    }
-
     Result plan(
             AuthPrincipal p,
             UUID trip,
             List<AssistantMessage> messages,
             AtlasProgress progress,
             boolean afterDecision,
-            AtlasChat.OptionsChoice optionsChoice) {
-        var turn = new PlanningTurn(p, trip, messages, progress, afterDecision, optionsChoice);
+            AtlasChat.OptionsChoice optionsChoice, AiProvider.Classification classification, SupportedLocale locale) {
+        var turn = new PlanningTurn(p, trip, messages, progress, afterDecision, optionsChoice, classification, locale);
         while (true) {
             var attempt = new Attempt();
             try {
@@ -198,7 +196,7 @@ public class AtlasPlanner {
                     meter.flagInvalidPlan();
                     if (afterDecision)
                         throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
-                    return withSources(turn, CLARIFY);
+                    return turn.clarification;
                 }
                 if (invalid instanceof Rejected rejected
                         && rejected.reason == Rejection.SAME_DAY_MOVE) {
@@ -224,24 +222,12 @@ public class AtlasPlanner {
 
     /** Runs one planning step; null means the turn needs another step. */
     private Result step(PlanningTurn turn, Attempt attempt) {
-        if (turn.intent == null) {
-            attempt.phase = "classify";
-            turn.progress.report(AtlasProgress.Step.UNDERSTANDING, null);
-            var classification = ai.classify(turn.initialMessages);
-            if (classification == null || classification.intent() == null)
-                throw new IllegalArgumentException();
-            turn.intent = classification.intent();
-            turn.extraQuestion = classification.extraQuestion();
-            // Without a trip there is no itinerary to move or fit activities in.
-            if (turn.trip == null && turn.intent != Intent.DESTINATION_INFO)
-                turn.intent = Intent.GENERAL;
-        }
         attempt.phase = "decode";
         var stage = stageFor(turn);
         turn.progress.report(AtlasProgress.Step.THINKING, null);
         var step =
                 ai.plan(
-                        policyFor(stage, turn),
+                        AtlasPrompts.localized(policyFor(stage, turn), turn.locale),
                         List.copyOf(turn.messages),
                         turn.capabilities,
                         !turn.places.isEmpty(),
@@ -308,10 +294,10 @@ public class AtlasPlanner {
     private static void reportRead(AtlasProgress progress, Command cmd) {
         var capability = cmd.action();
         progress.report(capability.progress,
-                capability.progressArgument == null ? null : text(cmd, capability.progressArgument));
+                capability.progressArgument == null ? null : progressDetail(cmd, capability.progressArgument));
     }
 
-    private static String text(Command cmd, String field) {
+    private static String progressDetail(Command cmd, String field) {
         var value = cmd.args() == null ? "" : cmd.args().path(field).asString("").strip();
         if (value.isEmpty()) return null;
         return value.length() > 120 ? value.substring(0, 119) + "…" : value;
@@ -323,7 +309,8 @@ public class AtlasPlanner {
     private static Result textResult(PlanningTurn turn) {
         if (!turn.afterDecision || turn.webSearched) return new Result(List.of(), List.of(), null);
         return new Result(List.of(), List.of(), turn.placeSearchAttempted && turn.places.isEmpty()
-                ? "Não consegui trazer opções de lugares para essa busca."
+                ? text(turn.locale, "Não consegui trazer opções de lugares para essa busca.",
+                        "I couldn’t find any places for this search.")
                 : "");
     }
 
@@ -348,10 +335,19 @@ public class AtlasPlanner {
             return textResult(turn);
         int limit = stage == PlanningStage.GENERAL ? MAX_GENERAL_READS : MAX_STAGE_READS;
         if (++turn.reads > limit)
-            return stage == PlanningStage.GENERAL ? textResult(turn) : CLARIFY;
+            return stage == PlanningStage.GENERAL ? textResult(turn) : turn.clarification;
         attempt.phase = "read";
         reportRead(turn.progress, cmd);
-        Object data = tools.read(turn.principal, turn.trip, cmd);
+        Object data = tools.read(turn.principal, turn.trip, cmd, turn.locale);
+        if (data instanceof LodgingCapabilities.Search search) {
+            if (!search.priceless()) return lodgingResult(search);
+            // Without prices the traveler still gets well-rated stays from Google Places.
+            turn.messages.add(new AssistantMessage(AssistantMessage.Role.USER,
+                    "Resultado de lodgingSearch: preços de hospedagem indisponíveis agora. Para recomendar hotéis,"
+                            + " use placesText com hotel e a região e diga em uma frase que não foi possível consultar preços.",
+                    Instant.now()));
+            return null;
+        }
         if (capability == Capability.placesText || capability == Capability.placesNearby)
             turn.placeSearchAttempted = true;
         if (capability == Capability.travelerSources && data instanceof Page<?> page) {
@@ -413,6 +409,101 @@ public class AtlasPlanner {
                         "Resultado de " + cmd.action() + " para " + cmd.args() + ": " + result,
                         Instant.now()));
         return null;
+    }
+
+    Result fromLodgingChoice(AuthPrincipal principal, UUID tripId, JsonNode block, String id, SupportedLocale locale) {
+        boolean portuguese = locale == SupportedLocale.PT_BR;
+        if (id.equals(AtlasChat.REFRESH_LODGING_ID)) {
+            var criteria = block.required("criteria");
+            try {
+                return lodgingResult(lodging.search(principal, tripId, criteria, locale));
+            } catch (LodgingCapabilities.InvalidStayDates outdated) {
+                return outdatedLodging(portuguese);
+            } catch (IllegalArgumentException | InvalidPlaceQueryException unsearchable) {
+                // The trip may have changed since the quote, e.g. a second destination makes the saved area ambiguous.
+                return unsearchableLodging(portuguese);
+            }
+        }
+        var offer = block.required("options").valueStream()
+                .filter(option -> id.equals(option.path("id").asString()))
+                .findFirst().orElseThrow(IllegalArgumentException::new);
+        var quote = lodging.quote(principal, tripId, block, offer, locale);
+        if (quote == null) return outdatedLodging(portuguese);
+        try {
+            var preview = previewQuote(principal, tripId, quote);
+            String answer = portuguese
+                    ? "Revise a hospedagem cotada. Se houver um valor no cartão, ele será somado ao orçamento estimado ao confirmar."
+                    : "Review the lodging quote. Any amount shown on the card will be added to the estimated budget on confirmation.";
+            return new Result(List.of(), List.of(preview), answer);
+        } catch (DuplicateActivityException duplicate) {
+            return new Result(List.of(), List.of(), portuguese
+                    ? "Essa hospedagem já está no roteiro nesse dia. Revise a atividade existente para ajustar o valor."
+                    : "This stay is already on the itinerary for that date. Review the existing activity to change its amount.");
+        } catch (InvalidActivityException stale) {
+            return unsearchableLodging(portuguese);
+        }
+    }
+
+    /** A Google place that no longer resolves must not block saving the quote itself. */
+    private Preview previewQuote(AuthPrincipal principal, UUID tripId, Command command) {
+        boolean placed = command.args().has("placeId");
+        try {
+            return tools.preview(principal, tripId, command);
+        } catch (DuplicateActivityException duplicate) {
+            throw duplicate;
+        } catch (IllegalArgumentException unresolved) {
+            if (!placed) throw unresolved;
+            command.args().remove("placeId");
+            return tools.preview(principal, tripId, command);
+        }
+    }
+
+    private static Result unsearchableLodging(boolean portuguese) {
+        return new Result(List.of(), List.of(), portuguese
+                ? "Não consegui usar esta cotação com o roteiro atual. Diga a cidade ou o bairro e as datas para pesquisar de novo."
+                : "I couldn't use this quote with the current itinerary. Tell me the city or neighborhood and the dates to search again.");
+    }
+
+    private static Result outdatedLodging(boolean portuguese) {
+        return new Result(List.of(), List.of(), portuguese
+                ? "As datas desta cotação já não servem para a viagem. Informe o novo período para pesquisar."
+                : "The dates in this quote no longer fit the trip. Provide new dates to search again.");
+    }
+
+    private Result lodgingResult(LodgingCapabilities.Search search) {
+        boolean pt = search.portuguese();
+        var result = search.result();
+        var intro = result == null
+                ? (pt ? "Não consegui localizar a região. Informe a cidade, o bairro ou outro ponto de referência."
+                      : "I couldn't locate the area. Try a city, neighborhood, or another landmark.")
+                : switch (result.status()) {
+                    case FOUND -> pt ? "Encontrei estas opções de hospedagem no trivago."
+                            : "I found these stays on trivago.";
+                    case EMPTY -> pt ? "O trivago não encontrou ofertas. Experimente alterar as datas, a região ou os filtros."
+                            : "Trivago found no offers. Try changing the dates, area, or filters.";
+                    case RATE_LIMITED -> pt ? "O trivago limitou as consultas por enquanto. Tente novamente daqui a pouco."
+                            : "Trivago is limiting searches right now. Try again later.";
+                    case TIMEOUT -> pt ? "A consulta ao trivago demorou mais que o esperado. Você pode tentar novamente."
+                            : "The trivago search timed out. You can try again.";
+                    case INVALID_RESPONSE -> pt ? "O trivago respondeu, mas não consegui conferir os dados da cotação."
+                            : "Trivago replied, but I couldn't validate the quote data.";
+                    case UNAVAILABLE -> pt ? "A busca de hospedagem no trivago está indisponível agora."
+                            : "Trivago lodging search is currently unavailable.";
+                };
+        if (result == null || result.offers().isEmpty()) return new Result(List.of(), List.of(), intro);
+        var block = json.createObjectNode()
+                .put("type", ReplyBlock.LODGING.type)
+                .put("area", search.area())
+                .put("arrival", search.arrival().toString())
+                .put("departure", search.departure().toString())
+                .put("adults", search.adults())
+                .put("children", search.childAges().size())
+                .put("rooms", search.rooms())
+                .put("queriedAt", search.queriedAt().toString())
+                .put("portuguese", pt);
+        block.set("criteria", search.criteria());
+        block.set("options", json.valueToTree(result.offers()));
+        return new Result(List.of(block), List.of(), intro);
     }
 
     private Result onQuestion(PlanningTurn turn, PlanningStage stage, JsonNode n) {
@@ -539,10 +630,13 @@ public class AtlasPlanner {
                 var review = tools.previewImport(turn.principal, turn.trip, cmd);
                 if (review.items().isEmpty()) {
                     return new Result(List.of(), List.of(), review.full()
-                            ? "O grupo atingiu o limite de viajantes. Libere uma vaga para adicionar outra pessoa."
-                            : "Não há pessoas novas para adicionar dessa viagem. Você pode escolher outra viagem.");
+                            ? text(turn.locale, "O grupo atingiu o limite de viajantes. Libere uma vaga para adicionar outra pessoa.",
+                                    "The group is full. Free up a spot to add another traveler.")
+                            : text(turn.locale, "Não há pessoas novas para adicionar dessa viagem. Você pode escolher outra viagem.",
+                                    "There are no new travelers to add from this trip. You can choose another trip."));
                 }
-                return new Result(List.of(), review.items(), "Confira quem vai entrar no grupo e confirme as pessoas que deseja adicionar.");
+                return new Result(List.of(), review.items(), text(turn.locale, "Confira quem vai entrar no grupo e confirme as pessoas que deseja adicionar.",
+                        "Review the group and confirm which travelers you want to add."));
             }
             if (cmd.action() == Capability.reuseTraveler && cmd.args().size() != 1) {
                 throw new IllegalArgumentException("Use importTravelers for groups from earlier trips");
@@ -562,7 +656,7 @@ public class AtlasPlanner {
                         tools.read(
                                 turn.principal, turn.trip, new Command(Capability.itinerary, source));
                 cmd = turn.ambiguity.withChosenTwins(sourceDay, cmd);
-                var ask = turn.ambiguity.check(sourceDay, cmd);
+                var ask = turn.ambiguity.check(sourceDay, cmd, turn.locale);
                 if (ask != null) return question(ask.text(), "multi", ask.choices());
                 if (!onSourceDay(turn, source, sourceDay, cmd))
                     throw new IllegalArgumentException("Move targets are not on their source day");
@@ -611,21 +705,19 @@ public class AtlasPlanner {
             attempt.capability = Capability.moveActivities;
             var movePreviews = tools.previewMoves(turn.principal, turn.trip, moves);
             if (items.isEmpty()) {
-                return new Result(List.of(), movePreviews, MOVE_REVIEW);
+                return new Result(List.of(), movePreviews, text(turn.locale,
+                        "Revise a mudança de dia antes de confirmar. Os horários foram mantidos. Qualquer ajuste de horário é revisado depois de confirmar a mudança de dia.",
+                        "Review the move before confirming. The times are unchanged. You can review time changes after confirming the move."));
             }
             var combined = new ArrayList<Preview>(movePreviews);
             combined.addAll(items);
-            return new Result(List.of(), combined, MIXED_MOVE_REVIEW);
+            return new Result(List.of(), combined, text(turn.locale,
+                    "Revise as alterações antes de confirmar. Nas mudanças de dia, os horários foram mantidos.",
+                    "Review the changes before confirming. Activities moved to another day keep their original times."));
         }
-        return new Result(List.of(), items, "Revise as alterações antes de confirmar.");
+        return new Result(List.of(), items, text(turn.locale,
+                "Revise as alterações antes de confirmar.", "Review the changes before confirming."));
     }
-
-    private static final String MOVE_REVIEW =
-            "Revise a mudança de dia antes de confirmar. Os horários foram mantidos. Qualquer"
-                    + " ajuste de horário é revisado depois de confirmar a mudança de dia.";
-    private static final String MIXED_MOVE_REVIEW =
-            "Revise as alterações antes de confirmar. Nas mudanças de dia, os horários foram"
-                    + " mantidos.";
 
     /**
      * Whether every activity the move names is on its source day. When one is not, the planner
@@ -778,11 +870,14 @@ public class AtlasPlanner {
     }
 
     private static final Pattern CONFIRMATION_CHOICE =
-            Pattern.compile("(?iu)^\\s*(sim|n[ãa]o|confirmar|confirmo|cancelar|ok)\\b.*");
+            Pattern.compile("(?iu)^\\s*(sim|n[ãa]o|confirmar|confirmo|cancelar|ok|yes|no|confirm|cancel|approve|reject|decline|sure|go ahead|proceed|don['’]t proceed|not now)\\b.*");
     private static final Pattern CONFIRMATION_TEXT =
             Pattern.compile(
                     "(?iu)(tem certeza|confirma|posso (aplicar|salvar|mover|excluir)"
-                            + "|deseja (mesmo )?(mover|excluir|apagar|remover|criar|alterar|aplicar|salvar))");
+                            + "|deseja (mesmo )?(mover|excluir|apagar|remover|criar|alterar|aplicar|salvar)"
+                            + "|are you sure|do you confirm|confirm (?:the|this|these)"
+                            + "|(?:can I|may I|should I|shall I|would you like (?:me )?to|do you (?:really )?want (?:me )?to)"
+                            + " (?:go ahead and )?(?:apply|save|move|delete|remove|create|change))");
 
     /** Yes/no choices that confirm a write duplicate the proposal card's own confirmation. */
     private static boolean confirmationOnly(JsonNode choices) {
@@ -818,18 +913,20 @@ public class AtlasPlanner {
     static final String PLAN_ACTIVITIES_ID = "plan-activities";
     static final String DEFER_ITINERARY_ID = "defer-itinerary";
 
-    public static Map<String, Object> itineraryOffer(boolean agreed) {
+    static Map<String, Object> itineraryOffer(boolean agreed, SupportedLocale locale) {
         return Map.of(
                 "type", ReplyBlock.QUESTION.type,
                 "text", agreed
-                        ? "Quer que eu adicione ao roteiro as atividades que combinamos?"
-                        : "Quer planejar as atividades da viagem agora?",
+                        ? text(locale, "Quer que eu adicione ao roteiro as atividades que combinamos?",
+                                "Would you like me to add the activities we agreed on to the itinerary?")
+                        : text(locale, "Quer planejar as atividades da viagem agora?", "Would you like to plan the trip activities now?"),
                 "mode", "single",
                 "choices", List.of(
                         Map.of(
                                 "id", agreed ? ADD_AGREED_ITINERARY_ID : PLAN_ACTIVITIES_ID,
-                                "label", agreed ? ADD_AGREED_ITINERARY : PLAN_ACTIVITIES),
-                        Map.of("id", DEFER_ITINERARY_ID, "label", DEFER_ITINERARY)),
+                                "label", agreed ? text(locale, ADD_AGREED_ITINERARY, "Add the agreed itinerary")
+                                        : text(locale, PLAN_ACTIVITIES, "Plan activities now")),
+                        Map.of("id", DEFER_ITINERARY_ID, "label", text(locale, DEFER_ITINERARY, "Not now"))),
                 "allowFreeText", true);
     }
 
@@ -839,7 +936,7 @@ public class AtlasPlanner {
      * states no searched facts, so it carries none.
      */
     private Result withSources(PlanningTurn turn, Result result) {
-        if (result == CLARIFY) return result;
+        if (result == turn.clarification) return result;
         var titles = new HashSet<String>();
         var sources =
                 turn.searches.stream()
@@ -882,9 +979,9 @@ public class AtlasPlanner {
         return n.asString();
     }
 
-    private static final Result CLARIFY =
-            new Result(
-                    List.of(),
-                    List.of(),
-                    "Não consegui validar os dados para este pedido. Você pode tentar novamente.");
+    private static Result clarify(SupportedLocale locale) {
+        return new Result(List.of(), List.of(), text(locale,
+                "Não consegui validar os dados para este pedido. Você pode tentar novamente.",
+                "I couldn’t verify the details for this request. You can try again."));
+    }
 }

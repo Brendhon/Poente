@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { ArrowDown } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, cn, Skeleton, StateFeedback } from '@/shared/ui';
 import { useAtlasConversation, useConversationControls } from '../hooks/useAtlasConversation';
 import { useAtlasMode } from '../hooks/useAtlasMode';
 import { useAtlasSend, type AtlasDraft } from '../hooks/useAtlasSend';
-import { getAtlasErrorMessage } from '../model/atlas-errors';
+import { getAtlasErrorKey, type AtlasErrorKey } from '../model/atlas-errors';
 import type { ArchivedConversation as Archived, AtlasFocus } from '../model/atlas-types';
 import { withoutRetriedFailures } from '../model/retried-turns';
 import { ArchivedConversation } from './ArchivedConversation';
@@ -32,6 +33,8 @@ export interface AtlasChatProps {
   className?: string;
 }
 
+type AtlasNotice = AtlasErrorKey | 'chat.compactedNotice' | 'chat.restartedNotice';
+
 const NEAR_BOTTOM_PX = 80;
 
 export function AtlasChat({
@@ -49,6 +52,7 @@ export function AtlasChat({
   layout,
   className,
 }: AtlasChatProps) {
+  const { t } = useTranslation('assistant');
   const {
     activeQuery,
     historyQuery,
@@ -62,7 +66,7 @@ export function AtlasChat({
   const { compact, restart } = useConversationControls(tripId, conversation?.id ?? null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<AtlasNotice | null>(null);
   const [archived, setArchived] = useState<Archived | null>(null);
   const [continuations, setContinuations] = useState<
     { conversationId: string; decisionId: string }[]
@@ -97,7 +101,7 @@ export function AtlasChat({
   }, [focus?.date, focus?.activityId]);
 
   function handleSend(draft: AtlasDraft) {
-    setNotice('');
+    setNotice(null);
     setContinuations((current) => (current.length ? [] : current));
     if (draft.choice) replyStatus.current?.focus({ preventScroll: true });
     void send({ ...draft, ...(focus ? { focus } : {}) });
@@ -132,17 +136,17 @@ export function AtlasChat({
             isRestarting={restart.isPending}
             onCompact={() =>
               compact.mutate(undefined, {
-                onSuccess: () => setNotice('Conversa compactada. O histórico continua visível.'),
-                onError: (error) => setNotice(getAtlasErrorMessage(error)),
+                onSuccess: () => setNotice('chat.compactedNotice'),
+                onError: (error) => setNotice(getAtlasErrorKey(error)),
               })
             }
             onRestart={() =>
               restart.mutate(undefined, {
                 onSuccess: () => {
                   dismiss();
-                  setNotice('Nova conversa iniciada.');
+                  setNotice('chat.restartedNotice');
                 },
-                onError: (error) => setNotice(getAtlasErrorMessage(error)),
+                onError: (error) => setNotice(getAtlasErrorKey(error)),
               })
             }
           />
@@ -177,16 +181,16 @@ export function AtlasChat({
           >
             <div className={cn(column, 'space-y-6')}>
               {activeQuery.isLoading || historyQuery.isLoading ? (
-                <div className="space-y-4" role="status" aria-label="Carregando conversa">
+                <div className="space-y-4" role="status" aria-label={t('chat.loading')}>
                   <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
                   <Skeleton className="h-20 w-full rounded-xl" />
                 </div>
               ) : activeQuery.isError || historyQuery.isError ? (
                 <StateFeedback
                   variant="error"
-                  title="Não foi possível carregar a conversa"
-                  description={getAtlasErrorMessage(activeQuery.error ?? historyQuery.error)}
-                  actionLabel="Tentar novamente"
+                  title={t('chat.loadError')}
+                  description={t(getAtlasErrorKey(activeQuery.error ?? historyQuery.error))}
+                  actionLabel={t('controls.retry')}
                   onAction={() => {
                     void (activeQuery.isError ? activeQuery.refetch() : historyQuery.refetch());
                   }}
@@ -207,7 +211,7 @@ export function AtlasChat({
                     isLoading={historyQuery.isFetchingNextPage}
                     onClick={() => void historyQuery.fetchNextPage()}
                   >
-                    Carregar mensagens anteriores
+                    {t('chat.previousMessages')}
                   </Button>
                 </div>
               ) : null}
@@ -217,7 +221,7 @@ export function AtlasChat({
                   <div key={turn.id} className="space-y-3">
                     <TravelerMessage question={turn.question} />
                     {turn.status === 'failed' ? (
-                      <FailedReply message="O Atlas não respondeu esta mensagem." />
+                      <FailedReply message={t('chat.noReply')} />
                     ) : (
                       <AtlasReply
                         turnId={turn.id}
@@ -225,6 +229,7 @@ export function AtlasChat({
                         blocks={turn.blocks}
                         streaming={turn.status === 'pending'}
                         interactive={turn.id === lastInteractive}
+                        busy={Boolean(live) || busy}
                         conversationId={conversation.id}
                         tripId={tripId}
                         onAnswer={handleSend}
@@ -247,7 +252,7 @@ export function AtlasChat({
                   <TravelerMessage question={live.question} />
                   {live.status === 'failed' ? (
                     <FailedReply
-                      message={live.error ?? ''}
+                      message={live.error ? t(live.error) : ''}
                       onRetry={live.terminal ? undefined : () => void retry()}
                     />
                   ) : (
@@ -274,7 +279,7 @@ export function AtlasChat({
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Ir para a mensagem mais recente"
+              aria-label={t('chat.latestMessage')}
               onClick={scrollToEnd}
               className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-lg"
             >
@@ -292,11 +297,11 @@ export function AtlasChat({
               aria-live="polite"
               className={notice ? 'text-xs text-text-secondary' : 'sr-only'}
             >
-              {busy ? 'Atlas está respondendo…' : notice}
+              {busy ? t('chat.responding') : notice && t(notice)}
             </p>
             <AtlasComposer
               disabled={busy || activeQuery.isLoading}
-              placeholder={asksQuestion ? 'Ou responda com suas palavras…' : 'Pergunte ao Atlas…'}
+              placeholder={asksQuestion ? t('chat.replyPlaceholder') : t('chat.placeholder')}
               focusLabel={focusLabel}
               onClearFocus={onClearFocus}
               onSend={(text) => handleSend({ text })}

@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { ReplyBlock } from '../model/atlas-types';
@@ -6,12 +8,15 @@ import { readChoiceMessage } from '../model/choice-message';
 import { type AtlasProgress, progressLabel } from '../model/progress-label';
 import { readableDates } from '../model/proposal-view';
 import { AtlasMarkdown } from './AtlasMarkdown';
+import { LodgingDeck } from './LodgingDeck';
 import { OptionsDeck } from './OptionsDeck';
 import { ProposalCard } from './ProposalCard';
 import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
 
 export function TravelerMessage({ question }: { question: string }) {
+  const { t } = useTranslation(['assistant', 'common']);
+  const locale = useActiveLocale();
   if (!question) return null;
   const choice = readChoiceMessage(question);
   return (
@@ -19,8 +24,14 @@ export function TravelerMessage({ question }: { question: string }) {
       <div className="max-w-[85%] rounded-2xl rounded-br-md bg-bg-elevated px-4 py-2.5 text-sm leading-relaxed text-text-primary">
         {choice ? (
           <>
-            <span className="text-xs text-text-secondary">Escolhi: </span>
-            <span className="whitespace-pre-line break-words">{readableDates(choice.labels)}</span>
+            <span className="text-xs text-text-secondary">{t('chat.picked')} </span>
+            <span className="whitespace-pre-line break-words">
+              {choice.moreOptions
+                ? `${t('options.more')}${choice.note ?? ''}`
+                : choice.refreshLodging
+                  ? t('common:lodging.refresh')
+                  : readableDates(choice.labels, locale)}
+            </span>
           </>
         ) : (
           <span className="whitespace-pre-line break-words">{question}</span>
@@ -38,6 +49,7 @@ export interface AtlasReplyProps {
   /** What the server reported it is doing while no text has streamed yet. */
   progress?: AtlasProgress;
   showProgress?: boolean;
+  busy?: boolean;
   /** Only the latest reply's question and options still accept an answer. */
   interactive: boolean;
   /** An archived conversation: proposals show their final state and take no decision. */
@@ -57,6 +69,7 @@ export function AtlasReply({
   streaming = false,
   progress,
   showProgress,
+  busy = false,
   interactive,
   readOnly = false,
   conversationId,
@@ -66,6 +79,7 @@ export function AtlasReply({
   onTripDeleted,
   onProposalClosed,
 }: AtlasReplyProps) {
+  const { t } = useTranslation('assistant');
   return (
     <div className="space-y-3">
       {text ? (
@@ -79,7 +93,7 @@ export function AtlasReply({
             className="h-2 w-2 animate-pulse rounded-full bg-accent-text motion-reduce:animate-none"
             aria-hidden="true"
           />
-          {progressLabel(progress)}
+          {progressLabel(progress, t)}
         </p>
       ) : null}
       {blocks.map((block, index) => {
@@ -125,6 +139,18 @@ export function AtlasReply({
                 onProposalClosed={onProposalClosed}
               />
             );
+          case 'lodging':
+            return (
+              <LodgingDeck
+                key={index}
+                block={block}
+                turnId={turnId}
+                current={interactive}
+                busy={busy}
+                readOnly={readOnly}
+                onAnswer={onAnswer}
+              />
+            );
           case 'sources':
             return <SourcesBlock key={index} block={block} />;
           default:
@@ -143,6 +169,7 @@ export interface FailedReplyProps {
 }
 
 export function FailedReply({ message, onRetry, past = false }: FailedReplyProps) {
+  const { t } = useTranslation('assistant');
   return (
     <div
       role={past ? undefined : 'alert'}
@@ -157,7 +184,7 @@ export function FailedReply({ message, onRetry, past = false }: FailedReplyProps
           leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={onRetry}
         >
-          Tentar novamente
+          {t('controls.retry')}
         </Button>
       ) : null}
     </div>
@@ -165,10 +192,15 @@ export function FailedReply({ message, onRetry, past = false }: FailedReplyProps
 }
 
 export function CompactionDivider() {
+  const { t } = useTranslation('assistant');
   return (
-    <div role="separator" aria-label="Contexto compactado" className="flex items-center gap-3 py-1">
+    <div
+      role="separator"
+      aria-label={t('chat.compactedContext')}
+      className="flex items-center gap-3 py-1"
+    >
       <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
-      <span className="text-xs text-text-secondary">Mensagens acima resumidas para o Atlas</span>
+      <span className="text-xs text-text-secondary">{t('chat.compactedDivider')}</span>
       <span className="h-px flex-1 bg-border-subtle" aria-hidden="true" />
     </div>
   );

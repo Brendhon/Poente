@@ -2,6 +2,7 @@ package com.poente.api.auth.domain.port;
 
 import com.poente.api.auth.domain.AuthUser;
 import com.poente.api.auth.domain.GoogleIdentity;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,6 +12,8 @@ public interface AuthUserRepository {
     AuthUser upsertByGoogleIdentity(GoogleIdentity identity);
 
     Optional<AuthUser> findById(UUID userId);
+
+    Optional<AuthUser> updatePreferredLocale(UUID userId, SupportedLocale preferredLocale);
 
     boolean existsById(UUID userId);
 

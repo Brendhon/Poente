@@ -1,5 +1,7 @@
 import { differenceInCalendarDays, format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { getDateFnsLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -40,31 +42,41 @@ export function getTripDurationDays(startDate: string, endDate: string): number 
   return Math.max(1, differenceInCalendarDays(end, start) + 1);
 }
 
-export function formatTripDuration(days: number): string {
-  return days === 1 ? '1 dia' : `${days} dias`;
+export function formatTripDuration(days: number, locale: AppLocale = getActiveLocale()): string {
+  return i18next.getFixedT(locale, 'trips')('trip.duration', { count: days });
 }
 
-export function formatTripDateRange(startDate: string, endDate: string): string {
+export function formatTripDateRange(
+  startDate: string,
+  endDate: string,
+  locale: AppLocale = getActiveLocale(),
+): string {
   const start = parseIsoDate(startDate);
   const end = parseIsoDate(endDate);
   if (!start || !end) {
     return `${startDate} – ${endDate}`;
   }
 
+  const dateLocale = getDateFnsLocale(locale);
+  const fullPattern = locale === 'en' ? 'MMM d, yyyy' : 'd MMM yyyy';
+  const monthDayPattern = locale === 'en' ? 'MMM d' : 'd MMM';
+
   if (startDate === endDate) {
-    return format(start, 'd MMM yyyy', { locale: ptBR });
+    return format(start, fullPattern, { locale: dateLocale });
   }
 
   const sameYear = start.getFullYear() === end.getFullYear();
   const sameMonth = sameYear && start.getMonth() === end.getMonth();
 
   if (sameMonth) {
-    return `${format(start, 'd', { locale: ptBR })} – ${format(end, 'd MMM yyyy', { locale: ptBR })}`;
+    return locale === 'en'
+      ? `${format(start, monthDayPattern, { locale: dateLocale })} – ${format(end, 'd, yyyy', { locale: dateLocale })}`
+      : `${format(start, 'd', { locale: dateLocale })} – ${format(end, fullPattern, { locale: dateLocale })}`;
   }
 
   if (sameYear) {
-    return `${format(start, 'd MMM', { locale: ptBR })} – ${format(end, 'd MMM yyyy', { locale: ptBR })}`;
+    return `${format(start, monthDayPattern, { locale: dateLocale })} – ${format(end, fullPattern, { locale: dateLocale })}`;
   }
 
-  return `${format(start, 'd MMM yyyy', { locale: ptBR })} – ${format(end, 'd MMM yyyy', { locale: ptBR })}`;
+  return `${format(start, fullPattern, { locale: dateLocale })} – ${format(end, fullPattern, { locale: dateLocale })}`;
 }

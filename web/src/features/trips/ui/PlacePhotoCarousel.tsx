@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { Button, Skeleton, cn } from '@/shared/ui';
+import type { AppLocale } from '@/shared/i18n/locales';
 import { usePlacePhotosQuery } from '../hooks/usePlaceQueries';
 import { toSafeExternalHref } from '../model/itinerary-formatters';
 
@@ -8,20 +10,27 @@ export interface PlacePhotoCarouselProps {
   placeId: string;
   placeName: string;
   className?: string;
+  locale?: AppLocale;
 }
 
 /**
  * Google photos of a place with their required author credit; hidden when none load, or a short
  * notice when the monthly photo budget is used up.
  */
-export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhotoCarouselProps) {
+export function PlacePhotoCarousel({
+  placeId,
+  placeName,
+  className,
+  locale,
+}: PlacePhotoCarouselProps) {
+  const { t } = useTranslation('trips', { lng: locale });
   const photosQuery = usePlacePhotosQuery(placeId);
   const [index, setIndex] = useState(0);
   const [brokenUris, setBrokenUris] = useState<string[]>([]);
 
   if (photosQuery.isLoading) {
     return (
-      <div role="status" aria-label={`Carregando fotos de ${placeName}`} className={className}>
+      <div role="status" aria-label={t('photo.loading', { name: placeName })} className={className}>
         <Skeleton className="aspect-video w-full rounded-lg" />
       </div>
     );
@@ -37,7 +46,7 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
       return (
         <p className={cn('flex items-center gap-1.5 text-xs text-text-secondary', className)}>
           <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Fotos indisponíveis até o próximo mês
+          {t('photo.unavailable')}
         </p>
       );
     }
@@ -58,9 +67,10 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
 
   return (
     <div
+      lang={locale}
       role="group"
-      aria-roledescription="carrossel"
-      aria-label={`Fotos de ${placeName}`}
+      aria-roledescription={t('photo.carousel')}
+      aria-label={t('photo.photosOf', { name: placeName })}
       onKeyDown={handleKey}
       className={cn('space-y-1.5', className)}
     >
@@ -68,7 +78,7 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
         <img
           key={photo.uri}
           src={photo.uri}
-          alt={`Foto ${current + 1} de ${total} de ${placeName}`}
+          alt={t('photo.photoOf', { index: current + 1, total, name: placeName })}
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setBrokenUris((uris) => [...uris, photo.uri])}
@@ -79,7 +89,7 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Foto anterior"
+              aria-label={t('photo.previous')}
               disabled={current === 0}
               onClick={() => setIndex(current - 1)}
               className="absolute left-2 top-1/2 -translate-y-1/2 bg-bg-surface/85 backdrop-blur-sm"
@@ -89,7 +99,7 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
             <Button
               variant="secondary"
               size="icon"
-              aria-label="Próxima foto"
+              aria-label={t('photo.next')}
               disabled={current === total - 1}
               onClick={() => setIndex(current + 1)}
               className="absolute right-2 top-1/2 -translate-y-1/2 bg-bg-surface/85 backdrop-blur-sm"
@@ -100,13 +110,13 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
               aria-live="polite"
               className="absolute bottom-2 right-2 rounded-md bg-bg-surface/85 px-1.5 py-0.5 text-xs font-medium text-text-primary backdrop-blur-sm"
             >
-              {current + 1} de {total}
+              {t('photo.position', { index: current + 1, total })}
             </span>
           </>
         ) : null}
       </div>
       <p className="text-xs text-text-secondary">
-        Foto
+        {t('photo.credit')}
         {author ? (
           <>
             {': '}
@@ -118,7 +128,7 @@ export function PlacePhotoCarousel({ placeId, placeName, className }: PlacePhoto
                 className="text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
               >
                 {author.displayName}
-                <span className="sr-only"> (abre em nova aba)</span>
+                <span className="sr-only">{t('action.newTabHint')}</span>
               </a>
             ) : (
               author.displayName

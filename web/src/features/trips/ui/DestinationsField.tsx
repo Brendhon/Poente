@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Plus, X } from 'lucide-react';
 import { type KeyboardEvent } from 'react';
 import { Badge, Button, Input } from '@/shared/ui';
@@ -26,6 +27,7 @@ export function DestinationsField({
   error,
   disabled = false,
 }: DestinationsFieldProps) {
+  const { t } = useTranslation('trips');
   const hintId = `${inputId}-hint`;
   const errorId = error ? `${inputId}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
@@ -57,7 +59,7 @@ export function DestinationsField({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="block text-sm font-medium text-text-primary">
-          Destinos (opcional)
+          {t('form.destinations')}
         </label>
         <span className="text-xs text-text-secondary">
           {value.length}/{TRIP_DESTINATIONS_MAX}
@@ -71,7 +73,7 @@ export function DestinationsField({
           disabled={disabled}
           hasError={Boolean(error)}
           aria-describedby={describedBy}
-          placeholder="Ex.: Lisboa, Porto"
+          placeholder={t('form.destinationsExample')}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={handleKeyDown}
         />
@@ -83,12 +85,12 @@ export function DestinationsField({
           leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
           className="sm:shrink-0"
         >
-          Adicionar
+          {t('action.add')}
         </Button>
       </div>
 
       <p id={hintId} className="text-xs text-text-secondary">
-        Digite cidades ou regiões e pressione Enter, vírgula ou clique em Adicionar.
+        {t('form.destinationsHint')}
       </p>
 
       {error ? (
@@ -98,7 +100,7 @@ export function DestinationsField({
       ) : null}
 
       {value.length > 0 ? (
-        <ul className="flex flex-wrap gap-2 pt-1" aria-label="Destinos adicionados">
+        <ul className="flex flex-wrap gap-2 pt-1" aria-label={t('form.addedDestinations')}>
           {value.map((destination, index) => (
             <li key={`${destination}-${index}`} className="max-w-full">
               <Badge
@@ -111,7 +113,7 @@ export function DestinationsField({
                   type="button"
                   disabled={disabled}
                   onClick={() => handleRemove(index)}
-                  aria-label={`Remover destino ${destination}`}
+                  aria-label={t('form.removeDestination', { destination })}
                   className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-bg-surface hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none sm:h-7 sm:w-7"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />

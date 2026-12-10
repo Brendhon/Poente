@@ -2,6 +2,7 @@ package com.poente.api.assistant.application;
 
 import com.poente.api.assistant.application.AtlasRecords.TripFields;
 import com.poente.api.auth.domain.UserProfileValidationException;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.domain.*;
 import java.time.LocalDate;
@@ -67,9 +68,19 @@ public class AtlasActions {
                 Scope.TRIP, Family.MOVE, true, true, false),
         placesText("textQuery", Scope.ANY, Family.LOOKUP, true, false, false, AtlasProgress.Step.PLACES, "textQuery"),
         webSearch(
-                "query: pergunta objetiva em pt-BR sobre o destino (clima, época, eventos, dicas,"
+                "query: pergunta objetiva no idioma da resposta sobre o destino (clima, época, eventos, dicas,"
                         + " funcionamento)",
                 Scope.ANY, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, "query"),
+        lodgingSearch(
+                "args {area ou activityId do roteiro, name? (nome de um hotel específico), arrival, departure (AAAA-MM-DD), adults, rooms,"
+                        + " childAges (lista de idades exatas, vazio se só adultos), locale (pt-BR ou en da resposta), maxPrice? (inteiro na moeda da viagem),"
+                        + " perNight? (false = total), filters? {airConditioning,breakfastIncluded,freeCancellation,"
+                        + " freeWiFi,gym,kitchen,parking,petFriendly,pool,spa}}",
+                Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, null),
+        lodgingPriceTrends(
+                "args {area?, startMonth?, endMonth? (AAAA-MM)}; previsão mensal de diárias médias por estrela,"
+                        + " para escolher época ou estimar orçamento de hospedagem",
+                Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.WEB, null),
         placesNearby("activityId de local salvo, includedType", Scope.TRIP, Family.LOOKUP, true, false, false, AtlasProgress.Step.PLACES, null),
         previousPlaces(
                 "args {}; locais de outras viagens do viajante com o mesmo destino ou país",
@@ -239,8 +250,13 @@ public class AtlasActions {
     }
 
     public Object read(AuthPrincipal p, UUID t, Command c) {
+        return read(p, t, c, SupportedLocale.defaultLocale());
+    }
+
+    Object read(AuthPrincipal p, UUID t, Command c, SupportedLocale locale) {
         check(t, c);
-        return handler(c.action()).read(p, t, c);
+        var selected = handler(c.action());
+        return selected == lookup ? lookup.read(p, t, c, locale) : selected.read(p, t, c);
     }
 
     static void check(UUID t, Command c) {

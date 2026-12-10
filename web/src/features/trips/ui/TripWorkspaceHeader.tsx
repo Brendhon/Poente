@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -27,9 +28,10 @@ export function TripWorkspaceHeader({
   onViewChange,
   onDaySelect,
 }: TripWorkspaceHeaderProps) {
+  const { t } = useTranslation('trips');
   return (
     <div className="sticky top-[var(--itinerary-sticky-top,calc(4rem+1px))] z-[5] flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-subtle bg-bg-canvas py-1.5">
-      <BackLink to={ROUTES.home} label="Voltar às minhas viagens" className="-ml-2" />
+      <BackLink to={ROUTES.home} label={t('action.backToMyTrips')} className="-ml-2" />
       <h1
         title={tripName}
         className="line-clamp-2 min-w-0 flex-1 wrap-anywhere font-display text-lg leading-tight font-semibold sm:text-2xl"
@@ -38,8 +40,8 @@ export function TripWorkspaceHeader({
       </h1>
       <Link
         to={{ pathname: ROUTES.tripEdit(tripId), search: itinerarySearch }}
-        aria-label="Configurações da viagem"
-        title="Configurações da viagem"
+        aria-label={t('settings.title')}
+        title={t('settings.title')}
         className={buttonVariants({
           variant: 'ghost',
           size: 'icon',
@@ -50,7 +52,7 @@ export function TripWorkspaceHeader({
       </Link>
       {days && (
         <div className="flex w-full flex-wrap items-center gap-1 @3xl:w-auto @3xl:flex-nowrap">
-          <div role="group" aria-label="Visualização do roteiro" className="flex shrink-0 gap-0.5">
+          <div role="group" aria-label={t('itinerary.viewMode')} className="flex shrink-0 gap-0.5">
             {(['overview', 'agenda'] as const).map((mode) => (
               <button
                 key={mode}
@@ -59,7 +61,7 @@ export function TripWorkspaceHeader({
                 onClick={() => onViewChange(mode)}
                 className="min-h-11 rounded-lg px-2 text-sm font-medium text-text-secondary aria-pressed:bg-accent-soft aria-pressed:text-accent-text sm:px-3"
               >
-                {mode === 'agenda' ? 'Agenda' : 'Visão geral'}
+                {mode === 'agenda' ? t('itinerary.agenda') : t('itinerary.overview')}
               </button>
             ))}
           </div>

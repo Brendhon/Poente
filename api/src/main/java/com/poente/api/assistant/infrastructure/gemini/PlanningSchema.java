@@ -26,7 +26,9 @@ final class PlanningSchema {
                         "intent",
                         stringEnum(Arrays.stream(Intent.values()).map(Enum::name).toList()),
                         "extraQuestion",
-                        ordered("type", "boolean")));
+                        ordered("type", "boolean"),
+                        "language",
+                        stringEnum(List.of("pt-BR", "en", "undetermined"))));
     }
 
     /** A cards reply: its intro, then exactly one note per card. */

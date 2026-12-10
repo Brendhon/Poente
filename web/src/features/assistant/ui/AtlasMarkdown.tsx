@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import Markdown, { type Components } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -26,16 +27,26 @@ const COMPONENTS: Components = {
       {children}
     </blockquote>
   ),
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="font-medium text-accent-text underline underline-offset-2"
-    >
-      {children}
-    </a>
-  ),
+  a: function ExternalLink({ href, children }) {
+    const { t } = useTranslation('assistant');
+    const descriptionId = useId();
+    return (
+      <>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-describedby={descriptionId}
+          className="font-medium text-accent-text underline underline-offset-2"
+        >
+          {children}
+        </a>
+        <span id={descriptionId} hidden>
+          {t('controls.newTab')}
+        </span>
+      </>
+    );
+  },
   code: ({ children }) => (
     <code className="rounded bg-bg-elevated px-1 py-0.5 font-mono text-xs">{children}</code>
   ),

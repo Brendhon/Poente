@@ -1,4 +1,6 @@
+import { useTranslation } from 'react-i18next';
 import { ExternalLink, MapPin, Phone, Star } from 'lucide-react';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { Badge, buttonVariants } from '@/shared/ui';
 import type { ActivityPlaceDto } from '../api/activities-api';
 import {
@@ -17,6 +19,7 @@ function ExternalLinkButton({
   label: string;
   variant: 'secondary' | 'ghost';
 }) {
+  const { t } = useTranslation('trips');
   return (
     <a
       href={href}
@@ -25,7 +28,7 @@ function ExternalLinkButton({
       className={buttonVariants({ variant, size: 'sm' })}
     >
       <span>{label}</span>
-      <span className="sr-only"> (abre em nova aba)</span>
+      <span className="sr-only">{t('action.newTabHint')}</span>
       <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
     </a>
   );
@@ -33,10 +36,12 @@ function ExternalLinkButton({
 
 /** The "Local vinculado" block: photos, rating, contact, opening hours, and external links. */
 export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const mapsHref = toSafeExternalHref(place.googleMapsUri);
   const websiteHref = toSafeExternalHref(place.websiteUri);
-  const historicalHoursNote = formatHistoricalHoursNote(place.openingHoursAsOf);
-  const priceLabel = formatPlacePriceLevel(place.priceLevel, place.priceRange);
+  const historicalHoursNote = formatHistoricalHoursNote(place.openingHoursAsOf, locale);
+  const priceLabel = formatPlacePriceLevel(place.priceLevel, place.priceRange, locale);
 
   return (
     <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-elevated/60 p-4">
@@ -48,7 +53,7 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            Local vinculado
+            {t('place.linked')}
           </p>
           <h3 className="wrap-anywhere text-base font-semibold text-text-primary">
             {place.displayName}
@@ -59,9 +64,12 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
           <Badge variant="accent" size="sm">
             <Star className="h-3 w-3 shrink-0 fill-current" aria-hidden="true" />
             <span>
-              {place.rating.toFixed(1)}
+              {place.rating.toLocaleString(getIntlLocale(locale), {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              })}
               {place.userRatingCount !== null
-                ? ` (${place.userRatingCount.toLocaleString('pt-BR')})`
+                ? ` (${place.userRatingCount.toLocaleString(getIntlLocale(locale))})`
                 : ''}
             </span>
           </Badge>
@@ -77,7 +85,8 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
 
       {priceLabel ? (
         <p className="text-xs text-text-secondary">
-          Faixa de preço: <span className="text-text-primary">{priceLabel}</span>
+          {t('place.priceRange')}
+          <span className="text-text-primary">{priceLabel}</span>
         </p>
       ) : null}
 
@@ -90,7 +99,7 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
 
       {place.weekdayDescriptions.length > 0 ? (
         <div className="space-y-1 border-t border-border-subtle pt-3">
-          <p className="text-xs font-medium text-text-secondary">Horário de funcionamento</p>
+          <p className="text-xs font-medium text-text-secondary">{t('place.openingHours')}</p>
           {historicalHoursNote ? (
             <p className="text-xs text-warning">{historicalHoursNote}</p>
           ) : null}
@@ -107,10 +116,14 @@ export function PlaceDetailsCard({ place }: { place: ActivityPlaceDto }) {
       {mapsHref || websiteHref ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {mapsHref ? (
-            <ExternalLinkButton href={mapsHref} label="Abrir no Google Maps" variant="secondary" />
+            <ExternalLinkButton href={mapsHref} label={t('place.googleMaps')} variant="secondary" />
           ) : null}
           {websiteHref ? (
-            <ExternalLinkButton href={websiteHref} label="Site oficial" variant="ghost" />
+            <ExternalLinkButton
+              href={websiteHref}
+              label={t('place.officialSite')}
+              variant="ghost"
+            />
           ) : null}
         </div>
       ) : null}

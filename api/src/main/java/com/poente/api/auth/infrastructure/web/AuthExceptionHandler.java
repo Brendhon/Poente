@@ -3,6 +3,7 @@ package com.poente.api.auth.infrastructure.web;
 import com.poente.api.auth.domain.AccountDeletionException;
 import com.poente.api.auth.domain.AuthUserNotFoundException;
 import com.poente.api.auth.domain.InvalidGoogleTokenException;
+import com.poente.api.auth.domain.InvalidLocaleException;
 import com.poente.api.auth.domain.UserProfileValidationException;
 import com.poente.api.shared.web.ApiErrorResponse;
 import java.util.stream.Collectors;
@@ -56,6 +57,12 @@ public class AuthExceptionHandler {
 
     @ExceptionHandler(UserProfileValidationException.class)
     public ResponseEntity<ApiErrorResponse> handleUserProfileValidation(UserProfileValidationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidLocaleException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidLocale(InvalidLocaleException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiErrorResponse("Bad Request", "VALIDATION_ERROR", ex.getMessage()));
     }

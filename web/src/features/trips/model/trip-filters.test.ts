@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parseTripFilter, TRIP_FILTER_OPTIONS, TRIP_STATUS_META } from './trip-filters';
 
 describe('trip-filters', () => {
-  it('exposes the four pt-BR dashboard filters', () => {
-    expect(TRIP_FILTER_OPTIONS).toEqual([
-      { value: 'all', label: 'Todas' },
-      { value: 'active', label: 'Ativas' },
-      { value: 'future', label: 'Futuras' },
-      { value: 'past', label: 'Passadas' },
+  it('exposes the four dashboard filters in display order', () => {
+    expect(TRIP_FILTER_OPTIONS.map(({ value }) => value)).toEqual([
+      'all',
+      'active',
+      'future',
+      'past',
     ]);
   });
 
@@ -20,9 +20,9 @@ describe('trip-filters', () => {
     expect(parseTripFilter('unknown')).toBe('all');
   });
 
-  it('maps each TripStatus to a pt-BR label and badge variant', () => {
-    expect(TRIP_STATUS_META.active.label).toBe('Ativa');
-    expect(TRIP_STATUS_META.future.label).toBe('Futura');
-    expect(TRIP_STATUS_META.past.label).toBe('Passada');
+  it('maps each TripStatus to its badge variant', () => {
+    expect(TRIP_STATUS_META.active.variant).toBe('info');
+    expect(TRIP_STATUS_META.future.variant).toBe('accent');
+    expect(TRIP_STATUS_META.past.variant).toBe('neutral');
   });
 });

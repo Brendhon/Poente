@@ -2,6 +2,7 @@ package com.poente.api.assistant.application.port;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.poente.api.assistant.application.AtlasActions.Preview;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
@@ -35,13 +36,24 @@ public interface ProposalRepository {
 
     record Outcome(boolean stale, Object result) {}
 
+    default List<JsonNode> complete(
+            AuthPrincipal principal,
+            UUID conversation,
+            long turn,
+            String answer,
+            List<JsonNode> blocks,
+            List<Preview> proposals) {
+        return complete(principal, conversation, turn, answer, blocks, proposals, null);
+    }
+
     List<JsonNode> complete(
             AuthPrincipal principal,
             UUID conversation,
             long turn,
             String answer,
             List<JsonNode> blocks,
-            List<Preview> proposals);
+            List<Preview> proposals,
+            SupportedLocale locale);
 
     /** A proposal card read under its row lock, with the message and conversation it belongs to. */
     record Locked(UUID conversation, long message, int revision, List<Item> items) {}
@@ -65,7 +77,9 @@ public interface ProposalRepository {
 
     void recordDecision(UUID owner, UUID decisionId, UUID proposal, String request, Object response);
 
-    Optional<Card> decisionCard(UUID owner, UUID conversation, UUID decisionId);
+    record DecisionReceipt(Card card, SupportedLocale locale) {}
+
+    Optional<DecisionReceipt> decisionReceipt(UUID owner, UUID conversation, UUID decisionId);
 
     /** A deleteTrip preview with the trip's conversation and message counts; others unchanged. */
     Preview deletionImpact(UUID owner, UUID trip, Preview preview);
@@ -73,5 +87,5 @@ public interface ProposalRepository {
     List<JsonNode> blocks(UUID owner, UUID conversation, long turn);
 
     /** The options block of each of the owned {@code turns} that showed cards, by turn ID. */
-    Map<Long, JsonNode> optionsBlocks(UUID owner, UUID conversation, List<Long> turns);
+    Map<Long, JsonNode> discoveryBlocks(UUID owner, UUID conversation, List<Long> turns);
 }

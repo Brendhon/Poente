@@ -12,14 +12,21 @@ import org.springframework.stereotype.Service;
 public class GetPlaceDetailsUseCase {
 
     private final PlacesGateway placesGateway;
+    private final PlaceLocaleResolver localeResolver;
 
-    public GetPlaceDetailsUseCase(PlacesGateway placesGateway) {
+    public GetPlaceDetailsUseCase(PlacesGateway placesGateway, PlaceLocaleResolver localeResolver) {
         this.placesGateway = placesGateway;
+        this.localeResolver = localeResolver;
     }
 
     public Place execute(AuthPrincipal principal, PlaceDetailsQuery query) {
+        return execute(principal, query, null);
+    }
+
+    public Place execute(AuthPrincipal principal, PlaceDetailsQuery query, String acceptLanguage) {
         Objects.requireNonNull(principal, "Authenticated principal is required");
         Objects.requireNonNull(query, "Place details query is required");
-        return placesGateway.getPlaceDetails(query);
+        var locale = localeResolver.resolve(principal, acceptLanguage);
+        return placesGateway.getPlaceDetails(new PlaceDetailsQuery(query.placeId(), query.sessionToken(), locale));
     }
 }

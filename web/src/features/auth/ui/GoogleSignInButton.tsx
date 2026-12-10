@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Skeleton } from '@/shared/ui';
 import { loadGoogleIdentityScript } from '../model/google-identity';
 
@@ -17,9 +19,13 @@ export function GoogleSignInButton({
   nonce,
   onCredential,
 }: GoogleSignInButtonProps) {
+  const { t } = useTranslation(['auth', 'common']);
+  const locale = useActiveLocale();
+  const buttonTitle = t('google.buttonTitle');
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onCredentialRef = useRef(onCredential);
+  const initializedRef = useRef<{ clientId: string; nonce?: string } | null>(null);
   const [scriptStatus, setScriptStatus] = useState<ScriptStatus>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -40,16 +46,25 @@ export function GoogleSignInButton({
         const container = containerRef.current;
         container.innerHTML = '';
 
-        googleId.initialize({
-          client_id: clientId,
-          ux_mode: 'popup',
-          ...(nonce ? { nonce, auto_select: false } : {}),
-          callback: (response) => {
-            if (active && response.credential) {
-              onCredentialRef.current(response.credential);
-            }
-          },
-        });
+        const initialized = initializedRef.current;
+        if (initialized?.clientId !== clientId || initialized.nonce !== nonce) {
+          const settings = { clientId, nonce };
+          googleId.initialize({
+            client_id: clientId,
+            ux_mode: 'popup',
+            ...(nonce ? { nonce, auto_select: false } : {}),
+            callback: (response) => {
+              if (
+                initializedRef.current === settings &&
+                containerRef.current &&
+                response.credential
+              ) {
+                onCredentialRef.current(response.credential);
+              }
+            },
+          });
+          initializedRef.current = settings;
+        }
 
         // GIS renderButton requires an integer pixel width; measure the full-width wrapper, capped at 320px.
         const availableWidth = wrapperRef.current?.clientWidth ?? 0;
@@ -61,9 +76,10 @@ export function GoogleSignInButton({
           text: 'signin_with',
           shape: 'pill',
           logo_alignment: 'left',
-          locale: 'pt-BR',
+          locale,
           width,
         });
+        container.querySelector('iframe')?.setAttribute('title', buttonTitle);
 
         setScriptStatus('ready');
       })
@@ -76,7 +92,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [clientId, nonce, attempt]);
+  }, [clientId, nonce, attempt, locale, buttonTitle]);
 
   if (scriptStatus === 'error') {
     return (
@@ -84,11 +100,9 @@ export function GoogleSignInButton({
         role="alert"
         className="flex flex-col items-center gap-3 rounded-xl border border-danger/30 bg-danger-soft p-4 text-center"
       >
-        <p className="text-sm text-text-primary">
-          Não foi possível carregar o botão de login do Google.
-        </p>
+        <p className="text-sm text-text-primary">{t('google.loadError')}</p>
         <Button variant="secondary" size="sm" onClick={() => setAttempt((current) => current + 1)}>
-          Tentar novamente
+          {t('common:actions.retry')}
         </Button>
       </div>
     );
@@ -103,7 +117,7 @@ export function GoogleSignInButton({
     >
       {scriptStatus === 'loading' && (
         <Skeleton
-          aria-label="Carregando botão do Google"
+          aria-label={t('google.loading')}
           className="h-11 w-full max-w-[320px] rounded-full"
         />
       )}

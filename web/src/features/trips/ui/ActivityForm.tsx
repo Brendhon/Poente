@@ -1,8 +1,10 @@
+import { useTranslation } from 'react-i18next';
 import { ActivityDayAgenda } from './ActivityDayAgenda';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
+import { useActiveLocale } from '@/shared/i18n';
 import {
   Button,
   FormActions,
@@ -20,14 +22,14 @@ import {
   type ActivityPlaceDto,
 } from '../api/activities-api';
 import type { TripDto } from '../api/trips-api';
-import { ACTIVITY_CATEGORIES, isValidActivitySubType } from '../model/activity-categories';
+import { getActivityCategories, isValidActivitySubType } from '../model/activity-categories';
+import { countryDisplayName } from '../model/countries';
 import {
   createActivityFormSchema,
   toActivityFormValues,
   toActivityMutationPayload,
   type ActivityFormValues,
 } from '../model/activity-form-schema';
-import { ACTIVITY_STATUS_LABELS } from '../model/activity-status';
 import { DEFAULT_TRIP_CURRENCY } from '../model/trip-form-schema';
 import { formatTripDateRange } from '../model/trip-dates';
 import { ActivityDetailsFields } from './ActivityDetailsFields';
@@ -61,6 +63,8 @@ export function ActivityForm({
   onSubmit,
   onCancel,
 }: ActivityFormProps) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const idPrefix = useId();
   const [cost] = useState({
     currency: trip.defaultCurrency ?? DEFAULT_TRIP_CURRENCY,
@@ -83,15 +87,17 @@ export function ActivityForm({
   const schema = useMemo(
     () =>
       createActivityFormSchema(
+        t,
         { startDate: trip.startDate, endDate: trip.endDate },
         cost.currency,
         cost.fractionDigits,
+        locale,
       ),
-    [trip.startDate, trip.endDate, cost],
+    [t, trip.startDate, trip.endDate, cost, locale],
   );
   const { register, control, handleSubmit, setValue, getValues, setFocus, trigger, formState } =
     useForm<ActivityFormValues>({
-      resolver: zodResolver(schema),
+      resolver: zodResolver(schema, { error: () => t('validation.invalidField') }),
       defaultValues: toActivityFormValues({
         activity: initialActivity,
         tripStartDate: trip.startDate,
@@ -225,7 +231,7 @@ export function ActivityForm({
           />
 
           <Field
-            label="Título da atividade"
+            label={t('activity.title')}
             htmlFor={`${idPrefix}-title`}
             required
             error={errors.title?.message}
@@ -234,13 +240,13 @@ export function ActivityForm({
               type="text"
               autoFocus={mode === 'create'}
               disabled={isSubmitting}
-              placeholder="Ex.: Museu do Prado"
+              placeholder={t('activity.titleExample')}
               {...register('title')}
             />
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
-              label="Categoria"
+              label={t('activity.category')}
               htmlFor={`${idPrefix}-type`}
               required
               error={errors.type?.message}
@@ -249,7 +255,7 @@ export function ActivityForm({
                 disabled={isSubmitting}
                 {...register('type', { onChange: handleCategoryChange })}
               >
-                {ACTIVITY_CATEGORIES.map((category) => (
+                {getActivityCategories(locale).map((category) => (
                   <option key={category.value} value={category.value}>
                     {category.label}
                   </option>
@@ -257,10 +263,12 @@ export function ActivityForm({
               </Select>
             </Field>
             <Field
-              label={showEndDate ? 'Data de início' : 'Data da atividade'}
+              label={showEndDate ? t('activity.startDate') : t('activity.date')}
               htmlFor={`${idPrefix}-startDate`}
               required
-              hint={`Período da viagem: ${formatTripDateRange(trip.startDate, trip.endDate)}`}
+              hint={t('activity.tripDates', {
+                dates: formatTripDateRange(trip.startDate, trip.endDate, locale),
+              })}
               error={errors.startDate?.message}
             >
               <Input
@@ -273,21 +281,21 @@ export function ActivityForm({
             </Field>
           </div>
           <Field
-            label="Status da atividade"
+            label={t('activity.status')}
             htmlFor={`${idPrefix}-status`}
             error={errors.status?.message}
           >
             <Select disabled={isSubmitting} {...register('status')}>
               {ACTIVITY_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {ACTIVITY_STATUS_LABELS[status]}
+                  {t(`activityStatus.${status}`)}
                 </option>
               ))}
             </Select>
           </Field>
           <Field
-            label={`Custo da atividade em ${cost.currency} (opcional)`}
-            hint="Informe um valor para a estimativa da viagem."
+            label={t('activity.costOptional', { currency: cost.currency })}
+            hint={t('activity.costHint')}
             htmlFor={`${idPrefix}-costAmount`}
             error={errors.costAmount?.message}
           >
@@ -303,7 +311,9 @@ export function ActivityForm({
         <div className="min-w-0 space-y-4">
           <FormDisclosure
             id={`${idPrefix}-place`}
-            label={place ? `Local: ${place.displayName}` : 'Buscar local (opcional)'}
+            label={
+              place ? t('activity.place', { place: place.displayName }) : t('activity.findPlace')
+            }
             open={showPlaceSearch}
             onToggle={() => {
               if (showPlaceSearch) setIsResolvingPlace(false);
@@ -324,7 +334,7 @@ export function ActivityForm({
             <ActivityPlaceSearch
               activityType={type}
               selectedPlace={place}
-              tripCountryName={trip.country.name}
+              tripCountryName={countryDisplayName(trip.country, locale)}
               onSelectPlace={handleSelectPlace}
               onClearPlace={() => setValue('place', null, { shouldDirty: true })}
               onUseQueryAsTitle={title.trim() ? undefined : handleUseQueryAsTitle}
@@ -334,8 +344,8 @@ export function ActivityForm({
           </FormDisclosure>
 
           <FormDisclosure
-            label="Mais detalhes"
-            description="Data de término, horários e notas."
+            label={t('activity.moreDetails')}
+            description={t('activity.moreDetailsHint')}
             open={detailsOpen}
             onToggle={() => setDetailsOpen(!detailsOpen)}
             disabled={isSubmitting}
@@ -358,7 +368,7 @@ export function ActivityForm({
             />
           </FormDisclosure>
           {hasDetailsErrors && !detailsOpen ? (
-            <p className="text-xs font-medium text-danger">Revise os campos em Mais detalhes.</p>
+            <p className="text-xs font-medium text-danger">{t('activity.reviewMoreDetails')}</p>
           ) : null}
         </div>
         <div className="min-w-0 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-3 lg:row-start-1">
@@ -366,7 +376,7 @@ export function ActivityForm({
         </div>
         <FormActions>
           <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-            Cancelar
+            {t('action.cancel')}
           </Button>
           <Button
             type="submit"
@@ -374,7 +384,7 @@ export function ActivityForm({
             isLoading={isSubmitting}
             disabled={isResolvingPlace}
           >
-            {mode === 'create' ? 'Adicionar ao roteiro' : 'Salvar alterações'}
+            {mode === 'create' ? t('activity.addToItinerary') : t('action.save')}
           </Button>
         </FormActions>
       </form>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityType } from '../api/activities-api';
 import {
-  ACTIVITY_CATEGORIES,
+  getActivityCategories,
   getAutocompletePrimaryTypes,
   getCategoryMeta,
   getSubTypeLabel,
@@ -114,7 +114,8 @@ const BACKEND_SUBTYPES: Record<ActivityType, readonly string[]> = {
 
 describe('activity-categories', () => {
   it('matches the exact backend subtype taxonomy for all 5 categories', () => {
-    expect(ACTIVITY_CATEGORIES.map((item) => item.value)).toEqual([
+    const categories = getActivityCategories('pt-BR');
+    expect(categories.map((item) => item.value)).toEqual([
       'accommodation',
       'transportation',
       'food',
@@ -122,7 +123,7 @@ describe('activity-categories', () => {
       'other',
     ]);
 
-    for (const category of ACTIVITY_CATEGORIES) {
+    for (const category of categories) {
       const actual = [...category.subTypes.map((sub) => sub.value)].sort();
       const expected = [...BACKEND_SUBTYPES[category.value]].sort();
       expect(actual).toEqual(expected);
@@ -135,6 +136,8 @@ describe('activity-categories', () => {
     expect(isValidActivitySubType('leisure', 'hotel')).toBe(false);
     expect(isValidActivitySubType('food', '')).toBe(true);
     expect(getSubTypeLabel('leisure', 'museum')).toBe('Museu');
+    expect(getSubTypeLabel('leisure', 'museum', 'en')).toBe('Museum');
+    expect(getCategoryMeta('food', 'en').label).toBe('Food');
     expect(getSubTypeLabel('food', null)).toBeNull();
   });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAppLocale } from '@/shared/i18n/locales';
 import { localStorageKeys } from '@/shared/storage/keys';
 import { appLocalStorage } from '@/shared/storage/storage';
 import type { AuthUser } from './auth-types';
@@ -8,6 +9,11 @@ const authUserSchema = z.object({
   email: z.string().min(1),
   name: z.string().min(1),
   pictureUrl: z.string().nullable(),
+  // Missing (cached before the field existed) or unsupported values mean no preference.
+  preferredLocale: z
+    .string()
+    .nullish()
+    .transform((value) => (isAppLocale(value) ? value : null)),
 });
 
 export function getAccessToken(): string | null {

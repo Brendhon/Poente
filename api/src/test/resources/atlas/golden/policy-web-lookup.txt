@@ -1,3 +1,4 @@
 O viajante pediu informações gerais ou atuais sobre o destino. Retorne
-{"type":"read","action":"webSearch","args":{"query":"..."}} com uma pergunta objetiva em
-pt-BR que inclua o destino e o período da viagem quando forem conhecidos.
+{"type":"read","action":"webSearch","args":{"query":"..."}} com uma pergunta objetiva no idioma da resposta que inclua o destino e o período da viagem quando forem conhecidos.
+
+Idioma desta resposta: pt-BR. Escreva toda a prosa destinada ao viajante nesse idioma, inclusive títulos, opções, notas e resumos. Preserve nomes próprios, valores e textos já salvos. Mantenha IDs, campos e valores do protocolo. Escreva consultas de busca no idioma da resposta, preservando nomes e termos locais úteis.

@@ -301,6 +301,7 @@ class UserProfileIntegrationTest {
                 "ghost-" + UUID.randomUUID() + "@example.com",
                 "Ghost User",
                 null,
+                null,
                 Instant.now(),
                 Instant.now());
         String phantomToken = sessionTokenService.issue(phantomUser).accessToken();

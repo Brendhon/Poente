@@ -4,10 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import type { ReactElement } from 'react';
+import type { PropsWithChildren, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import { apiClient } from '@/shared/api/http-client';
+import { AuthProvider } from '@/shared/session';
 import { SWIPE_THRESHOLD_PX } from '../model/deck';
+import { TravelerMessage } from './AtlasTurn';
+import { LodgingDeck } from './LodgingDeck';
 import { OptionsDeck } from './OptionsDeck';
 import { QuestionBlock } from './QuestionBlock';
 import { SourcesBlock } from './SourcesBlock';
@@ -16,6 +20,7 @@ const originalAdapter = apiClient.defaults.adapter;
 
 afterEach(() => {
   cleanup();
+  applyLocale(DEFAULT_LOCALE);
   vi.useRealTimers();
   vi.restoreAllMocks();
   apiClient.defaults.adapter = originalAdapter;
@@ -39,7 +44,13 @@ function servePlaces(routes: Record<string, unknown>) {
 
 function withQueries(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(ui, {
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 const choices = [
@@ -47,6 +58,109 @@ const choices = [
   { id: '2', label: 'Museus' },
   { id: '3', label: 'Gastronomia' },
 ];
+
+const lodgingBlock = {
+  type: 'lodging' as const,
+  area: 'Santos',
+  arrival: '2027-05-12',
+  departure: '2027-05-16',
+  adults: 2,
+  children: 1,
+  rooms: 1,
+  queriedAt: '2026-12-10T16:00:00Z',
+  options: [
+    {
+      id: 'hotel',
+      name: 'Hotel em Santos',
+      location: null,
+      imageUrl: 'https://imgcy.trivago.com/hotel.jpeg',
+      stars: 4,
+      reviewRating: 8.9,
+      reviewCount: 9841,
+      amenities: ['Wi-Fi', 'Spa'],
+      advertiser: 'Operador',
+      currency: 'BRL',
+      perNight: 'R$250',
+      perStay: 'R$1.000',
+      conditions: ['Cancelamento gratuito'],
+      url: 'https://www.trivago.com.br/hotel',
+    },
+    {
+      id: 'pousada',
+      name: 'Pousada na Praia',
+      location: null,
+      advertiser: 'Outro',
+      currency: 'BRL',
+      perNight: 'R$200',
+      perStay: null,
+      conditions: [],
+      url: 'https://www.trivago.com.br/pousada',
+    },
+  ],
+};
+
+describe('LodgingDeck', () => {
+  it('shows a stored refresh choice in the interface language', () => {
+    applyLocale('en');
+    render(<TravelerMessage question="Escolha do turno 7 [refresh-lodging]: Atualizar preços" />);
+
+    expect(screen.getByText('Refresh prices')).toBeVisible();
+  });
+
+  it('shows one stay at a time with photo, rating, and credit, and picks it by turn ID', async () => {
+    const onAnswer = vi.fn();
+    render(
+      <LodgingDeck block={lodgingBlock} turnId={7} current readOnly={false} onAnswer={onAnswer} />,
+    );
+    expect(
+      screen.getByRole('region', { name: 'Hospedagens encontradas no trivago' }),
+    ).toBeVisible();
+    expect(screen.getByText('Preços consultados no trivago')).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Foto de Hotel em Santos' })).toHaveAttribute(
+      'src',
+      'https://imgcy.trivago.com/hotel.jpeg',
+    );
+    expect(screen.getByText('4 estrelas')).toBeVisible();
+    expect(screen.getByText('Nota 8,9 · 9.841 avaliações')).toBeVisible();
+    expect(screen.getByText('R$1.000 pela estadia')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Ver oferta no trivago/ })).toHaveAttribute(
+      'href',
+      'https://www.trivago.com.br/hotel',
+    );
+    expect(screen.queryByText('Pousada na Praia')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(screen.getByText('Pousada na Praia')).toBeVisible();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Quero' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar preços' }));
+    expect(onAnswer.mock.calls.map(([draft]) => draft.choice)).toEqual([
+      { turnId: 7, ids: ['pousada'], labels: ['Pousada na Praia'] },
+      { turnId: 7, ids: ['refresh-lodging'], labels: ['Atualizar preços'] },
+    ]);
+  });
+
+  it('lists a previous quote in the interface language and preserves the offer', () => {
+    applyLocale('en');
+    render(
+      <LodgingDeck
+        block={{ ...lodgingBlock, portuguese: true }}
+        turnId={7}
+        current={false}
+        readOnly
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Hotel em Santos')).toBeVisible();
+    expect(screen.getByText('Pousada na Praia')).toBeVisible();
+    expect(screen.getByText('R$1.000 for the stay')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Pousada na Praia/ })).toHaveAttribute(
+      'href',
+      'https://www.trivago.com.br/pousada',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
 
 describe('QuestionBlock', () => {
   it('answers a single question on the first click', async () => {
@@ -215,7 +329,8 @@ describe('OptionsDeck', () => {
     });
   });
 
-  it('offers to request more options in single mode when every option was discarded', async () => {
+  it('shows the English more-options label and keeps the canonical Atlas choice', async () => {
+    applyLocale('en');
     servePlaces({});
     const onAnswer = vi.fn();
     withQueries(
@@ -227,8 +342,8 @@ describe('OptionsDeck', () => {
       />,
     );
     for (let i = 0; i < 3; i++)
-      await userEvent.click(screen.getByRole('button', { name: 'Descartar' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Ver outras opções' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show other options' }));
     expect(onAnswer).toHaveBeenCalledWith({
       choice: { turnId: 12, ids: ['more-options'], labels: ['Ver outras opções'] },
     });
@@ -313,13 +428,10 @@ describe('OptionsDeck', () => {
     servePlaces({});
     const onAnswer = vi.fn();
     const single = { ...block, mode: 'single' as const };
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const deck = (interactive: boolean) => (
-      <QueryClientProvider client={client}>
-        <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
-      </QueryClientProvider>
+      <OptionsDeck block={single} turnId={9} interactive={interactive} onAnswer={onAnswer} />
     );
-    const { rerender } = render(deck(true));
+    const { rerender } = withQueries(deck(true));
 
     // The deck turns read-only before the exit animation ends: the pick is dropped.
     swipe(screen.getByRole('article'), { endX: SWIPE_THRESHOLD_PX + 20 });
@@ -460,7 +572,7 @@ describe('OptionsDeck place details', () => {
     );
     expect(within(carousel).getByText('Foto · Google Maps')).toBeInTheDocument();
 
-    expect(await screen.findByText('4.4')).toBeInTheDocument();
+    expect(await screen.findByText('4,4')).toBeInTheDocument();
     expect(screen.getByText('(1.532 avaliações)')).toBeInTheDocument();
     expect(screen.getByText(/^Preço:/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Site oficial/ })).toHaveAttribute(

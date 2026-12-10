@@ -27,6 +27,11 @@ Screen-specific rules extending [../MASTER.md](../MASTER.md) for `features/assis
   conversation on the dashboard. Reserve space below the last content while the launcher is visible.
 - **Options deck motion:** `.poente-slide-forward` / `.poente-slide-back` (200ms, `opacity` +
   `translateX` only) re-run per card through a `key`; the global reduced-motion rule disables them.
+- **One deck for every pick:** Google place options (`OptionsDeck`) and trivago stays
+  (`LodgingDeck`) share `ui/SwipeDeck.tsx` (swipe, keep/discard, keyboard, end card), so choosing a
+  restaurant and choosing a hotel feel the same. A stay card shows the provider photo, stars,
+  rating, amenities and stay total, keeps the trivago credit above the deck, and a previous quote
+  renders as a static list.
 - **Search Suggestions:** rendered only from a live reply, unmodified, in a sandboxed `srcdoc`
   iframe (`allow-popups allow-popups-to-escape-sandbox`) with a fixed height and
   `colorScheme: 'dark'` on the wrapper plus a `color-scheme: dark` meta in the frame document: the

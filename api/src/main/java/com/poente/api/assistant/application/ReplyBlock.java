@@ -9,6 +9,7 @@ import java.util.Arrays;
 public enum ReplyBlock {
     QUESTION("question"),
     OPTIONS("options"),
+    LODGING("lodging"),
     PROPOSAL("proposal"),
     SOURCES("sources");
 

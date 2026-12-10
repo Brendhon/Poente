@@ -19,6 +19,7 @@ import com.poente.api.places.domain.PlaceDetailsQuery;
 import com.poente.api.places.domain.PlaceSearchResult;
 import com.poente.api.places.domain.PlacesTimeoutException;
 import com.poente.api.places.domain.PlacesUnavailableException;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
@@ -253,7 +254,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         textStep(),
                         searchStep("eventos Recife abril"),
                         textStep());
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(search("Abril é chuvoso.", "", "site-a.com"))
                 .thenThrow(new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE));
         var contexts = new ArrayList<String>();
@@ -275,7 +276,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                 .contains("webSearch", "Abril é chuvoso.", "site-a.com")
                 .doesNotContain("https://");
         assertThat(contexts.get(1)).contains("webSearch", "indisponível");
-        verify(provider).search("clima Recife abril");
+        verify(provider).search("clima Recife abril", SupportedLocale.PT_BR);
     }
 
     @Test
@@ -283,7 +284,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var c = store.create(owner.id(), null).id();
         planAnyStage()
                 .thenReturn(searchStep("eventos Recife abril"), searchStep("clima Recife abril"), textStep());
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(search("Festival em abril.", "<div>sugestões</div>", "a.com", "b.com", "a.com", "c.com"))
                 .thenReturn(search("Chuvoso.", "", "c.com", "d.com", "e.com", "f.com"));
         replyWith().thenReturn("Há um festival.");
@@ -309,7 +310,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         planAnyStage()
                 .thenReturn(searchStep("clima Recife abril"), textStep())
                 .thenReturn(searchStep("chuva Recife abril"), textStep());
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(search("Abril é chuvoso.", "<div>s</div>"))
                 .thenReturn(search("Chove em abril.", ""));
         replyWith().thenReturn("Abril é chuvoso.");
@@ -334,7 +335,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                                 """
                                 {"type":"proposal","items":[{"action":"createTrip","args":{"name":"Recife","country":{"code":"BR","name":"Brasil"},"startDate":"2027-03-10","endDate":"2027-03-12"}}]}
                                 """));
-        when(provider.search(anyString())).thenReturn(search("Março é seco.", "", "a.com"));
+        when(provider.search(anyString(), any())).thenReturn(search("Março é seco.", "", "a.com"));
         var turn = turn(c, "Crie uma viagem para Recife na melhor época");
         var blocks = reply(c, turn, ignored -> {}).blocks();
         assertThat(blocks).extracting(AtlasPlannerGuardsTest::type).containsExactly("sources", "proposal");
@@ -401,7 +402,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         step(
                                 "{\"type\":\"read\",\"action\":\"webSearch\",\"args\":{\"query\":\"o que fazer em Triunfo\"}}"));
         planAt(PlanningStage.GENERAL).thenReturn(textStep());
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(search("Teleférico e Pico do Papagaio.", ""));
         replyWith()
                 .thenAnswer(
@@ -413,7 +414,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var turn = turn(c, "O que fazer em Triunfo?");
         assertThat(reply(c, turn, ignored -> {}).text())
                 .isEqualTo("Suba o teleférico.");
-        verify(provider).search("o que fazer em Triunfo");
+        verify(provider).search("o que fazer em Triunfo", SupportedLocale.PT_BR);
         verifyPlan(times(2), PlanningStage.WEB_LOOKUP);
     }
 
@@ -552,7 +553,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
     void destinationInfoSupportsWebSearchPlusThreePlacesAndOptionsWithSources() {
         var c = store.create(owner.id(), null).id();
         when(provider.classify(anyList())).thenReturn(new Classification(Intent.DESTINATION_INFO, false));
-        when(provider.search(anyString()))
+        when(provider.search(anyString(), any()))
                 .thenReturn(search("Orquidário, Cervejaria e Museu em Petrópolis.", "", "guia-petropolis.com"));
         when(places.searchText(eq(principal()), any()))
                 .thenReturn(List.of(new PlaceSearchResult("p1", "Orquidário Binot", "Petrópolis")))
@@ -676,7 +677,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         });
         var pickTurn1 = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
         var proposed1 =
-                chat.reply(principal(), c, pickTurn1, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+                chat.reply(principal(), c, pickTurn1, null, ignored -> {}, AtlasProgress.NONE, pick, null);
         assertThat(proposed1.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("proposal");
             assertThat(block.path("items")).hasSize(2);
@@ -699,7 +700,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
                         });
         var pickTurn2 = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
         var proposed2 =
-                chat.reply(principal(), c, pickTurn2, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+                chat.reply(principal(), c, pickTurn2, null, ignored -> {}, AtlasProgress.NONE, pick, null);
         assertThat(proposed2.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("proposal");
             assertThat(block.path("items")).hasSize(2);
@@ -709,7 +710,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         var missingDayTurn = store.reserve(owner.id(), c, UUID.randomUUID(), pick.text()).turn();
         planAnyStage().thenReturn(questionStep("single", "Para qual dia e horário?", "10 de março", "11 de março"));
         var asked =
-                chat.reply(principal(), c, missingDayTurn, pick.singleChoiceId(), null, ignored -> {}, AtlasProgress.NONE, null, pick.optionsChoice());
+                chat.reply(principal(), c, missingDayTurn, null, ignored -> {}, AtlasProgress.NONE, pick, null);
         assertThat(asked.blocks()).singleElement().satisfies(block -> assertThat(type(block)).isEqualTo("question"));
     }
 
@@ -807,7 +808,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Segunda leva.", List.of("N3.", "N4.")));
         var round2aTurn = store.reserve(owner.id(), c, UUID.randomUUID(), more1.text()).turn();
         var round2aReply =
-                chat.reply(principal(), c, round2aTurn, null, null, ignored -> {}, AtlasProgress.NONE, null, more1.optionsChoice());
+                chat.reply(principal(), c, round2aTurn, null, ignored -> {}, AtlasProgress.NONE, more1, null);
         assertThat(round2aReply.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("options");
             assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
@@ -827,7 +828,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         optionsReplyWith().thenReturn(new AiProvider.OptionsReply("Segunda leva.", List.of("N3.", "N4.")));
         var round2Turn = store.reserve(owner.id(), c, UUID.randomUUID(), more1.text()).turn();
         var round2Reply =
-                chat.reply(principal(), c, round2Turn, null, null, ignored -> {}, AtlasProgress.NONE, null, more1.optionsChoice());
+                chat.reply(principal(), c, round2Turn, null, ignored -> {}, AtlasProgress.NONE, more1, null);
         assertThat(round2Reply.blocks()).singleElement().satisfies(block -> {
             assertThat(type(block)).isEqualTo("options");
             assertThat(block.path("options").valueStream().map(o -> o.path("placeId").asString()))
@@ -848,7 +849,7 @@ class AtlasPlannerGuardsTest extends AtlasTestSupport {
         replyWith().thenReturn("Não encontrei outros restaurantes diferentes por perto.");
         var round3Turn = store.reserve(owner.id(), c, UUID.randomUUID(), more2.text()).turn();
         var round3Reply =
-                chat.reply(principal(), c, round3Turn, null, null, ignored -> {}, AtlasProgress.NONE, null, more2.optionsChoice());
+                chat.reply(principal(), c, round3Turn, null, ignored -> {}, AtlasProgress.NONE, more2, null);
         assertThat(round3Reply.blocks()).isEmpty();
         assertThat(round3Reply.text()).contains("Não encontrei");
     }

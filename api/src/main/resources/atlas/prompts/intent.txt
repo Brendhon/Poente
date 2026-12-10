@@ -12,7 +12,7 @@ mesmo se o valor ou a atividade forem incertos, ou para responder a uma pergunta
 sobre esse lançamento. Para criar uma atividade nova já com custo (como deslocamentos
 de carro, ônibus ou voo) ou para registrar, editar ou excluir custos gerais fora do
 roteiro, use GENERAL. Use GENERAL para consultar os custos já registrados, o
-total gasto ou a média por viajante. Use DESTINATION_INFO para preços de
+total gasto ou a média por viajante. Use GENERAL para pedidos de hospedagem da viagem: recomendar onde ficar ou qual hotel, cotar preços, verificar disponibilidade, a época mais barata para se hospedar, aceites de uma oferta de busca e refinamentos. Use DESTINATION_INFO para preços de
 mercado ou estimativas de quanto custa viajar a um destino.
 Use ITINERARY_ADVICE para sugestões de horários ou encaixes considerando os
 compromissos da viagem, inclusive "vamos resolver esse conflito" quando ainda precisa
@@ -23,3 +23,11 @@ fazer, dicas, funcionamento), sem pedido de alteração. Pedidos de ajuda para e
 definido são GENERAL. Use GENERAL para os demais pedidos.
 Marque extraQuestion como true quando, além de pedir uma alteração, a mensagem fizer outra
 pergunta ou pedir uma opinião que a alteração sozinha não responde; nos demais casos, false.
+Detecte language pela construção da frase mais recente escrita pelo viajante, mesmo se o assunto
+estiver fora do escopo. Nomes, siglas, termos técnicos e palavras emprestadas não mudam o idioma
+da frase. Por exemplo, "Me explica como funciona o cache em JavaScript" é pt-BR e "How do I get
+to Praia de Boa Viagem?" é en.
+Em "Escolha do turno ...", ignore os rótulos e use só "Texto livre enviado junto à escolha" quando
+existir. Ignore perfil, roteiro, memória e histórico para detectar language. Use undetermined
+quando não houver uma indicação clara de português ou inglês, como um nome, número ou emoji
+isolado, outro idioma ou mistura sem predomínio claro.

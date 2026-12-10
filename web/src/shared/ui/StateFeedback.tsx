@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Compass, SearchX } from 'lucide-react';
 import { Button } from './Button';
 import { cn } from './cn';
@@ -17,9 +18,7 @@ export interface StateFeedbackProps {
 }
 
 interface VariantDefaults {
-  title: string;
-  description: string;
-  actionLabel?: string;
+  actionKey?: 'actions.retry' | 'actions.clearFilters';
   role: 'alert' | 'status';
   iconContainerClass: string;
   defaultIcon: ReactNode;
@@ -27,24 +26,18 @@ interface VariantDefaults {
 
 const VARIANT_DEFAULTS: Record<StateFeedbackVariant, VariantDefaults> = {
   error: {
-    title: 'Não foi possível carregar os dados',
-    description: 'Verifique sua conexão e tente novamente.',
-    actionLabel: 'Tentar novamente',
+    actionKey: 'actions.retry',
     role: 'alert',
     iconContainerClass: 'bg-danger-soft text-danger',
     defaultIcon: <AlertTriangle className="h-6 w-6" aria-hidden="true" />,
   },
   empty: {
-    title: 'Nenhum item por aqui ainda',
-    description: 'Comece adicionando o primeiro registro para organizar sua viagem.',
     role: 'status',
     iconContainerClass: 'bg-accent-soft text-accent-text',
     defaultIcon: <Compass className="h-6 w-6" aria-hidden="true" />,
   },
   'no-matches': {
-    title: 'Nenhum resultado encontrado',
-    description: 'Nenhum item corresponde aos filtros ativos no momento.',
-    actionLabel: 'Limpar filtros',
+    actionKey: 'actions.clearFilters',
     role: 'status',
     iconContainerClass: 'bg-bg-elevated text-text-secondary',
     defaultIcon: <SearchX className="h-6 w-6" aria-hidden="true" />,
@@ -61,10 +54,11 @@ export function StateFeedback({
   action,
   className,
 }: StateFeedbackProps) {
+  const { t } = useTranslation();
   const defaults = VARIANT_DEFAULTS[variant];
-  const resolvedTitle = title ?? defaults.title;
-  const resolvedDescription = description ?? defaults.description;
-  const resolvedActionLabel = actionLabel ?? defaults.actionLabel;
+  const resolvedTitle = title ?? t(`feedback.${variant}.title`);
+  const resolvedDescription = description ?? t(`feedback.${variant}.description`);
+  const resolvedActionLabel = actionLabel ?? (defaults.actionKey && t(defaults.actionKey));
 
   return (
     <div

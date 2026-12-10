@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -20,6 +21,7 @@ import {
 import { ActivityForm, type ActivityFormSubmitHelpers } from '../ui/ActivityForm';
 
 export function CreateActivityPage() {
+  const { t } = useTranslation('trips');
   const { tripId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const { state } = useLocation();
@@ -29,7 +31,7 @@ export function CreateActivityPage() {
   const prefillDate = searchParams.get('date');
   const tripQuery = useTripQuery(tripId);
   const createMutation = useCreateActivityMutation(tripId);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{ cause: unknown } | null>(null);
 
   async function handleSubmit(
     payload: ActivityMutationPayload,
@@ -41,7 +43,7 @@ export function CreateActivityPage() {
       allowNextNavigation();
       navigate(ROUTES.tripDetails(tripId, { ...context, activityId: created.id }));
     } catch (error) {
-      setSubmitError(getActivitySaveErrorMessage(error));
+      setSubmitError({ cause: error });
     }
   }
 
@@ -49,10 +51,10 @@ export function CreateActivityPage() {
     return (
       <section
         role="status"
-        aria-label="Carregando formulário de atividade"
+        aria-label={t('activity.loadingForm')}
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6"
       >
-        <title>Nova atividade · Poente</title>
+        <title>{t('activity.newTitle')}</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-56" />
@@ -68,24 +70,24 @@ export function CreateActivityPage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <title>Nova atividade · Poente</title>
+        <title>{t('activity.newTitle')}</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
-            title="Viagem não encontrada"
-            description="Esta viagem não existe, foi removida ou não pertence à sua conta."
+            title={t('trip.notFound')}
+            description={t('trip.notFoundDescription')}
             action={
               <Link to={ROUTES.home} className={buttonVariants({ variant: 'primary' })}>
-                Voltar às viagens
+                {t('action.backToTrips')}
               </Link>
             }
           />
         ) : (
           <StateFeedback
             variant="error"
-            title="Não foi possível carregar a viagem"
-            description={getTripsLoadErrorMessage(tripQuery.error)}
-            actionLabel="Tentar novamente"
+            title={t('trip.loadError')}
+            description={getTripsLoadErrorMessage(tripQuery.error, t)}
+            actionLabel={t('action.retry')}
             onAction={() => {
               void tripQuery.refetch();
             }}
@@ -99,16 +101,11 @@ export function CreateActivityPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
-      <title>{`Nova atividade · ${trip.name} · Poente`}</title>
+      <title>{t('activity.newTripTitle', { name: trip.name })}</title>
       <PageHeader
-        title="Nova atividade"
-        description={
-          <>
-            Adicione uma hospedagem, deslocamento, refeição ou passeio em{' '}
-            <span className="font-medium text-text-primary">{trip.name}</span>.
-          </>
-        }
-        back={{ to: ROUTES.tripDetails(trip.id, context), label: 'Voltar ao roteiro' }}
+        title={t('activity.new')}
+        description={t('activity.createIntro', { name: trip.name })}
+        back={{ to: ROUTES.tripDetails(trip.id, context), label: t('action.backToItinerary') }}
       />
 
       <Card>
@@ -118,7 +115,7 @@ export function CreateActivityPage() {
             trip={trip}
             prefillDate={prefillDate}
             isSubmitting={createMutation.isPending}
-            submitError={submitError}
+            submitError={submitError ? getActivitySaveErrorMessage(submitError.cause, t) : null}
             onSubmit={handleSubmit}
             onCancel={() => navigate(ROUTES.tripDetails(trip.id, context))}
           />

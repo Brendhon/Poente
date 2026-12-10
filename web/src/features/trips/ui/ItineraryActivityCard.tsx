@@ -1,6 +1,7 @@
 import { MapPin, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import { Badge, cn } from '@/shared/ui';
 import type { ActivityDto } from '../api/activities-api';
 import { getCategoryMeta, getSubTypeLabel } from '../model/activity-categories';
@@ -34,13 +35,14 @@ function ActivityCostBadge({
   costAmount: string | null;
   currency: string;
 }) {
+  const locale = useActiveLocale();
   if (costAmount === null) {
     return null;
   }
   return (
     <Badge variant="neutral" size="sm" className="whitespace-nowrap tabular-nums">
       <Wallet className="h-3 w-3 shrink-0" aria-hidden="true" />
-      <span>≈ {formatBudgetAmount(costAmount, currency)}</span>
+      <span>≈ {formatBudgetAmount(costAmount, currency, locale)}</span>
     </Badge>
   );
 }
@@ -72,8 +74,9 @@ export function ItineraryActivityCard({
   footer,
   hasConflict = false,
 }: ItineraryActivityCardProps) {
-  const category = getCategoryMeta(activity.type);
-  const subTypeLabel = getSubTypeLabel(activity.type, activity.subType);
+  const locale = useActiveLocale();
+  const category = getCategoryMeta(activity.type, locale);
+  const subTypeLabel = getSubTypeLabel(activity.type, activity.subType, locale);
 
   return (
     <Wrapper className="relative min-w-0">

@@ -423,9 +423,7 @@ describe('ProposalCard', () => {
       ],
     };
     renderAtPath(<ProposalCard card={batch} conversationId="c1" tripId="t1" />);
-    expect(
-      screen.getByText('Há 1 vagas. Confirme as pessoas individualmente.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Há 1 vaga. Confirme as pessoas individualmente.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirmar todas' })).toBeDisabled();
   });
 

@@ -15,11 +15,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -50,9 +52,10 @@ public class PlacesController {
     @Operation(summary = "Autocomplete places via Google Places API v1")
     public PlaceAutocompleteResponse autocomplete(
             @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage,
             @Valid @RequestBody PlaceAutocompleteRequest request) {
         List<PlacePrediction> predictions =
-                autocompletePlacesUseCase.execute(principal, request.toQuery());
+                autocompletePlacesUseCase.execute(principal, request.toQuery(), acceptLanguage);
         return PlaceAutocompleteResponse.from(predictions);
     }
 
@@ -60,22 +63,25 @@ public class PlacesController {
     @Operation(summary = "Search for places by text via Google Places API v1")
     public PlaceSearchResponse searchText(
             @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage,
             @Valid @RequestBody PlaceTextSearchRequest request) {
-        return PlaceSearchResponse.from(searchPlacesUseCase.searchText(principal, request.toQuery()));
+        return PlaceSearchResponse.from(searchPlacesUseCase.searchText(principal, request.toQuery(), acceptLanguage));
     }
 
     @PostMapping("/search-nearby")
     @Operation(summary = "Search for places within a circle via Google Places API v1")
     public PlaceSearchResponse searchNearby(
             @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage,
             @Valid @RequestBody PlaceNearbySearchRequest request) {
-        return PlaceSearchResponse.from(searchPlacesUseCase.searchNearby(principal, request.toQuery()));
+        return PlaceSearchResponse.from(searchPlacesUseCase.searchNearby(principal, request.toQuery(), acceptLanguage));
     }
 
     @GetMapping("/{placeId}")
     @Operation(summary = "Fetch normalized place details by Google Place ID")
     public PlaceDetailsResponse getPlaceDetails(
             @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage,
             @Parameter(description = "Google Place ID", example = "ChIJIQBpAG2ahYAR_6128GcTUEo")
                     @PathVariable
                     String placeId,
@@ -85,7 +91,7 @@ public class PlacesController {
                     @RequestParam(required = false)
                     String sessionToken) {
         Place place =
-                getPlaceDetailsUseCase.execute(principal, new PlaceDetailsQuery(placeId, sessionToken));
+                getPlaceDetailsUseCase.execute(principal, new PlaceDetailsQuery(placeId, sessionToken), acceptLanguage);
         return PlaceDetailsResponse.from(place);
     }
 
@@ -97,6 +103,7 @@ public class PlacesController {
                     + "budgetExhausted is true.")
     public PlacePhotosResponse getPlacePhotos(
             @AuthenticationPrincipal AuthPrincipal principal,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage,
             @Parameter(description = "Google Place ID", example = "ChIJIQBpAG2ahYAR_6128GcTUEo")
                     @PathVariable
                     String placeId,
@@ -111,6 +118,6 @@ public class PlacesController {
                     @RequestParam(required = false)
                     Integer limit) {
         return PlacePhotosResponse.from(
-                getPlacePhotosUseCase.execute(principal, PlacePhotosQuery.of(placeId, size, limit)));
+                getPlacePhotosUseCase.execute(principal, PlacePhotosQuery.of(placeId, size, limit), acceptLanguage));
     }
 }

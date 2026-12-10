@@ -10,6 +10,7 @@ import com.poente.api.assistant.application.port.UsageMeter;
 import com.poente.api.assistant.application.port.UsageMeter.Failure;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.assistant.infrastructure.gemini.GeminiRoutes.Route;
+import com.poente.api.shared.i18n.SupportedLocale;
 import jakarta.annotation.PreDestroy;
 import java.io.InterruptedIOException;
 import java.net.http.HttpTimeoutException;
@@ -260,14 +261,14 @@ public class GeminiAdapter implements AiProvider {
     }
 
     @Override
-    public Search search(String query) {
+    public Search search(String query, SupportedLocale locale) {
         var route = route(Operation.SEARCH);
         if (client == null) throw unconfigured(Operation.SEARCH, route);
         var config =
                 GenerateContentConfig.builder()
                         .systemInstruction(
                                 Content.fromParts(
-                                        Part.fromText(AtlasPrompts.SEARCH)))
+                                        Part.fromText(AtlasPrompts.localized(AtlasPrompts.SEARCH, locale))))
                         .tools(Tool.builder().googleSearch(GoogleSearch.builder()))
                         .maxOutputTokens(budget(route, 2048));
         think(config, route);

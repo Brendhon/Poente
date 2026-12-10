@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { Check, Send } from 'lucide-react';
 import { useState } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, cn } from '@/shared/ui';
 import type { AtlasDraft } from '../hooks/useAtlasSend';
 import type { QuestionBlock as QuestionBlockData } from '../model/atlas-types';
@@ -16,6 +18,8 @@ const chipClass =
   'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg-canvas sm:min-h-9';
 
 export function QuestionBlock({ block, turnId, interactive, onAnswer }: QuestionBlockProps) {
+  const { t } = useTranslation('assistant');
+  const locale = useActiveLocale();
   const [picked, setPicked] = useState<string[]>([]);
   const multi = block.mode === 'multi';
 
@@ -30,7 +34,7 @@ export function QuestionBlock({ block, turnId, interactive, onAnswer }: Question
       {block.choices.length > 0 ? (
         <div
           role="group"
-          aria-label={multi ? 'Escolha uma ou mais opções' : 'Escolha uma opção'}
+          aria-label={multi ? t('options.chooseMany') : t('options.chooseOne')}
           className="flex flex-wrap gap-2"
         >
           {block.choices.map((choice) => {
@@ -61,7 +65,7 @@ export function QuestionBlock({ block, turnId, interactive, onAnswer }: Question
                 )}
               >
                 {isPicked ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-                {readableDates(choice.label)}
+                {readableDates(choice.label, locale)}
               </button>
             );
           })}
@@ -74,7 +78,9 @@ export function QuestionBlock({ block, turnId, interactive, onAnswer }: Question
           leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
           onClick={() => answer(picked)}
         >
-          {picked.length > 0 ? `Enviar (${picked.length})` : 'Enviar'}
+          {picked.length > 0
+            ? t('options.sendSelected', { count: picked.length })
+            : t('options.send')}
         </Button>
       ) : null}
     </div>

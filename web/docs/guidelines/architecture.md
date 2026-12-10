@@ -11,10 +11,28 @@ src/
   layouts/        route layouts (Outlet inside app shell chrome)
   features/<feature>/{pages,ui,hooks,model,api}
   pages/          standalone screens belonging to no single feature (e.g. HomePage, NotFoundPage)
-  shared/{ui,hooks,model,providers,routes,environment,api,session,storage,types}
+  shared/{ui,hooks,model,providers,routes,environment,api,session,storage,i18n,types}
 ```
 
-UI copy is **pt-BR only** (no i18n framework or locale-switching boilerplate).
+## UI copy and languages
+
+The interface speaks `pt-BR` and `en`; product rules and glossary live in
+[localization.md](../../../docs/product/localization.md).
+
+- `shared/i18n/` owns the single `i18next` instance, the supported locales, and the language
+  selector. It is imported by features and composed by `app/` (`LocaleSync`).
+- Catalogs are typed TypeScript modules (`as const`), one namespace per area, in
+  `shared/i18n/catalogs/<locale>/<namespace>.ts`. `pt-BR` is the source and the type source, so an
+  unknown key or a wrong `{{placeholder}}` fails `tsc`; JSON would widen strings and lose
+  placeholder typing. `en` must satisfy `CatalogShape` of its `pt-BR` twin, and
+  `catalog-parity.test.ts` checks keys, placeholders, plural forms, and empty strings.
+- Ship every user-facing change in both languages in the same PR. Add text, titles, accessible
+  names, hints, placeholders, and feedback to the typed catalogs. Preserve traveler-provided text,
+  proper names, and language-neutral data.
+- Register a new namespace in `shared/i18n/resources.ts` for both languages.
+- React-free `model/` code returns catalog keys (with interpolation values) or receives `t`; it
+  never imports React hooks.
+- Language names in the selector are written in their own language and are not catalog entries.
 
 ## Layer contract (mandatory)
 

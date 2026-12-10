@@ -11,6 +11,7 @@ import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.assistant.domain.Turn;
 import com.poente.api.auth.domain.*;
 import com.poente.api.places.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
@@ -87,7 +88,7 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
         // Google's place names reach the model as a message, never as instruction text.
         verify(provider)
                 .optionsReply(
-                        endsWith(AtlasPrompts.REPLY_OPTIONS),
+                        endsWith(AtlasPrompts.localized(AtlasPrompts.REPLY_OPTIONS, SupportedLocale.PT_BR)),
                         argThat(
                                 messages ->
                                         messages.getLast()
@@ -95,8 +96,8 @@ class AtlasPreviousPlacesTest extends AtlasTestSupport {
                                                 .equals("Cards exibidos: Café Anterior.")),
                         eq(1));
         // History keeps the note, and the next turn's model context shows the cards after the intro.
-        assertThat(proposals.optionsBlocks(stranger.id(), c, turnIds(c))).isEmpty();
-        assertThat(proposals.optionsBlocks(owner.id(), c, turnIds(c)).values())
+        assertThat(proposals.discoveryBlocks(stranger.id(), c, turnIds(c))).isEmpty();
+        assertThat(proposals.discoveryBlocks(owner.id(), c, turnIds(c)).values())
                 .singleElement()
                 .extracting(block -> block.at("/options/0/note").asString())
                 .isEqualTo("Você já foi e gostou do café da manhã.");

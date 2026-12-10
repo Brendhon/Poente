@@ -2,7 +2,9 @@ export const SWIPE_LOCK_PX = 10;
 export const SWIPE_THRESHOLD_PX = 88;
 export const SWIPE_EXIT_PX = 360;
 export const MORE_OPTIONS_ID = 'more-options';
+// The API stores this label for the choice, independently of the interface language.
 export const MORE_OPTIONS_LABEL = 'Ver outras opções';
+export const REFRESH_LODGING_ID = 'refresh-lodging';
 
 const SWIPE_MAX_ROTATION_DEG = 10;
 const SWIPE_INTENT_PX = 16;

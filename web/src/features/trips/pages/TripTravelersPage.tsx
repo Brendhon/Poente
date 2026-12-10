@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useUnsavedChangesGuard } from '@/shared/hooks/useUnsavedChangesGuard';
@@ -19,6 +20,7 @@ import {
 import { PersistedTravelerRoster } from '../ui/PersistedTravelerRoster';
 
 export function TripTravelersPage() {
+  const { t } = useTranslation('trips');
   const { tripId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const trip = useTripQuery(tripId);
@@ -29,28 +31,30 @@ export function TripTravelersPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
-      <title>{trip.data ? `Viajantes · ${trip.data.name} · Poente` : 'Viajantes · Poente'}</title>
+      <title>
+        {trip.data ? t('traveler.namedTitle', { name: trip.data.name }) : t('traveler.pageTitle')}
+      </title>
       <PageHeader
-        title="Viajantes"
+        title={t('traveler.title')}
         description={trip.data?.name}
         back={{
           to: ROUTES.tripDetails(tripId, {
             view: searchParams.get('view') ?? undefined,
             day: searchParams.get('day') ?? undefined,
           }),
-          label: 'Voltar ao roteiro',
+          label: t('action.backToItinerary'),
         }}
       />
       {trip.isLoading || travelers.isLoading ? (
-        <div role="status" aria-label="Carregando viajantes">
+        <div role="status" aria-label={t('traveler.loading')}>
           <Skeleton className="h-48 w-full rounded-xl" />
         </div>
       ) : !trip.data || !travelers.data ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar os viajantes"
-          description="Confira se a viagem está disponível e tente novamente."
-          actionLabel="Tentar novamente"
+          title={t('traveler.loadError')}
+          description={t('traveler.loadErrorHint')}
+          actionLabel={t('action.retry')}
           onAction={() => void (trip.data ? travelers.refetch() : trip.refetch())}
         />
       ) : (
@@ -71,7 +75,7 @@ export function TripTravelersPage() {
                   }}
                   className={buttonVariants({ variant: 'ghost' })}
                 >
-                  Ajustar quantidade
+                  {t('traveler.adjustCount')}
                 </Link>
               }
               onSave={async (payload, id, alreadyCounted) => {

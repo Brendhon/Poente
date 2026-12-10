@@ -1,7 +1,7 @@
 # User Flows — Poente
 
-Core user journeys for the web application (all user-facing UI copy in **pt-BR**, no i18n
-overhead).
+Core user journeys for the web application. Every screen is available in `pt-BR` and `en`,
+following [localization.md](./localization.md).
 
 ## 1. Authentication (Google Sign-In) — Phase 1
 
@@ -98,8 +98,8 @@ overhead).
   `web/` transitions into that trip's workspace preserving the conversation thread.
 - Acts as an interrogative travel specialist grounded in the user's `UserProfile`, `Trip`
   metadata/`TripProfile`, and current activities so it only asks for missing information.
-- Streams assistant replies incrementally in pt-BR (SSE) and renders 3 standardized interactive
-  blocks alongside concise text:
+- Streams assistant replies incrementally in the traveler's language (SSE) and renders 3
+  standardized interactive blocks alongside concise text:
   1. **Interactive question (`question`):** clickable quick-reply chips (single or multi-select) plus
      free-text fallback.
   2. **Animated options deck (`options`):** presents suggested tours, restaurants, or stays

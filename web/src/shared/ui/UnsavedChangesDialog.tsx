@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { UnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -10,20 +11,21 @@ interface UnsavedChangesDialogProps {
 
 export function UnsavedChangesDialog({
   guard,
-  title = 'Descartar alterações não salvas?',
-  description = 'Você tem alterações pendentes neste formulário. Se sair agora, o que foi modificado será perdido.',
-  cancelLabel = 'Continuar editando',
+  title,
+  description,
+  cancelLabel,
 }: UnsavedChangesDialogProps) {
+  const { t } = useTranslation();
   return (
     <ConfirmDialog
       open={guard.isPromptOpen}
       onOpenChange={(open) => {
         if (!open) guard.cancelLeave();
       }}
-      title={title}
-      description={description}
-      confirmLabel="Sair sem salvar"
-      cancelLabel={cancelLabel}
+      title={title ?? t('unsaved.title')}
+      description={description ?? t('unsaved.description')}
+      confirmLabel={t('actions.leaveWithoutSaving')}
+      cancelLabel={cancelLabel ?? t('actions.keepEditing')}
       variant="danger"
       onConfirm={guard.confirmLeave}
     />

@@ -1,3 +1,8 @@
+import { getIntlLocale } from '@/shared/i18n/formatting';
+import { getActiveLocale, i18next } from '@/shared/i18n/i18n';
+import type { AppLocale } from '@/shared/i18n/locales';
+import { formatActivityTime } from './itinerary-formatters';
+
 export interface TimeZoneOption {
   id: string;
   city: string;
@@ -92,10 +97,12 @@ function formatCityFromId(id: string): string {
   return rawCity.replaceAll('_', ' ');
 }
 
-function getRegionName(id: string, refDate: Date): string {
-  if (id === 'UTC') return 'Tempo Universal Coordenado';
+function getRegionName(id: string, refDate: Date, locale: AppLocale): string {
+  if (id === 'UTC') {
+    return i18next.getFixedT(locale, 'trips')('calendar.utc');
+  }
   try {
-    const part = new Intl.DateTimeFormat('pt-BR', {
+    const part = new Intl.DateTimeFormat(getIntlLocale(locale), {
       timeZone: id,
       timeZoneName: 'longGeneric',
     })
@@ -111,13 +118,17 @@ function getRegionName(id: string, refDate: Date): string {
 }
 
 /**
- * Builds and caches sorted pt-BR time zone options for the given reference date (`YYYY-MM-DD`).
+ * Builds and caches sorted localized time zone options for the given reference date (`YYYY-MM-DD`).
  */
-export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] {
-  const cacheKey = referenceIsoDate?.trim() || 'today';
+export function getTimeZoneOptions(
+  referenceIsoDate?: string,
+  locale: AppLocale = getActiveLocale(),
+): TimeZoneOption[] {
+  const cacheKey = `${locale}:${referenceIsoDate?.trim() || 'today'}`;
   const cached = optionsCache.get(cacheKey);
   if (cached) return cached;
 
+  const intlLocale = getIntlLocale(locale);
   const refDate = parseReferenceDate(referenceIsoDate);
   const supported =
     typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -129,11 +140,9 @@ export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] 
       const offsetMinutes = getOffsetMinutes(id, refDate);
       const offsetLabel = formatOffsetLabel(offsetMinutes);
       const city = formatCityFromId(id);
-      const regionName = getRegionName(id, refDate);
+      const regionName = getRegionName(id, refDate, locale);
       const displayLabel =
-        id === 'UTC'
-          ? 'UTC · Tempo Universal Coordenado (UTC+0)'
-          : `${city} — ${regionName} (${offsetLabel})`;
+        id === 'UTC' ? `UTC · ${regionName} (UTC+0)` : `${city} — ${regionName} (${offsetLabel})`;
       const searchText = normalizeSearch(
         `${city} ${regionName} ${offsetLabel} ${offsetLabel.replace('UTC', '')} ${id} ${id.replaceAll('_', ' ')}`,
       );
@@ -155,7 +164,7 @@ export function getTimeZoneOptions(referenceIsoDate?: string): TimeZoneOption[] 
     if (a.offsetMinutes !== b.offsetMinutes) {
       return a.offsetMinutes - b.offsetMinutes;
     }
-    return a.city.localeCompare(b.city, 'pt-BR');
+    return a.city.localeCompare(b.city, intlLocale);
   });
 
   optionsCache.set(cacheKey, options);
@@ -248,6 +257,7 @@ export function formatTimeZoneConversionExample(
   selectedZone: string,
   deviceZone: string | null,
   referenceIsoDate?: string,
+  locale: AppLocale = getActiveLocale(),
 ): string | null {
   const trimmedSelected = selectedZone.trim();
   if (!trimmedSelected) return null;
@@ -258,12 +268,14 @@ export function formatTimeZoneConversionExample(
     return null;
   }
 
+  const t = i18next.getFixedT(locale, 'trips');
+  const time = formatActivityTime('09:00', locale);
   if (!deviceZone) {
-    return 'Ex.: uma atividade às 09:00 no roteiro será marcada às 09:00 no fuso escolhido.';
+    return t('calendar.example', { time });
   }
 
   if (trimmedSelected === deviceZone) {
-    return 'Ex.: uma atividade às 09:00 no roteiro será marcada às 09:00 (mesmo fuso do seu dispositivo).';
+    return t('calendar.exampleSameZone', { time });
   }
 
   const dateParts =
@@ -276,12 +288,19 @@ export function formatTimeZoneConversionExample(
   const instant = new Date(guessMs - offset2 * 60_000);
 
   const deviceParts = getZonedDateTimeParts(deviceZone, instant);
-  const deviceTime = `${String(deviceParts.hour).padStart(2, '0')}:${String(deviceParts.minute).padStart(2, '0')}`;
+  const hh = String(deviceParts.hour).padStart(2, '0');
+  const mm = String(deviceParts.minute).padStart(2, '0');
+  const deviceTime = formatActivityTime(`${hh}:${mm}`, locale);
 
   const refDayMs = Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day);
   const deviceDayMs = Date.UTC(deviceParts.year, deviceParts.month - 1, deviceParts.day);
   const dayDiff = Math.round((deviceDayMs - refDayMs) / 86_400_000);
-  const dayShift = dayDiff === -1 ? ' (dia anterior)' : dayDiff === 1 ? ' (dia seguinte)' : '';
+  const deviceTimeWithDay =
+    dayDiff === -1
+      ? t('calendar.previousDay', { time: deviceTime })
+      : dayDiff === 1
+        ? t('calendar.nextDay', { time: deviceTime })
+        : deviceTime;
 
-  return `Ex.: uma atividade às 09:00 no roteiro será marcada às 09:00 no destino (${deviceTime}${dayShift} no seu fuso atual).`;
+  return t('calendar.exampleConverted', { time, deviceTime: deviceTimeWithDay });
 }

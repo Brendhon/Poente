@@ -15,12 +15,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, Button, cn } from '@/shared/ui';
 import type { ProposalAction, ProposalItem } from '../model/atlas-types';
 import {
-  ACTION_LABELS,
   describeChanges,
   itemTitle,
   moveConflicts,
@@ -46,12 +47,12 @@ const ACTION_ICONS: Record<ProposalAction, LucideIcon> = {
   updateProfile: UserRound,
 };
 
-const STATUS_BADGES = {
-  confirmed: { label: 'Confirmado', variant: 'success' },
-  rejected: { label: 'Recusado', variant: 'neutral' },
-  unavailable: { label: 'Indisponível', variant: 'warning' },
-  superseded: { label: 'Substituída', variant: 'neutral' },
-  pending: { label: 'Não decidida', variant: 'neutral' },
+const STATUS_VARIANTS = {
+  confirmed: 'success',
+  rejected: 'neutral',
+  unavailable: 'warning',
+  superseded: 'neutral',
+  pending: 'neutral',
 } as const;
 
 function activityIdOf(item: ProposalItem): string | null {
@@ -80,16 +81,19 @@ export function ProposalItemRow({
   onConfirm,
   onReject,
 }: ProposalItemRowProps) {
+  const locale = useActiveLocale();
+  const { t } = useTranslation('assistant');
+  const { t: common } = useTranslation('common');
   const { action, args } = item.preview.command;
   const actionLabel =
     action === 'addTraveler' && args?.alreadyCounted === true
-      ? 'Identificar viajante'
-      : ACTION_LABELS[action];
+      ? t('proposal.identifyTraveler')
+      : t(`actions.${action}`);
   const Icon = ACTION_ICONS[action];
-  const changes = describeChanges(item);
-  const travelers = proposedTravelers(item);
+  const changes = describeChanges(item, t, locale);
+  const travelers = proposedTravelers(item, t, locale);
   const decidable = item.status === 'pending' && !readOnly;
-  const status = decidable ? null : STATUS_BADGES[item.status];
+  const status = decidable ? null : STATUS_VARIANTS[item.status];
   const activityId = activityIdOf(item);
   return (
     <li
@@ -112,26 +116,36 @@ export function ProposalItemRow({
           />
           <div className="min-w-0">
             <p className="text-xs font-medium text-text-secondary">{actionLabel}</p>
-            <h3 className="break-words text-sm font-medium text-text-primary">{itemTitle(item)}</h3>
+            <h3 className="break-words text-sm font-medium text-text-primary">
+              {itemTitle(item, t)}
+            </h3>
           </div>
         </div>
         {status ? (
-          <Badge variant={status.variant} size="sm">
-            {status.label}
+          <Badge variant={status} size="sm">
+            {t(`status.${item.status}`)}
           </Badge>
         ) : null}
       </div>
 
+      {item.preview.before?.overlappingAccommodation === true && (
+        <p className="rounded-md bg-bg-surface px-2 py-1.5 text-xs text-text-primary">
+          {common('lodging.overlap')}
+        </p>
+      )}
       {changes.length > 0 ? (
         <dl className="space-y-1 text-xs">
           {changes.map((change) => (
             <div key={change.label} className="flex flex-wrap items-baseline gap-x-2">
               <dt className="text-text-secondary">{change.label}</dt>
-              <dd className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-text-primary">
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-1.5 wrap-anywhere text-text-primary">
                 {change.before !== undefined ? (
                   <>
                     <span className="text-text-secondary line-through">{change.before}</span>
-                    <ArrowRight className="h-3 w-3 shrink-0 self-center" aria-label="para" />
+                    <ArrowRight
+                      className="h-3 w-3 shrink-0 self-center"
+                      aria-label={t('proposal.destination')}
+                    />
                   </>
                 ) : null}
                 <span className="break-words">{change.after}</span>
@@ -143,13 +157,15 @@ export function ProposalItemRow({
 
       {travelers.length > 0 ? (
         <div className="space-y-1.5 text-xs">
-          <p className="text-text-secondary">Viajantes</p>
+          <p className="text-text-secondary">{t('proposal.travelers')}</p>
           <ul className="space-y-1.5">
             {travelers.map((traveler, index) => {
               const details = [
                 traveler.ageGroup,
                 traveler.preferredPace
-                  ? `Ritmo ${traveler.preferredPace.toLowerCase()}`
+                  ? t('proposal.travelerPace', {
+                      pace: traveler.preferredPace,
+                    })
                   : undefined,
                 traveler.mobilityAccessibility,
                 traveler.travelInterests,
@@ -166,11 +182,11 @@ export function ProposalItemRow({
                     <span className="font-medium text-text-primary">{traveler.name}</span>
                     {traveler.reused ? (
                       <Badge variant="neutral" size="sm">
-                        Perfil salvo
+                        {t('proposal.savedProfile')}
                       </Badge>
                     ) : traveler.saveForFuture ? (
                       <Badge variant="neutral" size="sm">
-                        Salvar na conta
+                        {t('fields.saveForFuture')}
                       </Badge>
                     ) : null}
                   </div>
@@ -185,11 +201,11 @@ export function ProposalItemRow({
       ) : null}
 
       {action === 'removeSavedTraveler' && (
-        <p className="text-xs text-text-secondary">As cópias nas viagens serão preservadas.</p>
+        <p className="text-xs text-text-secondary">{t('proposal.savedCopies')}</p>
       )}
 
       {decidable && moveConflicts(item).length > 0 ? (
-        <p className="text-xs text-warning">Cria conflito de horário com outra atividade.</p>
+        <p className="text-xs text-warning">{t('proposal.timeConflict')}</p>
       ) : null}
 
       {item.status === 'confirmed' && item.tripId && item.tripId !== tripId ? (
@@ -198,7 +214,7 @@ export function ProposalItemRow({
           className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-accent-text hover:underline sm:min-h-0"
         >
           <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          Abrir viagem
+          {t('proposal.openTrip')}
         </Link>
       ) : null}
       {item.status === 'confirmed' && tripId && activityId ? (
@@ -206,7 +222,7 @@ export function ProposalItemRow({
           to={ROUTES.tripDetails(tripId, { activityId, atlas: true })}
           className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-accent-text hover:underline sm:min-h-0"
         >
-          Ver no roteiro
+          {t('proposal.openItinerary')}
         </Link>
       ) : null}
 
@@ -219,7 +235,7 @@ export function ProposalItemRow({
             leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={onReject}
           >
-            Recusar
+            {t('proposal.decline')}
           </Button>
           <Button
             variant={action === 'deleteTrip' ? 'danger' : 'secondary'}
@@ -228,7 +244,7 @@ export function ProposalItemRow({
             leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={onConfirm}
           >
-            {action === 'deleteTrip' ? 'Revisar exclusão' : 'Confirmar'}
+            {action === 'deleteTrip' ? t('proposal.reviewDeletion') : t('proposal.confirm')}
           </Button>
         </div>
       ) : null}

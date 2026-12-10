@@ -2,14 +2,17 @@
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, setUnauthorizedHandler } from '@/shared/api/http-client';
 import * as runtimeConfig from '@/shared/environment/runtime-config';
+import { applyLocale } from '@/shared/i18n';
 import { ApiReadinessProvider } from '@/shared/providers';
 import { ROUTES } from '@/shared/routes/routes';
 import { AuthProvider, getAccessToken, RequireAuth, saveAuthSession } from '@/shared/session';
+import { localStorageKeys } from '@/shared/storage/keys';
 import type { GoogleCredentialResponse } from '../model/google-identity';
 import { SignInPage } from './SignInPage';
 
@@ -34,6 +37,7 @@ let capturedCallback: ((response: GoogleCredentialResponse) => void) | null = nu
 
 beforeEach(() => {
   capturedCallback = null;
+  applyLocale('pt-BR');
   vi.spyOn(runtimeConfig, 'getRuntimeConfig').mockReturnValue({
     appUrl: 'http://localhost:3000',
     apiBaseUrl: 'http://localhost:8080',
@@ -83,6 +87,7 @@ describe('SignInPage', () => {
               email: 'ana@example.com',
               name: 'Ana Silva',
               pictureUrl: null,
+              preferredLocale: null,
             },
           },
           status: 200,
@@ -125,7 +130,42 @@ describe('SignInPage', () => {
     expect(getAccessToken()).toBe('poente-jwt-token');
   });
 
-  it('displays pt-BR error alert when backend rejects Google token with 401', async () => {
+  it('switches the language on the device only, without leaving the page', async () => {
+    const user = userEvent.setup();
+    const requests: string[] = [];
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      requests.push(`${config.method} ${config.url}`);
+      throw new Error('No request expected');
+    };
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[ROUTES.login]}>
+            <Routes>
+              <Route path={ROUTES.login} element={<SignInPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português (Brasil)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Language: English' })).toBeInTheDocument();
+    });
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(localStorageKeys.locale)).toBe('en');
+    expect(screen.getByRole('heading', { name: 'Welcome to Poente' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Plan your trip your way.' })).toBeInTheDocument();
+    expect(document.title).toBe('Poente — Trip planner');
+    expect(requests).toEqual([]);
+  });
+
+  it('localizes the existing alert when the rejected sign-in switches language', async () => {
+    const user = userEvent.setup();
     const queryClient = new QueryClient();
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -173,6 +213,13 @@ describe('SignInPage', () => {
         'Não conseguimos confirmar sua conta Google. Tente entrar de novo.',
       );
     });
+
+    await user.click(screen.getByRole('button', { name: 'Idioma: Português (Brasil)' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'English' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t verify your Google account.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(
+      'Google ID token is invalid or expired',
+    );
   });
 
   it('redirects already-authenticated users from /login to sanitized next path', async () => {
@@ -182,6 +229,7 @@ describe('SignInPage', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
@@ -190,6 +238,7 @@ describe('SignInPage', () => {
         email: 'ana@example.com',
         name: 'Ana Silva',
         pictureUrl: null,
+        preferredLocale: null,
       },
       status: 200,
       statusText: 'OK',
@@ -223,6 +272,7 @@ describe('SignInPage', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
@@ -231,6 +281,7 @@ describe('SignInPage', () => {
         email: 'ana@example.com',
         name: 'Ana Silva',
         pictureUrl: null,
+        preferredLocale: null,
       },
       status: 200,
       statusText: 'OK',
@@ -299,6 +350,7 @@ describe('SignInPage', () => {
               email: 'ana@example.com',
               name: 'Ana Silva',
               pictureUrl: null,
+              preferredLocale: null,
             },
           },
           status: 200,

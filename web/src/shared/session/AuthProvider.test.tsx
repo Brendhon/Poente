@@ -47,6 +47,7 @@ describe('AuthProvider', () => {
       email: 'old@example.com',
       name: 'Old Name',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
@@ -55,6 +56,7 @@ describe('AuthProvider', () => {
         email: 'ana@example.com',
         name: 'Ana Silva',
         pictureUrl: 'https://lh3.googleusercontent.com/a/ana',
+        preferredLocale: null,
       },
       status: 200,
       statusText: 'OK',
@@ -94,6 +96,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -138,6 +141,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
@@ -148,6 +152,7 @@ describe('AuthProvider', () => {
             email: 'ana@example.com',
             name: 'Ana Silva',
             pictureUrl: null,
+            preferredLocale: null,
           },
           status: 200,
           statusText: 'OK',
@@ -205,6 +210,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     let activeUser = {
@@ -212,6 +218,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     };
 
     apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => ({
@@ -240,6 +247,7 @@ describe('AuthProvider', () => {
       email: 'bruno@example.com',
       name: 'Bruno Costa',
       pictureUrl: null,
+      preferredLocale: null,
     };
     window.localStorage.setItem(localStorageKeys.accessToken, 'token-b');
     act(() => {
@@ -276,6 +284,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     let resolveRequest: ((value: unknown) => void) | null = null;
@@ -288,6 +297,7 @@ describe('AuthProvider', () => {
               email: 'ana@example.com',
               name: 'Ana Silva',
               pictureUrl: null,
+              preferredLocale: null,
             },
             status: 200,
             statusText: 'OK',
@@ -323,6 +333,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     const queryClient = new QueryClient();
@@ -349,6 +360,7 @@ describe('AuthProvider', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -388,6 +400,7 @@ describe('AuthProvider', () => {
       email: 'ana@example.com',
       name: 'Ana Silva',
       pictureUrl: null,
+      preferredLocale: null,
     });
 
     let resolveSecondHealth!: () => void;
@@ -415,6 +428,7 @@ describe('AuthProvider', () => {
           email: 'ana@example.com',
           name: 'Ana Silva',
           pictureUrl: null,
+          preferredLocale: null,
         },
         status: 200,
         statusText: 'OK',
@@ -463,5 +477,63 @@ describe('AuthProvider', () => {
       resolveSecondHealth();
     });
     expect(screen.getByText('Conteúdo Montado')).toBeInTheDocument();
+  });
+  it('keeps the latest language save when an earlier one resolves later', async () => {
+    const user = userEvent.setup();
+    saveAuthSession('valid-jwt', {
+      id: 'u-1',
+      email: 'ana@example.com',
+      name: 'Ana Silva',
+      pictureUrl: null,
+      preferredLocale: null,
+    });
+    const pending: Array<() => void> = [];
+    apiClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      const account = { id: 'u-1', email: 'ana@example.com', name: 'Ana Silva', pictureUrl: null };
+      const reply = (preferredLocale: string | null) => ({
+        data: { ...account, preferredLocale },
+        status: 200,
+        statusText: 'OK',
+        headers: new AxiosHeaders(),
+        config,
+      });
+      if (config.url === '/auth/me') return reply(null);
+      const { preferredLocale } = JSON.parse(String(config.data)) as { preferredLocale: string };
+      return new Promise((resolve) => pending.push(() => resolve(reply(preferredLocale))));
+    };
+
+    function LocaleProbe() {
+      const { status, user: current, updatePreferredLocale } = useAuth();
+      return (
+        <div>
+          <span data-testid="status">{status}</span>
+          <span data-testid="locale">{current?.preferredLocale ?? 'none'}</span>
+          <button type="button" onClick={() => void updatePreferredLocale('pt-BR')}>
+            pt-BR
+          </button>
+          <button type="button" onClick={() => void updatePreferredLocale('en')}>
+            en
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <LocaleProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+
+    await user.click(screen.getByRole('button', { name: 'pt-BR' }));
+    await user.click(screen.getByRole('button', { name: 'en' }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await act(async () => pending[1]());
+    await act(async () => pending[0]());
+
+    expect(screen.getByTestId('locale')).toHaveTextContent('en');
+    expect(getCachedUser()?.preferredLocale).toBe('en');
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import {
   formatLocalIsoDate,
   formatTripDateRange,
@@ -6,6 +7,10 @@ import {
   getTripDurationDays,
   parseIsoDate,
 } from './trip-dates';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('trip-dates', () => {
   it('formats local date without UTC shift', () => {
@@ -31,10 +36,22 @@ describe('trip-dates', () => {
     expect(formatTripDuration(11)).toBe('11 dias');
   });
 
-  it('formats same-day, same-month, same-year, and cross-year date ranges in pt-BR', () => {
-    expect(formatTripDateRange('2027-03-10', '2027-03-10')).toBe('10 mar 2027');
-    expect(formatTripDateRange('2027-03-10', '2027-03-20')).toBe('10 – 20 mar 2027');
-    expect(formatTripDateRange('2027-03-28', '2027-04-04')).toBe('28 mar – 4 abr 2027');
-    expect(formatTripDateRange('2026-12-28', '2027-01-04')).toBe('28 dez 2026 – 4 jan 2027');
+  it('formats same-day, same-month, same-year, and cross-year date ranges in pt-BR and en', () => {
+    expect(formatTripDateRange('2027-03-10', '2027-03-10', 'pt-BR')).toBe('10 mar 2027');
+    expect(formatTripDateRange('2027-03-10', '2027-03-20', 'pt-BR')).toBe('10 – 20 mar 2027');
+    expect(formatTripDateRange('2027-03-28', '2027-04-04', 'pt-BR')).toBe('28 mar – 4 abr 2027');
+    expect(formatTripDateRange('2026-12-28', '2027-01-04', 'pt-BR')).toBe(
+      '28 dez 2026 – 4 jan 2027',
+    );
+
+    expect(formatTripDateRange('2027-03-10', '2027-03-10', 'en')).toBe('Mar 10, 2027');
+    expect(formatTripDateRange('2027-03-10', '2027-03-20', 'en')).toBe('Mar 10 – 20, 2027');
+    expect(formatTripDateRange('2027-03-28', '2027-04-04', 'en')).toBe('Mar 28 – Apr 4, 2027');
+    expect(formatTripDateRange('2026-12-28', '2027-01-04', 'en')).toBe(
+      'Dec 28, 2026 – Jan 4, 2027',
+    );
+
+    applyLocale('en');
+    expect(formatTripDateRange('2027-03-10', '2027-03-10')).toBe('Mar 10, 2027');
   });
 });

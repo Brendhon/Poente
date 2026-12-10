@@ -47,8 +47,9 @@ application consuming `api/` with build-time `VITE_*` configuration validated by
   literal test count reported -> `quality.md`.
 - **Browser check:** reach screens by clicking from `/`, never typing deep URLs unless no click
   path exists -> skill `browser-check`.
-- **Language:** code, comments, docs, and commits in English; `web/README.md`, initial UI copy,
-  and user chat in pt-BR.
+- **Language:** code, comments, docs, and commits in English. Write `web/README.md` and chat in
+  pt-BR. Ship every user-facing change with **pt-BR and en parity in the same PR**.
+  [UI copy and languages](docs/guidelines/architecture.md#ui-copy-and-languages)
 - **Commit only when asked** (skill `commit`); never push automatically.
 
 ## Conflict resolution order

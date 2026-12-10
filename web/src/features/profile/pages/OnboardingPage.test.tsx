@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/api/http-client';
+import { applyLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { AuthProvider, saveAuthSession } from '@/shared/session';
 import type { UserProfile } from '../api/profile-api';
@@ -31,6 +32,7 @@ function setupAuthSession() {
     email: 'ana@example.com',
     name: 'Ana Silva',
     pictureUrl: null,
+    preferredLocale: null,
   });
 }
 
@@ -67,6 +69,7 @@ function renderOnboarding(initialState?: { from?: string }) {
 }
 
 beforeEach(() => {
+  applyLocale('pt-BR');
   vi.stubGlobal(
     'Request',
     class extends OriginalRequest {
@@ -150,6 +153,15 @@ describe('OnboardingPage', () => {
 
     const birthInput = screen.getByLabelText('Data de nascimento (opcional)');
     expect(birthInput).toHaveFocus();
+
+    act(() => applyLocale('en'));
+    expect(document.title).toBe('Welcome · Poente');
+    expect(screen.getByLabelText('Date of birth (optional)')).toBe(birthInput);
+    expect(birthInput).toHaveAccessibleDescription(/Date of birth can’t be in the future\./);
+    expect(birthInput).toHaveValue('2099-01-01');
+    expect(birthInput).toHaveFocus();
+    act(() => applyLocale('pt-BR'));
+
     await user.clear(birthInput);
     await user.type(birthInput, '1992-06-15');
     await user.click(screen.getByRole('radio', { name: /Caminhadas curtas/i }));
@@ -275,7 +287,7 @@ describe('OnboardingPage', () => {
     await user.click(screen.getByRole('link', { name: 'Ir ao início' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Sair do onboarding?')).toBeInTheDocument();
+      expect(screen.getByText('Sair da configuração inicial?')).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: 'Sair sem salvar' }));

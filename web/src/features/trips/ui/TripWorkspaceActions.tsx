@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { CalendarPlus, Plus, Share2, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -27,6 +28,7 @@ export function TripWorkspaceActions({
   travelerNames,
   budgetControl,
 }: TripWorkspaceActionsProps) {
+  const { t } = useTranslation('trips');
   return (
     <div className="flex min-w-0 flex-col gap-2.5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -37,9 +39,7 @@ export function TripWorkspaceActions({
         >
           <UsersRound className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
           <span className="truncate">
-            {travelerCount
-              ? `${travelerCount} ${travelerCount === 1 ? 'viajante' : 'viajantes'}`
-              : 'Viajantes'}
+            {travelerCount ? t('traveler.count', { count: travelerCount }) : t('traveler.title')}
           </span>
         </Link>
         {budgetControl}
@@ -48,14 +48,14 @@ export function TripWorkspaceActions({
           className={TRIP_UTILITY_CHIP_CLASS}
         >
           <CalendarPlus className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-          <span className="truncate">Calendário</span>
+          <span className="truncate">{t('calendar.navigation')}</span>
         </Link>
         <Link
           to={{ pathname: ROUTES.tripSharing(tripId), search: itinerarySearch }}
           className={TRIP_UTILITY_CHIP_CLASS}
         >
           <Share2 className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-          <span className="truncate">Compartilhar</span>
+          <span className="truncate">{t('action.share')}</span>
         </Link>
       </div>
       <Link
@@ -67,7 +67,7 @@ export function TripWorkspaceActions({
         })}
       >
         <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Nova atividade</span>
+        <span>{t('activity.new')}</span>
       </Link>
     </div>
   );

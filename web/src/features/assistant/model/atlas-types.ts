@@ -94,7 +94,39 @@ export interface SourcesBlock {
   searchSuggestions?: string[];
 }
 
-export type ReplyBlock = QuestionBlock | OptionsBlock | ProposalBlock | SourcesBlock;
+export interface LodgingBlock {
+  type: 'lodging';
+  area: string;
+  arrival: string;
+  departure: string;
+  adults: number;
+  children: number;
+  rooms: number;
+  queriedAt: string;
+  portuguese?: boolean;
+  options: LodgingOffer[];
+}
+
+export interface LodgingOffer {
+  id: string;
+  name: string;
+  location: string | null;
+  distanceKm?: number | null;
+  /** Provider photo, stars, rating, and amenities; absent in older turns. */
+  imageUrl?: string | null;
+  stars?: number | null;
+  reviewRating?: number | null;
+  reviewCount?: number | null;
+  amenities?: string[];
+  advertiser: string;
+  currency: string;
+  perNight: string | null;
+  perStay: string | null;
+  conditions: string[];
+  url: string;
+}
+
+export type ReplyBlock = QuestionBlock | OptionsBlock | ProposalBlock | SourcesBlock | LodgingBlock;
 
 export type TurnStatus = 'pending' | 'completed' | 'failed';
 

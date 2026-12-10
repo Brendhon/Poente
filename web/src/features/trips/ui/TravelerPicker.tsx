@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -33,6 +34,7 @@ export function TravelerPicker({
   onClose,
   restoreFocus,
 }: Props) {
+  const { t } = useTranslation('trips');
   const [savedSelection, setSavedSelection] = useState<TravelerCandidate[]>([]);
   const batchSaved = Boolean(tripId) && !alreadyCounted;
   const [step, setStep] = useState<'saved' | 'sources' | 'review'>('saved');
@@ -40,7 +42,9 @@ export function TravelerPicker({
   const [source, setSource] = useState<TravelerSource>();
   const [excluded, setExcluded] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<
+    'traveler.pickerStale' | 'traveler.pickerCapacity' | 'traveler.pickerError'
+  >();
   const title = useRef<HTMLHeadingElement>(null);
   const saved = useSavedTravelers(page);
   const preview = useQuery({
@@ -72,13 +76,13 @@ export function TravelerPicker({
         result.kind === 'api' &&
         (result.code === 'TRAVELER_REVIEW_STALE' || result.status === 404)
       ) {
-        setError('Os dados mudaram. Confira a lista atualizada antes de continuar.');
+        setError('traveler.pickerStale');
         if (step === 'saved') setSavedSelection([]);
         await (step === 'review' ? preview.refetch() : saved.refetch());
       } else if (result.kind === 'api' && result.code === 'VALIDATION_ERROR') {
-        setError('Confira as vagas disponíveis e selecione novamente.');
+        setError('traveler.pickerCapacity');
       } else {
-        setError('Não foi possível adicionar as pessoas. Tente novamente.');
+        setError('traveler.pickerError');
       }
       setPending(false);
     }
@@ -107,27 +111,27 @@ export function TravelerPicker({
         >
           <Dialog.Title ref={title} tabIndex={-1} className="font-display text-lg font-semibold">
             {step === 'review'
-              ? 'Revisar viajantes'
+              ? t('traveler.review')
               : step === 'sources'
-                ? 'Usar viajantes de outra viagem'
+                ? t('traveler.fromAnotherTrip')
                 : alreadyCounted
-                  ? 'Identificar quem já está no grupo'
+                  ? t('traveler.nameExisting')
                   : batchSaved
-                    ? 'Adicionar viajantes'
-                    : 'Adicionar pessoa'}
+                    ? t('traveler.addTravelers')
+                    : t('traveler.addPerson')}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-secondary">
             {step === 'review'
               ? source?.name
               : step === 'sources'
-                ? 'Escolha uma viagem encerrada.'
+                ? t('traveler.choosePastTrip')
                 : alreadyCounted
-                  ? 'A pessoa ocupa uma vaga sem nome e o total fica igual.'
-                  : 'Escolha quem vai viajar com você.'}
+                  ? t('traveler.keepsTotal')
+                  : t('traveler.chooseTravelers')}
           </Dialog.Description>
           {error && (
             <p role="alert" className="mt-3 text-sm text-danger">
-              {error}
+              {t(error)}
             </p>
           )}
           <div className="mt-4 space-y-3">
@@ -135,20 +139,20 @@ export function TravelerPicker({
               <>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="secondary" onClick={onCreate}>
-                    Cadastrar pessoa
+                    {t('traveler.createPerson')}
                   </Button>
                   {!alreadyCounted && (
                     <Button type="button" variant="secondary" onClick={() => changeStep('sources')}>
-                      Usar viajantes de outra viagem
+                      {t('traveler.fromAnotherTrip')}
                     </Button>
                   )}
                 </div>
                 {saved.isLoading ? (
-                  <Skeleton className="h-24 w-full" aria-label="Carregando viajantes" />
+                  <Skeleton className="h-24 w-full" aria-label={t('traveler.loading')} />
                 ) : saved.isError ? (
                   <StateFeedback
                     variant="error"
-                    title="Não foi possível carregar os viajantes salvos"
+                    title={t('traveler.savedLoadError')}
                     onAction={() => void saved.refetch()}
                   />
                 ) : (
@@ -156,7 +160,9 @@ export function TravelerPicker({
                     <>
                       <ul className="divide-y divide-border-subtle">
                         {[
-                          ...(saved.data.self ? [{ ...saved.data.self, label: 'Eu' }] : []),
+                          ...(saved.data.self
+                            ? [{ ...saved.data.self, label: t('traveler.me') }]
+                            : []),
                           ...saved.data.items.map((person) => ({
                             details: person.details,
                             personKey: person.id,
@@ -175,12 +181,14 @@ export function TravelerPicker({
                               </p>
                             </div>
                             {knownKeys.has(person.personKey) ? (
-                              <span className="text-xs text-text-secondary">Já está na viagem</span>
+                              <span className="text-xs text-text-secondary">
+                                {t('traveler.alreadyOnTrip')}
+                              </span>
                             ) : batchSaved ? (
                               <label className="flex min-h-11 items-center gap-2 px-2 text-sm">
                                 <input
                                   type="checkbox"
-                                  aria-label={`Selecionar ${person.label}`}
+                                  aria-label={t('traveler.selectPerson', { name: person.label })}
                                   className="size-4 accent-accent-solid"
                                   checked={savedSelection.some(
                                     (item) => item.personKey === person.personKey,
@@ -203,24 +211,24 @@ export function TravelerPicker({
                                     );
                                   }}
                                 />
-                                Selecionar
+                                {t('action.select')}
                               </label>
                             ) : (
                               <Button
                                 type="button"
                                 variant="ghost"
-                                aria-label={`Adicionar ${person.label}`}
+                                aria-label={t('traveler.addNamedPerson', { name: person.label })}
                                 disabled={pending}
                                 onClick={() => void pick([person])}
                               >
-                                Adicionar
+                                {t('action.add')}
                               </Button>
                             )}
                           </li>
                         ))}
                       </ul>
                       {saved.data.items.length === 0 && (
-                        <p className="text-sm text-text-secondary">Nenhum acompanhante salvo.</p>
+                        <p className="text-sm text-text-secondary">{t('traveler.noSaved')}</p>
                       )}
                       {(page > 0 || saved.data.total > saved.data.size) && (
                         <div className="flex gap-2">
@@ -230,7 +238,7 @@ export function TravelerPicker({
                             disabled={page === 0 || pending}
                             onClick={() => setPage(page - 1)}
                           >
-                            Anterior
+                            {t('action.previous')}
                           </Button>
                           <Button
                             type="button"
@@ -238,7 +246,7 @@ export function TravelerPicker({
                             disabled={(page + 1) * saved.data.size >= saved.data.total || pending}
                             onClick={() => setPage(page + 1)}
                           >
-                            Próxima
+                            {t('action.next')}
                           </Button>
                         </div>
                       )}
@@ -260,17 +268,17 @@ export function TravelerPicker({
             )}
             {step === 'review' &&
               (preview.isLoading ? (
-                <Skeleton className="h-24 w-full" aria-label="Carregando viajantes" />
+                <Skeleton className="h-24 w-full" aria-label={t('traveler.loading')} />
               ) : preview.isError ? (
                 <StateFeedback
                   variant="error"
-                  title="Não foi possível carregar o grupo"
+                  title={t('traveler.groupLoadError')}
                   onAction={() => void preview.refetch()}
                 />
               ) : (
                 <>
                   <fieldset className="space-y-1">
-                    <legend className="sr-only">Pessoas da viagem anterior</legend>
+                    <legend className="sr-only">{t('traveler.previousGroup')}</legend>
                     {preview.data?.map((person) => {
                       const added = knownKeys.has(person.personKey);
                       return (
@@ -296,7 +304,7 @@ export function TravelerPicker({
                             <span className="block font-medium">{person.details.name}</span>
                             {added && (
                               <span className="block text-xs text-text-secondary">
-                                Já está na viagem
+                                {t('traveler.alreadyOnTrip')}
                               </span>
                             )}
                             <span className="block text-xs text-text-secondary">
@@ -308,13 +316,11 @@ export function TravelerPicker({
                     })}
                   </fieldset>
                   {preview.data?.length === 0 && (
-                    <p className="text-sm text-text-secondary">
-                      Esta viagem está sem pessoas cadastradas.
-                    </p>
+                    <p className="text-sm text-text-secondary">{t('traveler.noPreviousGroup')}</p>
                   )}
                   {selected.length > capacity && (
                     <p role="status" className="text-sm text-text-secondary">
-                      Você pode adicionar até {capacity} pessoas. Desmarque as demais.
+                      {t('traveler.canAdd', { count: capacity })}
                     </p>
                   )}
                 </>
@@ -328,8 +334,9 @@ export function TravelerPicker({
                 disabled={!savedSelection.length || savedSelection.length > capacity}
                 onClick={() => void pick(savedSelection)}
               >
-                Adicionar {savedSelection.length || ''}{' '}
-                {savedSelection.length === 1 ? 'pessoa' : 'pessoas'}
+                {savedSelection.length
+                  ? t('traveler.addSelected', { count: savedSelection.length })
+                  : t('action.add')}
               </Button>
             )}
             {step === 'review' && !preview.isError && (
@@ -339,7 +346,7 @@ export function TravelerPicker({
                 disabled={!selected.length || selected.length > capacity}
                 onClick={() => void pick(selected)}
               >
-                Adicionar {selected.length} {selected.length === 1 ? 'pessoa' : 'pessoas'}
+                {t('traveler.addSelected', { count: selected.length })}
               </Button>
             )}
             {step !== 'saved' && (
@@ -349,12 +356,12 @@ export function TravelerPicker({
                 disabled={pending}
                 onClick={() => changeStep(step === 'review' ? 'sources' : 'saved')}
               >
-                Voltar
+                {t('action.back')}
               </Button>
             )}
             <Dialog.Close asChild>
               <Button type="button" disabled={pending} variant="ghost">
-                Cancelar
+                {t('action.cancel')}
               </Button>
             </Dialog.Close>
           </div>

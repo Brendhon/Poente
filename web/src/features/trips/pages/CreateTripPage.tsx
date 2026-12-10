@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/routes/routes';
@@ -9,9 +10,10 @@ import { isTravelerReviewRecoverable } from '../model/trip-form-schema';
 import { TripForm, type TripFormSubmitHelpers } from '../ui/TripForm';
 
 export function CreateTripPage() {
+  const { t } = useTranslation('trips');
   const navigate = useNavigate();
   const createMutation = useCreateTripMutation();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{ cause: unknown } | null>(null);
 
   async function handleSubmit(
     payload: CreateTripPayload,
@@ -24,17 +26,17 @@ export function CreateTripPage() {
       navigate(ROUTES.tripDetails(created.id));
     } catch (error) {
       if (isTravelerReviewRecoverable(error, payload)) throw error;
-      setSubmitError(getTripSaveErrorMessage(error));
+      setSubmitError({ cause: error });
     }
   }
 
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
-      <title>Nova viagem · Poente</title>
+      <title>{t('trip.newTitle')}</title>
       <PageHeader
-        title="Nova viagem"
-        description="Escolha o país e as datas para começar o roteiro."
-        back={{ to: ROUTES.home, label: 'Voltar às minhas viagens' }}
+        title={t('trip.new')}
+        description={t('trip.createIntro')}
+        back={{ to: ROUTES.home, label: t('action.backToMyTrips') }}
       />
 
       <Card>
@@ -42,7 +44,7 @@ export function CreateTripPage() {
           <TripForm
             mode="create"
             isSubmitting={createMutation.isPending}
-            submitError={submitError}
+            submitError={submitError ? getTripSaveErrorMessage(submitError.cause, t) : null}
             onSubmit={handleSubmit}
             onCancel={() => navigate(ROUTES.home)}
           />

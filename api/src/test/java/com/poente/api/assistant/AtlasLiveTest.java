@@ -13,6 +13,7 @@ import com.poente.api.assistant.application.port.*;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.*;
 import com.poente.api.auth.domain.port.AuthUserRepository;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.*;
 import com.poente.api.trips.domain.*;
@@ -106,7 +107,8 @@ class AtlasLiveTest {
         assertThat(getActivity.execute(principal, trip, refuge).startTime()).isEqualTo(oldStart);
         var receipt = chat.continuationReceipt(principal.userId(), conversation, decision.decisionId());
         var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "").turn();
-        var offer = chat.reply(principal, conversation, continuation, null, null, ignored -> {}, AtlasProgress.NONE, receipt);
+        var offer = chat.reply(principal, conversation, continuation, null, ignored -> {}, AtlasProgress.NONE,
+                new AtlasChat.TravelerMessage("", null, null), receipt);
         var offered = offer.blocks().getFirst().path("choices");
         assertThat(offered).hasSize(1);
         assertThat(offered.get(0).path("label").asString()).containsIgnoringCase("Refúgio Biológico")
@@ -114,8 +116,8 @@ class AtlasLiveTest {
         var choice = new AtlasChat.Choice(continuation.id(), List.of(offered.get(0).path("id").asString()));
         var message = chat.travelerMessage(principal.userId(), conversation, null, choice);
         var choiceTurn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), message.text()).turn();
-        var clickedEdit = chat.reply(principal, conversation, choiceTurn, message.singleChoiceId(), null,
-                ignored -> {}, AtlasProgress.NONE, null, message.optionsChoice());
+        var clickedEdit = chat.reply(principal, conversation, choiceTurn, null,
+                ignored -> {}, AtlasProgress.NONE, message, null);
         var typedEdit = liveTurn(principal, conversation, "Vamos só corrigir a hora conforme sua sugestão", null);
         for (var edit : List.of(clickedEdit, typedEdit)) {
             assertThat(edit.blocks()).singleElement().satisfies(block -> {
@@ -162,9 +164,105 @@ class AtlasLiveTest {
         System.out.println("Atlas live scenarios=1 failures=0");
     }
 
+    @Test
+    void quotesLodgingAndPreviewsTheBudgetInBothLanguages() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("atlas.scenario", "").isBlank(),
+                "Use the dedicated lodging test or an unfiltered smoke run");
+        int failures = 0;
+        for (var locale : SupportedLocale.values()) {
+            String id = UUID.randomUUID().toString();
+            var user = users.upsertByGoogleIdentity(new GoogleIdentity(id, id + "@example.com", "Traveler", null));
+            users.updatePreferredLocale(user.id(), locale == SupportedLocale.PT_BR ? SupportedLocale.EN : SupportedLocale.PT_BR);
+            var principal = new AuthPrincipal(user.id(), user.email(), user.name());
+            var arrival = LocalDate.now().plusMonths(2).withDayOfMonth(12);
+            var departure = arrival.plusDays(4);
+            var trip = trips.execute(principal, new TripDetails("Santos", null, new TripCountry("BR", "Brasil"),
+                    List.of("Santos"), arrival, departure, null, "BRL"));
+            var conversation = store.create(principal.userId(), trip.id()).id();
+            String question = locale == SupportedLocale.PT_BR
+                    ? "Consulte preços e disponibilidade no trivago perto da praia do Gonzaga em Santos para as datas da viagem, dois adultos em um quarto."
+                    : "Check live hotel prices and availability on trivago near Gonzaga beach in Santos for my trip dates, two adults in one room.";
+            try {
+                var result = liveTurn(principal, conversation, question, null);
+                var block = result.blocks().stream().filter(node -> "lodging".equals(node.path("type").asString()))
+                        .findFirst().orElseThrow(() -> new AssertionError(result.text()));
+                assertThat(result.text()).contains(locale == SupportedLocale.PT_BR
+                        ? "Encontrei estas opções" : "I found these stays");
+                assertThat(block.path("arrival").asString()).isEqualTo(arrival.toString());
+                assertThat(block.path("adults").asInt()).isEqualTo(2);
+                assertThat(block.path("options").size()).isBetween(1, 12);
+                var offer = block.path("options").get(0);
+                assertThat(offer.path("currency").asString()).isEqualTo("BRL");
+                var source = store.history(principal.userId(), conversation, 0, 1).items().getFirst();
+                var pick = chat.travelerMessage(principal.userId(), conversation, null,
+                        new AtlasChat.Choice(source.id(), List.of(offer.path("id").asString())));
+                var turn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), pick.text()).turn();
+                var proposed = chat.reply(principal, conversation, turn, null,
+                        ignored -> {}, AtlasProgress.NONE, pick, null);
+                assertThat(proposed.blocks().getFirst().at("/items/0/preview/after/status").asString())
+                        .isEqualTo(ActivityStatus.QUOTED.name());
+                assertThat(proposed.blocks().getFirst().at("/items/0/preview/after/cost/currency").asString())
+                        .isEqualTo("BRL");
+                System.out.printf("Atlas lodging locale=%s PASS%n", locale.code());
+            } catch (RuntimeException | AssertionError failure) {
+                failures++;
+                System.out.printf("Atlas lodging locale=%s FAIL %s%n", locale.code(), failure.getMessage());
+            }
+        }
+        System.out.println("Atlas live scenarios=2 failures=" + failures);
+        assertThat(failures).isZero();
+    }
+
+    @Test
+    void routesLodgingRequestsToTrivagoWithoutNamingIt() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("atlas.scenario", "").isBlank(),
+                "Use the dedicated lodging test or an unfiltered smoke run");
+        record Scenario(String id, SupportedLocale locale, String question, String expect) {}
+        var scenarios = List.of(
+                new Scenario("lodging_where_to_stay_pt", SupportedLocale.PT_BR,
+                        "Somos dois adultos em um quarto. Onde podemos ficar em Santos?", "lodging"),
+                new Scenario("lodging_where_to_stay_en", SupportedLocale.EN,
+                        "We are two adults sharing one room. Where should we stay in Santos?", "lodging"),
+                new Scenario("lodging_by_name", SupportedLocale.PT_BR,
+                        "Quanto está o Bourbon Convention Hotel Santos nas datas da viagem? Dois adultos em um quarto.", "Bourbon"),
+                new Scenario("lodging_price_trends", SupportedLocale.PT_BR,
+                        "Qual mês costuma ter a hospedagem mais barata em Santos?", "trivago"));
+        int failures = 0;
+        for (var scenario : scenarios) {
+            String id = UUID.randomUUID().toString();
+            var user = users.upsertByGoogleIdentity(new GoogleIdentity(id, id + "@example.com", "Traveler", null));
+            users.updatePreferredLocale(user.id(), scenario.locale());
+            var principal = new AuthPrincipal(user.id(), user.email(), user.name());
+            var arrival = LocalDate.now().plusMonths(2).withDayOfMonth(12);
+            var trip = trips.execute(principal, new TripDetails("Santos", null, new TripCountry("BR", "Brasil"),
+                    List.of("Santos"), arrival, arrival.plusDays(4), null, "BRL"));
+            var conversation = store.create(principal.userId(), trip.id()).id();
+            try {
+                var result = liveTurn(principal, conversation, scenario.question(), null);
+                var block = result.blocks().stream().filter(node -> "lodging".equals(node.path("type").asString()))
+                        .findFirst();
+                switch (scenario.expect()) {
+                    case "lodging" -> assertThat(block).as(result.text()).isPresent();
+                    case "Bourbon" -> assertThat(block.orElseThrow(() -> new AssertionError(result.text()))
+                            .at("/options/0/name").asString()).contains("Bourbon");
+                    default -> {
+                        assertThat(block).isEmpty();
+                        assertThat(result.text()).containsIgnoringCase("trivago");
+                    }
+                }
+                System.out.printf("ATLAS_EVAL id=%s status=PASS%n", scenario.id());
+            } catch (RuntimeException | AssertionError failure) {
+                failures++;
+                System.out.printf("ATLAS_EVAL id=%s status=FAIL %s%n", scenario.id(), failure.getMessage());
+            }
+        }
+        System.out.println("Atlas live scenarios=" + scenarios.size() + " failures=" + failures);
+        assertThat(failures).isZero();
+    }
+
     private AtlasChat.Reply liveTurn(AuthPrincipal principal, UUID conversation, String text, AtlasSnapshot.Focus focus) {
         var turn = store.reserve(principal.userId(), conversation, UUID.randomUUID(), text).turn();
-        return chat.reply(principal, conversation, turn, null, focus, ignored -> {}, AtlasProgress.NONE);
+        return chat.reply(principal, conversation, turn, focus, ignored -> {}, AtlasProgress.NONE);
     }
 
     @Test
@@ -193,11 +291,11 @@ class AtlasLiveTest {
             var continuation = store.reserve(principal.userId(), conversation, decision.decisionId(), "");
             var steps = new ArrayList<AtlasProgress.Step>();
             var queries = new ArrayList<String>();
-            var reply = chat.reply(principal, conversation, continuation.turn(), null, null,
+            var reply = chat.reply(principal, conversation, continuation.turn(), null,
                     ignored -> {}, (step, detail) -> {
                         steps.add(step);
                         if (step == AtlasProgress.Step.PLACES) queries.add(Objects.toString(detail, ""));
-                    }, receipt);
+                    }, new AtlasChat.TravelerMessage("", null, null), receipt);
             var types = reply.blocks().stream().map(b -> b.path("type").asString()).toList();
             boolean passed = reply.text().startsWith("Salvei a alteração.") && (alreadyDiscussed
                     ? queries.stream().anyMatch(query -> query.toLowerCase(Locale.ROOT).contains("heraklion"))
@@ -294,9 +392,9 @@ class AtlasLiveTest {
                     previous == null
                             ? List.<String>of()
                             : previous.blocks().stream()
-                                    .filter(b -> b.path("type").asString("").equals("options"))
+                                    .filter(b -> Set.of("options", "lodging").contains(b.path("type").asString("")))
                                     .flatMap(b -> b.path("options").valueStream())
-                                    .map(o -> o.path("placeId").asString(""))
+                                    .map(o -> o.path(o.has("placeId") ? "placeId" : "id").asString(""))
                                     .filter(pid -> !pid.isBlank())
                                     .toList();
             var pickedIds =
@@ -318,12 +416,11 @@ class AtlasLiveTest {
                                         fixture.principal(),
                                         conversation,
                                         turn,
-                                        message.singleChoiceId(),
                                         null,
                                         ignored -> {},
                                         AtlasProgress.NONE,
-                                        null,
-                                        message.optionsChoice()));
+                                        message,
+                                        null));
             } catch (ConversationFailure failure) {
                 eval(id, scenario, attempt, "INFRA_ERROR", startedNs, "[]", failure.reason().toString());
                 return failed + " (" + failure.reason() + ")";
@@ -348,6 +445,8 @@ class AtlasLiveTest {
                                             b ->
                                                     AtlasLiveChecks.KNOWN_BLOCKS.contains(
                                                             b.path("type").asString("")))
+                            && (scenario.language() == null || store.replyLocale(owner, conversation, turn.id())
+                                    .map(SupportedLocale::code).filter(scenario.language()::equals).isPresent())
                             && checks.passes(scenario, step, seen)
                             && (!step.compacted()
                                     || store.memory(owner, conversation).compactedUntilMessageId()
@@ -407,7 +506,7 @@ class AtlasLiveTest {
         // Option cards hold live search results, so a scenario picks them by position ("#1").
         var cards =
                 previous.blocks().stream()
-                        .filter(b -> b.path("type").asString("").equals("options"))
+                        .filter(b -> Set.of("options", "lodging").contains(b.path("type").asString("")))
                         .findFirst();
         if (cards.isPresent() && wanted.equals(List.of(AtlasChat.MORE_OPTIONS_ID))) {
             return new AtlasChat.Choice(turnId, List.of(AtlasChat.MORE_OPTIONS_ID));
@@ -418,7 +517,7 @@ class AtlasLiveTest {
             for (var pick : wanted) {
                 var option = options.path(Integer.parseInt(pick.substring(1)) - 1);
                 if (option.isMissingNode()) return null;
-                ids.add(option.path("placeId").asString());
+                ids.add(option.has("placeId") ? option.path("placeId").asString() : option.path("id").asString());
             }
             return new AtlasChat.Choice(turnId, ids);
         }

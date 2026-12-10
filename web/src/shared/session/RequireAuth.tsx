@@ -1,9 +1,11 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button, Skeleton, StateFeedback } from '@/shared/ui';
 import { useAuth } from './AuthProvider';
 import { buildLoginPath } from './redirect';
 
 export function RequireAuth() {
+  const { t } = useTranslation(['auth', 'common']);
   const { status, bootstrapError, retryBootstrap, signOut } = useAuth();
   const location = useLocation();
 
@@ -12,16 +14,16 @@ export function RequireAuth() {
       <div className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 py-8">
         <StateFeedback
           variant="error"
-          title="Não foi possível validar sua sessão"
-          description="Verifique sua conexão com o servidor e tente novamente."
+          title={t('sessionError.title')}
+          description={t('sessionError.description')}
           className="w-full max-w-md"
           action={
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Button variant="primary" onClick={retryBootstrap}>
-                Tentar novamente
+                {t('common:actions.retry')}
               </Button>
               <Button variant="ghost" onClick={signOut}>
-                Ir para o login
+                {t('sessionError.signIn')}
               </Button>
             </div>
           }
@@ -34,7 +36,7 @@ export function RequireAuth() {
     return (
       <div
         role="status"
-        aria-label="Verificando sessão"
+        aria-label={t('checkingSession')}
         className="flex min-h-screen flex-col bg-bg-canvas"
       >
         <div className="border-b border-border-subtle bg-bg-surface/85">

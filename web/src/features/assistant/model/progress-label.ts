@@ -1,24 +1,31 @@
+import type { TFunction } from 'i18next';
+
 /** What a turn reports before its text streams (SSE `status`). */
 export interface AtlasProgress {
   step: string;
   detail?: string;
 }
 
-const LABELS: Record<string, string> = {
-  understanding: 'Entendendo seu pedido…',
-  memory: 'Organizando a memória…',
-  thinking: 'Pensando na melhor resposta…',
-  trip: 'Consultando sua viagem…',
-  places: 'Buscando lugares…',
-  web: 'Pesquisando na web…',
-  writing: 'Escrevendo a resposta…',
-};
+const STEP_KEYS = {
+  understanding: 'progress.understanding',
+  memory: 'progress.memory',
+  thinking: 'progress.thinking',
+  trip: 'progress.trip',
+  places: 'progress.places',
+  web: 'progress.web',
+  writing: 'progress.writing',
+} as const;
 
-/** pt-BR copy for a progress step; an unknown step keeps the generic wait message. */
-export function progressLabel(progress: AtlasProgress | undefined): string {
-  if (!progress) return 'Atlas está pensando…';
-  if (progress.detail && (progress.step === 'web' || progress.step === 'places')) {
-    return `${progress.step === 'web' ? 'Pesquisando' : 'Buscando'}: ${progress.detail}…`;
+export function progressLabel(
+  progress: AtlasProgress | undefined,
+  t: TFunction<'assistant'>,
+): string {
+  if (!progress) return t('progress.waiting');
+  const { step, detail } = progress;
+  if (detail && (step === 'web' || step === 'places')) {
+    return t(step === 'web' ? 'progress.webDetail' : 'progress.placesDetail', { detail });
   }
-  return LABELS[progress.step] ?? 'Atlas está pensando…';
+  return t(
+    Object.hasOwn(STEP_KEYS, step) ? STEP_KEYS[step as keyof typeof STEP_KEYS] : 'progress.waiting',
+  );
 }

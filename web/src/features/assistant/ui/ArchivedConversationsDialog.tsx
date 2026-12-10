@@ -1,10 +1,12 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronRight, X } from 'lucide-react';
 import type { RefObject } from 'react';
+import { useActiveLocale } from '@/shared/i18n';
 import { Button, Skeleton, StateFeedback } from '@/shared/ui';
 import { useArchivedConversations } from '../hooks/useAtlasConversation';
 import { archivedMeta } from '../model/archived-view';
-import { getAtlasErrorMessage } from '../model/atlas-errors';
+import { getAtlasErrorKey } from '../model/atlas-errors';
 import type { ArchivedConversation } from '../model/atlas-types';
 
 export interface ArchivedConversationsDialogProps {
@@ -24,6 +26,8 @@ export function ArchivedConversationsDialog({
   onSelect,
   returnFocusTo,
 }: ArchivedConversationsDialogProps) {
+  const { t } = useTranslation('assistant');
+  const locale = useActiveLocale();
   const query = useArchivedConversations(tripId, open);
   // An archive made between page fetches shifts the offsets, so a later page can repeat one.
   const seen = new Set<string>();
@@ -43,13 +47,13 @@ export function ArchivedConversationsDialog({
         >
           <div className="flex items-start justify-between gap-4">
             <Dialog.Title className="font-display text-lg font-semibold text-text-primary">
-              Conversas anteriores
+              {t('archive.title')}
             </Dialog.Title>
             <Dialog.Close asChild>
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Fechar"
+                aria-label={t('controls.close')}
                 className="-mr-2 -mt-2 text-text-secondary hover:text-text-primary"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -57,12 +61,11 @@ export function ArchivedConversationsDialog({
             </Dialog.Close>
           </div>
           <Dialog.Description className="mt-2 text-sm leading-relaxed text-text-secondary">
-            Conversas arquivadas por &ldquo;Nova conversa&rdquo;. Abra uma para reler, sem
-            continuar.
+            {t('archive.description')}
           </Dialog.Description>
 
           {query.isPending ? (
-            <div className="mt-4 space-y-2" role="status" aria-label="Carregando conversas">
+            <div className="mt-4 space-y-2" role="status" aria-label={t('archive.loading')}>
               <Skeleton className="h-16 w-full rounded-xl" />
               <Skeleton className="h-16 w-full rounded-xl" />
             </div>
@@ -70,16 +73,17 @@ export function ArchivedConversationsDialog({
             <StateFeedback
               variant="error"
               className="mt-4"
-              title="Não foi possível carregar as conversas"
-              description={getAtlasErrorMessage(query.error)}
+              title={t('archive.loadError')}
+              description={t(getAtlasErrorKey(query.error))}
+              actionLabel={t('controls.retry')}
               onAction={() => void query.refetch()}
             />
           ) : items.length === 0 ? (
             <StateFeedback
               variant="empty"
               className="mt-4"
-              title="Nenhuma conversa anterior"
-              description="Ao começar uma nova conversa, a atual fica guardada aqui."
+              title={t('archive.empty')}
+              description={t('archive.emptyDescription')}
             />
           ) : (
             <>
@@ -99,7 +103,7 @@ export function ArchivedConversationsDialog({
                           {conversation.preview}
                         </span>
                         <span className="mt-1 block text-xs text-text-secondary">
-                          {archivedMeta(conversation)}
+                          {archivedMeta(conversation, t, locale)}
                         </span>
                       </span>
                       <ChevronRight
@@ -118,7 +122,7 @@ export function ArchivedConversationsDialog({
                     isLoading={query.isFetchingNextPage}
                     onClick={() => void query.fetchNextPage()}
                   >
-                    Carregar mais
+                    {t('archive.loadMore')}
                   </Button>
                 </div>
               ) : null}

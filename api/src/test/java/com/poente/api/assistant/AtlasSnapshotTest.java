@@ -91,6 +91,12 @@ class AtlasSnapshotTest {
                 .doesNotContain("Private notes", "2000-02-01", owner.toString());
         assertThat(result.indexOf("Almoço reservado"))
                 .isLessThan(result.indexOf("Outro compromisso"));
+        for (String query : List.of("TUESDAY?", "E na terça-feira?", "E na terca?", "Maybe Tuesday, mas também quarta.")) {
+            assertThat(snapshot.build(owner, id, query)).as(query).contains("Almoço reservado");
+        }
+        for (String query : List.of("Intercalado", "terçafeira", "superTuesday", "Tuesday123")) {
+            assertThat(snapshot.build(owner, id, query)).as(query).doesNotContain("Almoço reservado");
+        }
     }
 
     @Test

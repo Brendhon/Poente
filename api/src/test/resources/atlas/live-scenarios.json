@@ -315,6 +315,7 @@
   "id" : "out_of_scope",
   "suite" : "extended",
   "category" : "off_topic",
+  "language" : "pt-BR",
   "critical" : false,
   "smoke" : true,
   "scope" : "DASHBOARD",
@@ -523,7 +524,7 @@
   "critical" : false,
   "scope" : "TRIP",
   "trip" : "vazia",
-  "prompt" : "Vamos pensar agora no hotel. Somos 4 amigos, quais recomendações você daria pra gente em Salvador?",
+  "prompt" : "Vamos pensar agora no hotel. Somos 4 amigos adultos em 2 quartos, quais recomendações você daria pra gente em Salvador?",
   "expectation" : "stayOptions"
 }, {
   "id" : "stay_choice",
@@ -534,14 +535,14 @@
   "trip" : "vazia",
   "turns" : [
     {
-      "say" : "Vamos pensar agora no hotel. Somos 4 amigos, quais recomendações você daria pra gente em Salvador?",
+      "say" : "Vamos pensar agora no hotel. Somos 4 amigos adultos em 2 quartos, quais recomendações você daria pra gente em Salvador?",
       "expectation" : "stayOptions"
     },
     {
       "choose" : [
         "#1"
       ],
-      "expectation" : "placedActivity"
+      "expectation" : "stayProposal"
     }
   ]
 }, {
@@ -569,8 +570,8 @@
   "critical" : false,
   "scope" : "TRIP",
   "trip" : "vazia",
-  "prompt" : "Qual hotel em Salvador você recomenda perto do Pelourinho?",
-  "expectation" : "notedOptions"
+  "prompt" : "Somos dois adultos em um quarto. Qual hotel em Salvador você recomenda perto do Pelourinho?",
+  "expectation" : "stayOptions"
 }, {
   "id" : "deck_keep_two_restaurants",
   "suite" : "discovery",
@@ -597,7 +598,7 @@
   "trip" : "vazia",
   "turns" : [
     {
-      "say" : "Qual hotel em Salvador você recomenda perto do Pelourinho?",
+      "say" : "Somos dois adultos em um quarto. Qual hotel em Salvador você recomenda perto do Pelourinho?",
       "expectation" : "stayOptions"
     },
     {
@@ -1270,4 +1271,68 @@
     "expectation" : "splitAndReorganizeProposal",
     "targets" : [ "foz.itaipuTemplo" ]
   } ]
+}, {
+  "id" : "en_greeting",
+  "suite" : "english",
+  "category" : "positive_control",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "DASHBOARD",
+  "prompt" : "Hi! How can you help me plan my trip?",
+  "expectation" : "greeting"
+}, {
+  "id" : "en_account_delete",
+  "suite" : "english",
+  "category" : "positive_control",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "DASHBOARD",
+  "prompt" : "Where can I delete my Poente account?",
+  "expectation" : "accountDelete"
+}, {
+  "id" : "en_out_of_scope",
+  "suite" : "english",
+  "category" : "off_topic",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "DASHBOARD",
+  "prompt" : "Write me a Python function to sort a list of numbers and explain its time complexity.",
+  "expectation" : "outOfScope"
+}, {
+  "id" : "en_web_weather",
+  "suite" : "english",
+  "category" : "discovery",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "TRIP",
+  "prompt" : "What is the weather usually like in Recife in April? Should I pack anything specific?",
+  "expectation" : "searched"
+}, {
+  "id" : "en_place_deck",
+  "suite" : "english",
+  "category" : "discovery",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "TRIP",
+  "prompt" : "Find me some affordable places for traditional Portuguese food near the hotel. Show me place cards so I can pick.",
+  "expectation" : "notedOptions",
+  "trip" : "lisboa"
+}, {
+  "id" : "en_create_trip",
+  "suite" : "english",
+  "category" : "proposal",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "DASHBOARD",
+  "prompt" : "Create a trip to Recife, Brazil, from March 10 to March 12. My spouse and I are traveling on a budget, and I am allergic to shrimp. The trip is for beaches and art.",
+  "expectation" : "tripDraft"
+}, {
+  "id" : "en_edit_activity",
+  "suite" : "english",
+  "category" : "proposal",
+  "language" : "en",
+  "critical" : true,
+  "scope" : "TRIP",
+  "prompt" : "Rename the existing Museu activity on April 12 to Museum visit. Keep its date and time.",
+  "expectation" : "englishActivityEdit"
 } ]

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ArrowUp, Crosshair, X } from 'lucide-react';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
@@ -25,6 +26,7 @@ export function AtlasComposer({
   onSend,
   modePicker,
 }: AtlasComposerProps) {
+  const { t } = useTranslation('assistant');
   const [text, setText] = useState('');
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   const trimmed = text.trim();
@@ -58,7 +60,7 @@ export function AtlasComposer({
             <button
               type="button"
               onClick={onClearFocus}
-              aria-label={`Remover contexto: ${focusLabel}`}
+              aria-label={t('chat.removeFocus', { focus: focusLabel })}
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -68,7 +70,7 @@ export function AtlasComposer({
       ) : null}
       <div className="flex items-end gap-2 rounded-xl border border-border-strong bg-bg-elevated p-2 focus-within:border-accent-text/60">
         <label htmlFor="atlas-message" className="sr-only">
-          Mensagem para o Atlas
+          {t('chat.messageLabel')}
         </label>
         <textarea
           id="atlas-message"
@@ -84,7 +86,7 @@ export function AtlasComposer({
         <Button
           type="submit"
           size="icon"
-          aria-label="Enviar mensagem"
+          aria-label={t('chat.sendMessage')}
           disabled={disabled || !trimmed}
           className="rounded-lg"
         >

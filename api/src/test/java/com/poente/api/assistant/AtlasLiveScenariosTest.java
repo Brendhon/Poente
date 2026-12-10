@@ -59,6 +59,10 @@ class AtlasLiveScenariosTest {
             String id = scenario.id();
             assertThat(scenario.suite()).as(id).isNotBlank();
             assertThat(scenario.scope()).as(id).isNotNull();
+            if (scenario.language() != null)
+                assertThat(scenario.language()).as(id).isIn("pt-BR", "en");
+            if ("english".equals(scenario.suite()))
+                assertThat(scenario.language()).as(id).isEqualTo("en");
             if (scenario.trip() != null) assertThat(tripKeys).as(id).contains(scenario.trip());
             Step previous = null;
             for (var step : scenario.turns()) {

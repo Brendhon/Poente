@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import type { TravelerCandidate } from '@/features/profile';
 import {
@@ -8,9 +9,6 @@ import {
 } from '../api/trips-api';
 import { isTravelerReviewRecoverable } from '../model/trip-form-schema';
 
-const UNAVAILABLE_TRAVELERS_NOTICE =
-  'Remova da lista as pessoas que ficaram indisponíveis antes de continuar.';
-
 export function useCreateTripRoster({
   revealTravelers,
   decrementManualCount,
@@ -18,8 +16,11 @@ export function useCreateTripRoster({
   revealTravelers: () => void;
   decrementManualCount: () => void;
 }) {
+  const { t } = useTranslation('trips');
   const [roster, setRoster] = useState<DraftTraveler[]>([]);
-  const [reviewNotice, setReviewNotice] = useState<string>();
+  const [reviewNotice, setReviewNotice] = useState<
+    'traveler.removeUnavailable' | 'traveler.preferencesStale' | 'traveler.preferencesError'
+  >();
   const [travelerDraftDirty, setTravelerDraftDirty] = useState(false);
 
   function saveTraveler(payload: TravelerPayload, id?: string, alreadyCounted?: boolean) {
@@ -52,7 +53,7 @@ export function useCreateTripRoster({
   function prepareRosterSubmission() {
     if (roster.some((person) => person.reuseUnavailable)) {
       revealTravelers();
-      setReviewNotice(UNAVAILABLE_TRAVELERS_NOTICE);
+      setReviewNotice('traveler.removeUnavailable');
       return false;
     }
     setReviewNotice(undefined);
@@ -67,19 +68,17 @@ export function useCreateTripRoster({
       setRoster(replacements);
       setReviewNotice(
         replacements.some((person) => person.reuseUnavailable)
-          ? UNAVAILABLE_TRAVELERS_NOTICE
-          : 'As preferências mudaram. Confira a lista atualizada antes de criar a viagem.',
+          ? 'traveler.removeUnavailable'
+          : 'traveler.preferencesStale',
       );
     } catch {
-      setReviewNotice(
-        'Não foi possível atualizar as preferências. Tente criar a viagem novamente.',
-      );
+      setReviewNotice('traveler.preferencesError');
     }
   }
 
   return {
     roster,
-    reviewNotice,
+    reviewNotice: reviewNotice ? t(reviewNotice) : undefined,
     travelerDraftDirty,
     setTravelerDraftDirty,
     saveTraveler,

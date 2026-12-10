@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { readApiError } from '@/shared/api/error-reader';
 
 export function isTripNotFoundError(error: unknown): boolean {
@@ -46,26 +47,26 @@ export function isTripDatesConflictError(error: unknown): boolean {
   return parsed.kind === 'api' && parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES';
 }
 
-export function getTripsLoadErrorMessage(error: unknown): string {
+export function getTripsLoadErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    return t('errors.network');
   }
 
-  return 'Não foi possível carregar suas viagens agora. Tente novamente em instantes.';
+  return t('errors.tripsLoad');
 }
 
-export function getTripSaveErrorMessage(error: unknown): string {
+export function getTripSaveErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+    return t('errors.networkSave');
   }
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'TRIP_CURRENCY_LOCKED') {
-      return 'A viagem já tem custos registrados. Para trocar a moeda, remova os valores nas atividades ou nos custos gerais.';
+      return t('errors.currencyLocked');
     }
     if (parsed.code === 'TRIP_DATES_CONFLICT_WITH_ACTIVITIES') {
       const rawCount = parsed.details?.affectedActivitiesCount;
@@ -74,55 +75,51 @@ export function getTripSaveErrorMessage(error: unknown): string {
           ? rawCount
           : null;
 
-      if (count === 1) {
-        return 'Não foi possível alterar as datas da viagem porque 1 atividade ficaria fora do novo período. Ajuste ou remova essa atividade no roteiro antes de salvar.';
-      }
-      if (count !== null) {
-        return `Não foi possível alterar as datas da viagem porque ${count} atividades ficariam fora do novo período. Ajuste ou remova essas atividades no roteiro antes de salvar.`;
-      }
-      return 'Não foi possível alterar as datas da viagem porque existem atividades fora do novo período. Ajuste ou remova essas atividades no roteiro antes de salvar.';
+      return count === null
+        ? t('errors.datesConflictUnknown')
+        : t('errors.datesConflict', { count });
     }
 
     if (parsed.status === 404 || parsed.code === 'TRIP_NOT_FOUND') {
-      return 'Esta viagem não foi encontrada ou já foi removida.';
+      return t('errors.tripNotFound');
     }
     if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
-      return 'Revise os campos da viagem e tente novamente.';
+      return t('errors.tripInvalid');
     }
   }
 
-  return 'Não foi possível salvar a viagem agora. Tente novamente em instantes.';
+  return t('errors.tripSave');
 }
 
-export function getTripDeleteErrorMessage(error: unknown): string {
+export function getTripDeleteErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente excluir novamente.';
+    return t('errors.networkDelete');
   }
 
   if (parsed.kind === 'api' && (parsed.status === 404 || parsed.code === 'TRIP_NOT_FOUND')) {
-    return 'Esta viagem não foi encontrada ou já foi removida.';
+    return t('errors.tripNotFound');
   }
 
-  return 'Não foi possível excluir a viagem agora. Tente novamente em instantes.';
+  return t('errors.tripDelete');
 }
 
-export function getItineraryLoadErrorMessage(error: unknown): string {
+export function getItineraryLoadErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    return t('errors.network');
   }
 
-  return 'Não foi possível carregar o roteiro da viagem agora. Tente novamente em instantes.';
+  return t('errors.itineraryLoad');
 }
 
-export function getActivityLoadErrorMessage(error: unknown): string {
+export function getActivityLoadErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    return t('errors.network');
   }
 
   if (
@@ -131,42 +128,42 @@ export function getActivityLoadErrorMessage(error: unknown): string {
       parsed.code === 'ACTIVITY_NOT_FOUND' ||
       parsed.code === 'TRIP_NOT_FOUND')
   ) {
-    return 'Esta atividade não foi encontrada ou já foi removida.';
+    return t('errors.activityNotFound');
   }
 
-  return 'Não foi possível carregar os detalhes da atividade agora.';
+  return t('errors.activityLoad');
 }
 
-export function getActivitySaveErrorMessage(error: unknown): string {
+export function getActivitySaveErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+    return t('errors.networkSave');
   }
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'TRIP_NOT_FOUND') {
-      return 'Esta viagem não foi encontrada ou já foi removida.';
+      return t('errors.tripNotFound');
     }
     if (parsed.code === 'ACTIVITY_COST_CURRENCY_MISMATCH') {
-      return 'A moeda da viagem mudou. Reabra o formulário e confira o valor na moeda atual.';
+      return t('errors.activityCurrencyChanged');
     }
     if (parsed.code === 'ACTIVITY_NOT_FOUND' || parsed.status === 404) {
-      return 'Esta atividade não foi encontrada ou já foi removida.';
+      return t('errors.activityNotFound');
     }
     if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
-      return 'Revise os dados, datas e horários da atividade e tente novamente.';
+      return t('errors.activityInvalid');
     }
   }
 
-  return 'Não foi possível salvar a atividade agora. Tente novamente em instantes.';
+  return t('errors.activitySave');
 }
 
-export function getActivityDeleteErrorMessage(error: unknown): string {
+export function getActivityDeleteErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente excluir novamente.';
+    return t('errors.networkDelete');
   }
 
   if (
@@ -175,64 +172,64 @@ export function getActivityDeleteErrorMessage(error: unknown): string {
       parsed.code === 'ACTIVITY_NOT_FOUND' ||
       parsed.code === 'TRIP_NOT_FOUND')
   ) {
-    return 'Esta atividade não foi encontrada ou já foi removida.';
+    return t('errors.activityNotFound');
   }
 
-  return 'Não foi possível excluir a atividade agora. Tente novamente em instantes.';
+  return t('errors.activityDelete');
 }
 
-export function getPlacesErrorMessage(error: unknown): string {
+export function getPlacesErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Sem conexão para buscar locais agora. Você pode preencher a atividade manualmente.';
+    return t('errors.placesNetwork');
   }
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'PLACES_TIMEOUT' || parsed.status === 504) {
-      return 'A busca de locais demorou mais do que o esperado. Tente novamente ou preencha manualmente.';
+      return t('errors.placesTimeout');
     }
     if (parsed.code === 'PLACES_UNAVAILABLE' || parsed.status === 503) {
-      return 'A busca no Google Places está indisponível no momento. Você pode preencher a atividade manualmente.';
+      return t('errors.placesUnavailable');
     }
     if (parsed.code === 'PLACE_NOT_FOUND' || parsed.status === 404) {
-      return 'Não encontramos os detalhes deste local. Escolha outro resultado ou preencha manualmente.';
+      return t('errors.placeNotFound');
     }
   }
 
-  return 'Não foi possível buscar locais agora. Você pode preencher a atividade manualmente.';
+  return t('errors.placesSearch');
 }
 
-export function getTripExpenseSaveErrorMessage(error: unknown): string {
+export function getTripExpenseSaveErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+    return t('errors.networkSave');
   }
 
   if (parsed.kind === 'api') {
     if (parsed.code === 'TRIP_NOT_FOUND') {
-      return 'Esta viagem não foi encontrada ou já foi removida.';
+      return t('errors.tripNotFound');
     }
     if (parsed.code === 'EXPENSE_NOT_FOUND' || parsed.status === 404) {
-      return 'Este custo geral não foi encontrado ou já foi removido.';
+      return t('errors.expenseNotFound');
     }
     if (parsed.code === 'ACTIVITY_COST_CURRENCY_MISMATCH') {
-      return 'A moeda da viagem mudou. Reabra a janela e confira o valor na moeda atual.';
+      return t('errors.expenseCurrencyChanged');
     }
     if (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST') {
-      return 'Revise o título, a categoria e o valor do custo e tente novamente.';
+      return t('errors.expenseInvalid');
     }
   }
 
-  return 'Não foi possível salvar o custo geral agora. Tente novamente em instantes.';
+  return t('errors.expenseSave');
 }
 
-export function getTripExpenseDeleteErrorMessage(error: unknown): string {
+export function getTripExpenseDeleteErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente excluir novamente.';
+    return t('errors.networkDelete');
   }
 
   if (
@@ -241,16 +238,16 @@ export function getTripExpenseDeleteErrorMessage(error: unknown): string {
       parsed.code === 'EXPENSE_NOT_FOUND' ||
       parsed.code === 'TRIP_NOT_FOUND')
   ) {
-    return 'Este custo geral não foi encontrado ou já foi removido.';
+    return t('errors.expenseNotFound');
   }
 
-  return 'Não foi possível excluir o custo geral agora. Tente novamente em instantes.';
+  return t('errors.expenseDelete');
 }
 
-export function getTravelerSaveErrorMessage(error: unknown): string {
+export function getTravelerSaveErrorMessage(error: unknown, t: TFunction<'trips'>): string {
   const parsed = readApiError(error);
   if (parsed.kind === 'api' && parsed.code === 'TRAVELER_NOT_FOUND') {
-    return 'Este viajante já foi removido. Atualize a página e tente novamente.';
+    return t('errors.travelerRemoved');
   }
-  return 'Não foi possível salvar a alteração. Tente novamente.';
+  return t('errors.travelerSave');
 }

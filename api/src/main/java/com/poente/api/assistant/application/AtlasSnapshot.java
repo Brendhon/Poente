@@ -3,8 +3,10 @@ package com.poente.api.assistant.application;
 import com.poente.api.assistant.domain.ConversationFailure;
 import com.poente.api.auth.domain.MobilityAccessibility;
 import com.poente.api.auth.domain.port.UserProfileRepository;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.trips.domain.*;
 import com.poente.api.trips.domain.port.*;
+import java.text.Normalizer;
 import java.time.*;
 import java.time.format.TextStyle;
 import java.util.*;
@@ -36,6 +38,10 @@ public class AtlasSnapshot {
         this.profiles = profiles;
         this.clock = clock;
         this.travelers = travelers;
+    }
+
+    private static String withoutAccents(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
     private static void field(StringBuilder out, String name, Object value) {
@@ -122,12 +128,15 @@ public class AtlasSnapshot {
         field(out, "ritmo do grupo", profile.pace());
         field(out, "interesses do grupo", profile.tripInterests());
         field(out, "restrições", profile.groupConstraints());
-        var locale = Locale.forLanguageTag("pt-BR");
-        String query = question.toLowerCase(locale);
+        String query = question.toLowerCase(Locale.ROOT);
+        var words = new HashSet<>(Arrays.asList(withoutAccents(query).split("[^\\p{L}\\p{N}]+")));
         Set<DayOfWeek> weekdays = EnumSet.noneOf(DayOfWeek.class);
-        for (var day : DayOfWeek.values())
-            if (query.contains(day.getDisplayName(TextStyle.FULL, locale).split("-")[0]))
-                weekdays.add(day);
+        for (var locale : SupportedLocale.values()) {
+            for (var day : DayOfWeek.values()) {
+                var name = day.getDisplayName(TextStyle.FULL, Locale.forLanguageTag(locale.code()));
+                if (words.contains(withoutAccents(name.toLowerCase(Locale.ROOT)).split("-")[0])) weekdays.add(day);
+            }
+        }
         var dates = new HashSet<LocalDate>();
         var dateMatches =
                 Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b").matcher(query);

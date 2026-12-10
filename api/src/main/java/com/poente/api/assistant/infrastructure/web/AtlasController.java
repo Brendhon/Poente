@@ -8,7 +8,7 @@ import com.poente.api.assistant.application.port.AiMode;
 import com.poente.api.assistant.application.port.AiProvider;
 import com.poente.api.assistant.application.port.ConversationRepository;
 import com.poente.api.assistant.application.port.ProposalRepository;
-import com.poente.api.assistant.application.port.ProposalRepository.Card;
+import com.poente.api.assistant.application.port.ProposalRepository.DecisionReceipt;
 import com.poente.api.assistant.domain.*;
 import com.poente.api.shared.security.AuthPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -161,9 +161,12 @@ public class AtlasController {
             description =
                     """
                     Each SSE data payload is JSON. accepted contains id and status, delta contains text,
-                    and done contains id, persisted text and typed blocks (question, options, proposal, sources).
+                    and done contains id, persisted text and typed blocks (question, options, lodging, proposal, sources).
                     Each options item has placeId, displayName, an optional formattedAddress, and an optional
                     note (at most 300 characters) saying why the place fits; the text is then a short intro.
+                    A lodging block includes the search area, ISO arrival and departure, guest and room counts,
+                    queriedAt, and quoted offers. Send one offer id to preview saving it, or refresh-lodging
+                    to repeat the search, using that lodging turn id in choice.
                     status reports work while a reply is being prepared: step (memory, understanding, thinking, trip, places, web, writing)
                     and an optional detail with the search it runs; clients ignore unknown steps.
                     An optional mode (fast or deep) picks the models for the turn; see GET /modes.
@@ -189,7 +192,7 @@ public class AtlasController {
         var owner = principal.userId();
         UUID key;
         AtlasChat.TravelerMessage message;
-        Card receipt;
+        DecisionReceipt receipt;
         if (send.afterDecisionId() == null) {
             key = send.clientMessageId();
             if (key == null) throw new IllegalArgumentException();
@@ -247,12 +250,11 @@ public class AtlasController {
                                             principal,
                                             id,
                                             turn,
-                                            message.singleChoiceId(),
                                             send.focus(),
                                             stream::delta,
                                             stream::status,
-                                            receipt,
-                                            message.optionsChoice()));
+                                            message,
+                                            receipt));
         } catch (RuntimeException failure) {
             // AtlasChat.reply logs the failures of its turn.
             stream.emit("error", Map.of("code", "ATLAS_GENERATION_FAILED"));

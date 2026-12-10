@@ -1,10 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/ui';
 import type { AtlasMode } from '../model/atlas-types';
 
-const OPTIONS: { value: AtlasMode; label: string; hint: string }[] = [
-  { value: 'fast', label: 'Rápido', hint: 'Responde em segundos.' },
-  { value: 'deep', label: 'Caprichado', hint: 'Pensa mais antes de responder e demora mais.' },
-];
+const OPTIONS = ['fast', 'deep'] as const satisfies readonly AtlasMode[];
+const HINTS = { fast: 'chat.fastHint', deep: 'chat.deepHint' } as const;
 
 export interface AtlasModePickerProps {
   mode: AtlasMode;
@@ -13,18 +12,18 @@ export interface AtlasModePickerProps {
 }
 
 export function AtlasModePicker({ mode, disabled, onChange }: AtlasModePickerProps) {
-  const current = OPTIONS.find((option) => option.value === mode) ?? OPTIONS[0];
+  const { t } = useTranslation('assistant');
   return (
     <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1" disabled={disabled}>
-      <legend className="sr-only">Modo do Atlas</legend>
+      <legend className="sr-only">{t('chat.mode')}</legend>
       <div className="inline-flex rounded-lg border border-border-subtle bg-bg-surface p-0.5">
         {OPTIONS.map((option) => (
           <label
-            key={option.value}
+            key={option}
             className={cn(
               'relative inline-flex min-h-9 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors motion-reduce:transition-none',
               'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-text has-[:disabled]:cursor-not-allowed',
-              option.value === mode
+              option === mode
                 ? 'bg-accent-soft text-accent-text'
                 : 'text-text-secondary hover:text-text-primary',
             )}
@@ -32,16 +31,16 @@ export function AtlasModePicker({ mode, disabled, onChange }: AtlasModePickerPro
             <input
               type="radio"
               name="atlas-mode"
-              value={option.value}
-              checked={option.value === mode}
-              onChange={() => onChange(option.value)}
+              value={option}
+              checked={option === mode}
+              onChange={() => onChange(option)}
               className="sr-only"
             />
-            {option.label}
+            {t(`chat.${option}`)}
           </label>
         ))}
       </div>
-      <p className="text-xs text-text-secondary">{current.hint}</p>
+      <p className="text-xs text-text-secondary">{t(HINTS[mode])}</p>
     </fieldset>
   );
 }

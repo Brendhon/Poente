@@ -166,6 +166,7 @@ class HmacSessionTokenServiceTest {
                 "ana@example.com",
                 "Ana Silva",
                 "https://example.com/avatar.png",
+                null,
                 now,
                 now);
     }

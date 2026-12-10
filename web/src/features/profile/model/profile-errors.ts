@@ -1,28 +1,44 @@
 import { readApiError } from '@/shared/api/error-reader';
 
-export function getProfileLoadErrorMessage(error: unknown): string {
+export function getProfileLoadErrorKey(error: unknown) {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    return 'errors.network';
   }
 
-  return 'Não foi possível carregar suas preferências agora. Tente novamente em instantes.';
+  return 'errors.load';
 }
 
-export function getProfileSaveErrorMessage(error: unknown): string {
+export function getProfileSaveErrorKey(error: unknown) {
   const parsed = readApiError(error);
 
   if (parsed.kind === 'network') {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente salvar novamente.';
+    return 'errors.saveNetwork';
   }
 
   if (
     parsed.kind === 'api' &&
     (parsed.code === 'VALIDATION_ERROR' || parsed.code === 'INVALID_REQUEST')
   ) {
-    return 'Revise os campos do perfil e tente novamente.';
+    return 'errors.invalid';
   }
 
-  return 'Não foi possível salvar suas preferências agora. Tente novamente em instantes.';
+  return 'errors.save';
+}
+
+export function getSavedTravelerErrorKey(
+  error: unknown,
+  fallback: 'loadDescription' | 'saveError' | 'removeError',
+) {
+  const { kind, status, code } = readApiError(error);
+  if (kind === 'network') return 'errors.network';
+  if (code === 'SAVED_TRAVELER_NOT_FOUND' || status === 404) return 'savedTravelers.notFound';
+  if (
+    fallback === 'saveError' &&
+    (code === 'VALIDATION_ERROR' || code === 'INVALID_REQUEST' || status === 400)
+  ) {
+    return 'savedTravelers.invalid';
+  }
+  return `savedTravelers.${fallback}` as const;
 }

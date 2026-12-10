@@ -1,12 +1,15 @@
+import { useTranslation } from 'react-i18next';
 import { Calendar, ChevronRight, MapPin } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import { Badge, buttonVariants, Skeleton, StateFeedback } from '@/shared/ui';
 import { useTripItineraryQuery } from '../hooks/useActivitiesQueries';
 import { useItineraryView } from '../hooks/useItineraryView';
 import { useTripQuery, useTripTravelersQuery } from '../hooks/useTripsQueries';
 import { formatTripDateRange, formatTripDuration, getTripDurationDays } from '../model/trip-dates';
+import { countryDisplayName } from '../model/countries';
 import {
   getItineraryLoadErrorMessage,
   getTripsLoadErrorMessage,
@@ -23,6 +26,8 @@ import { TripWorkspaceActions } from '../ui/TripWorkspaceActions';
 import { TripWorkspaceHeader } from '../ui/TripWorkspaceHeader';
 
 export function TripWorkspacePage() {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const { tripId = '' } = useParams();
   const atlasButton = useOutletContext<ReactNode>();
   const tripQuery = useTripQuery(tripId);
@@ -45,18 +50,18 @@ export function TripWorkspacePage() {
   } = useItineraryView({ tripId, itinerary });
   const hasCosts = itineraryHasCosts(itinerary);
   const selectedContext = useMemo(
-    () => selectedActivityContext(itinerary, selectedActivityId),
-    [itinerary, selectedActivityId],
+    () => selectedActivityContext(itinerary, selectedActivityId, t),
+    [itinerary, selectedActivityId, t],
   );
 
   if (tripQuery.isLoading || (tripQuery.data && itineraryQuery.isLoading)) {
     return (
       <section
         role="status"
-        aria-label="Carregando roteiro da viagem"
+        aria-label={t('itinerary.loading')}
         className="flex flex-1 flex-col gap-6"
       >
-        <title>{tripQuery.data ? `${tripQuery.data.name} · Poente` : 'Viagem · Poente'}</title>
+        <title>{tripQuery.data ? `${tripQuery.data.name} · Poente` : t('trip.pageTitle')}</title>
         <Skeleton className="h-6 w-36" />
         <div className="space-y-2">
           <Skeleton className="h-9 w-72" />
@@ -78,24 +83,24 @@ export function TripWorkspacePage() {
 
     return (
       <section className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center">
-        <title>Viagem · Poente</title>
+        <title>{t('trip.pageTitle')}</title>
         {isNotFound ? (
           <StateFeedback
             variant="empty"
-            title="Viagem não encontrada"
-            description="Esta viagem não existe, foi removida ou não pertence à sua conta."
+            title={t('trip.notFound')}
+            description={t('trip.notFoundDescription')}
             action={
               <Link to={ROUTES.home} className={buttonVariants({ variant: 'primary' })}>
-                Voltar às viagens
+                {t('action.backToTrips')}
               </Link>
             }
           />
         ) : (
           <StateFeedback
             variant="error"
-            title="Não foi possível carregar a viagem"
-            description={getTripsLoadErrorMessage(tripQuery.error)}
-            actionLabel="Tentar novamente"
+            title={t('trip.loadError')}
+            description={getTripsLoadErrorMessage(tripQuery.error, t)}
+            actionLabel={t('action.retry')}
             onAction={() => {
               void tripQuery.refetch();
             }}
@@ -130,7 +135,7 @@ export function TripWorkspacePage() {
             <TripStatusBadge status={trip.status} size="md" />
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span>{trip.country.name}</span>
+              <span>{countryDisplayName(trip.country, locale)}</span>
             </span>
             {trip.destinations.length > 0 && (
               <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
@@ -152,8 +157,8 @@ export function TripWorkspacePage() {
             <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
               <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {formatTripDateRange(trip.startDate, trip.endDate)} (
-                {formatTripDuration(durationDays)})
+                {formatTripDateRange(trip.startDate, trip.endDate, locale)} (
+                {formatTripDuration(durationDays, locale)})
               </span>
             </span>
           </div>
@@ -165,7 +170,7 @@ export function TripWorkspacePage() {
                   className="size-3.5 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
                   aria-hidden="true"
                 />
-                <span>Sobre a viagem</span>
+                <span>{t('itinerary.about')}</span>
               </summary>
               <p className="mt-1 max-w-3xl whitespace-pre-line wrap-anywhere text-sm leading-relaxed text-text-secondary">
                 {trip.description}
@@ -201,9 +206,9 @@ export function TripWorkspacePage() {
       {!itinerary ? (
         <StateFeedback
           variant="error"
-          title="Não foi possível carregar o roteiro"
-          description={getItineraryLoadErrorMessage(itineraryQuery.error)}
-          actionLabel="Tentar novamente"
+          title={t('itinerary.loadError')}
+          description={getItineraryLoadErrorMessage(itineraryQuery.error, t)}
+          actionLabel={t('action.retry')}
           onAction={() => {
             void itineraryQuery.refetch();
           }}

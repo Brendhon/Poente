@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { ScheduledActivityDto } from '../api/activities-api';
 import {
   formatActivityTimeRange,
@@ -10,6 +11,10 @@ import {
   resolveConflictingTitles,
   toSafeExternalHref,
 } from './itinerary-formatters';
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('itinerary-formatters', () => {
   it('formats durations and time ranges in pt-BR', () => {
@@ -23,14 +28,23 @@ describe('itinerary-formatters', () => {
     expect(formatActivityTimeRange('10:00', '12:30')).toBe('10:00 – 12:30');
   });
 
-  it('formats day headings and multi-day banner role labels', () => {
-    const heading = formatItineraryDayHeading('2027-03-10');
-    expect(heading.shortLabel).toContain('10');
-    expect(heading.fullLabel).toContain('10');
+  it('formats day headings in pt-BR and en and multi-day banner role labels', () => {
+    const ptHeading = formatItineraryDayHeading('2027-03-10', 'pt-BR');
+    expect(ptHeading.shortLabel).toBe('10 mar');
+    expect(ptHeading.fullLabel).toBe('quarta-feira, 10 de março');
+
+    const enHeading = formatItineraryDayHeading('2027-03-10', 'en');
+    expect(enHeading.shortLabel).toBe('Mar 10');
+    expect(enHeading.fullLabel).toBe('Wednesday, March 10');
+
+    applyLocale('en');
+    expect(formatItineraryDayHeading('2027-03-10').shortLabel).toBe('Mar 10');
 
     const stay = { type: 'accommodation' as const, startDate: '2027-03-10', endDate: '2027-03-13' };
     expect(getBannerDayRoleLabel(stay, '2027-03-10')).toBe('Check-in');
-    expect(getBannerDayRoleLabel(stay, '2027-03-11')).toBe('Estadia');
+    expect(getBannerDayRoleLabel(stay, '2027-03-11')).toBe('Stay');
+    expect(getBannerDayRoleLabel(stay, '2027-03-11', 'pt-BR')).toBe('Estadia');
+    expect(formatActivityTimeRange('19:30', '21:00', 'en')).toBe('7:30 PM – 9:00 PM');
     expect(getBannerDayRoleLabel(stay, '2027-03-13')).toBe('Check-out');
   });
 
@@ -89,6 +103,7 @@ describe('itinerary-formatters', () => {
         endPrice: { currencyCode: 'EUR', amount: 30 },
       }),
     ).toBe('Moderado (EUR 15 – EUR 30)');
+    expect(formatPlacePriceLevel('PRICE_LEVEL_FREE', null, 'en')).toBe('Free');
 
     expect(toSafeExternalHref('https://maps.google.com/?cid=123')).toBe(
       'https://maps.google.com/?cid=123',
@@ -96,9 +111,12 @@ describe('itinerary-formatters', () => {
     expect(toSafeExternalHref('javascript:alert(1)')).toBeNull();
   });
 
-  it('dates historical opening hours and stays silent for current ones', () => {
-    expect(formatHistoricalHoursNote('2026-05-14')).toBe(
+  it('dates historical opening hours in pt-BR and en and stays silent for current ones', () => {
+    expect(formatHistoricalHoursNote('2026-05-14', 'pt-BR')).toBe(
       'Horário consultado em 14/05/2026, pode ter mudado.',
+    );
+    expect(formatHistoricalHoursNote('2026-05-14', 'en')).toBe(
+      'Hours were checked on 05/14/2026 and may have changed.',
     );
     expect(formatHistoricalHoursNote(null)).toBeNull();
     expect(formatHistoricalHoursNote(undefined)).toBeNull();

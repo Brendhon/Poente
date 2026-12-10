@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { History, MapPin } from 'lucide-react';
 import { Badge, Button, Skeleton, cn } from '@/shared/ui';
 import type { ActivityPlaceDto } from '../api/activities-api';
@@ -11,16 +12,13 @@ interface PreviousPlacesListProps {
 
 /** Places from the traveler's other trips, same destination first; hidden when there are none. */
 export function PreviousPlacesList({ tripId, disabled, onSelectPlace }: PreviousPlacesListProps) {
+  const { t } = useTranslation('trips');
   const { data, isPending, isError, refetch, isFetching } = usePreviousPlacesQuery(tripId);
   const headingId = `previous-places-${tripId}`;
 
   if (isPending) {
     return (
-      <div
-        className="space-y-2"
-        aria-busy="true"
-        aria-label="Carregando locais de viagens anteriores"
-      >
+      <div className="space-y-2" aria-busy="true" aria-label={t('place.previousLoading')}>
         <Skeleton className="h-4 w-48" />
         <Skeleton className="h-14 w-full rounded-xl" />
         <Skeleton className="h-14 w-full rounded-xl" />
@@ -34,7 +32,7 @@ export function PreviousPlacesList({ tripId, disabled, onSelectPlace }: Previous
         role="alert"
         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-bg-elevated/40 px-4 py-3 text-xs text-text-secondary"
       >
-        <span>Não foi possível carregar os locais de viagens anteriores.</span>
+        <span>{t('place.previousLoadError')}</span>
         <Button
           type="button"
           variant="secondary"
@@ -42,7 +40,7 @@ export function PreviousPlacesList({ tripId, disabled, onSelectPlace }: Previous
           disabled={isFetching}
           onClick={() => void refetch()}
         >
-          Tentar novamente
+          {t('action.retry')}
         </Button>
       </div>
     );
@@ -59,7 +57,7 @@ export function PreviousPlacesList({ tripId, disabled, onSelectPlace }: Previous
         className="flex items-center gap-1.5 text-sm font-medium text-text-primary"
       >
         <History className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-        Locais de viagens anteriores
+        {t('place.previous')}
       </h2>
       <ul className="max-h-72 divide-y divide-border-subtle overflow-y-auto rounded-xl border border-border-subtle bg-bg-elevated/60">
         {data.items.map(({ place, tripName }) => (
@@ -89,7 +87,9 @@ export function PreviousPlacesList({ tripId, disabled, onSelectPlace }: Previous
                   {tripName}
                 </Badge>
               </div>
-              <span className="shrink-0 text-xs font-medium text-accent-text">Usar</span>
+              <span className="shrink-0 text-xs font-medium text-accent-text">
+                {t('action.use')}
+              </span>
             </button>
           </li>
         ))}

@@ -16,6 +16,7 @@ import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.Autoco
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.PhotoMediaWire;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.PlaceDetailsWireResponse;
 import com.poente.api.places.infrastructure.client.GooglePlacesWireModels.SearchWireResponse;
+import com.poente.api.shared.i18n.SupportedLocale;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
@@ -45,7 +46,6 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
 
     private static final Logger log = LoggerFactory.getLogger(GooglePlacesClientAdapter.class);
 
-    static final String LANGUAGE_CODE = "pt-BR";
     static final String API_KEY_HEADER = "X-Goog-Api-Key";
     static final String FIELD_MASK_HEADER = "X-Goog-FieldMask";
     static final String AUTOCOMPLETE_FIELD_MASK =
@@ -62,7 +62,9 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
 
     private final RestClient restClient;
     private final String apiKey;
-    private final BoundedTtlCache<String, Place> detailsCache;
+    private final BoundedTtlCache<DetailsCacheKey, Place> detailsCache;
+
+    record DetailsCacheKey(String placeId, SupportedLocale locale) {}
 
     @Autowired
     public GooglePlacesClientAdapter(
@@ -79,7 +81,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
     }
 
     GooglePlacesClientAdapter(
-            RestClient restClient, String apiKey, BoundedTtlCache<String, Place> detailsCache) {
+            RestClient restClient, String apiKey, BoundedTtlCache<DetailsCacheKey, Place> detailsCache) {
         this.restClient = Objects.requireNonNull(restClient, "restClient is required");
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.detailsCache = Objects.requireNonNull(detailsCache, "detailsCache is required");
@@ -92,7 +94,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("input", query.input());
-        body.put("languageCode", LANGUAGE_CODE);
+        body.put("languageCode", query.locale().code());
         if (query.locationBias() != null) {
             body.put("locationBias", wireCircle(query.locationBias()));
         }
@@ -141,7 +143,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         if (query.includedType() != null) {
             body.put("includedType", query.includedType());
         }
-        return search("/places:searchText", body);
+        return search("/places:searchText", body, query.locale());
     }
 
     @Override
@@ -153,11 +155,11 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         if (!query.includedPrimaryTypes().isEmpty()) {
             body.put("includedPrimaryTypes", query.includedPrimaryTypes());
         }
-        return search("/places:searchNearby", body);
+        return search("/places:searchNearby", body, query.locale());
     }
 
-    private List<PlaceSearchResult> search(String path, Map<String, Object> body) {
-        body.put("languageCode", LANGUAGE_CODE);
+    private List<PlaceSearchResult> search(String path, Map<String, Object> body, SupportedLocale locale) {
+        body.put("languageCode", locale.code());
         String configuredKey = requireApiKey();
 
         try {
@@ -197,7 +199,8 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
         Objects.requireNonNull(query, "query is required");
         String configuredKey = requireApiKey();
 
-        Optional<Place> cached = detailsCache.get(query.placeId());
+        var cacheKey = new DetailsCacheKey(query.placeId(), query.locale());
+        Optional<Place> cached = detailsCache.get(cacheKey);
         if (cached.isPresent()) {
             return cached.get();
         }
@@ -208,7 +211,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
                     .uri(uriBuilder -> {
                         var builder = uriBuilder
                                 .path("/places/{placeId}")
-                                .queryParam("languageCode", LANGUAGE_CODE);
+                                .queryParam("languageCode", query.locale().code());
                         if (query.sessionToken() != null) {
                             builder.queryParam("sessionToken", query.sessionToken());
                         }
@@ -227,7 +230,7 @@ public class GooglePlacesClientAdapter implements PlacesGateway {
                 throw new PlacesUnavailableException(
                         "Google Places returned an incomplete place payload");
             }
-            detailsCache.put(query.placeId(), normalized);
+            detailsCache.put(cacheKey, normalized);
             return normalized;
         } catch (RestClientResponseException ex) {
             throw mapHttpError(ex, true);

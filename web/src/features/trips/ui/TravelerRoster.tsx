@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Plus } from 'lucide-react';
 import {
@@ -10,6 +11,8 @@ import {
 } from 'react';
 import {
   customTravelerInterests,
+  MAX_TRAVEL_INTEREST_LENGTH,
+  MAX_TRAVEL_INTERESTS,
   parseTravelerInterests,
   TravelerPreferenceFields,
   type TravelerCandidate,
@@ -64,6 +67,7 @@ export function TravelerRoster({
   renderUnnamed,
   children,
 }: Props) {
+  const { t } = useTranslation('trips');
   const [editor, setEditor] = useState<{
     traveler?: DraftTraveler;
     alreadyCounted?: boolean;
@@ -93,8 +97,14 @@ export function TravelerRoster({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p aria-live="polite" className={summaryClassName}>
           {total
-            ? `${total} ${total === 1 ? 'viajante' : 'viajantes'} · ${travelers.length} com nome${unnamed ? ` · ${unnamed} sem nome` : ''}`
-            : 'Nenhum viajante informado.'}
+            ? [
+                t('traveler.count', { count: total }),
+                t('traveler.namedTotal', { count: travelers.length }),
+                unnamed ? t('traveler.unnamedTotal', { count: unnamed }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : t('traveler.noTravelers')}
         </p>
         <Button
           ref={addButton}
@@ -117,7 +127,7 @@ export function TravelerRoster({
               <div className="min-w-0 flex-1 basis-28">
                 <p className="wrap-anywhere text-sm font-medium">{traveler.name}</p>
                 {traveler.reuseUnavailable && (
-                  <p className="text-xs text-warning">Pessoa indisponível para reaproveitar</p>
+                  <p className="text-xs text-warning">{t('traveler.unavailableReuse')}</p>
                 )}
                 <p className="wrap-anywhere text-xs text-text-secondary">
                   {preferencesText(traveler)}
@@ -129,10 +139,10 @@ export function TravelerRoster({
                     type="button"
                     variant="ghost"
                     disabled={disabled || disableRowActions}
-                    aria-label={`Editar ${traveler.name}`}
+                    aria-label={t('traveler.editPerson', { name: traveler.name })}
                     onClick={(event) => openEditor(event.currentTarget, traveler)}
                   >
-                    Editar
+                    {t('action.edit')}
                   </Button>
                 )}
                 {renderRowActions(traveler)}
@@ -143,7 +153,7 @@ export function TravelerRoster({
       )}
       {renderUnnamed(unnamed, (event) => openPicker(event.currentTarget, true))}
       {total >= TRIP_TRAVELER_COUNT_MAX && (
-        <p className="text-sm text-text-secondary">O grupo atingiu o limite de viajantes.</p>
+        <p className="text-sm text-text-secondary">{t('traveler.limitReached')}</p>
       )}
       {picker && (
         <TravelerPicker
@@ -191,6 +201,7 @@ function TravelerEditor({
   onClose: () => void;
   restoreFocus: () => void;
 }) {
+  const { t } = useTranslation('trips');
   const nameInput = useRef<HTMLInputElement>(null);
   const [section, setSection] = useState<TravelerPreferenceSection>('basics');
   const [details, setDetails] = useState<TravelerPayload>(
@@ -202,7 +213,7 @@ function TravelerEditor({
   const [saveForFuture, setSaveForFuture] = useState(Boolean(traveler?.saveForFuture));
   const [nameError, setNameError] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'interestsLimit' | { cause: unknown } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -217,7 +228,7 @@ function TravelerEditor({
     const interests = parseTravelerInterests(interestText, details.travelInterests);
     if (!interests) {
       setSection('preferences');
-      setError('Use até 20 interesses, com no máximo 50 caracteres cada.');
+      setError('interestsLimit');
       return;
     }
     setPending(true);
@@ -238,7 +249,7 @@ function TravelerEditor({
       );
       onClose();
     } catch (error) {
-      setError(getTravelerSaveErrorMessage(error));
+      setError({ cause: error });
       setPending(false);
     }
   }
@@ -265,15 +276,13 @@ function TravelerEditor({
         >
           <Dialog.Title className="font-display text-lg font-semibold">
             {traveler
-              ? 'Editar viajante'
+              ? t('traveler.editTraveler')
               : alreadyCounted
-                ? 'Identificar viajante'
-                : 'Adicionar viajante'}
+                ? t('traveler.nameTraveler')
+                : t('traveler.addTraveler')}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-secondary">
-            {alreadyCounted
-              ? 'Esta pessoa já está na contagem. O total do grupo fica igual.'
-              : 'Use um nome ou apelido que identifique a pessoa nesta viagem.'}
+            {alreadyCounted ? t('traveler.alreadyCounted') : t('traveler.nameHint')}
           </Dialog.Description>
           <form
             noValidate
@@ -283,7 +292,12 @@ function TravelerEditor({
           >
             {error && (
               <p role="alert" className="text-sm text-danger">
-                {error}
+                {error === 'interestsLimit'
+                  ? t('traveler.interestsLimit', {
+                      maxInterests: MAX_TRAVEL_INTERESTS,
+                      maxLength: MAX_TRAVEL_INTEREST_LENGTH,
+                    })
+                  : getTravelerSaveErrorMessage(error.cause, t)}
               </p>
             )}
             <TravelerPreferenceFields
@@ -298,7 +312,7 @@ function TravelerEditor({
               interestText={interestText}
               onInterestChange={setInterestText}
               disabled={pending}
-              nameError={nameError ? 'Informe um nome ou apelido.' : undefined}
+              nameError={nameError ? t('traveler.nameRequired') : undefined}
               nameInput={nameInput}
               autoFocus={!traveler}
             />
@@ -311,21 +325,21 @@ function TravelerEditor({
                   disabled={pending}
                   onChange={(event) => setSaveForFuture(event.target.checked)}
                 />
-                Salvar para próximas viagens
+                {t('traveler.saveForFuture')}
               </label>
             )}
             <FormActions>
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary" disabled={pending}>
-                  Cancelar
+                  {t('action.cancel')}
                 </Button>
               </Dialog.Close>
               <Button type="submit" isLoading={pending}>
                 {traveler
-                  ? 'Salvar viajante'
+                  ? t('traveler.saveTraveler')
                   : alreadyCounted
-                    ? 'Salvar nome'
-                    : 'Adicionar à lista'}
+                    ? t('traveler.saveName')
+                    : t('traveler.addToList')}
               </Button>
             </FormActions>
           </form>

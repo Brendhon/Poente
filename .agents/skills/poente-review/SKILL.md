@@ -90,6 +90,12 @@ Check every touched area against Poente's invariants:
   `shared/api` client, errors classified by `code` (never parsing `message`), typed
   `shared/storage` wrappers, `isDirty` read during render when using `useBlocker`, all 4 list
   states (loading, error, empty, no filter matches), zero mobile horizontal overflow.
+- **UI copy:** inspect added or changed JSX text, attributes (`aria-label`, `alt`, `title`,
+  `placeholder`), document titles, validation messages, toasts, and status/error copy. Trace strings
+  built in helpers or passed through props to their render sites. Flag visible literals that bypass
+  the catalogs and keys without both locales in the same PR. Preserve proper names and traveler
+  content. The catalog parity test cannot detect copy outside the catalogs.
+  [Web catalog rules](../../../web/docs/guidelines/architecture.md#ui-copy-and-languages)
 - **Simplicity & AI-first docs:** no unjustified abstraction (< 3 call sites), no stale state or
   narrated comments. Extracting a cohesive rule into its own class or method is justified below
   three call sites when it makes that rule testable without Spring, HTTP, or the database; the

@@ -1,26 +1,28 @@
+import { useTranslation } from 'react-i18next';
 import loraFontUrl from '@fontsource/lora/files/lora-latin-600-normal.woff2?url';
 import jakartaFontUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2?url';
 import jakartaSemiboldUrl from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2?url';
 import { CalendarDays, MapPin, Printer } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { getIntlLocale, useActiveLocale } from '@/shared/i18n';
 import { Button, ChoiceMenu, Skeleton } from '@/shared/ui';
 import type { SharedItinerary, SharedItineraryItem } from '../api/trip-sharing-api';
 import { getCategoryMeta } from '../model/activity-categories';
+import { formatActivityTime } from '../model/itinerary-formatters';
 import { formatTripDateRange, parseIsoDate } from '../model/trip-dates';
 import printStyles from './shared-itinerary-print.css?inline';
 
-const dayFormat = new Intl.DateTimeFormat('pt-BR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
-const printDayFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
-const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
-
-function formatDay(date: string) {
-  const parsed = parseIsoDate(date);
-  return parsed ? dayFormat.format(parsed) : date;
+function createDayFormatters(intlLocale: string) {
+  return {
+    dayFormat: new Intl.DateTimeFormat(intlLocale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+    printDayFormat: new Intl.DateTimeFormat(intlLocale, { day: '2-digit', month: 'short' }),
+    weekdayFormat: new Intl.DateTimeFormat(intlLocale, { weekday: 'long' }),
+  };
 }
 
 function SharedItem({
@@ -32,12 +34,19 @@ function SharedItem({
   currency?: string;
   hidden: boolean;
 }) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const isMultiDay = item.startDate !== item.endDate;
   const hours = item.startTime
-    ? [item.startTime, item.endTime].filter(Boolean).join(' – ')
+    ? [
+        formatActivityTime(item.startTime, locale),
+        item.endTime && formatActivityTime(item.endTime, locale),
+      ]
+        .filter(Boolean)
+        .join(' – ')
     : item.endTime
-      ? `Até ${item.endTime}`
-      : 'Sem horário';
+      ? t('time.until', { time: formatActivityTime(item.endTime, locale) })
+      : t('time.noTimeShared');
   const placeSearch = item.place
     ? new URLSearchParams({ api: '1', query: item.title, query_place_id: item.place.id })
     : null;
@@ -50,7 +59,7 @@ function SharedItem({
     >
       <p className="shared-itinerary-item-time text-sm text-text-secondary tabular-nums">
         {isMultiDay ? (
-          <span className="block">{formatTripDateRange(item.startDate, item.endDate)}</span>
+          <span className="block">{formatTripDateRange(item.startDate, item.endDate, locale)}</span>
         ) : null}
         {hours}
       </p>
@@ -60,23 +69,23 @@ function SharedItem({
           <div className="shared-itinerary-place mt-1 text-sm wrap-anywhere text-text-secondary">
             <p className="shared-itinerary-print-hide">
               {[item.place.name, item.place.address].filter(Boolean).join(' · ')}
-              <span className="block text-xs">Dados do Google Maps</span>
+              <span className="block text-xs">{t('place.mapsAttribution')}</span>
             </p>
             <a
               href={`https://www.google.com/maps/search/?${placeSearch}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center rounded-sm text-accent-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent-text"
-              aria-label={`Abrir no Google Maps (${item.place.name}, nova aba)`}
+              aria-label={t('sharing.mapsLink', { name: item.place.name })}
             >
-              Abrir no Google Maps
+              {t('place.googleMaps')}
             </a>
           </div>
         ) : null}
       </div>
       {currency && item.costAmount !== undefined ? (
         <p className="shared-itinerary-item-cost text-sm font-semibold wrap-anywhere tabular-nums">
-          {formatBudgetAmount(item.costAmount, currency)}
+          {formatBudgetAmount(item.costAmount, currency, locale)}
         </p>
       ) : null}
     </li>
@@ -84,8 +93,9 @@ function SharedItem({
 }
 
 export function SharedItineraryLoading() {
+  const { t } = useTranslation('trips');
   return (
-    <div role="status" aria-label="Carregando roteiro" className="space-y-4">
+    <div role="status" aria-label={t('itinerary.loadingDocument')} className="space-y-4">
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-48 w-full rounded-xl" />
     </div>
@@ -101,6 +111,16 @@ export function SharedItineraryDocument({
   embedded?: boolean;
   compact?: boolean;
 }) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
+  const { dayFormat, printDayFormat, weekdayFormat } = useMemo(
+    () => createDayFormatters(getIntlLocale(locale)),
+    [locale],
+  );
+  const formatDay = (date: string) => {
+    const parsed = parseIsoDate(date);
+    return parsed ? dayFormat.format(parsed) : date;
+  };
   const content = useRef<HTMLElement>(null);
   const printFrame = useRef<HTMLIFrameElement>(null);
   const [printError, setPrintError] = useState(false);
@@ -123,7 +143,7 @@ export function SharedItineraryDocument({
     setPrintError(false);
     printFrame.current?.remove();
     const frame = document.createElement('iframe');
-    frame.title = 'Impressão do roteiro';
+    frame.title = t('sharing.printTitle');
     frame.className = 'fixed bottom-0 left-0 h-0 w-0 border-0';
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
@@ -146,8 +166,8 @@ export function SharedItineraryDocument({
       @page { @top-left { content: "${itinerary.title.replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&')}"; } }
       @page :first { @top-left { content: none; } }
     `;
-    target.documentElement.lang = 'pt-BR';
-    target.title = 'Roteiro Poente';
+    target.documentElement.lang = locale;
+    target.title = t('sharing.printFallback');
     target.head.append(style);
     const printable = target.importNode(article, true);
     printable.querySelectorAll('.shared-itinerary-print-hide').forEach((node) => node.remove());
@@ -195,7 +215,7 @@ export function SharedItineraryDocument({
           </Title>
           {!embedded ? (
             <p className="shared-itinerary-print-hide text-xs font-medium text-text-secondary">
-              Roteiro somente leitura · atualizado ao vivo
+              {t('sharing.readOnly')}
             </p>
           ) : null}
           <p className="shared-itinerary-meta flex items-start gap-2 text-sm wrap-anywhere text-text-secondary">
@@ -210,8 +230,8 @@ export function SharedItineraryDocument({
             <div className="text-sm">
               <p className="font-semibold">
                 {itinerary.travelers.count === undefined
-                  ? 'Quantidade de viajantes ainda não informada'
-                  : `${itinerary.travelers.count} ${itinerary.travelers.count === 1 ? 'viajante' : 'viajantes'}`}
+                  ? t('sharing.countUnknown')
+                  : t('traveler.count', { count: itinerary.travelers.count })}
               </p>
               {Boolean(itinerary.travelers.names?.length) && (
                 <p className="wrap-anywhere text-text-secondary">
@@ -223,25 +243,24 @@ export function SharedItineraryDocument({
           {itinerary.budget && (
             <div className="shared-itinerary-total space-y-1 text-sm">
               {itinerary.budget.hasCosts === false ? (
-                <p>Sem valores informados</p>
+                <p>{t('budget.noAmounts')}</p>
               ) : (
                 <>
                   <p className="font-semibold">
-                    Total estimado{' '}
-                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency)}
+                    {t('budget.estimatedTotal')}{' '}
+                    {formatBudgetAmount(itinerary.budget.total, itinerary.budget.currency, locale)}
                   </p>
                   {itinerary.budget.averagePerTraveler !== undefined && (
                     <p className="font-semibold">
-                      Média estimada por pessoa{' '}
+                      {t('budget.estimatedAverage')}{' '}
                       {formatBudgetAmount(
                         itinerary.budget.averagePerTraveler,
                         itinerary.budget.currency,
+                        locale,
                       )}
                     </p>
                   )}
-                  <p className="text-text-secondary">
-                    A estimativa soma os itens com valor informado.
-                  </p>
+                  <p className="text-text-secondary">{t('sharing.estimateHint')}</p>
                 </>
               )}
             </div>
@@ -251,7 +270,7 @@ export function SharedItineraryDocument({
           {!isCollapsed && itinerary.days.length > 1 ? (
             <div className="w-full min-w-0 sm:w-auto">
               <ChoiceMenu
-                label="Ir para o dia"
+                label={t('itinerary.goToDay')}
                 restoreFocusOnSelect={false}
                 options={itinerary.days.map(({ date }) => ({
                   value: date,
@@ -277,7 +296,7 @@ export function SharedItineraryDocument({
               isLoading={isPreparingPrint}
               leftIcon={<Printer size={17} aria-hidden="true" />}
             >
-              Imprimir ou salvar em PDF
+              {t('sharing.print')}
             </Button>
             {compact && canExpand ? (
               <Button
@@ -286,13 +305,13 @@ export function SharedItineraryDocument({
                 aria-controls={`${headingPrefix}-days`}
                 onClick={() => setExpanded(!expanded)}
               >
-                {expanded ? 'Recolher prévia' : 'Ver roteiro completo'}
+                {expanded ? t('sharing.collapse') : t('sharing.expand')}
               </Button>
             ) : null}
           </div>
           {printError ? (
             <p role="alert" className="w-full text-sm text-danger">
-              Não foi possível abrir a impressão neste navegador.
+              {t('sharing.printError')}
             </p>
           ) : null}
         </div>
@@ -329,7 +348,8 @@ export function SharedItineraryDocument({
                       : day.date}
                   </time>
                   <span className="shared-itinerary-print-day" hidden data-print-show>
-                    {date ? `${weekdayFormat.format(date)} · ` : ''}Dia {dayIndex + 1}
+                    {date ? `${weekdayFormat.format(date)} · ` : ''}
+                    {t('itinerary.day', { day: dayIndex + 1 })}
                   </span>
                 </DayHeading>
                 {items.length ? (
@@ -347,7 +367,7 @@ export function SharedItineraryDocument({
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-sm text-text-secondary">Sem atividades programadas.</p>
+                  <p className="mt-2 text-sm text-text-secondary">{t('sharing.emptyDay')}</p>
                 )}
               </section>
             );
@@ -355,11 +375,11 @@ export function SharedItineraryDocument({
         </div>
         {itinerary.budget && itinerary.expenses && itinerary.expenses.length > 0 ? (
           <section
-            aria-label="Custos gerais"
+            aria-label={t('budget.generalCosts')}
             className="shared-itinerary-day mt-8 border-t border-border-subtle pt-6"
           >
             <DayHeading className="shared-itinerary-day-heading font-display text-xl font-semibold">
-              Custos gerais
+              {t('budget.generalCosts')}
             </DayHeading>
             <ul
               role="list"
@@ -374,7 +394,7 @@ export function SharedItineraryDocument({
                     <p className="shared-itinerary-item-title font-medium wrap-anywhere">
                       {expense.title}{' '}
                       <span className="shared-itinerary-meta text-xs font-normal text-text-secondary">
-                        · {getCategoryMeta(expense.category).label}
+                        · {getCategoryMeta(expense.category, locale).label}
                       </span>
                     </p>
                     {expense.notes ? (
@@ -384,7 +404,7 @@ export function SharedItineraryDocument({
                     ) : null}
                   </div>
                   <span className="shared-itinerary-item-cost shrink-0 font-semibold tabular-nums">
-                    {formatBudgetAmount(expense.costAmount, itinerary.budget!.currency)}
+                    {formatBudgetAmount(expense.costAmount, itinerary.budget!.currency, locale)}
                   </span>
                 </li>
               ))}

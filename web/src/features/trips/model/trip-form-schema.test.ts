@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyLocale, DEFAULT_LOCALE, i18next } from '@/shared/i18n';
 import type { DraftTraveler, TripDto } from '../api/trips-api';
 import {
   isTravelerReviewRecoverable,
@@ -9,8 +10,14 @@ import {
   toTripFormPayload,
   toTripFormValues,
   toTripMutationPayload,
-  tripFormSchema,
+  createTripFormSchema,
 } from './trip-form-schema';
+
+const tripFormSchema = createTripFormSchema(i18next.getFixedT('pt-BR', 'trips'));
+
+afterEach(() => {
+  applyLocale(DEFAULT_LOCALE);
+});
 
 describe('trip-form-schema', () => {
   const validValues = {
@@ -28,6 +35,23 @@ describe('trip-form-schema', () => {
     tripInterests: [] as string[],
     groupConstraints: '',
   };
+
+  it('validates in the active language at parse time and preserves the saved country name', () => {
+    const schema = createTripFormSchema(i18next.getFixedT(null, 'trips'));
+    const invalid = { ...validValues, name: '' };
+    expect(schema.safeParse(invalid).error?.issues[0].message).toBe(
+      'O nome deve ter pelo menos 3 caracteres.',
+    );
+
+    applyLocale('en');
+    expect(schema.safeParse(invalid).error?.issues[0].message).toBe(
+      'Use at least 3 characters for the name.',
+    );
+    expect(
+      toTripMutationPayload({ ...validValues, countryCode: 'BR' }, { code: 'BR', name: 'Brasil' })
+        .country.name,
+    ).toBe('Brasil');
+  });
 
   it('accepts valid trip data with empty optional description, destinations, and profile', () => {
     const result = tripFormSchema.safeParse({
@@ -80,9 +104,12 @@ describe('trip-form-schema', () => {
     }
   });
 
-  it('parses, deduplicates, and enforces max 20 destinations', () => {
+  it('parses, deduplicates, and enforces max 20 destinations in pt-BR and en', () => {
     expect(parseDestinationInput(' Lisboa, , Porto , ')).toEqual(['Lisboa', 'Porto']);
     expect(mergeDestinations(['Lisboa'], ['lisboa', 'Porto'])).toEqual(['Lisboa', 'Porto']);
+
+    applyLocale('en');
+    expect(mergeDestinations(['Évora'], ['évora', 'Lisbon'])).toEqual(['Évora', 'Lisbon']);
 
     const tooMany = Array.from({ length: 21 }, (_, idx) => `Cidade ${idx + 1}`);
     const result = tripFormSchema.safeParse({

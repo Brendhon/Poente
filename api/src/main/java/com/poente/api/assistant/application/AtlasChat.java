@@ -1,9 +1,12 @@
 package com.poente.api.assistant.application;
 
+import static com.poente.api.assistant.application.AtlasLanguage.text;
+
 import com.poente.api.assistant.application.port.*;
-import com.poente.api.assistant.application.port.ProposalRepository.Card;
+import com.poente.api.assistant.application.port.ProposalRepository.DecisionReceipt;
 import com.poente.api.assistant.application.port.ProposalRepository.Item;
 import com.poente.api.assistant.domain.*;
+import com.poente.api.shared.i18n.SupportedLocale;
 import com.poente.api.shared.security.AuthPrincipal;
 import com.poente.api.trips.application.TripCalendar;
 import java.time.Instant;
@@ -30,6 +33,7 @@ public class AtlasChat {
     private final AtlasSnapshot snapshot;
     private final AtlasMeter meter;
     private final TripCalendar calendar;
+    private final AtlasLanguage language;
     private final int maxTurns, historyTokens;
 
     public AtlasChat(
@@ -40,6 +44,7 @@ public class AtlasChat {
             ProposalRepository proposals,
             AtlasMeter meter,
             TripCalendar calendar,
+            AtlasLanguage language,
             @Value("${app.atlas.compact-turns:8}") int maxTurns,
             @Value("${app.atlas.history-tokens:3000}") int historyTokens) {
         if (maxTurns < 4 || maxTurns > 32 || historyTokens < 256 || historyTokens > 16000)
@@ -51,6 +56,7 @@ public class AtlasChat {
         this.snapshot = snapshot;
         this.meter = meter;
         this.calendar = calendar;
+        this.language = language;
         this.maxTurns = maxTurns;
         this.historyTokens = historyTokens;
     }
@@ -60,12 +66,12 @@ public class AtlasChat {
     }
 
     /** Today in the app time zone; without it the model resolves "julho" to a past year. */
-    private String today() {
+    private String today(SupportedLocale locale) {
         var day = calendar.resolve(null);
         return "hoje="
                 + day
                 + " ("
-                + day.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.forLanguageTag("pt-BR"))
+                + day.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.forLanguageTag(locale.code()))
                 + ")\n";
     }
 
@@ -74,7 +80,7 @@ public class AtlasChat {
      * so the cards it showed follow it.
      */
     private Map<Long, String> modelAnswers(UUID owner, UUID id, List<Turn> turns) {
-        return modelAnswers(turns, proposals.optionsBlocks(owner, id, turns.stream().map(Turn::id).toList()));
+        return modelAnswers(turns, proposals.discoveryBlocks(owner, id, turns.stream().map(Turn::id).toList()));
     }
 
     private static Map<Long, String> modelAnswers(List<Turn> turns, Map<Long, JsonNode> shown) {
@@ -90,7 +96,7 @@ public class AtlasChat {
     public ConversationRepository.Memory compact(UUID owner, UUID id) {
         meter.start();
         try {
-            return compactHistory(owner, id, true, AtlasProgress.NONE);
+            return compactHistory(owner, id, true, AtlasProgress.NONE, language.account(owner));
         } finally {
             recordUsage(id, null);
         }
@@ -113,7 +119,7 @@ public class AtlasChat {
      * memory, the reply reads the newest turns after it, and the next turn retries.
      */
     private ConversationRepository.Memory compactHistory(
-            UUID owner, UUID id, boolean manual, AtlasProgress progress) {
+            UUID owner, UUID id, boolean manual, AtlasProgress progress, SupportedLocale locale) {
         var memory = store.memory(owner, id);
         var turns = store.recent(id, memory.compactedUntilMessageId(), maxTurns + 1);
         var answers = modelAnswers(owner, id, turns);
@@ -143,7 +149,7 @@ public class AtlasChat {
             String summary =
                     ai.streamReply(
                             AiProvider.Operation.COMPACT,
-                            AtlasPrompts.COMPACT,
+                            AtlasPrompts.localized(AtlasPrompts.COMPACT, locale),
                             List.of(message(AssistantMessage.Role.USER, data.toString())),
                             1536,
                             s -> {});
@@ -184,7 +190,15 @@ public class AtlasChat {
         }
     }
 
-    public record TravelerMessage(String text, String singleChoiceId, OptionsChoice optionsChoice) {}
+    public static final String REFRESH_LODGING_ID = "refresh-lodging";
+    private static final String LODGING_CHOICE = "lodging";
+
+    public record TravelerMessage(
+            String text, String singleChoiceId, OptionsChoice optionsChoice, Long sourceTurn, String typedText) {
+        public TravelerMessage(String text, String singleChoiceId, OptionsChoice optionsChoice) {
+            this(text, singleChoiceId, optionsChoice, null, text);
+        }
+    }
 
     static String canonicalPlaceId(String id) {
         String stripped = id == null ? "" : id.strip();
@@ -226,7 +240,21 @@ public class AtlasChat {
             return new TravelerMessage(
                     choiceMessage(choice.turnId(), choice.ids(), List.of(MORE_OPTIONS_LABEL), text),
                     null,
-                    more);
+                    more, choice.turnId(), text);
+        }
+        if (choice.ids().size() == 1) {
+            String id = choice.ids().getFirst();
+            for (var block : blocks) {
+                if (!ReplyBlock.LODGING.type.equals(block.path("type").asString())) continue;
+                var label = id.equals(REFRESH_LODGING_ID)
+                        ? (block.path("portuguese").asBoolean(true) ? "Atualizar preços" : "Refresh prices")
+                        : block.path("options").valueStream()
+                        .filter(offer -> id.equals(offer.path("id").asString())).findFirst()
+                        .map(offer -> offer.path("name").asString()).orElse(null);
+                if (label != null) return new TravelerMessage(
+                        choiceMessage(choice.turnId(), choice.ids(), List.of(label), text), null,
+                        new OptionsChoice(false, LODGING_CHOICE, List.of(id), Set.of(), choice.turnId()), choice.turnId(), text);
+            }
         }
         Map<String, String> selectedLabels = Map.of();
         String singleChoiceId = null;
@@ -262,7 +290,7 @@ public class AtlasChat {
         return new TravelerMessage(
                 choiceMessage(choice.turnId(), choice.ids(), labels, text),
                 singleChoiceId,
-                optionsChoice);
+                optionsChoice, choice.turnId(), text);
     }
 
     /**
@@ -286,15 +314,16 @@ public class AtlasChat {
 
     public record Reply(String text, List<JsonNode> blocks) {}
 
-    public Card continuationReceipt(UUID owner, UUID conversation, UUID decisionId) {
-        var card = proposals.decisionCard(owner, conversation, decisionId)
+    public DecisionReceipt continuationReceipt(UUID owner, UUID conversation, UUID decisionId) {
+        var receipt = proposals.decisionReceipt(owner, conversation, decisionId)
                 .orElseThrow(() -> new ConversationFailure(ConversationFailure.Reason.NOT_FOUND));
+        var card = receipt.card();
         if (store.owned(owner, conversation, false).archived()
                 || card.items().stream().anyMatch(item -> Item.PENDING.equals(item.status()))
                 || card.items().stream().noneMatch(item -> Item.CONFIRMED.equals(item.status()))
                 || card.items().stream().anyMatch(item -> item.tripId() != null))
             throw new ConversationFailure(ConversationFailure.Reason.CONFLICT);
-        return card;
+        return receipt;
     }
 
     public Reply reply(
@@ -304,76 +333,92 @@ public class AtlasChat {
             AtlasSnapshot.Focus focus,
             Consumer<String> delta,
             AtlasProgress progress) {
-        return reply(principal, id, turn, null, focus, delta, progress);
+        return reply(principal, id, turn, focus, delta, progress,
+                new TravelerMessage(turn.question(), null, null), null);
     }
 
     public Reply reply(
-            AuthPrincipal principal,
-            UUID id,
-            Turn turn,
-            String singleChoiceId,
-            AtlasSnapshot.Focus focus,
-            Consumer<String> delta,
-            AtlasProgress progress) {
-        return reply(principal, id, turn, singleChoiceId, focus, delta, progress, null);
-    }
-
-    public Reply reply(
-            AuthPrincipal principal,
-            UUID id,
-            Turn turn,
-            String singleChoiceId,
-            AtlasSnapshot.Focus focus,
-            Consumer<String> delta,
-            AtlasProgress progress,
-            Card receipt) {
-        return reply(principal, id, turn, singleChoiceId, focus, delta, progress, receipt, null);
-    }
-
-    public Reply reply(
-            AuthPrincipal principal,
-            UUID id,
-            Turn turn,
-            String singleChoiceId,
-            AtlasSnapshot.Focus focus,
-            Consumer<String> delta,
-            AtlasProgress progress,
-            Card receipt,
-            OptionsChoice optionsChoice) {
+            AuthPrincipal principal, UUID id, Turn turn, AtlasSnapshot.Focus focus, Consumer<String> delta,
+            AtlasProgress progress, TravelerMessage input, DecisionReceipt receipt) {
         UUID owner = principal.userId();
         meter.start();
-        var saved = receipt == null ? List.<Item>of() : receipt.items().stream()
+        var saved = receipt == null ? List.<Item>of() : receipt.card().items().stream()
                 .filter(item -> Item.CONFIRMED.equals(item.status())).toList();
-        String acknowledgement = saved.size() == 1 ? "Salvei a alteração." : "Salvei as " + saved.size() + " alterações.";
         var streamed = new StringBuilder();
         Consumer<String> publish = receipt == null ? delta : chunk -> {
             streamed.append(chunk);
             delta.accept(chunk);
         };
         try {
-            if (AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId)) {
-                String answer = "Tudo bem. Podemos planejar as atividades quando você quiser.";
-                var blocks = proposals.complete(principal, id, turn.id(), answer, List.of(), List.of());
+            var conversation = store.owned(owner, id, false);
+            var optionsChoice = input.optionsChoice();
+            var singleChoiceId = input.singleChoiceId();
+            boolean hasText = input.typedText() != null && !input.typedText().isBlank();
+            boolean defer = AtlasPlanner.DEFER_ITINERARY_ID.equals(singleChoiceId);
+            boolean lodgingPick = optionsChoice != null && LODGING_CHOICE.equals(optionsChoice.mode());
+            boolean routeByIntent = receipt == null && optionsChoice == null && !defer;
+            JsonNode lodgingBlock = null;
+            if (lodgingPick) {
+                if (conversation.tripId() == null || conversation.archived()) throw new IllegalArgumentException();
+                lodgingBlock = proposals.blocks(owner, id, optionsChoice.sourceTurnId()).stream()
+                        .filter(node -> ReplyBlock.LODGING.type.equals(node.path("type").asString()))
+                        .findFirst().orElseThrow(IllegalArgumentException::new);
+            }
+            SupportedLocale inherited = receipt != null ? receipt.locale() :
+                    !hasText && input.sourceTurn() != null
+                            ? store.replyLocale(owner, id, input.sourceTurn()).orElse(null) : null;
+            if (inherited == null && !hasText && lodgingBlock != null && lodgingBlock.path("portuguese").isBoolean())
+                inherited = lodgingBlock.path("portuguese").asBoolean() ? SupportedLocale.PT_BR : SupportedLocale.EN;
+            SupportedLocale fallback = inherited == null ? language.account(owner) : inherited;
+            boolean needsContext = hasText || !defer && !lodgingPick;
+            var context = needsContext ? snapshot.build(owner, conversation.tripId(), turn.question(), focus) : "";
+            var before = needsContext ? store.memory(owner, id) : null;
+            var history = before == null ? List.<Turn>of()
+                    : store.latest(id, before.compactedUntilMessageId(), maxTurns);
+            var shown = history.isEmpty() ? Map.<Long, JsonNode>of()
+                    : proposals.discoveryBlocks(owner, id, history.stream().map(Turn::id).toList());
+            // Classify before automatic compaction so the summary follows the current reply language.
+            AiProvider.Classification classification = null;
+            if (receipt == null && (hasText || routeByIntent)) {
+                var classificationMessages = modelHistory(history, modelAnswers(history, shown));
+                var request = requestContext(context, before, fallback);
+                if (AtlasPlanner.PLAN_ACTIVITIES_ID.equals(singleChoiceId))
+                    request.append(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES);
+                request.append(AtlasPlanner.TRAVELER_MESSAGE).append(turn.question());
+                if (input.sourceTurn() != null && hasText)
+                    request.append("\nTexto livre enviado junto à escolha:\n").append(input.typedText());
+                classificationMessages.add(message(AssistantMessage.Role.USER, request.toString()));
+                classification = classify(classificationMessages, progress);
+            }
+            SupportedLocale locale = classification == null || !hasText ? fallback
+                    : SupportedLocale.fromCode(classification.language()).orElse(fallback);
+            String acknowledgement = saved.size() == 1
+                    ? text(locale, "Salvei a alteração.", "I saved the change.")
+                    : text(locale, "Salvei as " + saved.size() + " alterações.", "I saved " + saved.size() + " changes.");
+            if (defer) {
+                String answer = text(locale, "Tudo bem. Podemos planejar as atividades quando você quiser.",
+                        "Sure. We can plan the activities whenever you're ready.");
+                var blocks = proposals.complete(principal, id, turn.id(), answer, List.of(), List.of(), locale);
                 delta.accept(answer);
                 return new Reply(answer, blocks);
             }
-            var conversation = store.owned(owner, id, false);
+            if (lodgingPick) {
+                var result = planner.fromLodgingChoice(principal, conversation.tripId(), lodgingBlock,
+                        optionsChoice.pickedPlaceIds().getFirst(), locale);
+                var blocks = proposals.complete(principal, id, turn.id(), result.answer(), result.blocks(), result.proposals(), locale);
+                publish.accept(result.answer());
+                return new Reply(result.answer(), blocks);
+            }
             if (receipt != null) publish.accept(acknowledgement);
-            var memory = compactHistory(owner, id, false, progress);
-            var messages = new ArrayList<AssistantMessage>();
-            var context = snapshot.build(owner, conversation.tripId(), turn.question(), focus);
-            var history = store.latest(id, memory.compactedUntilMessageId(), maxTurns);
-            var shown = proposals.optionsBlocks(owner, id, history.stream().map(Turn::id).toList());
+            var memory = compactHistory(owner, id, false, progress, locale);
+            if (memory.compactedUntilMessageId() != before.compactedUntilMessageId()) {
+                history = store.latest(id, memory.compactedUntilMessageId(), maxTurns);
+                shown = proposals.discoveryBlocks(owner, id, history.stream().map(Turn::id).toList());
+            }
             var answers = modelAnswers(history, shown);
             var effectiveOptionsChoice = withChainedExcludedPlaces(optionsChoice, history, shown);
-            for (var t : history) {
-                if (!t.question().isEmpty()) messages.add(message(AssistantMessage.Role.USER, t.question()));
-                messages.add(message(AssistantMessage.Role.ASSISTANT, answers.get(t.id())));
-            }
-            var question = new StringBuilder("Dados atuais:\n").append(today()).append(context);
-            question.append('\n');
-            if (!memory.compactedSummary().isEmpty())
-                question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
+            var messages = modelHistory(history, answers);
+            var question = requestContext(context, memory, locale);
             if (AtlasPlanner.PLAN_ACTIVITIES_ID.equals(singleChoiceId))
                 question.append(AtlasPrompts.PLAN_CREATED_TRIP_ACTIVITIES);
             if (receipt == null) question.append(AtlasPlanner.TRAVELER_MESSAGE).append(turn.question());
@@ -402,17 +447,17 @@ public class AtlasChat {
                                 messages,
                                 progress,
                                 receipt != null,
-                                effectiveOptionsChoice);
+                                effectiveOptionsChoice, classification, locale);
                 answer = plan.answer();
                 var cards = optionsBlock(plan.blocks());
                 String instruction =
-                        AtlasPrompts.REPLY
+                        AtlasPrompts.localized(AtlasPrompts.REPLY
                                 + " "
                                 + (conversation.tripId() == null
                                         ? AtlasPrompts.REPLY_DASHBOARD
                                         : AtlasPrompts.REPLY_TRIP)
                                 + (cards == null ? "" : " " + AtlasPrompts.REPLY_OPTIONS)
-                                + (receipt == null ? "" : " " + AtlasPrompts.AFTER_DECISION);
+                                + (receipt == null ? "" : " " + AtlasPrompts.AFTER_DECISION), locale);
                 if (answer == null || !answer.isBlank()) {
                     if (receipt != null) publish.accept("\n\n");
                     if (plan.followUp()) answer = followUp(instruction, messages, answer, publish, progress);
@@ -432,15 +477,16 @@ public class AtlasChat {
             } catch (RuntimeException failure) {
                 if (receipt == null) throw failure;
                 log.warn("Atlas continuation generation failed turn={} error={}", turn.id(), failure.getClass().getSimpleName());
-                String fallback = "Não consegui concluir a próxima consulta agora. Você pode seguir com outra pergunta.";
-                delta.accept(streamed.toString().endsWith("\n\n") ? fallback : "\n\n" + fallback);
-                answer = streamed.toString().stripTrailing() + "\n\n" + fallback;
+                String failedContinuation = text(locale, "Não consegui concluir a próxima consulta agora. Você pode seguir com outra pergunta.",
+                        "I couldn’t finish the follow-up search right now. You can ask another question.");
+                delta.accept(streamed.toString().endsWith("\n\n") ? failedContinuation : "\n\n" + failedContinuation);
+                answer = streamed.toString().stripTrailing() + "\n\n" + failedContinuation;
                 plan = new AtlasPlanner.Result(List.of(), List.of(), answer);
             }
             return new Reply(
                     answer,
                     proposals.complete(
-                            principal, id, turn.id(), answer, plan.blocks(), plan.proposals()));
+                            principal, id, turn.id(), answer, plan.blocks(), plan.proposals(), locale));
         } catch (RuntimeException failure) {
             log.warn(
                     "Atlas reply failed turn={} error={}",
@@ -459,6 +505,30 @@ public class AtlasChat {
         } finally {
             recordUsage(id, turn.id());
         }
+    }
+
+    private AiProvider.Classification classify(List<AssistantMessage> messages, AtlasProgress progress) {
+        progress.report(AtlasProgress.Step.UNDERSTANDING, null);
+        var classification = ai.classify(messages);
+        if (classification == null || classification.intent() == null)
+            throw new ConversationFailure(ConversationFailure.Reason.PROVIDER_UNAVAILABLE);
+        return classification;
+    }
+
+    private static ArrayList<AssistantMessage> modelHistory(List<Turn> history, Map<Long, String> answers) {
+        var messages = new ArrayList<AssistantMessage>();
+        for (var turn : history) {
+            if (!turn.question().isEmpty()) messages.add(message(AssistantMessage.Role.USER, turn.question()));
+            messages.add(message(AssistantMessage.Role.ASSISTANT, answers.get(turn.id())));
+        }
+        return messages;
+    }
+
+    private StringBuilder requestContext(String context, ConversationRepository.Memory memory, SupportedLocale locale) {
+        var question = new StringBuilder("Dados atuais:\n").append(today(locale)).append(context).append('\n');
+        if (!memory.compactedSummary().isEmpty())
+            question.append("Memória:\n").append(memory.compactedSummary()).append('\n');
+        return question;
     }
 
     private static OptionsChoice withChainedExcludedPlaces(
@@ -544,6 +614,12 @@ public class AtlasChat {
      */
     private static String shownCards(JsonNode block) {
         var options = block.path("options");
+        if (ReplyBlock.LODGING.type.equals(block.path("type").asString())) {
+            var names = new StringJoiner("; ");
+            for (var option : options) names.add(option.path("name").asString(""));
+            return "Cotação anterior do trivago (somente para contexto): " + block.path("area").asString()
+                    + " " + block.path("criteria") + ". Hospedagens exibidas: " + names;
+        }
         if (options.valueStream().allMatch(option -> option.path("note").asString("").isEmpty())) {
             var names = new StringJoiner("; ", "Cards exibidos: ", ".");
             for (var option : options) names.add(option.path("displayName").asString(""));

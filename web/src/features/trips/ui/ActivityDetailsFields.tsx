@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { Button, Field, Input, Textarea } from '@/shared/ui';
 import { ACTIVITY_NOTES_MAX, type ActivityFormValues } from '../model/activity-form-schema';
@@ -29,6 +30,7 @@ export function ActivityDetailsFields({
   onClearTimes,
   disabled,
 }: ActivityDetailsFieldsProps) {
+  const { t } = useTranslation('trips');
   return (
     <>
       <div className="space-y-2">
@@ -40,12 +42,12 @@ export function ActivityDetailsFields({
           disabled={disabled}
           onClick={onToggleEndDate}
         >
-          {showEndDate ? 'Usar a mesma data' : 'Adicionar data de término'}
+          {showEndDate ? t('activity.sameDate') : t('activity.addEndDate')}
         </Button>
         <div id={`${idPrefix}-endDatePanel`} hidden={!showEndDate}>
           {showEndDate ? (
             <Field
-              label="Data de término"
+              label={t('activity.endDate')}
               htmlFor={`${idPrefix}-endDate`}
               required
               error={errors.endDate?.message}
@@ -64,7 +66,7 @@ export function ActivityDetailsFields({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
-          label="Horário de início (opcional)"
+          label={t('activity.startTimeOptional')}
           htmlFor={`${idPrefix}-startTime`}
           error={errors.startTime?.message}
         >
@@ -75,7 +77,7 @@ export function ActivityDetailsFields({
           />
         </Field>
         <Field
-          label="Horário de término (opcional)"
+          label={t('activity.endTimeOptional')}
           htmlFor={`${idPrefix}-endTime`}
           error={errors.endTime?.message}
         >
@@ -88,16 +90,20 @@ export function ActivityDetailsFields({
       </div>
       {onClearTimes ? (
         <Button type="button" variant="ghost" disabled={disabled} onClick={onClearTimes}>
-          Limpar horários
+          {t('activity.clearTimes')}
         </Button>
       ) : null}
 
-      <Field label="Notas (opcional)" htmlFor={`${idPrefix}-notes`} error={errors.notes?.message}>
+      <Field
+        label={t('activity.notesOptional')}
+        htmlFor={`${idPrefix}-notes`}
+        error={errors.notes?.message}
+      >
         <Textarea
           rows={3}
           maxLength={ACTIVITY_NOTES_MAX}
           disabled={disabled}
-          placeholder="Ex.: Comprar ingressos antecipados."
+          placeholder={t('activity.notesExample')}
           {...register('notes')}
         />
       </Field>

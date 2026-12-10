@@ -1,7 +1,8 @@
 # Atlas — AI Assistant Product & Architecture Specification
 
 **Atlas** is the embedded conversational travel assistant inside **Poente** that helps plan a trip
-in natural language (`pt-BR`) like a real travel agent.
+in natural language like a real travel agent, replying in the traveler's language
+([language rules](./localization.md#atlas)).
 
 ## Capabilities by phase
 
@@ -39,9 +40,9 @@ in natural language (`pt-BR`) like a real travel agent.
   date, times, and conflicts. Apply the [day move](./domain-model.md#moving-activities-between-days-phase-2)
   to the explicitly confirmed selection. Swapping two days is one card with a move each way; the
   card keeps times, so time changes are a later request the reply invites after confirmation.
-- Emit concise pt-BR text plus **standardized structured response blocks** (`question`, `options`,
-  `proposal`) so `web/` renders interactive choices, animated one-by-one option cards, and persisted
-  confirmation cards.
+- Emit concise text in the reply language plus **standardized structured response blocks**
+  (`question`, `options`, `proposal`) so `web/` renders interactive choices, animated one-by-one
+  option cards, and persisted confirmation cards.
 - Cover signed-in planning actions available in the product through tools backed by the owning
   use cases. Phase 2 covers trip and activity management, travel profiles, and place search.
   Authentication, session management, and conversation controls belong to the interface.
@@ -63,8 +64,8 @@ in natural language (`pt-BR`) like a real travel agent.
 
 ## Structured response protocol
 
-Alongside concise streaming pt-BR text, assistant turns may attach typed structured blocks consumed
-by `web/`:
+Alongside concise streaming text in the reply language, assistant turns may attach typed structured
+blocks consumed by `web/`:
 
 1. **`question`:** asks one focused clarifying question with clickable options (`single` or `multi`
    select) plus a free-text fallback so the user answers quickly without verbose typing.
@@ -113,6 +114,26 @@ by `web/`:
    with suggestions but no pages is not persisted at all. A turn without a search, whose search
    failed, or whose search returned neither pages nor suggestions has no `sources` block.
 
+5. **`lodging`:** in a trip conversation every lodging request (where to stay, which hotel, a
+   hotel near a point, prices or availability) quotes live stays from the official trivago MCP,
+   with no need to name trivago. Reuse the trip's dates, destinations and group where
+   applicable. Ask for the relevant segment and exact child ages when the quote depends on them.
+   The provider receives coordinates or a hotel name, dates, occupancy and search filters. The
+   block keeps up to 12 offers, shown one at a time in the same swipe deck as place options:
+   photo, stars, review rating, top amenities, stay total and nightly rate, conditions, distance
+   to the searched point, advertiser and a link to the provider offer. The card credits trivago
+   and dates the quote. Refreshing runs an explicit new search. Selecting a stay uses the offer
+   stored in the owned conversation to preview a `quoted` accommodation activity; the Google
+   place matching the hotel name within 300 m of the provider's coordinates gives the activity
+   its address and map, and the stay is saved without a place when none matches. The exact stay
+   total enters the estimated budget only on confirmation and only in the travel budget currency.
+   When trivago fails (timeout, rate limit, unavailable or unverifiable data), the turn falls back
+   to Google Places options and says prices could not be checked; an empty result or an area that
+   cannot be located is answered directly. A question about the cheapest season or typical
+   lodging cost reads `lodgingPriceTrends`, the provider's monthly nightly-rate forecast by star
+   rating, answered in text as a trivago forecast that never enters the budget. trivago publishes
+   no MCP quota, so searches run only on the traveler's request.
+
 Reply text is Markdown, rendered without raw HTML or images (rendering rules in
 [atlas.md](../../web/docs/design-system/pages/atlas.md)).
 
@@ -134,8 +155,8 @@ date inside the trip and an activity of that trip; it shapes that turn's snapsho
    Persist proposal outcomes so retries and reloads cannot repeat a write. Trip creation links the
    conversation's `trip_id`. Trip deletion requires dedicated confirmation with the trip, period,
    and affected data visible, outside any batch.
-2. **Streaming in pt-BR:** chat responses stream incrementally to `web/` (SSE) in Brazilian
-   Portuguese.
+2. **Streaming in the traveler's language:** chat responses stream incrementally to `web/` (SSE)
+   in the reply language defined in [localization.md](./localization.md#atlas).
 3. **Server-side only:** model calls live strictly in `api/` — API keys never reach `web/`.
 4. **Provider-agnostic port:** `assistant/application/port/AiProvider` isolates the model behind
    an outbound interface; the initial adapter in `assistant/infrastructure/` targets the configured

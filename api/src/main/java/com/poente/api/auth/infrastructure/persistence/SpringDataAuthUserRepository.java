@@ -1,6 +1,7 @@
 package com.poente.api.auth.infrastructure.persistence;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -28,6 +29,18 @@ public interface SpringDataAuthUserRepository extends JpaRepository<AuthUserEnti
             @Param("name") String name,
             @Param("pictureUrl") String pictureUrl,
             @Param("now") Instant now);
+
+    @Query(
+            value = """
+                    UPDATE users
+                    SET preferred_locale = :preferredLocale,
+                        updated_at = :now
+                    WHERE id = :id
+                    RETURNING *
+                    """,
+            nativeQuery = true)
+    Optional<AuthUserEntity> updatePreferredLocale(
+            @Param("id") UUID id, @Param("preferredLocale") String preferredLocale, @Param("now") Instant now);
 
     @Modifying
     @Query(

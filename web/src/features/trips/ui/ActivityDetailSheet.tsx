@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatBudgetAmount } from '@/shared/format/budget-amount';
+import { useActiveLocale } from '@/shared/i18n';
 import { ROUTES } from '@/shared/routes/routes';
 import {
   Badge,
@@ -56,6 +58,8 @@ export function ActivityDetailSheet({
   conflictWarning,
   onClose,
 }: ActivityDetailSheetProps) {
+  const { t } = useTranslation('trips');
+  const locale = useActiveLocale();
   const [params] = useSearchParams();
   const isOpen = Boolean(activityId);
   const deleteMutation = useDeleteActivityMutation(tripId);
@@ -66,7 +70,7 @@ export function ActivityDetailSheet({
   );
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ cause: unknown } | null>(null);
 
   const activity = activityQuery.data ?? initialActivity;
 
@@ -96,17 +100,17 @@ export function ActivityDetailSheet({
       onClose();
     } catch (error) {
       setIsDeleteDialogOpen(false);
-      setDeleteError(getActivityDeleteErrorMessage(error));
+      setDeleteError({ cause: error });
     }
   }
 
-  const category = activity ? getCategoryMeta(activity.type) : null;
-  const subTypeLabel = activity ? getSubTypeLabel(activity.type, activity.subType) : null;
+  const category = activity ? getCategoryMeta(activity.type, locale) : null;
+  const subTypeLabel = activity ? getSubTypeLabel(activity.type, activity.subType, locale) : null;
   const place = activity?.place ?? null;
   const isMissing = activityQuery.isError && isActivityMissingOrInvalidIdError(activityQuery.error);
   const cost =
     activity && activity.costAmount !== null && currency
-      ? formatBudgetAmount(activity.costAmount, currency)
+      ? formatBudgetAmount(activity.costAmount, currency, locale)
       : null;
 
   return (
@@ -148,13 +152,13 @@ export function ActivityDetailSheet({
                 )}
 
                 <Dialog.Title className="wrap-anywhere font-display text-xl font-semibold text-text-primary">
-                  {activity ? activity.title : 'Detalhes da atividade'}
+                  {activity ? activity.title : t('activity.details')}
                 </Dialog.Title>
 
                 <Dialog.Description className="text-xs text-text-secondary">
                   {activity
-                    ? `${formatTripDateRange(activity.startDate, activity.endDate)} · ${formatActivityTimeRange(activity.startTime, activity.endTime)}`
-                    : 'Consulte as informações completas da atividade e do local vinculado.'}
+                    ? `${formatTripDateRange(activity.startDate, activity.endDate, locale)} · ${formatActivityTimeRange(activity.startTime, activity.endTime, locale)}`
+                    : t('activity.detailsDescription')}
                 </Dialog.Description>
               </div>
 
@@ -162,7 +166,7 @@ export function ActivityDetailSheet({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Fechar detalhes da atividade"
+                  aria-label={t('activity.closeDetails')}
                   disabled={deleteMutation.isPending}
                   className="-mr-2 -mt-1 text-text-secondary hover:text-text-primary"
                 >
@@ -173,22 +177,16 @@ export function ActivityDetailSheet({
 
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
               {!activity && activityQuery.isLoading ? (
-                <div
-                  role="status"
-                  aria-label="Carregando detalhes da atividade"
-                  className="space-y-4"
-                >
+                <div role="status" aria-label={t('activity.loadingDetails')} className="space-y-4">
                   <Skeleton className="h-20 w-full rounded-xl" />
                   <Skeleton className="h-36 w-full rounded-xl" />
                 </div>
               ) : !activity && activityQuery.isError ? (
                 <StateFeedback
                   variant={isMissing ? 'empty' : 'error'}
-                  title={
-                    isMissing ? 'Atividade não encontrada' : 'Não foi possível carregar a atividade'
-                  }
-                  description={getActivityLoadErrorMessage(activityQuery.error)}
-                  actionLabel={isMissing ? 'Fechar' : 'Tentar novamente'}
+                  title={isMissing ? t('activity.notFound') : t('activity.loadError')}
+                  description={getActivityLoadErrorMessage(activityQuery.error, t)}
+                  actionLabel={isMissing ? t('action.close') : t('action.retry')}
                   onAction={() => {
                     if (isMissing) {
                       onClose();
@@ -215,16 +213,16 @@ export function ActivityDetailSheet({
                       cost ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
                     )}
                   >
-                    <DetailTile icon={Calendar} label="Datas">
-                      {formatTripDateRange(activity.startDate, activity.endDate)}
+                    <DetailTile icon={Calendar} label={t('activity.dates')}>
+                      {formatTripDateRange(activity.startDate, activity.endDate, locale)}
                     </DetailTile>
-                    <DetailTile icon={Clock} label="Horário">
-                      {formatActivityTimeRange(activity.startTime, activity.endTime)}
+                    <DetailTile icon={Clock} label={t('activity.time')}>
+                      {formatActivityTimeRange(activity.startTime, activity.endTime, locale)}
                     </DetailTile>
                     {cost ? (
                       <DetailTile
                         icon={Wallet}
-                        label="Custo estimado"
+                        label={t('activity.estimatedCost')}
                         valueClassName="font-medium tabular-nums"
                       >
                         {cost}
@@ -241,7 +239,7 @@ export function ActivityDetailSheet({
                         className="h-4 w-4 shrink-0 animate-spin text-accent-text motion-reduce:animate-none"
                         aria-hidden="true"
                       />
-                      <span>Buscando informações do local no Google Places…</span>
+                      <span>{t('place.loadingDetails')}</span>
                     </div>
                   ) : null}
 
@@ -255,10 +253,10 @@ export function ActivityDetailSheet({
                           className="h-4 w-4 shrink-0 text-warning"
                           aria-hidden="true"
                         />
-                        <span>Não foi possível buscar o local no Google Places.</span>
+                        <span>{t('place.detailsError')}</span>
                       </span>
                       <Button type="button" variant="secondary" size="sm" onClick={retryEnrichment}>
-                        Tentar de novo
+                        {t('action.retryAlternative')}
                       </Button>
                     </div>
                   ) : null}
@@ -267,7 +265,7 @@ export function ActivityDetailSheet({
                   {activity.notes ? (
                     <div className="space-y-1.5">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                        Notas
+                        {t('activity.notes')}
                       </h3>
                       <p className="whitespace-pre-line wrap-anywhere rounded-xl border border-border-subtle bg-bg-elevated/40 p-4 text-sm leading-relaxed text-text-primary">
                         {activity.notes}
@@ -285,7 +283,7 @@ export function ActivityDetailSheet({
                     role="alert"
                     className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger"
                   >
-                    {deleteError}
+                    {deleteError ? getActivityDeleteErrorMessage(deleteError.cause, t) : null}
                   </div>
                 ) : null}
 
@@ -297,7 +295,7 @@ export function ActivityDetailSheet({
                     leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => setIsDeleteDialogOpen(true)}
                   >
-                    Excluir
+                    {t('action.delete')}
                   </Button>
 
                   <div className="flex flex-col gap-3 sm:flex-row">
@@ -311,7 +309,7 @@ export function ActivityDetailSheet({
                       className={buttonVariants({ variant: 'secondary' })}
                     >
                       <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-                      <span>Pedir ao Atlas</span>
+                      <span>{t('action.askAtlas')}</span>
                     </Link>
 
                     <Link
@@ -320,7 +318,7 @@ export function ActivityDetailSheet({
                       className={buttonVariants({ variant: 'primary' })}
                     >
                       <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Editar atividade</span>
+                      <span>{t('activity.edit')}</span>
                     </Link>
                   </div>
                 </div>
@@ -333,14 +331,14 @@ export function ActivityDetailSheet({
       <ConfirmDialog
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
-        title="Excluir atividade?"
+        title={t('activity.confirmDelete')}
         description={
           activity
-            ? `Tem certeza de que deseja excluir "${activity.title}" do roteiro?`
-            : 'Tem certeza de que deseja excluir esta atividade?'
+            ? t('activity.deleteDescription', { title: activity.title })
+            : t('activity.deleteFallback')
         }
-        confirmLabel="Excluir atividade"
-        cancelLabel="Cancelar"
+        confirmLabel={t('activity.delete')}
+        cancelLabel={t('action.cancel')}
         variant="danger"
         isConfirming={deleteMutation.isPending}
         onConfirm={() => {
