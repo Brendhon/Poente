@@ -1,12 +1,13 @@
 export const profile = {
   onboarding: {
     documentTitle: 'Boas-vindas · Poente',
-    loading: 'Carregando onboarding',
+    loading: 'Carregando preferências de viagem',
     goToTrips: 'Ir para minhas viagens',
     title: 'Personalize seu jeito de viajar',
-    description: 'Preencha o que quiser. Você pode editar suas preferências depois em Meu perfil.',
+    description:
+      'Preencha o que quiser. Você pode editar suas preferências depois em Configurações do perfil.',
     skip: 'Pular por agora',
-    leaveTitle: 'Sair do onboarding?',
+    leaveTitle: 'Sair da configuração inicial?',
     leaveDescription:
       'Você já preencheu algumas preferências. Se sair agora sem concluir ou pular, essas escolhas não serão salvas.',
     continueSetup: 'Continuar',

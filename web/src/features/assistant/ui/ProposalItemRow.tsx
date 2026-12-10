@@ -138,7 +138,7 @@ export function ProposalItemRow({
           {changes.map((change) => (
             <div key={change.label} className="flex flex-wrap items-baseline gap-x-2">
               <dt className="text-text-secondary">{change.label}</dt>
-              <dd className="flex min-w-0 flex-wrap items-baseline gap-1.5 text-text-primary">
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-1.5 wrap-anywhere text-text-primary">
                 {change.before !== undefined ? (
                   <>
                     <span className="text-text-secondary line-through">{change.before}</span>

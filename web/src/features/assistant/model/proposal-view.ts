@@ -6,6 +6,7 @@ import type { AppLocale } from '@/shared/i18n/locales';
 import { getProfileOptions, travelerInterestOption } from '@/features/profile';
 import {
   ACTIVITY_STATUSES,
+  countryDisplayName,
   getActivityCategories,
   getActivityStatusLabel,
   getTripProfileOptions,
@@ -139,6 +140,9 @@ function formatValue(
     return value.map((entry) => formatValue(entry, t, locale, field, record)).join(', ');
   if (typeof value === 'object') {
     const nested = value as JsonRecord;
+    if (field === 'country' && typeof nested.code === 'string' && typeof nested.name === 'string') {
+      return countryDisplayName({ code: nested.code, name: nested.name }, locale);
+    }
     if (
       typeof nested.currency === 'string' &&
       /^[A-Z]{3}$/.test(nested.currency) &&

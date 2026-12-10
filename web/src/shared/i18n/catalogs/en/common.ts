@@ -10,14 +10,14 @@ export const common = {
     chosen: 'Chosen',
     discard: 'Discard',
     back: 'Previous option',
-    send: 'Send picks ({{count}})',
+    send: 'Send choices ({{count}})',
     picked_one: 'You picked {{count}} option',
     picked_other: 'You picked {{count}} options',
-    none: 'No option picked. Review the options or ask Atlas for others.',
+    none: 'You haven’t picked an option. Review the cards or ask Atlas for more options.',
     review: 'Review',
   },
   lodging: {
-    distance: '{{distance}} km from the search point in a straight line',
+    distance: '{{distance}} km from the search location (straight-line distance)',
     overlap:
       'Another stay overlaps these dates. Check whether you want to keep both in the itinerary.',
     source: 'Prices checked on trivago',
@@ -86,19 +86,19 @@ export const common = {
     description: 'You have unsaved changes. If you leave now, you’ll lose them.',
   },
   wakeup: {
-    starting: 'Starting the server…',
+    starting: 'Starting Poente…',
     loading: 'Loading your itineraries…',
     almostReady: 'Almost ready…',
     title: 'Getting Poente ready…',
     description:
-      'The server goes to sleep when it’s idle. It usually takes about 15 seconds to wake up. You can stay on this page.',
+      'Poente takes about 15 seconds to start after being idle. You can stay on this page.',
     timeout: 'The server took too long to respond',
     timeoutDescription:
       'We couldn’t connect. Check your connection and try again in a few seconds.',
   },
   feedback: {
     error: {
-      title: 'We couldn’t load the data',
+      title: 'We couldn’t load this content',
       description: 'Check your connection and try again.',
     },
     empty: {

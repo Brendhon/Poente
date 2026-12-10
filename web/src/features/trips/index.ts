@@ -7,6 +7,7 @@ export { dayActivities } from './model/day-activities';
 export { getActivityCategories } from './model/activity-categories';
 export { ACTIVITY_STATUSES } from './api/activities-api';
 export { getActivityStatusLabel } from './model/activity-status';
+export { countryDisplayName } from './model/countries';
 export { getTripProfileOptions } from './model/trip-profile-options';
 export { formatPlacePriceLevel, toSafeExternalHref } from './model/itinerary-formatters';
 export { PlacePhotoCarousel } from './ui/PlacePhotoCarousel';
